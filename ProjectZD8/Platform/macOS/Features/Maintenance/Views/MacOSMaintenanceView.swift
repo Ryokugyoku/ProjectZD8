@@ -21,13 +21,31 @@ struct MacOSMaintenanceView: View {
                 .frame(minWidth: 260 * metrics.scale, idealWidth: 330 * metrics.scale, maxWidth: 390 * metrics.scale)
             Divider()
             if let draft = state.draft {
-                MacOSMaintenanceEditorView(draft: draft, failureKey: state.failureKey, send: send, metrics: metrics)
+                MacOSMaintenanceEditorView(draft: draft, issues: state.draftIssues, failureKey: state.failureKey, send: send, metrics: metrics)
             } else {
                 overview
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityIdentifier("macos-maintenance")
+        .alert(
+            Text(LocalizedStringKey(state.pendingConfirmation?.titleKey ?? "")),
+            isPresented: confirmationPresented,
+            presenting: state.pendingConfirmation
+        ) { confirmation in
+            Button(LocalizedStringKey(confirmation.actionKey), role: .destructive) { send(.confirmationAccepted) }
+            Button(LocalizedStringKey(confirmation.dismissKey), role: .cancel) { send(.confirmationDismissed) }
+        } message: { confirmation in
+            Text(LocalizedStringKey(confirmation.messageKey))
+        }
+    }
+
+    /// 確認待ちの操作がある間だけ確認を表示するBindingです。
+    private var confirmationPresented: Binding<Bool> {
+        Binding(
+            get: { state.pendingConfirmation != nil },
+            set: { if !$0 { send(.confirmationDismissed) } }
+        )
     }
 
     /// 車両選択、絞り込み、記録一覧をまとめる左ペインです。
@@ -57,13 +75,12 @@ struct MacOSMaintenanceView: View {
                 }
             }
 
-            Picker("maintenance.filter", selection: kindSelection) {
-                Text("maintenance.filter.all").tag(MaintenanceKind?.none)
-                ForEach(MaintenanceKind.allCases, id: \.self) { kind in
-                    Text(LocalizedStringKey(kind.localizationKey)).tag(Optional(kind))
+            Picker("maintenance.filter", selection: areaSelection) {
+                Text("maintenance.filter.area.all").tag(String?.none)
+                ForEach(state.catalog.areas, id: \.id) { area in
+                    Text(LocalizedStringKey(area.localizationKey)).tag(Optional(area.id))
                 }
             }
-            .pickerStyle(.segmented)
 
             if state.phase == .syncing {
                 HStack { ProgressView().controlSize(.small); Text("maintenance.syncing") }
@@ -97,9 +114,9 @@ struct MacOSMaintenanceView: View {
         )
     }
 
-    /// 現在の区分絞り込みをMaintenance操作へ接続します。
-    private var kindSelection: Binding<MaintenanceKind?> {
-        Binding(get: { state.kindFilter }, set: { send(.kindFilterChanged($0)) })
+    /// 現在の領域絞り込みをMaintenance操作へ接続します。
+    private var areaSelection: Binding<String?> {
+        Binding(get: { state.areaFilter }, set: { send(.areaFilterChanged($0)) })
     }
 
     /// 記録未選択時に新規作成と同期概要を示す右ペインです。
@@ -114,10 +131,7 @@ struct MacOSMaintenanceView: View {
             Text("maintenance.overview.message")
                 .font(.system(size: 15 * metrics.scale)).foregroundStyle(.secondary)
                 .frame(maxWidth: 580 * metrics.scale, alignment: .leading)
-            HStack(spacing: 14 * metrics.scale) {
-                createButton(kind: .light, symbol: "drop.fill", tint: .blue)
-                createButton(kind: .heavy, symbol: "wrench.and.screwdriver.fill", tint: .orange)
-            }
+            creationPanel
             if let date = state.lastSynchronizedAt {
                 Label {
                     Text(date, format: .dateTime.year().month().day().hour().minute())
@@ -130,29 +144,19 @@ struct MacOSMaintenanceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
-    /// 1区分の新規記録カードを生成します。
-    ///
-    /// 責務: 1件の整備区分を説明付きmacOS開始ボタンへ変換します。
-    /// - Parameters:
-    ///   - kind: 開始する整備区分。
-    ///   - symbol: 区分を示すSF Symbol。
-    ///   - tint: 区分のアクセント色。
-    /// - Returns: 選択車両がある場合だけ有効な開始ボタン。
-    private func createButton(kind: MaintenanceKind, symbol: String, tint: Color) -> some View {
-        Button { send(.createRequested(kind)) } label: {
-            HStack(spacing: 14) {
-                Image(systemName: symbol).font(.title2).foregroundStyle(tint)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(LocalizedStringKey(kind.localizationKey)).font(.headline)
-                    Text(LocalizedStringKey(kind == .light ? "maintenance.kind.light.hint" : "maintenance.kind.heavy.hint"))
-                        .font(.caption).foregroundStyle(.secondary)
+    /// 自由記録の開始と、最近・定番の作業から始める操作です。
+    private var creationPanel: some View {
+        VStack(alignment: .leading, spacing: 12 * metrics.scale) {
+            Button { send(.createRequested(.freeform)) } label: { Label("maintenance.create", systemImage: "plus") }
+                .buttonStyle(.borderedProminent)
+                .disabled(state.selectedVehicleID == nil)
+            HStack {
+                ForEach(state.recentShortcuts + MaintenanceEntryShortcuts.standard, id: \.id) { shortcut in
+                    Button(LocalizedStringKey(shortcut.localizationKey)) { send(.createRequested(.shortcut(shortcut))) }
+                        .disabled(state.selectedVehicleID == nil)
                 }
             }
-            .padding(18).frame(maxWidth: 270 * metrics.scale, alignment: .leading)
-            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
-        .buttonStyle(.plain)
-        .disabled(state.selectedVehicleID == nil)
     }
 
     /// 保存済み記録を編集可能な一覧行へ変換します。
@@ -168,7 +172,8 @@ struct MacOSMaintenanceView: View {
                     .frame(width: 32, height: 32)
                     .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(record.title).font(.headline).lineLimit(1)
+                    MacOSMaintenanceRecordHeadlineText(record: record, catalog: state.catalog)
+                        .font(.headline).lineLimit(1)
                     Text(record.performedAt, format: .dateTime.year().month().day())
                         .font(.caption).foregroundStyle(.secondary)
                     Text("\(record.workItems.count) · \(record.photos.count)")
@@ -189,6 +194,8 @@ struct MacOSMaintenanceView: View {
 private struct MacOSMaintenanceEditorView: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
+    /// 直近の保存で見つかった入力の問題です。
+    let issues: [MaintenanceDraftIssue]
     /// 直近の入力または保存失敗キーです。
     let failureKey: String?
     /// 編集操作をMaintenanceへ通知する処理です。
@@ -210,7 +217,11 @@ private struct MacOSMaintenanceEditorView: View {
                     overviewSection
                     workItemsSection
                     photosSection
-                    if draft.kind == .heavy { fastenersSection }
+                    if draft.hasHeavyWork { fastenersSection }
+                    ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                        Label(LocalizedStringKey(issue.localizationKey), systemImage: "exclamationmark.circle")
+                            .foregroundStyle(.orange)
+                    }
                     if let failureKey {
                         Label(LocalizedStringKey(failureKey), systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
@@ -226,9 +237,9 @@ private struct MacOSMaintenanceEditorView: View {
     /// 編集中区分と保存・取消操作を表示する上部バーです。
     private var editorToolbar: some View {
         HStack {
-            Image(systemName: draft.kind == .light ? "drop.fill" : "wrench.and.screwdriver.fill")
-                .foregroundStyle(draft.kind == .light ? Color.blue : Color.orange)
-            Text(LocalizedStringKey(draft.kind.localizationKey))
+            Image(systemName: draft.hasHeavyWork ? "wrench.and.screwdriver.fill" : "drop.fill")
+                .foregroundStyle(draft.hasHeavyWork ? Color.orange : Color.blue)
+            Text("sidebar.maintenance")
                 .font(.system(size: 20 * metrics.scale, weight: .bold, design: .rounded))
             Spacer()
             if let recordID = draft.recordID {
@@ -238,7 +249,6 @@ private struct MacOSMaintenanceEditorView: View {
             Button("maintenance.cancel") { send(.editingCancelled) }
             Button("maintenance.save") { send(.saveRequested) }
                 .buttonStyle(.borderedProminent)
-                .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 24 * metrics.scale)
         .frame(height: 64 * metrics.scale)
@@ -248,7 +258,7 @@ private struct MacOSMaintenanceEditorView: View {
     private var overviewSection: some View {
         GroupBox("maintenance.section.overview") {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
-                GridRow { Text("maintenance.field.title"); TextField("maintenance.field.title", text: binding(\.title)) }
+                GridRow { Text("maintenance.field.title"); TextField("maintenance.field.title", text: binding(\.editedTitle)) }
                 GridRow { Text("maintenance.field.performed_at"); DatePicker("", selection: binding(\.performedAt)) }
                 GridRow { Text("maintenance.field.odometer"); TextField("maintenance.field.odometer", value: binding(\.odometerKilometers), format: .number) }
                 GridRow { Text("maintenance.field.notes"); TextField("maintenance.field.notes", text: binding(\.notes), axis: .vertical).lineLimit(4...12) }
@@ -264,7 +274,7 @@ private struct MacOSMaintenanceEditorView: View {
                 ForEach(draft.workItems) { item in
                     if let index = draft.workItems.firstIndex(where: { $0.id == item.id }) { workItem(index) }
                 }
-                Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded) }
+                Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded(nil, .partReplacement)) }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(12)

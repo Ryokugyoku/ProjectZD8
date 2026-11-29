@@ -1,14 +1,3 @@
-/// 整備区分を固定ローカライズキーへ写像します。
-extension MaintenanceKind {
-    /// 画面表示に使用する固定String Catalogキーです。
-    var localizationKey: String {
-        switch self {
-        case .light: "maintenance.kind.light"
-        case .heavy: "maintenance.kind.heavy"
-        }
-    }
-}
-
 /// 作業の型を固定ローカライズキーへ写像します。
 extension MaintenanceWorkType {
     /// 画面表示に使用する固定String Catalogキーです。

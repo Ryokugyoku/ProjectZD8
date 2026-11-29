@@ -83,7 +83,7 @@
 | --- | --- | --- | --- |
 | 1 | Domain: カタログの型、新しい記録モデル、旧形式からの移行。既存の画面と状態は暫定の最小変更でビルドを保つ | — | 完了 |
 | 2 | カタログのデータ表(§1.3 の全部品と §1.4 の項目、作業の型ごとの項目、既定の次回目安)とローカライズ。詳細は §4 | 1 | 完了 |
-| 3 | Application: 入口(よく使う作業・ツリー選択)、明細の入力状態、表題の自動生成、入力チェック、未保存の確認、部品別履歴、メンテナンス状況、走行距離の初期値ポート。`MaintenanceModel` を責務ごとに分ける | 2 | 未着手 |
+| 3 | Application: 入口(よく使う作業・ツリー選択)、明細の入力状態、表題の自動生成、入力チェック、未保存の確認、部品別履歴、メンテナンス状況、走行距離の初期値。`MaintenanceModel` を責務ごとに分ける。詳細は §5 | 2 | 完了 |
 | 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応) | 3 | 未着手 |
 | 5 | macOS 画面(1画面1フォルダ) | 3(4と並行) | 未着手 |
 | 6 | オーバーホールの段階とネジのチェックリスト(§1.6) | 3 | 未着手 |
@@ -241,3 +241,75 @@
 - カタログが使うすべてのローカライズキーが `Localizable.xcstrings` に3言語ある
 - 暫定画面の部品選択に全部品が出る(段階1の画面がそのまま使う)
 - macOS と iOS Simulator のビルド、整備関連のテスト、複雑さチェックが通る
+
+## 5. 段階3の詳細
+Application 層(`Application/Features/Maintenance/`)だけを作り直す。判定・計算は SwiftUI を import しない純粋型(`State/`)に置き、`MaintenanceModel` は副作用(保存・同期・写真・時刻)と Action の振り分けだけにする。画面は段階4・5で作り直すので、この段階ではビルドが通る最小の変更に留める。
+
+### 5.1 入口
+- `MaintenanceEntryRequest`(列挙): `shortcut(MaintenanceEntryShortcut)`、`part(MaintenanceCatalogPartID, MaintenanceWorkType)`、`freeform`。`MaintenanceAction.createRequested` の引数をこれに替え、`MaintenanceKind` での作成はやめる
+- `MaintenanceEntryShortcut`: `id: String`、`localizationKey: String`(`maintenance.shortcut.<id>`)、`items: [MaintenanceEntryShortcut.Item]`(`partID`・`workType`)。定番は `MaintenanceEntryShortcuts.standard`(順に):
+
+| id | 明細(すべて periodicReplacement) |
+| --- | --- |
+| oil_change | engine.lubrication.engine_oil |
+| oil_and_filter | engine.lubrication.engine_oil, engine.lubrication.oil_filter |
+| tires | chassis.wheels.tires |
+| brake_pads | brakes.friction.brake_pads |
+| battery | electrical.power.battery |
+| wipers | body.exterior.wipers |
+| coolant | engine.cooling.coolant |
+| spark_plugs | engine.ignition.spark_plugs |
+| air_filter | engine.intake.air_filter |
+| brake_fluid | brakes.hydraulics.fluid |
+
+- 最近の作業 `MaintenanceEntryShortcuts.recent(records:vehicleID:limit:)`: 指定車両の削除されていない記録を実施日時の新しい順に見て、`partID` が nil でない明細の (部品, 作業の型) を重ならないように最大 `limit` 件(画面は4件)。id は `recent.<部品ID>.<作業の型>`、`localizationKey` は部品の `localizationKey`
+- 作成時の明細の初期値(`MaintenanceDraftFactory`): 部品があれば、同じ車両で同じ部品の一番新しい明細から `fieldValues`(`legacy_component`・`legacy_operation` を除く)を写す(「前回と同じ」)。`nextDue` は前回の明細の値、なければカタログの `defaultInterval`。自由記録は部品なしの明細1件(作業の型 partReplacement)
+- 走行距離の初期値の規則(読み取り値 → 同じ車両の削除されていない記録の最大 → nil)は `MaintenanceDraftFactory.makeDraft` の中だけに置く。App が `VehicleManagementState.activityByVehicleID` の `latestOdometerKilometers` を `MaintenanceAction.odometerReadingsChanged([VehicleID: Double])` で送る(`vehiclesChanged` と同じ経路。新しいポートは作らない)。新規作成時は、その車両の読み取り値、なければ同じ車両の記録の最大の走行距離、どちらもなければ nil
+
+### 5.2 入力の状態と保存
+- `MaintenanceEditorDraft` から `kind` を消す(重さは記録の派生値)。`baseline`(編集開始時の内容)を持ち、`hasUnsavedChanges` を返す
+- 明細の操作 Action: `workItemAdded(MaintenanceCatalogPartID?, MaintenanceWorkType)`、`workItemChanged(MaintenanceWorkItem)`(id で置き換え)、`workItemRemoved(UUID)`。記録の共通欄は従来どおり `draftChanged`
+- 入力チェック `MaintenanceDraftValidator.issues(for:) -> [MaintenanceDraftIssue]`: `noWorkItems`、`missingPart(itemID)`(部品なしで `customPartName` が空白だけ)、`negativeOdometer`、`negativeCost`(記録の合計か明細の費用が負)。空なら保存できる。表題は必須にしない
+- 保存: 問題があれば保存せず `state.draftIssues` に入れる。表題は `isTitleCustomized` が false なら空文字で保存する(表示は §5.3 の見出し)。締結記録は捨てずにそのまま保存する
+- 確認: `MaintenancePendingConfirmation`(列挙 `discardChanges`、`delete(MaintenanceRecordID)`)を `state.pendingConfirmation` に置く。`editingCancelled` は未保存の変更があれば確認を出し、なければすぐ閉じる。`deleteRequested` は常に確認を出す。`confirmationAccepted` で実行、`confirmationDismissed` で取り消す
+- 状態(`status`)の切り替えは `draftChanged` で行う。作業中の記録もチェックは同じ
+
+### 5.3 一覧の表示
+- 見出し `MaintenanceRecordHeadline.make(record:catalog:)`: 表題が手入力ならその表題(`customTitle`)。そうでなければ最初の明細の部品のローカライズキー(部品なしは `customPartName`)、作業の型のキー、残りの明細数。View が `maintenance.headline.more`(「ほか%lld件」)で組み立てる
+- 絞り込み: `kindFilter` を `areaFilter: String?`(領域 ID)に替える。記録のどれかの明細の部品がその領域なら表示する
+- 部品別履歴 `MaintenancePartHistory.entries(records:vehicleID:partID:)`: 指定車両・指定部品の明細を含む削除されていない記録を新しい順に、(記録 ID、実施日時、走行距離、作業の型、明細の `fieldValues`)で返す。Action `partHistoryRequested(MaintenanceCatalogPartID?)` で `state.historyPartID` を設定・解除する
+
+### 5.4 メンテナンス状況
+`MaintenanceDueStatusCalculator.statuses(records:vehicleID:catalog:currentOdometer:now:calendar:) -> [MaintenanceDueStatus]`
+- 対象: 指定車両の削除されていない完了(`completed`)の記録にある、作業の型が periodicReplacement・partReplacement・unitSwap の明細。部品ごとに一番新しいものを使う
+- 目安: 明細の `nextDue`、なければカタログの `defaultInterval`。どちらもなければ対象外
+- 期限: 距離は前回の走行距離+目安の距離(前回の走行距離がなければ距離は使わない)、期間は前回の実施日時+目安の月数(`calendar` で計算)
+- 残り: 距離は期限の距離−`currentOdometer`(`currentOdometer` が nil なら距離は使わない)、日数は期限日と `now` の日数差
+- 段階 `MaintenanceDueLevel`: どちらかが0以下なら `overdue`、距離の残りが目安の距離の10%以下か日数の残りが30日以下なら `soon`、それ以外は `ok`。使える基準がない部品は対象外
+- 並び: overdue → soon → ok、同じ段階では残り日数の少ない順(日数がないものは後)
+- `MaintenanceDueStatus`: `partID`、`lastPerformedAt`、`lastOdometerKilometers`、`dueDate`、`dueOdometerKilometers`、`remainingKilometers`、`remainingDays`、`level`
+
+### 5.5 ローカライズ
+`maintenance.shortcut.<id>`、`maintenance.headline.more`、`maintenance.issue.<snake_case>`、`maintenance.confirm.discard.*`・`maintenance.confirm.delete.*`、`maintenance.due.<level>`、`maintenance.filter.area.all` を ja・en・es で足す。使わなくなったキー(`maintenance.kind.*` の作成ボタン用など)は、どこからも参照されなくなったものだけ消す
+
+### 5.6 段階3の受け入れ条件
+- §5.1〜§5.4 の純粋型があり、公開メソッドと計算プロパティの分岐・境界値がテストされている(10%・30日・0の境界、`currentOdometer` nil、前回の走行距離 nil、`nextDue` と既定値の優先、作業中・削除済みの除外、「前回と同じ」で legacy 項目を写さない、最近の作業の重なりと件数上限)
+- `MaintenanceModel` の Action ごとの状態遷移がテストされている(作成・明細の追加/変更/削除・入力チェック付き保存・確認つきの取り消しと削除・走行距離の初期値・絞り込み・部品別履歴)
+- `MaintenanceModel` と各ファイルが複雑さの上限内(500行・関数20個)。上限を超えるなら責務ごとの型に分ける
+- macOS と iOS Simulator のビルド、整備関連の全テスト、複雑さチェックが通る
+
+### 5.7 段階3の型の形(実装とテストが合わせる契約)
+すべて `Application/Features/Maintenance/State/` に1ファイル1型で置く。`Equatable`、値型。
+- `MaintenanceEntryShortcut { id: String; localizationKey: String; items: [Item] }`、`Item { partID: MaintenanceCatalogPartID; workType: MaintenanceWorkType }`
+- `MaintenanceEntryShortcuts`(列挙): `static let standard: [MaintenanceEntryShortcut]`、`static func recent(records: [MaintenanceRecord], vehicleID: VehicleID, catalog: MaintenanceCatalog, limit: Int) -> [MaintenanceEntryShortcut]`
+- `MaintenanceEntryRequest`(列挙): `shortcut(MaintenanceEntryShortcut)`、`part(MaintenanceCatalogPartID, MaintenanceWorkType)`、`freeform`
+- `MaintenanceDraftFactory`(列挙): `static func makeDraft(request: MaintenanceEntryRequest, vehicleID: VehicleID, records: [MaintenanceRecord], catalog: MaintenanceCatalog, odometerReading: Double?, now: Date) -> MaintenanceEditorDraft`、`static func makeWorkItem(partID: MaintenanceCatalogPartID?, workType: MaintenanceWorkType, vehicleID: VehicleID, records: [MaintenanceRecord], catalog: MaintenanceCatalog) -> MaintenanceWorkItem`
+- `MaintenanceEditorDraft`: 既存の項目から `kind` を除く。`init(vehicleID:now:)`、`init(record:)`、`var hasUnsavedChanges: Bool`、`func makeRecord(updatedAt: Date) -> MaintenanceRecord`(手入力でない表題は空文字)
+- `MaintenanceDraftIssue`(列挙): `noWorkItems`、`missingPart(UUID)`、`negativeOdometer`、`negativeCost`。`MaintenanceDraftValidator`(列挙): `static func issues(for draft: MaintenanceEditorDraft) -> [MaintenanceDraftIssue]`(順序は noWorkItems・missingPart(明細の順)・negativeOdometer・negativeCost)
+- `MaintenancePendingConfirmation`(列挙): `discardChanges`、`delete(MaintenanceRecordID)`
+- `MaintenanceRecordHeadline { customTitle: String?; partLocalizationKey: String?; customPartName: String?; workTypeLocalizationKey: String?; additionalItemCount: Int }`、`static func make(record: MaintenanceRecord, catalog: MaintenanceCatalog) -> MaintenanceRecordHeadline`(手入力の表題がある時は `customTitle` だけ入れて他は nil・0。明細がない時は全部 nil・0)
+- `MaintenancePartHistoryEntry { recordID; performedAt; odometerKilometers: Double?; workType; fieldValues }`、`MaintenancePartHistory`(列挙): `static func entries(records:vehicleID:partID:) -> [MaintenancePartHistoryEntry]`(1記録に同じ部品の明細が複数あれば明細ごとに1件)
+- `MaintenanceDueLevel`(列挙 `overdue, soon, ok`)、`MaintenanceDueStatus`(§5.4 の項目)、`MaintenanceDueStatusCalculator`(列挙): §5.4 のシグネチャ
+- `MaintenanceState` に足す: `odometerReadings: [VehicleID: Double]`、`areaFilter: String?`(`kindFilter` は削除)、`draftIssues: [MaintenanceDraftIssue]`、`pendingConfirmation: MaintenancePendingConfirmation?`、`historyPartID: MaintenanceCatalogPartID?`。計算プロパティ `visibleRecords`(車両と領域で絞る)、`recentShortcuts`(4件)、`dueStatuses`(選択車両、`now` は引数が要るので計算プロパティにせず `func dueStatuses(now: Date, calendar: Calendar) -> [MaintenanceDueStatus]`)、`partHistory`
+- `MaintenanceAction` に足す/替える: `createRequested(MaintenanceEntryRequest)`、`odometerReadingsChanged([VehicleID: Double])`、`areaFilterChanged(String?)`(`kindFilterChanged` は削除)、`workItemAdded(MaintenanceCatalogPartID?, MaintenanceWorkType)`、`workItemChanged(MaintenanceWorkItem)`、`partHistoryRequested(MaintenanceCatalogPartID?)`、`confirmationAccepted`、`confirmationDismissed`
+- `MaintenanceModel` の `init` に `catalog: MaintenanceCatalog = MaintenanceStandardCatalog.catalog` を足す(テストで小さなカタログを渡せるように)

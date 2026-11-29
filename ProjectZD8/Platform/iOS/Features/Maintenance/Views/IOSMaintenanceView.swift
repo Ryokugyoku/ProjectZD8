@@ -17,12 +17,22 @@ struct IOSMaintenanceView: View {
         NavigationStack {
             Group {
                 if let draft = state.draft {
-                    IOSMaintenanceEditorView(draft: draft, failureKey: state.failureKey, send: send)
+                    IOSMaintenanceEditorView(draft: draft, issues: state.draftIssues, failureKey: state.failureKey, send: send)
                 } else {
                     timeline
                 }
             }
             .navigationTitle("sidebar.maintenance")
+            .alert(
+                Text(LocalizedStringKey(state.pendingConfirmation?.titleKey ?? "")),
+                isPresented: confirmationPresented,
+                presenting: state.pendingConfirmation
+            ) { confirmation in
+                Button(LocalizedStringKey(confirmation.actionKey), role: .destructive) { send(.confirmationAccepted) }
+                Button(LocalizedStringKey(confirmation.dismissKey), role: .cancel) { send(.confirmationDismissed) }
+            } message: { confirmation in
+                Text(LocalizedStringKey(confirmation.messageKey))
+            }
         }
         .accessibilityIdentifier("ios-maintenance")
     }
@@ -89,38 +99,32 @@ struct IOSMaintenanceView: View {
         )
     }
 
-    /// 親指で軽整備と重整備を開始できる主要操作です。
-    private var creationPanel: some View {
-        HStack(spacing: 12) {
-            createButton(kind: .light, symbol: "drop.fill", tint: .blue)
-            createButton(kind: .heavy, symbol: "wrench.and.screwdriver.fill", tint: .orange)
-        }
+    /// 確認待ちの操作がある間だけ確認を表示するBindingです。
+    private var confirmationPresented: Binding<Bool> {
+        Binding(
+            get: { state.pendingConfirmation != nil },
+            set: { if !$0 { send(.confirmationDismissed) } }
+        )
     }
 
-    /// 1区分の新規記録ボタンを生成します。
-    ///
-    /// 責務: 1件の整備区分を大きな開始ボタンとして描画します。
-    /// - Parameters:
-    ///   - kind: 開始する整備区分。
-    ///   - symbol: 区分を示すSF Symbol。
-    ///   - tint: 区分のアクセント色。
-    /// - Returns: 選択車両がある場合だけ有効なボタン。
-    private func createButton(kind: MaintenanceKind, symbol: String, tint: Color) -> some View {
-        Button { send(.createRequested(kind)) } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: symbol).font(.title2)
-                Text(LocalizedStringKey(kind.localizationKey)).font(.headline)
-                Text(kind == .light ? "maintenance.kind.light.hint" : "maintenance.kind.heavy.hint")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+    /// 自由記録の開始と、最近・定番の作業から始める操作です。
+    private var creationPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { send(.createRequested(.freeform)) } label: {
+                Label("maintenance.create", systemImage: "plus").frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-            .padding(16)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .buttonStyle(.borderedProminent)
+            .disabled(state.selectedVehicleID == nil)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(state.recentShortcuts + MaintenanceEntryShortcuts.standard, id: \.id) { shortcut in
+                        Button(LocalizedStringKey(shortcut.localizationKey)) { send(.createRequested(.shortcut(shortcut))) }
+                            .buttonStyle(.bordered)
+                            .disabled(state.selectedVehicleID == nil)
+                    }
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .disabled(state.selectedVehicleID == nil)
     }
 
     /// 同期中または失敗状態を一覧上部へ表示します。
@@ -149,7 +153,8 @@ struct IOSMaintenanceView: View {
                     .frame(width: 42, height: 42)
                     .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(record.title).font(.headline).foregroundStyle(.primary)
+                    IOSMaintenanceRecordHeadlineText(record: record, catalog: state.catalog)
+                        .font(.headline).foregroundStyle(.primary)
                     Text(record.performedAt, format: .dateTime.year().month().day())
                         .font(.caption).foregroundStyle(.secondary)
                     Text("\(record.workItems.count) · \(record.photos.count)")
@@ -170,6 +175,8 @@ struct IOSMaintenanceView: View {
 private struct IOSMaintenanceEditorView: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
+    /// 直近の保存で見つかった入力の問題です。
+    let issues: [MaintenanceDraftIssue]
     /// 直近の入力または保存失敗キーです。
     let failureKey: String?
     /// 編集操作をMaintenanceへ通知する処理です。
@@ -183,7 +190,7 @@ private struct IOSMaintenanceEditorView: View {
     var body: some View {
         Form {
             Section("maintenance.section.overview") {
-                TextField("maintenance.field.title", text: binding(\.title))
+                TextField("maintenance.field.title", text: binding(\.editedTitle))
                 DatePicker("maintenance.field.performed_at", selection: binding(\.performedAt), displayedComponents: [.date, .hourAndMinute])
                 TextField("maintenance.field.odometer", value: binding(\.odometerKilometers), format: .number)
                     .keyboardType(.decimalPad)
@@ -197,7 +204,7 @@ private struct IOSMaintenanceEditorView: View {
                         workItem(index)
                     }
                 }
-                Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded) }
+                Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded(nil, .partReplacement)) }
             }
 
             Section("maintenance.section.photos") {
@@ -205,7 +212,7 @@ private struct IOSMaintenanceEditorView: View {
                 Button("maintenance.add.photo", systemImage: "photo.badge.plus") { importsPhoto = true }
             }
 
-            if draft.kind == .heavy {
+            if draft.hasHeavyWork {
                 Section("maintenance.section.fasteners") {
                     Text("maintenance.fastener.guidance").font(.caption).foregroundStyle(.secondary)
                     ForEach(draft.fastenerGroups.indices, id: \.self) { index in
@@ -213,6 +220,11 @@ private struct IOSMaintenanceEditorView: View {
                     }
                     Button("maintenance.add.fastener_group", systemImage: "plus") { send(.fastenerGroupAdded) }
                 }
+            }
+
+            ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                Label(LocalizedStringKey(issue.localizationKey), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.orange)
             }
 
             if let failureKey {
@@ -226,7 +238,7 @@ private struct IOSMaintenanceEditorView: View {
                 }
             }
         }
-        .navigationTitle(Text(LocalizedStringKey(draft.kind.localizationKey)))
+        .navigationTitle("sidebar.maintenance")
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -234,7 +246,6 @@ private struct IOSMaintenanceEditorView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("maintenance.save") { send(.saveRequested) }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .fileImporter(isPresented: $importsPhoto, allowedContentTypes: [.image]) { result in
