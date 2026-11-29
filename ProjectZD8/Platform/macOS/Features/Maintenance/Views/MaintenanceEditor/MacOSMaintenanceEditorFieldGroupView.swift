@@ -1,0 +1,29 @@
+#if os(macOS)
+import SwiftUI
+
+/// 明細の入力項目を、区分の見出しつきで並べます。
+struct MacOSMaintenanceEditorFieldGroupView: View {
+    /// 表示する区分です。
+    let group: MaintenanceFieldGroup
+    /// 編集する明細です。
+    let item: MaintenanceWorkItem
+    /// 寸法です。
+    let metrics: MacOSMaintenanceMetrics
+    /// 明細の変更を通知する処理です。
+    let onChange: (MaintenanceWorkItem) -> Void
+
+    /// 見出しと入力欄を縦に並べます。
+    ///
+    /// 責務: 入力欄の変更を明細の項目値の更新へ変えて通知します。
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8 * metrics.scale) {
+            Text(LocalizedStringKey(group.kind.localizationKey)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(group.fields, id: \.id) { field in
+                MacOSMaintenanceFieldInput(definition: field, value: item.fieldValues[field.id], metrics: metrics) { value in
+                    onChange(MaintenanceFieldValueEditing.updating(item, field: field.id, value: value))
+                }
+            }
+        }
+    }
+}
+#endif

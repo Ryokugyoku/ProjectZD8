@@ -58,4 +58,32 @@ final class MaintenancePartHistoryTests: XCTestCase {
         XCTAssertTrue(entries([]).isEmpty)
         XCTAssertTrue(entries([F.record(at: F.date(2025, 1, 1), items: [F.item(F.pads)])]).isEmpty)
     }
+
+    /// 履歴の行は元の明細の ID を `itemID` に持ちます。
+    ///
+    /// 責務: `itemID` が明細と対応することを確認します。
+    func testItemIDMatchesWorkItem() {
+        let first = F.item(F.oil, .inspection)
+        let second = F.item(F.oil, .periodicReplacement)
+        let record = F.record(at: F.date(2025, 1, 1), items: [first, F.item(F.pads), second])
+
+        XCTAssertEqual(entries([record]).map(\.itemID), [first.id, second.id])
+    }
+
+    /// `id` は `"<記録ID>-<明細ID>"` で、同じ記録内の同じ部品の明細でも重なりません。
+    ///
+    /// 責務: 識別子の形と一意性を確認します。
+    func testIDCombinesRecordIDAndItemID() {
+        let first = F.item(F.oil, .inspection)
+        let second = F.item(F.oil, .periodicReplacement)
+        let record = F.record(at: F.date(2025, 1, 1), items: [first, second])
+
+        let result = entries([record])
+
+        XCTAssertEqual(result.map(\.id), [
+            "\(record.id.rawValue.uuidString)-\(first.id.uuidString)",
+            "\(record.id.rawValue.uuidString)-\(second.id.uuidString)"
+        ])
+        XCTAssertEqual(Set(result.map(\.id)).count, 2)
+    }
 }

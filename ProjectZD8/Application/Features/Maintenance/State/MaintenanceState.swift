@@ -39,6 +39,8 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
     var draftIssues: [MaintenanceDraftIssue] = []
     /// ユーザーの確認を待っている操作です。
     var pendingConfirmation: MaintenancePendingConfirmation?
+    /// 選択車両のメンテナンス状況です。`MaintenanceModel` が記録・走行距離・選択車両の変化で計算し直します。
+    var dueStatuses: [MaintenanceDueStatus] = []
     /// 部品別履歴を表示している部品です。
     var historyPartID: MaintenanceCatalogPartID?
     /// 直近の失敗を説明するローカライズキーです。
@@ -69,25 +71,6 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
     var partHistory: [MaintenancePartHistoryEntry] {
         guard let vehicleID = selectedVehicleID, let partID = historyPartID else { return [] }
         return MaintenancePartHistory.entries(records: records, vehicleID: vehicleID, partID: partID)
-    }
-
-    /// 選択車両のメンテナンス状況を返します。
-    ///
-    /// 責務: 選択車両の記録と最新の走行距離から、部品ごとの次回目安までの残りを求めます。
-    /// - Parameters:
-    ///   - now: 現在日時。
-    ///   - calendar: 期間と日数の計算に使うカレンダー。
-    /// - Returns: 急ぐ順の状況。車両が未選択なら空。
-    func dueStatuses(now: Date, calendar: Calendar) -> [MaintenanceDueStatus] {
-        guard let vehicleID = selectedVehicleID else { return [] }
-        return MaintenanceDueStatusCalculator.statuses(
-            records: records,
-            vehicleID: vehicleID,
-            catalog: catalog,
-            currentOdometer: odometerReadings[vehicleID],
-            now: now,
-            calendar: calendar
-        )
     }
 }
 

@@ -27,6 +27,7 @@ nonisolated enum MaintenancePartHistory: Sendable {
                 entry.element.workItems.filter { $0.partID == partID }.map { item in
                     MaintenancePartHistoryEntry(
                         recordID: entry.element.id,
+                        itemID: item.id,
                         performedAt: entry.element.performedAt,
                         odometerKilometers: entry.element.odometerKilometers,
                         workType: item.workType,

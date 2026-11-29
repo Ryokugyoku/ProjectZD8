@@ -26,20 +26,19 @@ struct MacOSMaintenanceRecordHeadlineText: View {
     /// - Parameter parts: 見出しの要素。
     /// - Returns: 連結したテキスト。
     private func composed(_ parts: MaintenanceRecordHeadline) -> Text {
-        var text = Text("")
+        var words: [String] = []
         if let key = parts.partLocalizationKey {
-            text = text + Text(LocalizedStringKey(key))
+            words.append(String(localized: String.LocalizationValue(key)))
         } else if let name = parts.customPartName {
-            text = text + Text(name)
+            words.append(name)
         }
         if let key = parts.workTypeLocalizationKey {
-            text = text + Text(" ") + Text(LocalizedStringKey(key))
+            words.append(String(localized: String.LocalizationValue(key)))
         }
         if parts.additionalItemCount > 0 {
-            let format = String(localized: "maintenance.headline.more")
-            text = text + Text(" ") + Text(String(format: format, parts.additionalItemCount))
+            words.append(String(format: String(localized: "maintenance.headline.more"), parts.additionalItemCount))
         }
-        return text
+        return Text(words.joined(separator: " "))
     }
 }
 #endif

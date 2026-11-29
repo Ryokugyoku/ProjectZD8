@@ -85,8 +85,9 @@
 | 2 | カタログのデータ表(§1.3 の全部品と §1.4 の項目、作業の型ごとの項目、既定の次回目安)とローカライズ。詳細は §4 | 1 | 完了 |
 | 3 | Application: 入口(よく使う作業・ツリー選択)、明細の入力状態、表題の自動生成、入力チェック、未保存の確認、部品別履歴、メンテナンス状況、走行距離の初期値。`MaintenanceModel` を責務ごとに分ける。詳細は §5 | 2 | 完了 |
 | 4a | 両 OS の画面が使う Application の追加(入力欄の並べ方、入力値の変換、写真データの追加)。詳細は §6.1 | 3 | 完了 |
-| 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応)。詳細は §6.2・§6.3 | 4a | 未着手 |
-| 5 | macOS 画面(1画面1フォルダ)。詳細は §6.2・§6.4 | 4a(4と並行) | 未着手 |
+| 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応)。詳細は §6.2・§6.3 | 4a | 完了(画面は実機で確認) |
+| 5 | macOS 画面(1画面1フォルダ)。詳細は §6.2・§6.4 | 4a(4と並行) | 完了(画面は実機で確認) |
+| 4b | 両 OS の画面に残った変換・判定を Application へ移し、文言キーを統一して3言語で入れる。詳細は §6.6 | 4・5 | 完了 |
 | 6 | オーバーホールの段階とネジのチェックリスト(§1.6) | 3 | 未着手 |
 | 6b | 外装の傷・損傷の記録(§1.7) | 3 | 未着手 |
 | 7 | 写真を記録から分けて同期(CloudKit の種別を足す場合は `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要) | 4・5 | 未着手 |
@@ -357,3 +358,60 @@ Application 層(`Application/Features/Maintenance/`)だけを作り直す。判�
 ### 6.5 受け入れ条件
 - 4a: §6.1 の型とその分岐・境界(グループの並びと省略、other の作り方と除外、読み書きの nil の規則、`updating` で消える/置き換わる、`availableWorkTypes` の3通り、要約の値なし除外と選択肢キー)、`photoDataAdded` の成功と空データのテストが通る
 - 4・5: §6.2 の構成どおりのフォルダとファイル。旧 `<OS>MaintenanceView.swift` の単一ファイルはなくなる。View に新しい判定を書いていない。macOS と iOS Simulator のビルド、整備関連の全テスト、複雑さチェックが通る。iOS はシミュレータで一覧・記録の始め方・入力・部品別履歴を開いた画面を撮って確かめる(実機の確認とは区別して報告する)
+
+### 6.6 段階4b: 画面に残った変換・判定の移動と文言キーの統一
+段階4・5で両 OS の View に同じ変換・判定が書かれたので、`Application/Features/Maintenance/State/` の純粋型へ移し、両 OS の View をそれに置き換える。
+
+**型**(1ファイル1型、Foundation のみ)
+- `MaintenanceIntervalEditing`(列挙): `static func interval(kilometers: Double?, months: Int?) -> MaintenanceInterval?`(両方 nil なら nil)
+- `MaintenanceRecordEditing`(列挙): `isInProgress(_ status: MaintenanceRecordStatus) -> Bool`、`status(isInProgress: Bool) -> MaintenanceRecordStatus`、`isShop(_ performer: MaintenancePerformer) -> Bool`、`shopName(_ performer: MaintenancePerformer) -> String`(自分なら空文字)、`performer(isShop: Bool, shopName: String) -> MaintenancePerformer`(店で名前が空でも `.shop(name: "")` を返す。名前は入力のまま)
+- `MaintenanceDueRemainingText { localizationKey: String; kilometers: Double?; days: Int? }`、`MaintenanceDueRemainingDescription`(列挙): `static func distance(for status: MaintenanceDueStatus) -> MaintenanceDueRemainingText?`(`remainingKilometers` が nil なら nil。0より大きければ `maintenance.due.remaining_distance`、0以下なら `maintenance.due.overdue_distance`。`kilometers` は絶対値)、`static func days(for status: MaintenanceDueStatus) -> MaintenanceDueRemainingText?`(同じ規則で `maintenance.due.remaining_days` / `maintenance.due.overdue_days`、`days` は絶対値)
+- `MaintenanceFieldValueSummary` に `static func entries(partID: MaintenanceCatalogPartID?, workType: MaintenanceWorkType, fieldValues: [MaintenanceFieldID: MaintenanceFieldValue], catalog: MaintenanceCatalog) -> [MaintenanceFieldValueSummaryEntry]` を足し、既存の `entries(item:catalog:)` はこれを呼ぶ
+- `MaintenancePartHistoryEntry` に `itemID: UUID` を足し、`Identifiable`(`id` は `"<記録ID>-<明細ID>"`)にする
+- `MaintenanceDraftIssue` を `Identifiable` にする(`id`: `no_work_items`・`missing_part.<UUID>`・`negative_odometer`・`negative_cost`)
+- メンテナンス状況の時刻: `MaintenanceState.dueStatuses(now:calendar:)` を、保存されたプロパティ `dueStatuses: [MaintenanceDueStatus]` に替える。`MaintenanceModel` は `init` で `calendar`(既定 `.current`)を受け取り、記録・走行距離・選択車両が変わるたびに注入された `now()` で計算し直す。View は `Date()` を呼ばない
+
+**画面**: 両 OS の View を上の型に置き換える(入力の問題の `ForEach` は `id` で回す)。保存ボタンは `MaintenanceDraftValidator.issues(for:)` の結果で押せなくし、問題の表示も同じ結果を使う(`state.draftIssues` は保存時の防御として残す)
+
+**文言キー**(両 OS で共通のキーを使い、ja・en・es を `translated` で入れる)
+
+| キー | ja |
+| --- | --- |
+| maintenance.close | 閉じる |
+| maintenance.entry.title | 記録する |
+| maintenance.entry.recent | 最近の作業 |
+| maintenance.entry.standard | 定番の作業 |
+| maintenance.entry.by_area | 領域から選ぶ |
+| maintenance.entry.freeform | 自由に記録 |
+| maintenance.picker.title | 領域 |
+| maintenance.picker.back | 戻る |
+| maintenance.due.title | メンテナンス状況 |
+| maintenance.due.remaining_distance | あと%@ |
+| maintenance.due.overdue_distance | %@超過 |
+| maintenance.due.remaining_days | あと%lld日 |
+| maintenance.due.overdue_days | %lld日超過 |
+| maintenance.status.in_progress | 作業中 |
+| maintenance.field.in_progress | 作業中 |
+| maintenance.field.status | 状態 |
+| maintenance.field.performer | 実施者 |
+| maintenance.performer.self | 自分 |
+| maintenance.performer.shop | 店 |
+| maintenance.field.shop_name | 店名 |
+| maintenance.field.total_cost | 費用の合計 |
+| maintenance.field.item_cost | この項目の費用 |
+| maintenance.field.title_optional | 表題(任意。空なら自動) |
+| maintenance.field.next_due | 次回目安 |
+| maintenance.field.next_due_kilometers | 次回までの距離(km) |
+| maintenance.field.next_due_months | 次回までの月数 |
+| maintenance.field.linked_photos | 紐づける写真 |
+| maintenance.field.choice.none | 未選択 |
+| maintenance.photo.library | 写真ライブラリ |
+| maintenance.photo.camera | カメラで撮る |
+| maintenance.photo.caption | 写真の説明 |
+| maintenance.photo.remove | 写真を削除 |
+| maintenance.history.title | 部品別履歴 |
+| maintenance.history.empty | この部品の記録はまだありません |
+
+段階4・5で使った別名のキー(`maintenance.entry.area`、`maintenance.history.close`、`maintenance.field.cost`、`maintenance.photo.link`、`maintenance.field.title_hint`、`maintenance.unit.*`、`maintenance.due.days` など)は上の表のキーに置き換える。en・es は自然な訳を付ける。
+
+**受け入れ条件**: 上の型の分岐と境界(0 と負、nil、店で名前が空、両方 nil)のテスト、`dueStatuses` が記録・走行距離・車両の変化で注入時刻により計算し直されることのテストが通る。両 OS の View に `Date()`・上の変換の重複・未定義の文言キーがない(View が使う `maintenance.` のキーがすべて `Localizable.xcstrings` にある)。macOS と iOS Simulator のビルド、整備関連の全テスト、複雑さチェックが通る

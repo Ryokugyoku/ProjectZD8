@@ -1,7 +1,7 @@
 import Foundation
 
 /// 保存できない入力の問題です。
-nonisolated enum MaintenanceDraftIssue: Equatable, Sendable {
+nonisolated enum MaintenanceDraftIssue: Equatable, Identifiable, Sendable {
     /// 明細が1件もありません。
     case noWorkItems
     /// 部品も部品名もない明細があります。
@@ -10,6 +10,16 @@ nonisolated enum MaintenanceDraftIssue: Equatable, Sendable {
     case negativeOdometer
     /// 費用が負です。
     case negativeCost
+
+    /// 一覧の識別に使う文字列です。
+    var id: String {
+        switch self {
+        case .noWorkItems: "no_work_items"
+        case let .missingPart(itemID): "missing_part.\(itemID.uuidString)"
+        case .negativeOdometer: "negative_odometer"
+        case .negativeCost: "negative_cost"
+        }
+    }
 
     /// 問題の説明に使うローカライズキーです。
     var localizationKey: String {

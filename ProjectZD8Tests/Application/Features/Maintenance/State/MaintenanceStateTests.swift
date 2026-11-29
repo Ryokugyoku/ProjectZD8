@@ -99,19 +99,4 @@ final class MaintenanceStateTests: XCTestCase {
 
         XCTAssertEqual(state.recentShortcuts.count, 1)
     }
-
-    /// メンテナンス状況は、選択中の車両の記録と読み取り済みの走行距離で計算します。
-    ///
-    /// 責務: `odometerReadings` が現在の走行距離として使われることを確認します。
-    func testDueStatusesUseOdometerReadingOfSelectedVehicle() {
-        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
-        var state = makeState(records: [F.record(at: F.date(2025, 1, 1), odometer: 10_000, items: [F.item(F.oil, nextDue: interval)])])
-        state.odometerReadings = [F.vehicleA: 19_000, F.vehicleB: 1]
-
-        let result = state.dueStatuses(now: F.date(2025, 1, 15), calendar: F.calendar)
-
-        XCTAssertEqual(result.map(\.partID), [F.oil])
-        XCTAssertEqual(result.first?.remainingKilometers, 1_000)
-        XCTAssertEqual(result.first?.level, .soon)
-    }
 }

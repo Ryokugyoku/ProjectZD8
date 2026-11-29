@@ -10,10 +10,29 @@ nonisolated enum MaintenanceFieldValueSummary {
     ///   - catalog: 項目定義を引くカタログ。
     /// - Returns: 要約の配列。
     static func entries(item: MaintenanceWorkItem, catalog: MaintenanceCatalog) -> [MaintenanceFieldValueSummaryEntry] {
-        MaintenanceWorkItemFieldLayout.groups(for: item, catalog: catalog)
+        entries(partID: item.partID, workType: item.workType, fieldValues: item.fieldValues, catalog: catalog)
+    }
+
+    /// 部品・作業の型・入力値から、値のある項目を表示順に返します。
+    ///
+    /// 責務: 履歴の行のように明細そのものを持たない入力値も同じ並びで要約します。
+    /// - Parameters:
+    ///   - partID: 部品ID。部品なしなら nil。
+    ///   - workType: 作業の型。
+    ///   - fieldValues: 入力値。
+    ///   - catalog: 項目定義を引くカタログ。
+    /// - Returns: 要約の配列。
+    static func entries(
+        partID: MaintenanceCatalogPartID?,
+        workType: MaintenanceWorkType,
+        fieldValues: [MaintenanceFieldID: MaintenanceFieldValue],
+        catalog: MaintenanceCatalog
+    ) -> [MaintenanceFieldValueSummaryEntry] {
+        let item = MaintenanceWorkItem(workType: workType, partID: partID, fieldValues: fieldValues)
+        return MaintenanceWorkItemFieldLayout.groups(for: item, catalog: catalog)
             .flatMap(\.fields)
             .compactMap { field in
-                item.fieldValues[field.id].map { entry(field: field, value: $0) }
+                fieldValues[field.id].map { entry(field: field, value: $0) }
             }
     }
 

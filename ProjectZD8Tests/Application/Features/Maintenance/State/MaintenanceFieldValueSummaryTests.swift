@@ -78,4 +78,38 @@ final class MaintenanceFieldValueSummaryTests: XCTestCase {
         XCTAssertEqual(result.map(\.value), [.number(12), .text("m"), .number(3)])
         XCTAssertTrue(result.allSatisfy { $0.optionLocalizationKeys.isEmpty })
     }
+
+    /// 新しい入口は、部品ありの明細で `entries(item:catalog:)` と同じ結果を返します。
+    func testPartAndWorkTypeEntryPointMatchesItemEntryPoint() {
+        let values: [MaintenanceFieldID: MaintenanceFieldValue] = [
+            id("extra"): .text("e"), id("tags"): .choices(["z", "x"]), id("done"): .flag(true),
+            id("size"): .number(1), id("grade"): .choice("b")
+        ]
+        let item = MaintenanceWorkItem(workType: .inspection, partID: F.oil, fieldValues: values)
+
+        let viaItem = MaintenanceFieldValueSummary.entries(item: item, catalog: catalog())
+        let viaParts = MaintenanceFieldValueSummary.entries(
+            partID: F.oil, workType: .inspection, fieldValues: values, catalog: catalog()
+        )
+
+        XCTAssertEqual(viaParts, viaItem)
+        XCTAssertEqual(viaParts.map(\.fieldID.rawValue), ["size", "grade", "done", "tags", "extra"])
+    }
+
+    /// 部品なしでも同じ結果です。部品の項目の定義がないので size はその他に回り、作業の型・共通が先に並びます。
+    func testPartAndWorkTypeEntryPointWithoutPart() {
+        let values: [MaintenanceFieldID: MaintenanceFieldValue] = [
+            id("size"): .number(1), id("done"): .flag(true), id("tags"): .choices(["y"]), id("extra"): .text("e")
+        ]
+        let item = MaintenanceWorkItem(workType: .inspection, partID: nil, fieldValues: values)
+
+        let viaItem = MaintenanceFieldValueSummary.entries(item: item, catalog: catalog())
+        let viaParts = MaintenanceFieldValueSummary.entries(
+            partID: nil, workType: .inspection, fieldValues: values, catalog: catalog()
+        )
+
+        XCTAssertEqual(viaParts, viaItem)
+        XCTAssertEqual(viaParts.count, 4)
+        XCTAssertEqual(viaParts.map(\.fieldID.rawValue).prefix(2), ["done", "tags"])
+    }
 }

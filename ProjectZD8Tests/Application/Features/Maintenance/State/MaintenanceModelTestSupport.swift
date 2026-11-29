@@ -78,7 +78,7 @@ struct MaintenanceModelHarness {
     /// 小さなカタログと代替の保存先でモデルを作ります。アカウントは有効にしません。
     ///
     /// 責務: `MaintenanceModel` の生成方法を1か所にまとめます。
-    static func makeUnloaded(records: [MaintenanceRecord] = []) -> MaintenanceModelHarness {
+    static func makeUnloaded(records: [MaintenanceRecord] = [], calendar: Calendar = F.calendar) -> MaintenanceModelHarness {
         let repository = MaintenanceModelRepositoryFake(records: records)
         let remote = MaintenanceModelRemoteFake()
         let fixedNow = now
@@ -88,7 +88,8 @@ struct MaintenanceModelHarness {
             synchronize: SynchronizeMaintenanceRecordsUseCase(localRepository: repository, remoteStore: remote),
             photoImporter: MaintenanceModelPhotoImporterFake(),
             catalog: F.catalog(),
-            now: { fixedNow }
+            now: { fixedNow },
+            calendar: calendar
         )
         return MaintenanceModelHarness(model: model, repository: repository, remote: remote)
     }
@@ -96,8 +97,8 @@ struct MaintenanceModelHarness {
     /// 車両1台・アカウント有効で、初回の読み込みと同期が終わったモデルを返します。
     ///
     /// 責務: 保存済みの記録を持つ状態から各 Action のテストを始められるようにします。
-    static func makeLoaded(records: [MaintenanceRecord] = []) async throws -> MaintenanceModelHarness {
-        let harness = makeUnloaded(records: records)
+    static func makeLoaded(records: [MaintenanceRecord] = [], calendar: Calendar = F.calendar) async throws -> MaintenanceModelHarness {
+        let harness = makeUnloaded(records: records, calendar: calendar)
         harness.model.send(.vehiclesChanged([VehicleProfile(id: F.vehicleA, vin: "VIN-A", name: "A")]))
         harness.model.send(.accountIdentifierChanged(account))
         try await waitUntil("初回の同期") { harness.model.state.lastSynchronizedAt != nil && harness.model.state.phase == .idle }

@@ -15,6 +15,8 @@ final class MaintenanceModel {
     @ObservationIgnored private let photoImporter: any MaintenancePhotoImportPort
     /// 更新日時をテスト可能に生成する処理です。
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// メンテナンス状況の期間・日数計算に使うカレンダーです。
+    @ObservationIgnored private let calendar: Calendar
     /// 現在の整備記録を所有するAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
 
@@ -27,14 +29,16 @@ final class MaintenanceModel {
     ///   - synchronize: 双方向同期ユースケース。
     ///   - photoImporter: 選択写真の読込境界。
     ///   - catalog: 部品と作業の型の定義。
-    ///   - now: 作成、更新、削除日時の生成処理。
+    ///   - now: 作成、更新、削除日時とメンテナンス状況の基準日時の生成処理。
+    ///   - calendar: メンテナンス状況の期間・日数計算に使うカレンダー。
     init(
         state: MaintenanceState,
         repository: any MaintenanceRecordRepository,
         synchronize: SynchronizeMaintenanceRecordsUseCase,
         photoImporter: any MaintenancePhotoImportPort,
         catalog: MaintenanceCatalog = MaintenanceStandardCatalog.catalog,
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        calendar: Calendar = .current
     ) {
         var initialState = state
         initialState.catalog = catalog
@@ -43,6 +47,8 @@ final class MaintenanceModel {
         self.synchronize = synchronize
         self.photoImporter = photoImporter
         self.now = now
+        self.calendar = calendar
+        refreshDueStatuses()
     }
 
     /// 1件の型付き操作を整備状態と副作用へ反映します。
@@ -60,6 +66,30 @@ final class MaintenanceModel {
         case .confirmationAccepted: acceptConfirmation()
         default: applyTransition(action)
         }
+        refreshDueStatuses()
+    }
+
+    /// メンテナンス状況を注入された時刻で計算し直します。
+    ///
+    /// 責務: 記録・走行距離・選択車両の変化を、保存された `dueStatuses` へ反映します。
+    private func refreshDueStatuses() {
+        let statuses = Self.dueStatuses(for: state, now: now(), calendar: calendar)
+        if statuses != state.dueStatuses { state.dueStatuses = statuses }
+    }
+
+    /// 選択車両のメンテナンス状況を求めます。
+    ///
+    /// 責務: 選択車両の記録と最新の走行距離から、部品ごとの次回目安までの残りを求めます。
+    private static func dueStatuses(for state: MaintenanceState, now: Date, calendar: Calendar) -> [MaintenanceDueStatus] {
+        guard let vehicleID = state.selectedVehicleID else { return [] }
+        return MaintenanceDueStatusCalculator.statuses(
+            records: state.records,
+            vehicleID: vehicleID,
+            catalog: state.catalog,
+            currentOdometer: state.odometerReadings[vehicleID],
+            now: now,
+            calendar: calendar
+        )
     }
 
     /// 副作用のない操作を状態遷移へ振り分けます。
@@ -173,6 +203,7 @@ final class MaintenanceModel {
         state.phase = .syncing
         do {
             state.records = Self.visible(try await repository.records(for: accountIdentifier))
+            refreshDueStatuses()
         } catch {
             state.phase = .failed
             state.failureKey = "maintenance.error.load"
@@ -189,11 +220,13 @@ final class MaintenanceModel {
         state.phase = .syncing
         do {
             state.records = try await synchronize.execute(accountIdentifier: accountIdentifier)
+            refreshDueStatuses()
             state.lastSynchronizedAt = now()
             state.phase = .idle
             state.failureKey = nil
         } catch {
             state.records = Self.visible((try? await repository.records(for: accountIdentifier)) ?? [])
+            refreshDueStatuses()
             state.phase = .failed
             state.failureKey = "maintenance.error.sync"
         }

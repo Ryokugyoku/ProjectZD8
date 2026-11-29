@@ -115,4 +115,29 @@ final class MaintenanceDraftValidatorTests: XCTestCase {
             [.noWorkItems, .negativeOdometer, .negativeCost]
         )
     }
+
+    /// 問題の `id` は種類ごとに決まった文字列で、部品なしの明細は UUID を含みます。
+    ///
+    /// 責務: 4種の識別子を確認します。
+    func testIssueIdentifiers() {
+        let itemID = UUID()
+
+        XCTAssertEqual(MaintenanceDraftIssue.noWorkItems.id, "no_work_items")
+        XCTAssertEqual(MaintenanceDraftIssue.missingPart(itemID).id, "missing_part.\(itemID.uuidString)")
+        XCTAssertEqual(MaintenanceDraftIssue.negativeOdometer.id, "negative_odometer")
+        XCTAssertEqual(MaintenanceDraftIssue.negativeCost.id, "negative_cost")
+    }
+
+    /// 部品なしの明細が複数あっても、問題の `id` は重なりません。
+    ///
+    /// 責務: `ForEach` の識別に使えることを確認します。
+    func testMissingPartIdentifiersAreUniquePerItem() {
+        let first = F.item(nil, .partReplacement)
+        let second = F.item(nil, .partReplacement)
+
+        let ids = MaintenanceDraftValidator.issues(for: makeDraft(items: [first, second])).map(\.id)
+
+        XCTAssertEqual(ids.count, 2)
+        XCTAssertEqual(Set(ids).count, 2)
+    }
 }
