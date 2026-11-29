@@ -6,6 +6,8 @@ nonisolated struct MaintenanceCatalog: Equatable, Sendable {
     let areas: [MaintenanceCatalogArea]
     /// ツリー順に並べた全部品です。
     let allParts: [MaintenanceCatalogPart]
+    /// 全部品に共通の入力項目です。
+    let commonFields: [MaintenanceFieldDefinition]
     /// 作業の型ごとの共通入力項目です。
     private let workTypeFieldTable: [MaintenanceWorkType: [MaintenanceFieldDefinition]]
     /// 部品IDから部品を引く索引です。
@@ -16,12 +18,15 @@ nonisolated struct MaintenanceCatalog: Equatable, Sendable {
     /// 責務: ツリーの平坦化と部品の索引を初期化時に1回だけ作ります。
     /// - Parameters:
     ///   - areas: 領域のツリー。
+    ///   - commonFields: 全部品に共通の入力項目。
     ///   - workTypeFields: 作業の型ごとの共通入力項目。
     init(
         areas: [MaintenanceCatalogArea],
+        commonFields: [MaintenanceFieldDefinition] = [],
         workTypeFields: [MaintenanceWorkType: [MaintenanceFieldDefinition]] = [:]
     ) {
         self.areas = areas
+        self.commonFields = commonFields
         let parts = areas.flatMap(\.sections).flatMap(\.parts)
         allParts = parts
         workTypeFieldTable = workTypeFields

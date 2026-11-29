@@ -1,7 +1,22 @@
 import Foundation
 
-/// アプリが標準で持つ整備カタログです。段階2でデータを入れるまでは空の仮置きです。
+/// アプリが標準で持つ整備カタログです。領域ごとのデータ表を並べて組み立てます。
 nonisolated enum MaintenanceStandardCatalog {
     /// 標準カタログです。
-    static let catalog = MaintenanceCatalog(areas: [])
+    static let catalog = MaintenanceCatalog(
+        areas: [
+            MaintenanceStandardCatalogEngineArea.area,
+            MaintenanceStandardCatalogDrivetrainArea.area,
+            MaintenanceStandardCatalogChassisArea.area,
+            MaintenanceStandardCatalogBrakesArea.area,
+            MaintenanceStandardCatalogSteeringArea.area,
+            MaintenanceStandardCatalogElectricalArea.area,
+            MaintenanceStandardCatalogAirConditioningArea.area,
+            MaintenanceStandardCatalogExhaustArea.area,
+            MaintenanceStandardCatalogBodyArea.area,
+            MaintenanceStandardCatalogElectrifiedArea.area
+        ],
+        commonFields: MaintenanceStandardFields.commonFields,
+        workTypeFields: MaintenanceStandardWorkTypeFields.table
+    )
 }

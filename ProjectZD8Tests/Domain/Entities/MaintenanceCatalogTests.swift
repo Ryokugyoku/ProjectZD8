@@ -52,6 +52,29 @@ final class MaintenanceCatalogTests: XCTestCase {
         XCTAssertTrue(catalog.workTypeFields(for: .inspection).isEmpty)
     }
 
+    /// `commonFields` を渡さない場合は空です。
+    ///
+    /// 責務: イニシャライザの既定値が空配列であることを確認します。
+    func testCommonFieldsDefaultsToEmpty() {
+        XCTAssertEqual(MaintenanceCatalog(areas: []).commonFields, [])
+        XCTAssertEqual(makeCatalog().commonFields, [])
+    }
+
+    /// 渡した `commonFields` は順序も含めて保たれます。
+    ///
+    /// 責務: 初期化時に渡した共通項目がそのまま読めることを確認します。
+    func testCommonFieldsPreservesGivenValues() {
+        let fields = [
+            MaintenanceFieldDefinition(id: MaintenanceFieldID(rawValue: "maker"), localizationKey: "maker", kind: .text, isRequired: false),
+            MaintenanceFieldDefinition(id: MaintenanceFieldID(rawValue: "qty"), localizationKey: "qty", kind: .number(unitSymbol: "L"), isRequired: true)
+        ]
+
+        let catalog = MaintenanceCatalog(areas: [], commonFields: fields)
+
+        XCTAssertEqual(catalog.commonFields, fields)
+        XCTAssertEqual(catalog.commonFields.map(\.id.rawValue), ["maker", "qty"])
+    }
+
     /// 部品の定義を作ります。
     ///
     /// 責務: ID と文言キーだけが異なる部品を返します。

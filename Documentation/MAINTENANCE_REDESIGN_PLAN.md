@@ -82,7 +82,7 @@
 | 段階 | 内容 | 前提 | 状態 |
 | --- | --- | --- | --- |
 | 1 | Domain: カタログの型、新しい記録モデル、旧形式からの移行。既存の画面と状態は暫定の最小変更でビルドを保つ | — | 完了 |
-| 2 | カタログのデータ表(§1.3 の全部品と §1.4 の項目、作業の型ごとの項目、既定の次回目安)とローカライズ | 1 | 未着手 |
+| 2 | カタログのデータ表(§1.3 の全部品と §1.4 の項目、作業の型ごとの項目、既定の次回目安)とローカライズ。詳細は §4 | 1 | 完了 |
 | 3 | Application: 入口(よく使う作業・ツリー選択)、明細の入力状態、表題の自動生成、入力チェック、未保存の確認、部品別履歴、メンテナンス状況、走行距離の初期値ポート。`MaintenanceModel` を責務ごとに分ける | 2 | 未着手 |
 | 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応) | 3 | 未着手 |
 | 5 | macOS 画面(1画面1フォルダ) | 3(4と並行) | 未着手 |
@@ -172,3 +172,72 @@
 - GRDB に旧形式の payload で保存された行を、リポジトリ経由で新形式として読める
 - macOS と iOS Simulator のビルドが通り、整備関連と、整備の型を使う既存テストが通る
 - `check_swift_metrics.py --changed-since origin/main` で error がなく、触ったファイルに warning が残らない
+
+## 4. 段階2の詳細
+
+### 4.1 Domain の追加
+- `MaintenanceCatalog` に `commonFields: [MaintenanceFieldDefinition]`(全部品に共通の項目)を足す。イニシャライザの引数 `commonFields:` は既定値 `[]`
+- `MaintenanceStandardCatalog.catalog` に §1.3 の全領域・全部位・全部品、共通項目、作業の型ごとの項目を入れる。データは領域ごとに1ファイル(`MaintenanceStandardCatalog<領域名>Area`、例 `MaintenanceStandardCatalogEngineArea`、`static let area: MaintenanceCatalogArea`)。作業の型の項目は `MaintenanceStandardWorkTypeFields`、共通の項目と複数部品で使う項目は `MaintenanceStandardFields` に置く(すべて `Domain/Policies/`)
+- 複雑さチェックにデータ表の除外はないので、どのファイルも上限内(500行・関数20個・1行160文字)に収める
+
+### 4.2 部品ごとの作業の型
+部品を次の分類に当てはめ、分類の作業の型を `workTypes` にする(順序もこのとおり)。
+
+| 分類 | 作業の型 | 当てはめる部品 |
+| --- | --- | --- |
+| 消耗品 | periodicReplacement, inspection, partReplacement | オイル・フルード・クーラント・冷媒、各フィルター、プラグ、ベルト類、タイヤ、ブレーキパッド・シュー・ローター、バッテリー(電装)、灯火、ワイパー、ホース、ガスケット、ブーツ、ブッシュ、クラッチディスク |
+| 機能部品 | inspection, partReplacement, overhaul, installation, troubleshooting | ポンプ類、スロットル、イグニッションコイル、インジェクター、ラジエーター、サーモスタット、オルタネーター、テンショナー、インタークーラー、キャリパー、ラック、タイロッド、ダンパー・スプリング、アーム、ハブベアリング、ホイール、センサー、ECU、ヒューズ・配線、コンプレッサー、マフラー、触媒、O2センサー、ガラス、外装、内装、クラッチカバー、レリーズ、シャフト類、LSD |
+| 内部部品 | inspection, partReplacement | ヘッド、カムシャフト、バルブ、ヘッドガスケット、クランクシャフト、コンロッド、ピストン・リング、メタル |
+| ユニット | inspection, partReplacement, unitSwap, overhaul, troubleshooting | エンジン全体、トランスミッション本体、デフ本体、ターボ、高電圧バッテリー、モーター、インバーター |
+| 作業 | inspection, periodicReplacement | アライメント、下回り防錆 |
+| 取付品 | installation, inspection, partReplacement, troubleshooting | 後付け電装品 |
+| その他 | 全7種 | 各領域の `other.other` |
+
+### 4.3 項目
+- **共通の項目**(`commonFields`): `manufacturer`(メーカー)・`product_name`(製品名)・`part_number`(品番)。すべて `text`、任意
+- **作業の型の項目**(すべて任意):
+  - partReplacement: `replacement_reason`(choice: failure/preventive/upgrade)、`part_source`(choice: genuine_new/aftermarket_new/rebuilt/used/handmade)、`removed_part_disposition`(choice: discarded/kept/sold/core_returned)
+  - unitSwap: `part_source`、`unit_model_code`(text)、`serial_number`(text)、`unit_mileage`(number km)、`core_returned`(flag)、`transplanted_parts`(text)、`break_in_distance`(number km)
+  - inspection: `inspection_verdict`(choice: good/caution/replace)
+  - installation: `mount_position`(text)、`settings`(text)、`original_part_note`(text)
+  - troubleshooting: `symptom`(text)、`occurrence_condition`(text)、`suspected_cause`(text)
+  - periodicReplacement・overhaul: なし(overhaul は段階6で足す)
+- **部品ごとの項目**: §1.4 の5部品は表のとおり(項目 ID は英語の snake_case、単位は `L`・`mm`・`kPa`・`V`・`A`・`km`)。ほかの部品は、DIY の記録で実際に書く値だけを0〜4個まで付ける(例: クーラントの量 L と濃度 %、プラグの熱価、ワイパーの長さ mm と前/後、ローターの厚さ mm)。付けない部品があってよい。必須(`isRequired`)はどの項目も false
+- 項目 ID は、部品の項目・共通の項目・作業の型の項目の間で重ねない(同じ意味で複数部品に使う項目は同じ ID と定義を使う)。choice の選択肢は2個以上で、ID は部品内で重ねない
+
+### 4.4 既定の次回目安
+| 部品 | 距離 | 期間 |
+| --- | --- | --- |
+| engine.lubrication.engine_oil | 5,000km | 6か月 |
+| engine.lubrication.oil_filter | 10,000km | 12か月 |
+| engine.intake.air_filter | 20,000km | 24か月 |
+| engine.ignition.spark_plugs | 20,000km | 24か月 |
+| engine.cooling.coolant | 40,000km | 48か月 |
+| engine.timing_accessory.timing_belt_chain | 100,000km | 120か月 |
+| engine.timing_accessory.accessory_belt | 50,000km | 60か月 |
+| drivetrain.clutch.fluid | — | 24か月 |
+| drivetrain.transmission.fluid | 40,000km | 48か月 |
+| drivetrain.differential.oil | 40,000km | 48か月 |
+| chassis.wheels.tires | — | 48か月 |
+| brakes.hydraulics.fluid | — | 24か月 |
+| steering.power_steering.fluid | — | 48か月 |
+| electrical.power.battery | — | 36か月 |
+| air_conditioning.cabin.cabin_filter | 15,000km | 12か月 |
+| body.exterior.wipers | — | 12か月 |
+
+ほかの部品は `defaultInterval = nil`。
+
+### 4.5 ローカライズ
+キーは次の形で、ja・en・es の3言語をすべて `translated` で入れる。
+- 領域 `maintenance.catalog.area.<領域>`、部位 `maintenance.catalog.section.<領域>.<部位>`、部品 `maintenance.catalog.part.<部品ID>`
+- 項目 `maintenance.catalog.field.<項目ID>`、選択肢 `maintenance.catalog.option.<項目ID>.<選択肢ID>`
+
+### 4.6 段階2の受け入れ条件
+- 部品 ID の集合が §1.3 の表と完全に一致する(各領域の `other.other` を含む)
+- 部品・部位・領域の ID が重ならず、部品 ID が `<所属する領域>.<所属する部位>.` で始まる
+- §3.3 の変換表で使う部品 ID がすべてカタログにある
+- 各部品の作業の型が §4.2 の分類どおり、共通の項目と作業の型の項目が §4.3 どおり、既定の次回目安が §4.4 どおり、§1.4 の5部品の項目がそろっている
+- 項目 ID の重なりがなく、choice の選択肢が2個以上で重ならない
+- カタログが使うすべてのローカライズキーが `Localizable.xcstrings` に3言語ある
+- 暫定画面の部品選択に全部品が出る(段階1の画面がそのまま使う)
+- macOS と iOS Simulator のビルド、整備関連のテスト、複雑さチェックが通る
