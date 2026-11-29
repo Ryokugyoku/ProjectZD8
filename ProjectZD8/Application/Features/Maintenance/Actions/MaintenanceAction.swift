@@ -38,6 +38,8 @@ enum MaintenanceAction {
     case fastenerGroupRemoved(UUID)
     /// ファイル選択済み写真を現在の入力へ追加します。
     case photoSelected(URL)
+    /// 撮影や写真ライブラリで得た画像データを現在の入力へ追加します。
+    case photoDataAdded(Data)
     /// 現在の入力から写真を削除します。
     case photoRemoved(UUID)
     /// 現在の入力を保存します。

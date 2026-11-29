@@ -54,6 +54,7 @@ final class MaintenanceModel {
         case let .accountIdentifierChanged(identifier): activateAccount(identifier)
         case let .vehiclesChanged(vehicles): MaintenanceListTransitions.updateVehicles(vehicles, in: &state)
         case let .photoSelected(url): Task { await importPhoto(at: url) }
+        case let .photoDataAdded(data): appendPhoto(data)
         case .saveRequested: Task { await saveDraft() }
         case .refreshRequested: Task { await synchronizeRecords() }
         case .confirmationAccepted: acceptConfirmation()
@@ -104,13 +105,24 @@ final class MaintenanceModel {
     private func importPhoto(at url: URL) async {
         guard state.draft != nil else { return }
         do {
-            let data = try await photoImporter.importPhoto(at: url)
-            guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-            state.draft?.photos.append(MaintenancePhoto(data: data, capturedAt: now()))
-            state.failureKey = nil
+            appendPhoto(try await photoImporter.importPhoto(at: url))
         } catch {
             state.failureKey = "maintenance.error.photo"
         }
+    }
+
+    /// 読み込み済みの画像データを現在の編集入力へ追加します。
+    ///
+    /// 責務: 空データは追加せず失敗を示し、それ以外は撮影日時つきの写真として足します。
+    /// - Parameter data: 画像データ。
+    private func appendPhoto(_ data: Data) {
+        guard state.draft != nil else { return }
+        guard !data.isEmpty else {
+            state.failureKey = "maintenance.error.photo"
+            return
+        }
+        state.draft?.photos.append(MaintenancePhoto(data: data, capturedAt: now()))
+        state.failureKey = nil
     }
 
     /// 現在の編集入力を入力チェックのうえ車両別Domain記録として保存します。

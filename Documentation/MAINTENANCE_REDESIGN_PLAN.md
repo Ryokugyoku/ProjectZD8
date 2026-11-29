@@ -84,8 +84,9 @@
 | 1 | Domain: カタログの型、新しい記録モデル、旧形式からの移行。既存の画面と状態は暫定の最小変更でビルドを保つ | — | 完了 |
 | 2 | カタログのデータ表(§1.3 の全部品と §1.4 の項目、作業の型ごとの項目、既定の次回目安)とローカライズ。詳細は §4 | 1 | 完了 |
 | 3 | Application: 入口(よく使う作業・ツリー選択)、明細の入力状態、表題の自動生成、入力チェック、未保存の確認、部品別履歴、メンテナンス状況、走行距離の初期値。`MaintenanceModel` を責務ごとに分ける。詳細は §5 | 2 | 完了 |
-| 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応) | 3 | 未着手 |
-| 5 | macOS 画面(1画面1フォルダ) | 3(4と並行) | 未着手 |
+| 4a | 両 OS の画面が使う Application の追加(入力欄の並べ方、入力値の変換、写真データの追加)。詳細は §6.1 | 3 | 完了 |
+| 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応)。詳細は §6.2・§6.3 | 4a | 未着手 |
+| 5 | macOS 画面(1画面1フォルダ)。詳細は §6.2・§6.4 | 4a(4と並行) | 未着手 |
 | 6 | オーバーホールの段階とネジのチェックリスト(§1.6) | 3 | 未着手 |
 | 6b | 外装の傷・損傷の記録(§1.7) | 3 | 未着手 |
 | 7 | 写真を記録から分けて同期(CloudKit の種別を足す場合は `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要) | 4・5 | 未着手 |
@@ -313,3 +314,46 @@ Application 層(`Application/Features/Maintenance/`)だけを作り直す。判�
 - `MaintenanceState` に足す: `odometerReadings: [VehicleID: Double]`、`areaFilter: String?`(`kindFilter` は削除)、`draftIssues: [MaintenanceDraftIssue]`、`pendingConfirmation: MaintenancePendingConfirmation?`、`historyPartID: MaintenanceCatalogPartID?`。計算プロパティ `visibleRecords`(車両と領域で絞る)、`recentShortcuts`(4件)、`dueStatuses`(選択車両、`now` は引数が要るので計算プロパティにせず `func dueStatuses(now: Date, calendar: Calendar) -> [MaintenanceDueStatus]`)、`partHistory`
 - `MaintenanceAction` に足す/替える: `createRequested(MaintenanceEntryRequest)`、`odometerReadingsChanged([VehicleID: Double])`、`areaFilterChanged(String?)`(`kindFilterChanged` は削除)、`workItemAdded(MaintenanceCatalogPartID?, MaintenanceWorkType)`、`workItemChanged(MaintenanceWorkItem)`、`partHistoryRequested(MaintenanceCatalogPartID?)`、`confirmationAccepted`、`confirmationDismissed`
 - `MaintenanceModel` の `init` に `catalog: MaintenanceCatalog = MaintenanceStandardCatalog.catalog` を足す(テストで小さなカタログを渡せるように)
+
+## 6. 段階4a・4・5の詳細
+
+### 6.1 段階4a: 両 OS の画面が使う Application の追加
+`Application/Features/Maintenance/State/` に1ファイル1型で置く(Foundation だけを import)。
+- `MaintenanceFieldGroupKind`(列挙): `part, workType, common, other`。`MaintenanceFieldGroup { kind; fields: [MaintenanceFieldDefinition] }`
+- `MaintenanceWorkItemFieldLayout`(列挙): `static func groups(for item: MaintenanceWorkItem, catalog: MaintenanceCatalog) -> [MaintenanceFieldGroup]`
+  - 並びは part(部品の `fields`)→ workType(`catalog.workTypeFields(for: item.workType)`)→ common(`catalog.commonFields`)→ other。中身のないグループは返さない
+  - other: 明細の `fieldValues` にあるが前の3グループにない項目(旧形式から移した `part_name`・`specification`・`quantity`・`quantity_unit` など)。`legacy_component`・`legacy_operation` は除く。定義は値から作る: id はそのまま、`localizationKey` は `maintenance.catalog.field.<id>`、種類は `.number` の値なら `number(unitSymbol: nil)`、それ以外は `text`、`isRequired` は false。並びは id の昇順
+- `MaintenanceFieldValueEditing`(列挙): 読み取り `text(_:) -> String`(`.text` 以外は空文字)、`number(_:) -> Double?`、`choice(_:) -> String?`、`choices(_:) -> [String]`、`flag(_:) -> Bool`(引数はすべて `MaintenanceFieldValue?`)。書き込み `textValue(_ text: String) -> MaintenanceFieldValue?`(空白だけなら nil、それ以外は入力のまま `.text`)、`numberValue(_: Double?)`、`choiceValue(_: String?)`、`choicesValue(_: [String])`(空なら nil、渡された順)、`flagValue(_: Bool)`(false は nil)。`static func updating(_ item: MaintenanceWorkItem, field: MaintenanceFieldID, value: MaintenanceFieldValue?) -> MaintenanceWorkItem`(nil は項目を消す)
+- `MaintenanceWorkItemLabel { partLocalizationKey: String?; customPartName: String; workTypeLocalizationKey: String; availableWorkTypes: [MaintenanceWorkType] }`、`static func make(item:catalog:)`。`availableWorkTypes` は部品の `workTypes`、部品なしかカタログにない部品なら `MaintenanceWorkType.allCases`
+- `MaintenanceFieldValueSummaryEntry { fieldID; fieldLocalizationKey; value: MaintenanceFieldValue; unitSymbol: String?; optionLocalizationKeys: [String] }`、`MaintenanceFieldValueSummary`(列挙): `static func entries(item:catalog:) -> [MaintenanceFieldValueSummaryEntry]`(`groups(for:catalog:)` の並びで、値のある項目だけ。choice/multiChoice は選択肢の `localizationKey` を、値の順に入れる。カタログにない選択肢 ID は除く)
+- `MaintenanceAction.photoDataAdded(Data)`: 編集中の入力に写真を足す(`capturedAt` は `now()`)。空のデータは足さず `maintenance.error.photo`
+- ローカライズ(ja・en・es): `maintenance.field_group.{part,work_type,common,other}`、まだなければ `maintenance.catalog.field.{part_name,specification,quantity,quantity_unit}`
+
+### 6.2 両 OS 共通の画面の構成
+`Platform/<OS>/Features/Maintenance/Views/` の下を、画面ごとのフォルダにする。画面ルートは配置・遷移・sheet/alert の接続・Action 送出だけ。部品 View は値と送出クロージャだけを受け取る。判定・文言の選択は §5・§6.1 の純粋型を使い、View に新しい判定を書かない。寸法は `<OS>MaintenanceMetrics`(`Platform/<OS>/Features/Maintenance/Presentation/`)に集める。
+
+| フォルダ | 画面 | 中身 |
+| --- | --- | --- |
+| `Maintenance/` | 一覧(画面ルート `<OS>MaintenanceView`) | 車両の選択、「記録する」ボタン、メンテナンス状況(`dueStatuses`。各行は部品名・段階・残り距離/日数、押すと部品別履歴)、領域の絞り込み、記録のカード(見出し・日付・走行距離・費用・写真枚数・作業中の印)。空の時の案内。同期中・失敗の表示 |
+| `MaintenanceEntry/` | 記録の始め方(sheet) | 「最近の作業」(`recentShortcuts`)、「定番の作業」、「領域から選ぶ」(領域 → 部位 → 部品 → 作業の型)、「自由に記録」。選ぶと `createRequested` を送って閉じる |
+| `MaintenanceEditor/` | 入力 | 共通欄(日付・走行距離・実施者〔自分/店名〕・費用合計・作業中・表題〔任意。空なら自動〕・メモ)、明細ごとのカード(部品名、作業の型〔`availableWorkTypes`〕、§6.1 のグループごとの入力欄、次回目安〔距離/月〕、費用、メモ、写真の紐づけ、削除)、明細の追加(領域から部品を選ぶ/自由記録)、写真(説明つき)、締結記録(`hasHeavyWork` か既に締結記録がある時だけ。中身は今の UI を移すだけで、作り直しは段階6)、入力の問題(`draftIssues`)の表示。保存・取り消しはツールバー |
+| `MaintenancePartHistory/` | 部品別履歴(sheet) | 日付・走行距離・作業の型・`MaintenanceFieldValueSummary` の値。閉じると `partHistoryRequested(nil)` |
+| `Components/` | 複数画面で使う部品 | 領域 → 部位 → 部品 → 作業の型の選択(記録の始め方と明細の追加で使う)、1項目の入力欄(`MaintenanceFieldKind` ごと: text は TextField、number は数値欄+単位、choice は Picker、multiChoice は複数選択、flag は Toggle) |
+
+- 確認(`pendingConfirmation`)は alert で出し、`titleKey` などのキーを使う
+- 部品名・作業の型・項目名・選択肢はすべてカタログのローカライズキーで出す。見出しは既存の `<OS>MaintenanceRecordHeadlineText` を `Maintenance/` へ移して使う
+- 各ファイルは250行程度まで(上限500行)。アクセス用の識別子は一覧のルートに `ios-maintenance` / `macos-maintenance` を保つ
+
+### 6.3 段階4: iOS
+- 一覧は `NavigationStack`。入力は `fullScreenCover` か `navigationDestination` で、`state.draft` があれば表示する
+- 写真は `PhotosPicker`(写真ライブラリ)とカメラ(`UIImagePickerController` の `UIViewControllerRepresentable`、カメラが使えない端末ではボタンを出さない)。どちらも `photoDataAdded` を送る。`ProjectZD8/Info.plist` に `NSCameraUsageDescription` を足し、`Resources/Localization/InfoPlist.xcstrings` に ja・en・es の説明を入れる(「整備や傷の記録に写真を撮るため」)。ファイルからの追加は残さなくてよい
+- 数値欄は `.decimalPad`。片手で押しやすいよう、「記録する」は画面下の大きなボタンにする
+
+### 6.4 段階5: macOS
+- 一覧は左に車両・メンテナンス状況・絞り込み・記録のリスト、右に入力(`state.draft` がある時)か「記録を選ぶか、記録する」の案内を置く2列
+- 写真は今の `fileImporter`(`photoSelected(URL)`)を使う
+- 記録の始め方と部品別履歴は sheet
+
+### 6.5 受け入れ条件
+- 4a: §6.1 の型とその分岐・境界(グループの並びと省略、other の作り方と除外、読み書きの nil の規則、`updating` で消える/置き換わる、`availableWorkTypes` の3通り、要約の値なし除外と選択肢キー)、`photoDataAdded` の成功と空データのテストが通る
+- 4・5: §6.2 の構成どおりのフォルダとファイル。旧 `<OS>MaintenanceView.swift` の単一ファイルはなくなる。View に新しい判定を書いていない。macOS と iOS Simulator のビルド、整備関連の全テスト、複雑さチェックが通る。iOS はシミュレータで一覧・記録の始め方・入力・部品別履歴を開いた画面を撮って確かめる(実機の確認とは区別して報告する)
