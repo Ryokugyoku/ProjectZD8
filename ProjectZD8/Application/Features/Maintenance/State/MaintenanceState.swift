@@ -6,16 +6,24 @@ struct MaintenanceEditorDraft: Equatable {
     let recordID: MaintenanceRecordID?
     /// 必ず関連付ける登録車両IDです。
     var vehicleID: VehicleID
-    /// 軽整備または重整備の区分です。
+    /// 開始時の軽整備または重整備の区分です。重整備なら締結記録を追加できます。
     var kind: MaintenanceKind
     /// 作業表題です。
     var title: String
+    /// 表題を手で変えたかを示します。
+    var isTitleCustomized: Bool
     /// 作業実施日時です。
     var performedAt: Date
     /// 走行距離入力です。
     var odometerKilometers: Double?
+    /// 実施者です。
+    var performer: MaintenancePerformer
+    /// 費用の合計です。
+    var totalCost: Decimal?
     /// 作業全体の詳細記録です。
     var notes: String
+    /// 記録の進行状態です。
+    var status: MaintenanceRecordStatus
     /// 部品ごとの作業入力です。
     var workItems: [MaintenanceWorkItem]
     /// 作業写真です。
@@ -37,9 +45,13 @@ struct MaintenanceEditorDraft: Equatable {
         self.vehicleID = vehicleID
         self.kind = kind
         title = ""
+        isTitleCustomized = true
         performedAt = now
         odometerKilometers = nil
+        performer = .selfService
+        totalCost = nil
         notes = ""
+        status = .completed
         workItems = []
         photos = []
         fastenerGroups = []
@@ -55,13 +67,73 @@ struct MaintenanceEditorDraft: Equatable {
         vehicleID = record.vehicleID
         kind = record.kind
         title = record.title
+        isTitleCustomized = record.isTitleCustomized
         performedAt = record.performedAt
         odometerKilometers = record.odometerKilometers
+        performer = record.performer
+        totalCost = record.totalCost
         notes = record.notes
+        status = record.status
         workItems = record.workItems
         photos = record.photos
         fastenerGroups = record.fastenerGroups
         createdAt = record.createdAt
+    }
+
+    /// 個別締結へ完了日時を記録します。
+    ///
+    /// 責務: 指定した1本の締結証跡へ渡された完了日時を設定します。
+    /// - Parameters:
+    ///   - groupID: 締結グループID。
+    ///   - evidenceID: 個別締結証跡ID。
+    ///   - date: 完了日時。
+    mutating func confirmFastener(groupID: UUID, evidenceID: UUID, at date: Date) {
+        guard let groupIndex = fastenerGroups.firstIndex(where: { $0.id == groupID }),
+              let evidenceIndex = fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID })
+        else { return }
+        fastenerGroups[groupIndex].installations[evidenceIndex].tightenedAt = date
+    }
+
+    /// 最新の作業写真を個別締結証跡へ関連付けます。
+    ///
+    /// 責務: 最新写真のIDを指定した1本の締結証跡へ重複なく追加します。
+    /// - Parameters:
+    ///   - groupID: 締結グループID。
+    ///   - evidenceID: 個別締結証跡ID。
+    mutating func linkLatestPhoto(groupID: UUID, evidenceID: UUID) {
+        guard let photoID = photos.last?.id,
+              let groupIndex = fastenerGroups.firstIndex(where: { $0.id == groupID }),
+              let evidenceIndex = fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }),
+              !fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.contains(photoID)
+        else { return }
+        fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.append(photoID)
+    }
+
+    /// 入力をDomain整備記録へ変換します。
+    ///
+    /// 責務: 未保存入力1件を保存用の記録へ写し、重整備でなければ締結記録を落とします。
+    /// - Parameters:
+    ///   - title: 前後の空白を除いた表題。
+    ///   - updatedAt: 更新日時。
+    /// - Returns: 保存する整備記録。
+    func makeRecord(title: String, updatedAt: Date) -> MaintenanceRecord {
+        MaintenanceRecord(
+            id: recordID ?? MaintenanceRecordID(),
+            vehicleID: vehicleID,
+            title: title,
+            isTitleCustomized: isTitleCustomized,
+            performedAt: performedAt,
+            odometerKilometers: odometerKilometers,
+            performer: performer,
+            totalCost: totalCost,
+            notes: notes,
+            status: status,
+            workItems: workItems,
+            photos: photos,
+            fastenerGroups: kind == .heavy ? fastenerGroups : [],
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
     }
 }
 

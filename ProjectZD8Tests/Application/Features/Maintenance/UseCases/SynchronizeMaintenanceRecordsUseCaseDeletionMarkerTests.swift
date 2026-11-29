@@ -76,8 +76,8 @@ final class SynchronizeMaintenanceRecordsUseCaseDeletionMarkerTests: XCTestCase 
     /// 責務: 印のFakeを `AccountDeletionMarkerGate` 経由で確認処理として注入します。
     /// - Returns: ユースケースとFakeの組。
     private func makeFixture() -> Fixture {
-        let localRecord = MaintenanceRecord(vehicleID: VehicleID(), kind: .light, title: "Oil")
-        let remoteRecord = MaintenanceRecord(vehicleID: VehicleID(), kind: .heavy, title: "Engine")
+        let localRecord = MaintenanceRecord(vehicleID: VehicleID(), title: "Oil")
+        let remoteRecord = MaintenanceRecord(vehicleID: VehicleID(), title: "Engine", workItems: [MaintenanceWorkItem(workType: .overhaul)])
         let local = MaintenanceMarkerLocalFake(records: [localRecord])
         let remote = MaintenanceMarkerRemoteFake(records: [remoteRecord])
         let marker = AccountDeletionMarkerPortFake()

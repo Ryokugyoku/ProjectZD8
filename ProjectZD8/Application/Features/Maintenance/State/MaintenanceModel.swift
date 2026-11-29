@@ -43,30 +43,76 @@ final class MaintenanceModel {
 
     /// 1件の型付き操作を整備状態と副作用へ反映します。
     ///
-    /// 責務: 整備操作を対応する状態更新または非同期ワークフロー1件へ振り分けます。
+    /// 責務: 整備操作を所属する操作群の処理へ振り分けます。
     /// - Parameter action: PlatformまたはAppから通知された操作。
     func send(_ action: MaintenanceAction) {
+        if sendSelection(action) || sendDraftEditing(action) || sendFastener(action) { return }
+        sendWorkflow(action)
+    }
+
+    /// アカウント、車両、絞り込みの操作を処理します。
+    ///
+    /// 責務: 一覧スコープに関わる操作を状態更新へ変換します。
+    /// - Parameter action: 通知された操作。
+    /// - Returns: この操作群で処理した場合は true。
+    private func sendSelection(_ action: MaintenanceAction) -> Bool {
         switch action {
         case let .accountIdentifierChanged(identifier): activateAccount(identifier)
         case let .vehiclesChanged(vehicles): updateVehicles(vehicles)
         case let .vehicleSelected(id): state.selectedVehicleID = id
         case let .kindFilterChanged(kind): state.kindFilter = kind
+        default: return false
+        }
+        return true
+    }
+
+    /// 入力の開始、明細、写真の操作を処理します。
+    ///
+    /// 責務: 未保存入力を変える操作を状態更新へ変換します。
+    /// - Parameter action: 通知された操作。
+    /// - Returns: この操作群で処理した場合は true。
+    private func sendDraftEditing(_ action: MaintenanceAction) -> Bool {
+        switch action {
         case let .createRequested(kind): beginCreation(kind: kind)
         case let .editRequested(id): beginEditing(id: id)
         case let .draftChanged(draft): state.draft = draft
         case .workItemAdded: addWorkItem()
         case let .workItemRemoved(id): state.draft?.workItems.removeAll { $0.id == id }
-        case .fastenerGroupAdded: addFastenerGroup()
-        case let .fastenerAdded(groupID): addFastener(to: groupID)
-        case let .fastenerConfirmed(groupID, evidenceID): confirmFastener(groupID: groupID, evidenceID: evidenceID)
-        case let .latestPhotoLinked(groupID, evidenceID): linkLatestPhoto(groupID: groupID, evidenceID: evidenceID)
-        case let .fastenerGroupRemoved(id): state.draft?.fastenerGroups.removeAll { $0.id == id }
         case let .photoSelected(url): Task { await importPhoto(at: url) }
         case let .photoRemoved(id): state.draft?.photos.removeAll { $0.id == id }
+        default: return false
+        }
+        return true
+    }
+
+    /// 締結グループと個別締結の操作を処理します。
+    ///
+    /// 責務: 分解・締結証跡を変える操作を状態更新へ変換します。
+    /// - Parameter action: 通知された操作。
+    /// - Returns: この操作群で処理した場合は true。
+    private func sendFastener(_ action: MaintenanceAction) -> Bool {
+        switch action {
+        case .fastenerGroupAdded: addFastenerGroup()
+        case let .fastenerAdded(groupID): addFastener(to: groupID)
+        case let .fastenerConfirmed(groupID, evidenceID): state.draft?.confirmFastener(groupID: groupID, evidenceID: evidenceID, at: now())
+        case let .latestPhotoLinked(groupID, evidenceID): state.draft?.linkLatestPhoto(groupID: groupID, evidenceID: evidenceID)
+        case let .fastenerGroupRemoved(id): state.draft?.fastenerGroups.removeAll { $0.id == id }
+        default: return false
+        }
+        return true
+    }
+
+    /// 保存、取消、削除、再同期の操作を処理します。
+    ///
+    /// 責務: 非同期ワークフローを起こす操作を1件ずつ開始します。
+    /// - Parameter action: 通知された操作。
+    private func sendWorkflow(_ action: MaintenanceAction) {
+        switch action {
         case .saveRequested: Task { await saveDraft() }
         case .editingCancelled: finishEditing()
         case let .deleteRequested(id): Task { await deleteRecord(id: id) }
         case .refreshRequested: Task { await synchronizeRecords() }
+        default: break
         }
     }
 
@@ -123,14 +169,10 @@ final class MaintenanceModel {
 
     /// 編集中区分に適した初期作業項目を追加します。
     ///
-    /// 責務: 現在の入力へ軽整備または重整備の既定作業項目を1件追加します。
+    /// 責務: 現在の入力へ軽整備なら定期交換、重整備なら部品交換・修理の空の明細を1件追加します。
     private func addWorkItem() {
         guard var draft = state.draft else { return }
-        let item = MaintenanceWorkItem(
-            component: draft.kind == .light ? .engineOil : .engineAssembly,
-            operation: draft.kind == .light ? .replacement : .inspection
-        )
-        draft.workItems.append(item)
+        draft.workItems.append(MaintenanceWorkItem(workType: draft.kind == .light ? .periodicReplacement : .partReplacement))
         state.draft = draft
     }
 
@@ -151,36 +193,6 @@ final class MaintenanceModel {
         guard var draft = state.draft,
               let index = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }) else { return }
         draft.fastenerGroups[index].installations.append(FastenerInstallationEvidence(position: ""))
-        state.draft = draft
-    }
-
-    /// 個別締結へApplicationが生成した完了日時を記録します。
-    ///
-    /// 責務: 指定した1本の締結証跡へ現在の完了日時を設定します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    private func confirmFastener(groupID: UUID, evidenceID: UUID) {
-        guard var draft = state.draft,
-              let groupIndex = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = draft.fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }) else { return }
-        draft.fastenerGroups[groupIndex].installations[evidenceIndex].tightenedAt = now()
-        state.draft = draft
-    }
-
-    /// 最新の作業写真を個別締結証跡へ関連付けます。
-    ///
-    /// 責務: 現在入力の最新写真IDを指定した1本の締結証跡へ重複なく追加します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    private func linkLatestPhoto(groupID: UUID, evidenceID: UUID) {
-        guard var draft = state.draft, let photoID = draft.photos.last?.id,
-              let groupIndex = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = draft.fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }) else { return }
-        if !draft.fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.contains(photoID) {
-            draft.fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.append(photoID)
-        }
         state.draft = draft
     }
 
@@ -211,21 +223,7 @@ final class MaintenanceModel {
             return
         }
         state.phase = .saving
-        let timestamp = now()
-        let record = MaintenanceRecord(
-            id: draft.recordID ?? MaintenanceRecordID(),
-            vehicleID: draft.vehicleID,
-            kind: draft.kind,
-            title: trimmedTitle,
-            performedAt: draft.performedAt,
-            odometerKilometers: draft.odometerKilometers,
-            notes: draft.notes,
-            workItems: draft.workItems,
-            photos: draft.photos,
-            fastenerGroups: draft.kind == .heavy ? draft.fastenerGroups : [],
-            createdAt: draft.createdAt,
-            updatedAt: timestamp
-        )
+        let record = draft.makeRecord(title: trimmedTitle, updatedAt: now())
         do {
             try await repository.save(record, for: accountIdentifier)
             state.draft = nil

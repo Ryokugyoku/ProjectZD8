@@ -192,8 +192,10 @@ private struct IOSMaintenanceEditorView: View {
             }
 
             Section("maintenance.section.work_items") {
-                ForEach(draft.workItems.indices, id: \.self) { index in
-                    workItem(index)
+                ForEach(draft.workItems) { item in
+                    if let index = draft.workItems.firstIndex(where: { $0.id == item.id }) {
+                        workItem(index)
+                    }
                 }
                 Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded) }
             }
@@ -260,28 +262,38 @@ private struct IOSMaintenanceEditorView: View {
     /// - Returns: 作業項目編集View。
     private func workItem(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("maintenance.field.component", selection: workItemBinding(index, \.component)) {
-                ForEach(MaintenanceComponent.allCases, id: \.self) { component in
-                    Text(LocalizedStringKey(component.localizationKey)).tag(component)
+            partPicker(index)
+            Picker("maintenance.field.operation", selection: workItemBinding(index, \.workType)) {
+                ForEach(MaintenanceWorkType.allCases, id: \.self) { type in
+                    Text(LocalizedStringKey(type.localizationKey)).tag(type)
                 }
             }
-            Picker("maintenance.field.operation", selection: workItemBinding(index, \.operation)) {
-                ForEach(MaintenanceOperation.allCases, id: \.self) { operation in
-                    Text(LocalizedStringKey(operation.localizationKey)).tag(operation)
-                }
-            }
-            TextField("maintenance.field.part_name", text: workItemBinding(index, \.partName))
-            TextField("maintenance.field.product_name", text: workItemBinding(index, \.productName))
-            TextField("maintenance.field.manufacturer", text: workItemBinding(index, \.manufacturer))
-            TextField("maintenance.field.specification", text: workItemBinding(index, \.specification))
+            TextField("maintenance.field.part_name", text: workItemBinding(index, \.[text: .partName]))
+            TextField("maintenance.field.product_name", text: workItemBinding(index, \.[text: .productName]))
+            TextField("maintenance.field.manufacturer", text: workItemBinding(index, \.[text: .manufacturer]))
+            TextField("maintenance.field.specification", text: workItemBinding(index, \.[text: .specification]))
             HStack {
-                TextField("maintenance.field.quantity", value: workItemBinding(index, \.quantity), format: .number)
-                TextField("maintenance.field.unit", text: workItemBinding(index, \.unit))
+                TextField("maintenance.field.quantity", value: workItemBinding(index, \.[number: .quantity]), format: .number)
+                TextField("maintenance.field.unit", text: workItemBinding(index, \.[text: .quantityUnit]))
             }
             TextField("maintenance.field.item_notes", text: workItemBinding(index, \.notes), axis: .vertical)
             Button("maintenance.remove", role: .destructive) { send(.workItemRemoved(draft.workItems[index].id)) }
         }
         .padding(.vertical, 6)
+    }
+
+    /// 部品の選択欄です。カタログの部品と「自由記録」から選びます。
+    ///
+    /// 責務: 指定作業項目の部品IDを選択肢つきの入力へ変換します。
+    /// - Parameter index: Draft内の作業項目位置。
+    /// - Returns: 部品選択View。
+    private func partPicker(_ index: Int) -> some View {
+        Picker("maintenance.field.component", selection: workItemBinding(index, \.partID)) {
+            Text("maintenance.part.free").tag(MaintenanceCatalogPartID?.none)
+            ForEach(MaintenanceStandardCatalog.catalog.allParts, id: \.id) { part in
+                Text(LocalizedStringKey(part.localizationKey)).tag(Optional(part.id))
+            }
+        }
     }
 
     /// 作業項目プロパティの変更をDraft更新へ接続します。

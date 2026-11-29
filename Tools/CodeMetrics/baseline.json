@@ -39,9 +39,6 @@
     "ProjectZD8/Platform/iOS/Features/VehicleManagement/Views/IOSVehicleRegistrationView.swift": {
       "long_lines": 1
     },
-    "ProjectZD8/Platform/macOS/Features/Maintenance/Views/MacOSMaintenanceView.swift": {
-      "long_lines": 1
-    },
     "ProjectZD8Tests/Application/Features/Analysis/UseCases/DecodeSessionLogTimelineUseCaseTests.swift": {
       "long_lines": 5
     },
@@ -140,16 +137,6 @@
     "ProjectZD8/Application/Features/Logging/State/ConnectionSessionLifecycleModel.swift": {
       "send#0": {
         "cyclomatic": 12
-      }
-    },
-    "ProjectZD8/Application/Features/Maintenance/State/MaintenanceModel.swift": {
-      "send#0": {
-        "cyclomatic": 21
-      }
-    },
-    "ProjectZD8/Application/Features/Maintenance/State/MaintenancePresentationText.swift": {
-      "localizationKey#1": {
-        "cyclomatic": 30
       }
     },
     "ProjectZD8/Data/Devices/BLELink/BLEAdapterLink.swift": {

@@ -261,7 +261,9 @@ private struct MacOSMaintenanceEditorView: View {
     private var workItemsSection: some View {
         GroupBox("maintenance.section.work_items") {
             VStack(spacing: 14) {
-                ForEach(draft.workItems.indices, id: \.self) { index in workItem(index) }
+                ForEach(draft.workItems) { item in
+                    if let index = draft.workItems.firstIndex(where: { $0.id == item.id }) { workItem(index) }
+                }
                 Button("maintenance.add.work_item", systemImage: "plus") { send(.workItemAdded) }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -277,28 +279,40 @@ private struct MacOSMaintenanceEditorView: View {
     private func workItem(_ index: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Picker("maintenance.field.component", selection: workItemBinding(index, \.component)) {
-                    ForEach(MaintenanceComponent.allCases, id: \.self) { Text(LocalizedStringKey($0.localizationKey)).tag($0) }
-                }
-                Picker("maintenance.field.operation", selection: workItemBinding(index, \.operation)) {
-                    ForEach(MaintenanceOperation.allCases, id: \.self) { Text(LocalizedStringKey($0.localizationKey)).tag($0) }
+                partPicker(index)
+                Picker("maintenance.field.operation", selection: workItemBinding(index, \.workType)) {
+                    ForEach(MaintenanceWorkType.allCases, id: \.self) { Text(LocalizedStringKey($0.localizationKey)).tag($0) }
                 }
                 Button(role: .destructive) { send(.workItemRemoved(draft.workItems[index].id)) } label: { Image(systemName: "trash") }
             }
             HStack {
-                TextField("maintenance.field.part_name", text: workItemBinding(index, \.partName))
-                TextField("maintenance.field.product_name", text: workItemBinding(index, \.productName))
-                TextField("maintenance.field.manufacturer", text: workItemBinding(index, \.manufacturer))
+                TextField("maintenance.field.part_name", text: workItemBinding(index, \.[text: .partName]))
+                TextField("maintenance.field.product_name", text: workItemBinding(index, \.[text: .productName]))
+                TextField("maintenance.field.manufacturer", text: workItemBinding(index, \.[text: .manufacturer]))
             }
             HStack {
-                TextField("maintenance.field.specification", text: workItemBinding(index, \.specification))
-                TextField("maintenance.field.quantity", value: workItemBinding(index, \.quantity), format: .number).frame(width: 110)
-                TextField("maintenance.field.unit", text: workItemBinding(index, \.unit)).frame(width: 100)
+                TextField("maintenance.field.specification", text: workItemBinding(index, \.[text: .specification]))
+                TextField("maintenance.field.quantity", value: workItemBinding(index, \.[number: .quantity]), format: .number).frame(width: 110)
+                TextField("maintenance.field.unit", text: workItemBinding(index, \.[text: .quantityUnit])).frame(width: 100)
             }
             TextField("maintenance.field.item_notes", text: workItemBinding(index, \.notes), axis: .vertical)
         }
         .padding(14)
         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// 部品の選択欄です。カタログの部品と「自由記録」から選びます。
+    ///
+    /// 責務: 指定作業項目の部品IDを選択肢つきの入力へ変換します。
+    /// - Parameter index: Draft内の作業項目位置。
+    /// - Returns: 部品選択View。
+    private func partPicker(_ index: Int) -> some View {
+        Picker("maintenance.field.component", selection: workItemBinding(index, \.partID)) {
+            Text("maintenance.part.free").tag(MaintenanceCatalogPartID?.none)
+            ForEach(MaintenanceStandardCatalog.catalog.allParts, id: \.id) { part in
+                Text(LocalizedStringKey(part.localizationKey)).tag(Optional(part.id))
+            }
+        }
     }
 
     /// 写真追加とサムネイル確認を提供する領域です。
@@ -376,7 +390,11 @@ private struct MacOSMaintenanceEditorView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 TextField("maintenance.field.fastener_position", text: evidenceBinding(groupIndex, evidenceIndex, \.position))
-                TextField("maintenance.field.torque", value: evidenceBinding(groupIndex, evidenceIndex, \.torqueNewtonMeters), format: .number).frame(width: 130)
+                TextField(
+                    "maintenance.field.torque",
+                    value: evidenceBinding(groupIndex, evidenceIndex, \.torqueNewtonMeters),
+                    format: .number
+                ).frame(width: 130)
                 TextField("maintenance.field.tool", text: evidenceBinding(groupIndex, evidenceIndex, \.tool))
                 TextField("maintenance.field.technician", text: evidenceBinding(groupIndex, evidenceIndex, \.tightenedBy))
             }
@@ -386,7 +404,9 @@ private struct MacOSMaintenanceEditorView: View {
                     Button("maintenance.fastener.link_photo") { send(.latestPhotoLinked(group.id, evidence.id)) }
                 }
                 if let date = evidence.tightenedAt {
-                    Label { Text(date, format: .dateTime.year().month().day().hour().minute()) } icon: { Image(systemName: "checkmark.seal.fill") }
+                    Label {
+                        Text(date, format: .dateTime.year().month().day().hour().minute())
+                    } icon: { Image(systemName: "checkmark.seal.fill") }
                         .foregroundStyle(.green)
                 }
                 if !evidence.photoIDs.isEmpty {

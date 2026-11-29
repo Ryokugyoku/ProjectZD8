@@ -14,14 +14,12 @@ final class SynchronizeMaintenanceRecordsUseCaseTests: XCTestCase {
         let older = MaintenanceRecord(
             id: id,
             vehicleID: vehicleID,
-            kind: .light,
             title: "Older",
             updatedAt: Date(timeIntervalSince1970: 100)
         )
         let newer = MaintenanceRecord(
             id: id,
             vehicleID: vehicleID,
-            kind: .light,
             title: "Newer",
             updatedAt: Date(timeIntervalSince1970: 200)
         )
@@ -40,8 +38,8 @@ final class SynchronizeMaintenanceRecordsUseCaseTests: XCTestCase {
         let active = MaintenanceRecord(
             id: id,
             vehicleID: vehicleID,
-            kind: .heavy,
             title: "Engine overhaul",
+            workItems: [MaintenanceWorkItem(workType: .overhaul)],
             updatedAt: Date(timeIntervalSince1970: 100)
         )
         let deletedAt = Date(timeIntervalSince1970: 300)
@@ -60,8 +58,12 @@ final class SynchronizeMaintenanceRecordsUseCaseTests: XCTestCase {
     func testMergeKeepsRecordsForEveryVehicle() {
         let firstVehicle = VehicleID()
         let secondVehicle = VehicleID()
-        let light = MaintenanceRecord(vehicleID: firstVehicle, kind: .light, title: "Oil")
-        let heavy = MaintenanceRecord(vehicleID: secondVehicle, kind: .heavy, title: "Gearbox")
+        let light = MaintenanceRecord(vehicleID: firstVehicle, title: "Oil")
+        let heavy = MaintenanceRecord(
+            vehicleID: secondVehicle,
+            title: "Gearbox",
+            workItems: [MaintenanceWorkItem(workType: .overhaul)]
+        )
 
         let merged = SynchronizeMaintenanceRecordsUseCase.merge(local: [light], remote: [heavy])
 
@@ -72,8 +74,8 @@ final class SynchronizeMaintenanceRecordsUseCaseTests: XCTestCase {
     ///
     /// 責務: 1回の同期がiPhone側記録とMac側記録を両保存先へ反映することを確認します。
     func testExecutePersistsMergedRecordsToBothStores() async throws {
-        let localRecord = MaintenanceRecord(vehicleID: VehicleID(), kind: .light, title: "Oil")
-        let remoteRecord = MaintenanceRecord(vehicleID: VehicleID(), kind: .heavy, title: "Engine")
+        let localRecord = MaintenanceRecord(vehicleID: VehicleID(), title: "Oil")
+        let remoteRecord = MaintenanceRecord(vehicleID: VehicleID(), title: "Engine", workItems: [MaintenanceWorkItem(workType: .overhaul)])
         let local = MaintenanceRecordRepositoryFake(records: [localRecord])
         let remote = MaintenanceRemoteStoreFake(records: [remoteRecord])
         let useCase = SynchronizeMaintenanceRecordsUseCase(localRepository: local, remoteStore: remote)
