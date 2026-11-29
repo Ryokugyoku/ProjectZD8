@@ -52,8 +52,21 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
     var visibleRecords: [MaintenanceRecord] {
         records.filter { record in
             (selectedVehicleID == nil || record.vehicleID == selectedVehicleID)
-                && (areaFilter == nil || record.workItems.contains { $0.partID?.areaID == areaFilter })
+                && matchesAreaFilter(record)
         }
+    }
+
+    /// 選択車両の未修理の傷の印です。
+    var unrepairedDamageMarkers: [MaintenanceDamageMarker] {
+        guard let vehicleID = selectedVehicleID else { return [] }
+        return MaintenanceDamageOverview.unrepaired(records: records, vehicleID: vehicleID)
+    }
+
+    /// 領域の絞り込みに一致するかを返します。損傷の記録は絞り込みなしか `body` の時に一致します。
+    private func matchesAreaFilter(_ record: MaintenanceRecord) -> Bool {
+        guard let areaFilter else { return true }
+        if record.isDamageReport { return areaFilter == "body" }
+        return record.workItems.contains { $0.partID?.areaID == areaFilter }
     }
 
     /// 選択車両で最近行った作業の入口です。

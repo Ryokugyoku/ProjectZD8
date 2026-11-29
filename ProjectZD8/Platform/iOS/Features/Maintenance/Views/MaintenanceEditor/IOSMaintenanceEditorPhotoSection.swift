@@ -5,6 +5,8 @@ import SwiftUI
 struct IOSMaintenanceEditorPhotoSection: View {
     /// 入力の読み書きの窓口です。
     let editing: IOSMaintenanceDraftEditing
+    /// 写真を追加するカメラのボタンを大きくするかを示します。
+    var isProminent = false
 
     /// 写真の一覧と、追加のボタンを描画します。
     ///
@@ -27,7 +29,7 @@ struct IOSMaintenanceEditorPhotoSection: View {
                     }
                 }
             }
-            IOSMaintenancePhotoAddButtons { editing.send(.photoDataAdded($0)) }
+            IOSMaintenancePhotoAddButtons(onAdd: { editing.send(.photoDataAdded($0)) }, isProminent: isProminent)
         }
     }
 }

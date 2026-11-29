@@ -12,6 +12,29 @@ nonisolated struct MaintenanceRecordHeadline: Equatable, Sendable {
     let workTypeLocalizationKey: String?
     /// 最初の明細以外の明細数です。
     let additionalItemCount: Int
+    /// 損傷の記録の種類のローカライズキーです。種類が未選択なら nil です。
+    let damageKindLocalizationKey: String?
+    /// 損傷の記録の場所のローカライズキーです。場所の順に並びます。
+    let damageLocationLocalizationKeys: [String]
+
+    /// 損傷の要素を持たない見出しを作ります。
+    init(
+        customTitle: String?,
+        partLocalizationKey: String?,
+        customPartName: String?,
+        workTypeLocalizationKey: String?,
+        additionalItemCount: Int,
+        damageKindLocalizationKey: String? = nil,
+        damageLocationLocalizationKeys: [String] = []
+    ) {
+        self.customTitle = customTitle
+        self.partLocalizationKey = partLocalizationKey
+        self.customPartName = customPartName
+        self.workTypeLocalizationKey = workTypeLocalizationKey
+        self.additionalItemCount = additionalItemCount
+        self.damageKindLocalizationKey = damageKindLocalizationKey
+        self.damageLocationLocalizationKeys = damageLocationLocalizationKeys
+    }
 
     /// 記録から見出しの要素を作ります。
     ///
@@ -29,6 +52,17 @@ nonisolated struct MaintenanceRecordHeadline: Equatable, Sendable {
                 customPartName: nil,
                 workTypeLocalizationKey: nil,
                 additionalItemCount: 0
+            )
+        }
+        if let damage = record.damage {
+            return MaintenanceRecordHeadline(
+                customTitle: nil,
+                partLocalizationKey: nil,
+                customPartName: nil,
+                workTypeLocalizationKey: nil,
+                additionalItemCount: 0,
+                damageKindLocalizationKey: damage.kind?.localizationKey,
+                damageLocationLocalizationKeys: damage.locations.map(\.localizationKey)
             )
         }
         guard let first = record.workItems.first else {

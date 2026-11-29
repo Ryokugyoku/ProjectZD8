@@ -145,6 +145,11 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
     var updatedAt: Date
     /// 全端末へ削除を伝播する墓石日時です。
     var deletedAt: Date?
+    /// 外装の傷・損傷の内容です。nil でない記録を「損傷の記録」とします。
+    var damage: MaintenanceDamageReport?
+
+    /// 損傷の記録かを示します。
+    var isDamageReport: Bool { damage != nil }
 
     /// 記録の重さです。重い作業の明細か締結記録があれば重整備です。
     var kind: MaintenanceKind {
@@ -170,7 +175,8 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
         fastenerGroups: [MaintenanceFastenerGroup] = [],
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
-        deletedAt: Date? = nil
+        deletedAt: Date? = nil,
+        damage: MaintenanceDamageReport? = nil
     ) {
         self.id = id
         self.vehicleID = vehicleID
@@ -188,6 +194,7 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
+        self.damage = damage
     }
 }
 
@@ -197,7 +204,7 @@ nonisolated extension MaintenanceRecord {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, vehicleID, title, isTitleCustomized, performedAt, odometerKilometers
         case performer, totalCost, notes, status, workItems, photos, fastenerGroups
-        case createdAt, updatedAt, deletedAt
+        case createdAt, updatedAt, deletedAt, damage
     }
 
     /// 版番号に応じて新形式または旧形式として復号します。
@@ -243,7 +250,8 @@ nonisolated extension MaintenanceRecord {
             fastenerGroups: try container.decode([MaintenanceFastenerGroup].self, forKey: .fastenerGroups),
             createdAt: try container.decode(Date.self, forKey: .createdAt),
             updatedAt: try container.decode(Date.self, forKey: .updatedAt),
-            deletedAt: try container.decodeIfPresent(Date.self, forKey: .deletedAt)
+            deletedAt: try container.decodeIfPresent(Date.self, forKey: .deletedAt),
+            damage: try container.decodeIfPresent(MaintenanceDamageReport.self, forKey: .damage)
         )
     }
 
@@ -271,5 +279,6 @@ nonisolated extension MaintenanceRecord {
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
+        try container.encodeIfPresent(damage, forKey: .damage)
     }
 }

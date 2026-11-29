@@ -38,6 +38,10 @@ struct IOSMaintenanceView: View {
                     onSelect: { send(.vehicleSelected($0)) }
                 )
                 IOSMaintenanceSyncBanner(phase: state.phase, failureKey: state.failureKey)
+                IOSMaintenanceDamageOverviewSection(
+                    markers: state.unrepairedDamageMarkers,
+                    onSelect: { send(.editRequested($0)) }
+                )
                 IOSMaintenanceDueStatusSection(
                     statuses: state.dueStatuses,
                     catalog: state.catalog,

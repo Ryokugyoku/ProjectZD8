@@ -16,9 +16,9 @@ struct IOSMaintenanceRecordCard: View {
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: IOSMaintenanceMetrics.recordRowSpacing) {
-                Image(systemName: "wrench.and.screwdriver.fill")
+                Image(systemName: iconName)
                     .font(.title3)
-                    .foregroundStyle(Color.cyan)
+                    .foregroundStyle(iconColor)
                     .frame(width: IOSMaintenanceMetrics.recordIconSize, height: IOSMaintenanceMetrics.recordIconSize)
                     .background(
                         Color.primary.opacity(0.05),
@@ -35,6 +35,16 @@ struct IOSMaintenanceRecordCard: View {
         .accessibilityIdentifier("ios-maintenance-record-\(record.id.rawValue.uuidString)")
     }
 
+    /// 左のアイコンです。傷の記録は警告のアイコンにします。
+    private var iconName: String {
+        record.isDamageReport ? "exclamationmark.triangle.fill" : "wrench.and.screwdriver.fill"
+    }
+
+    /// 左のアイコンの色です。傷の記録は修理状態の色、整備記録はシアンにします。
+    private var iconColor: Color {
+        record.damage?.status.iosColor ?? Color.cyan
+    }
+
     /// 見出しと、日付・距離・費用・写真枚数・作業中の印です。
     private var details: some View {
         VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.cardSpacing) {
@@ -44,6 +54,11 @@ struct IOSMaintenanceRecordCard: View {
             Text(record.performedAt, format: .dateTime.year().month().day())
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if let status = record.damage?.status {
+                Label(LocalizedStringKey(status.localizationKey), systemImage: "circle.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(status.iosColor)
+            }
             HStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
                 if let kilometers = record.odometerKilometers {
                     Text(Measurement(value: kilometers, unit: UnitLength.kilometers), format: .measurement(

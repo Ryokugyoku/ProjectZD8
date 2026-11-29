@@ -28,6 +28,8 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
     var photos: [MaintenancePhoto]
     /// 分解・締結証跡です。
     var fastenerGroups: [MaintenanceFastenerGroup]
+    /// 損傷の内容です。nil でなければ損傷の記録の入力です。
+    var damage: MaintenanceDamageReport?
     /// 編集元の作成日時です。
     let createdAt: Date
     /// 編集開始時の内容です。未保存の変更の判定に使います。
@@ -58,6 +60,7 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
         workItems = []
         photos = []
         fastenerGroups = []
+        damage = nil
         createdAt = now
         baseline = MaintenanceRecord(vehicleID: vehicleID, title: "")
         resetBaseline()
@@ -81,6 +84,7 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
         workItems = record.workItems
         photos = record.photos
         fastenerGroups = record.fastenerGroups
+        damage = record.damage
         createdAt = record.createdAt
         baseline = record
         resetBaseline()
@@ -90,6 +94,9 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
     var hasHeavyWork: Bool {
         workItems.contains { $0.workType.isHeavy } || !fastenerGroups.isEmpty
     }
+
+    /// 損傷の記録の入力かを示します。
+    var isDamageReport: Bool { damage != nil }
 
     /// 画面の表題欄が読み書きする表題です。入力があれば手入力の表題として扱い、空にすると自動の表題へ戻します。
     var editedTitle: String {
@@ -176,7 +183,8 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
             photos: photos,
             fastenerGroups: fastenerGroups,
             createdAt: createdAt,
-            updatedAt: updatedAt
+            updatedAt: updatedAt,
+            damage: damage
         )
     }
 }

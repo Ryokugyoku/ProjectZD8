@@ -18,6 +18,7 @@ struct IOSMaintenanceEntryView: View {
     var body: some View {
         NavigationStack {
             List {
+                damageSection
                 freeformSection
                 shortcutSection(titleKey: "maintenance.entry.recent", shortcuts: recentShortcuts)
                 shortcutSection(titleKey: "maintenance.entry.standard", shortcuts: MaintenanceEntryShortcuts.standard)
@@ -33,6 +34,16 @@ struct IOSMaintenanceEntryView: View {
         }
         .presentationDetents([.large])
         .accessibilityIdentifier("ios-maintenance-entry")
+    }
+
+    /// 傷・へこみを記録する入口です。
+    private var damageSection: some View {
+        Section {
+            Button { onSelect(.damage) } label: {
+                Label("maintenance.entry.damage", systemImage: "exclamationmark.triangle")
+            }
+            .accessibilityIdentifier("ios-maintenance-entry-damage")
+        }
     }
 
     /// 自由に記録する入口です。

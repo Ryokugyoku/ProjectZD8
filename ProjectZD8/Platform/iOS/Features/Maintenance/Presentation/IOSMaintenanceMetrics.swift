@@ -45,6 +45,30 @@ enum IOSMaintenanceMetrics {
     static let evidencePadding: CGFloat = 10
     /// 締結証跡の枠の角の半径です。
     static let evidenceCornerRadius: CGFloat = 12
+    /// 傷の車の図の幅と高さの比(幅 / 高さ)です。
+    static let diagramAspectRatio: CGFloat = 0.62
+    /// 傷の車の図の最大の幅です。
+    static let diagramMaxWidth: CGFloat = 240
+    /// 車の図の領域の角の半径です。
+    static let diagramRegionCornerRadius: CGFloat = 4
+    /// 車の図の車体の輪郭の角の半径です。
+    static let diagramBodyCornerRadius: CGFloat = 36
+    /// 車の図の車体の輪郭の左端(図の幅に対する割合)です。
+    static let diagramBodyX: CGFloat = 0.15
+    /// 車の図の車体の輪郭の幅(図の幅に対する割合)です。
+    static let diagramBodyWidth: CGFloat = 0.7
+    /// 未修理の印の点の直径です。
+    static let diagramMarkerSize: CGFloat = 14
+    /// 未修理の印を押せる範囲の一辺です。
+    static let diagramMarkerTapSize: CGFloat = 36
+    /// 同じ場所に複数の印がある時の、印どうしのずらし幅です。
+    static let diagramMarkerStep: CGFloat = 10
+    /// 傷の種類チップの最小の幅です。
+    static let damageChipMinWidth: CGFloat = 104
+    /// 傷の記録でカメラを開く大きなボタンの高さです。
+    static let damageCameraButtonHeight: CGFloat = 56
+    /// 傷の欄で、単位などを添える文字の最小の幅です。
+    static let damageUnitMinWidth: CGFloat = 28
     /// メモ欄の行数の範囲です。
     static let notesLineRange: ClosedRange<Int> = 3...8
 }

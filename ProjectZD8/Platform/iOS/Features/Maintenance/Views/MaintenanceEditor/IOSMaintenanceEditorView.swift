@@ -35,18 +35,22 @@ struct IOSMaintenanceEditorView: View {
 
     /// 入力欄のセクションを並べたフォームです。
     ///
-    /// 責務: 共通欄・明細・写真・締結記録・問題・削除を順に並べます。
+    /// 責務: 共通欄・明細・写真・締結記録(傷の記録では写真・図・種類・状態・詳細)・問題・削除を順に並べます。
     /// - Parameter draft: 入力中の記録。
     /// - Returns: フォーム。
     private func form(_ draft: MaintenanceEditorDraft) -> some View {
         let editing = IOSMaintenanceDraftEditing(draft: draft, send: send)
         let issues = MaintenanceDraftValidator.issues(for: draft)
         return Form {
-            IOSMaintenanceEditorCommonSection(editing: editing)
-            IOSMaintenanceEditorWorkItemsSection(editing: editing, catalog: state.catalog, issues: issues)
-            IOSMaintenanceEditorPhotoSection(editing: editing)
-            if draft.hasHeavyWork {
-                IOSMaintenanceEditorFastenerSection(editing: editing)
+            if draft.isDamageReport {
+                IOSMaintenanceEditorDamageSections(editing: editing, repairRecords: repairRecords(draft), catalog: state.catalog)
+            } else {
+                IOSMaintenanceEditorCommonSection(editing: editing)
+                IOSMaintenanceEditorWorkItemsSection(editing: editing, catalog: state.catalog, issues: issues)
+                IOSMaintenanceEditorPhotoSection(editing: editing)
+                if draft.hasHeavyWork {
+                    IOSMaintenanceEditorFastenerSection(editing: editing)
+                }
             }
             IOSMaintenanceEditorIssuesSection(issues: issues, failureKey: state.failureKey)
             if let recordID = draft.recordID {
@@ -55,6 +59,15 @@ struct IOSMaintenanceEditorView: View {
                 }
             }
         }
+    }
+
+    /// 傷の記録に結べる修理の整備記録です。
+    ///
+    /// 責務: 同じ車両の損傷でない記録を、編集中の記録を除いて返します。
+    /// - Parameter draft: 入力中の記録。
+    /// - Returns: 候補の記録。
+    private func repairRecords(_ draft: MaintenanceEditorDraft) -> [MaintenanceRecord] {
+        MaintenanceDamageRepairCandidates.records(records: state.records, vehicleID: draft.vehicleID, excluding: draft.recordID)
     }
 
     /// 取り消しと保存のツールバーです。保存は入力の問題がない時だけ押せます。

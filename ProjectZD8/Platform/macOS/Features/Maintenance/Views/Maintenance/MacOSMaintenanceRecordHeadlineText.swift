@@ -15,9 +15,24 @@ struct MacOSMaintenanceRecordHeadlineText: View {
         let parts = MaintenanceRecordHeadline.make(record: record, catalog: catalog)
         if let customTitle = parts.customTitle {
             Text(customTitle)
+        } else if parts.damageKindLocalizationKey != nil || !parts.damageLocationLocalizationKeys.isEmpty {
+            Text(damageTitle(parts))
         } else {
             composed(parts)
         }
+    }
+
+    /// 傷の種類と場所を空白でつないだ見出しです。
+    ///
+    /// 責務: 種類の名前と、場所の名前の列(言語に合わせた区切り)を連結します。
+    /// - Parameter parts: 見出しの要素。
+    /// - Returns: 連結した文字列。
+    private func damageTitle(_ parts: MaintenanceRecordHeadline) -> String {
+        let kind = parts.damageKindLocalizationKey.map { String(localized: String.LocalizationValue($0)) }
+        let locations = ListFormatter.localizedString(
+            byJoining: parts.damageLocationLocalizationKeys.map { String(localized: String.LocalizationValue($0)) }
+        )
+        return [kind, locations.isEmpty ? nil : locations].compactMap { $0 }.joined(separator: " ")
     }
 
     /// 部品、作業の型、残りの件数を空白でつないだテキストです。

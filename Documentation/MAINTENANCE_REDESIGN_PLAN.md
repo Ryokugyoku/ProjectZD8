@@ -89,7 +89,7 @@
 | 5 | macOS 画面(1画面1フォルダ)。詳細は §6.2・§6.4 | 4a(4と並行) | 完了(画面は実機で確認) |
 | 4b | 両 OS の画面に残った変換・判定を Application へ移し、文言キーを統一して3言語で入れる。詳細は §6.6 | 4・5 | 完了 |
 | 6 | オーバーホールの段階とネジのチェックリスト(§1.6) | 3 | 未着手 |
-| 6b | 外装の傷・損傷の記録(§1.7) | 3 | 未着手 |
+| 6b | 外装の傷・損傷の記録(§1.7)。詳細は §7 | 4b | 完了(画面は実機で確認) |
 | 7 | 写真を記録から分けて同期(CloudKit の種別を足す場合は `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要) | 4・5 | 未着手 |
 
 段階3以降の依頼文は、前の段階が終わった時点のコードを見てこの文書に足す。
@@ -415,3 +415,68 @@ Application 層(`Application/Features/Maintenance/`)だけを作り直す。判�
 段階4・5で使った別名のキー(`maintenance.entry.area`、`maintenance.history.close`、`maintenance.field.cost`、`maintenance.photo.link`、`maintenance.field.title_hint`、`maintenance.unit.*`、`maintenance.due.days` など)は上の表のキーに置き換える。en・es は自然な訳を付ける。
 
 **受け入れ条件**: 上の型の分岐と境界(0 と負、nil、店で名前が空、両方 nil)のテスト、`dueStatuses` が記録・走行距離・車両の変化で注入時刻により計算し直されることのテストが通る。両 OS の View に `Date()`・上の変換の重複・未定義の文言キーがない(View が使う `maintenance.` のキーがすべて `Localizable.xcstrings` にある)。macOS と iOS Simulator のビルド、整備関連の全テスト、複雑さチェックが通る
+
+## 7. 段階6bの詳細: 外装の傷・損傷の記録
+
+### 7.1 保存のしかた
+新しい保存先・CloudKit の種別は作らない。`MaintenanceRecord` に任意の `damage: MaintenanceDamageReport?` を足し、これが nil でない記録を「損傷の記録」とする(同期・削除の墓石・一覧の時系列をそのまま使う)。`schemaVersion` は 2 のまま(新しい形式はまだ公開していない)。`damage` は `decodeIfPresent` で読み、nil なら書かない。損傷の記録は `workItems` を持たない(空)。
+
+### 7.2 Domain の型(`Domain/ValueObjects/`・`Domain/Entities/`、1ファイル1型)
+- `MaintenanceDamageLocation`(String の列挙、`CaseIterable`): `frontBumper, hood, roof, trunk, rearBumper, leftFrontFender, leftFrontDoor, leftRearDoor, leftRearFender, rightFrontFender, rightFrontDoor, rightRearDoor, rightRearFender, leftMirror, rightMirror, windshield, rearWindow, wheels`(raw value は snake_case)
+- `MaintenanceDamageKind`: `doorDing, stoneChip, scratch, dent, crack, paintPeel, other`
+- `MaintenanceDamageSize`: `small, medium, large`
+- `MaintenanceDamageCause`: `hitAndRun, selfInflicted, unknown, other`
+- `MaintenanceDamageStatus`: `unrepaired, repairScheduled, repaired`
+- `MaintenanceDamageReport { locations: [MaintenanceDamageLocation]; kind: MaintenanceDamageKind?; size: MaintenanceDamageSize?; sizeCentimeters: Double?; discoveredPlace: String; cause: MaintenanceDamageCause?; status: MaintenanceDamageStatus; repairRecordID: MaintenanceRecordID? }`(既定: 空・nil・空文字・`unrepaired`)。発見日時は記録の `performedAt`、写真とメモは記録の `photos`・`notes` を使う
+- `MaintenanceRecord`: `damage` を足し、`var isDamageReport: Bool { damage != nil }`。損傷の記録の `kind` は `light`
+
+### 7.3 Application の型と規則(`Application/Features/Maintenance/State/`)
+- `MaintenanceEntryRequest` に `damage` を足す。`MaintenanceDraftFactory` は `damage` なら明細なし・`damage = MaintenanceDamageReport()`・走行距離は通常どおりの初期値の入力を作る
+- `MaintenanceEditorDraft` に `damage` を足し、`makeRecord` が写す。`var isDamageReport: Bool`
+- 入力チェック: 損傷の記録では `noWorkItems`・`missingPart` を出さず、代わりに `MaintenanceDraftIssue.missingDamageLocation`(場所が空)・`missingDamageKind`(種類が nil)を出す(`id`: `missing_damage_location`・`missing_damage_kind`)。`negativeOdometer`・`negativeCost` は共通。並びは missingDamageLocation・missingDamageKind・negativeOdometer・negativeCost
+- 損傷の記録は、メンテナンス状況(`MaintenanceDueStatusCalculator`)・部品別履歴・最近の作業・「前回と同じ」・走行距離の最大の計算には使わない(走行距離の最大には使ってよいが、今の規則どおり記録の走行距離として扱う)
+- 絞り込み: 損傷の記録は、領域の絞り込みが nil か `body` の時に表示する
+- 見出し `MaintenanceRecordHeadline`: 損傷の記録で手入力の表題がなければ、`damageKindLocalizationKey`(`maintenance.damage.kind.<snake_case>`、種類が nil なら nil)と `damageLocationLocalizationKeys`(`maintenance.damage.location.<snake_case>` を場所の順に)を返す(この2つのプロパティを足す。通常の記録では nil と空)
+- `MaintenanceDamageOverview`(列挙): `static func unrepaired(records: [MaintenanceRecord], vehicleID: VehicleID) -> [MaintenanceDamageMarker]`。指定車両の削除されていない損傷の記録のうち、状態が `repaired` でないものの場所ごとの印。`MaintenanceDamageMarker { recordID; location; kind: MaintenanceDamageKind?; discoveredAt: Date }`(`Identifiable`、`id` は `"<記録ID>-<場所>"`)。並びは発見日時の新しい順、同じ記録では場所の順。`MaintenanceState` に計算プロパティ `unrepairedDamageMarkers`(選択車両)を足す
+- 修理の記録の候補: `MaintenanceDamageRepairCandidates.records(records:vehicleID:excluding:)`: 指定車両の削除されていない損傷でない記録を新しい順に(編集中の記録 ID は除く)
+- 車の図 `MaintenanceDamageDiagramLayout`(列挙): 上面図を幅1・高さ1の座標(左上が原点、車の前が上)で表す。`static let regions: [MaintenanceDamageDiagramRegion]`(`location` と `rect: MaintenanceDamageDiagramRect { x, y, width, height }`、全18か所、重ならない)、`static func location(at x: Double, y: Double) -> MaintenanceDamageLocation?`(領域の内側なら場所、外なら nil。境界は左・上を含み右・下を含まない)。配置は次の表のとおり
+
+| 場所 | x | y | 幅 | 高さ |
+| --- | --- | --- | --- | --- |
+| frontBumper | 0.2 | 0.0 | 0.6 | 0.08 |
+| hood | 0.25 | 0.08 | 0.5 | 0.2 |
+| windshield | 0.25 | 0.28 | 0.5 | 0.07 |
+| roof | 0.25 | 0.35 | 0.5 | 0.3 |
+| rearWindow | 0.25 | 0.65 | 0.5 | 0.07 |
+| trunk | 0.25 | 0.72 | 0.5 | 0.2 |
+| rearBumper | 0.2 | 0.92 | 0.6 | 0.08 |
+| leftMirror | 0.05 | 0.3 | 0.1 | 0.05 |
+| rightMirror | 0.85 | 0.3 | 0.1 | 0.05 |
+| leftFrontFender | 0.15 | 0.08 | 0.1 | 0.2 |
+| leftFrontDoor | 0.15 | 0.35 | 0.1 | 0.15 |
+| leftRearDoor | 0.15 | 0.5 | 0.1 | 0.15 |
+| leftRearFender | 0.15 | 0.72 | 0.1 | 0.2 |
+| rightFrontFender | 0.75 | 0.08 | 0.1 | 0.2 |
+| rightFrontDoor | 0.75 | 0.35 | 0.1 | 0.15 |
+| rightRearDoor | 0.75 | 0.5 | 0.1 | 0.15 |
+| rightRearFender | 0.75 | 0.72 | 0.1 | 0.2 |
+| wheels | 0.0 | 0.12 | 0.15 | 0.1 |
+
+座標はすべて0.01単位なので、右端・下端は浮動小数点の足し算で求めず、0.01単位の整数として足してから100で割る(例 windshield の下端は `(28 + 7) / 100.0` で、roof の上端 0.35 と同じ値になる)。
+
+(`wheels` は代表として左前の位置に置く。図の上では4輪を描いてよいが、タップで選べるのはこの領域)
+- `MaintenanceDamageEditing`(列挙): `toggled(_ report: MaintenanceDamageReport, location:) -> MaintenanceDamageReport`(あれば外し、なければ末尾に足す)
+
+### 7.4 画面(両 OS)
+- 記録の始め方の先頭に「傷・へこみを記録」(`createRequested(.damage)`)
+- 入力画面は `draft.isDamageReport` の時、明細の代わりに損傷の欄を出す。並びは 写真(iOS はカメラを大きく)→ 車の図(タップで場所を入り切り、選んだ場所は色で示す)→ 種類(チップ)→ 状態 → 詳細(大きさ・cm・発見場所・原因・修理の記録〔候補から選ぶ〕・メモ・日時・走行距離)。保存ボタンの可否は入力チェックの結果
+- 一覧: 損傷の記録は別アイコン(`exclamationmark.triangle` 系、オレンジは使わず状態の色で示す)のカードで同じ時系列に並べる。選択車両に未修理の傷があれば、一覧の上に車の図と印(`unrepairedDamageMarkers`)の区画を出し、印を押すとその記録を開く
+- 車の図は両 OS の `Components/` に `<OS>MaintenanceDamageDiagram` として置き、`MaintenanceDamageDiagramLayout` の座標で描く(判定は Layout を使い、View に座標の判定を書かない)
+
+### 7.5 ローカライズ(ja・en・es)
+`maintenance.entry.damage`(傷・へこみを記録)、`maintenance.damage.location.<snake_case>`、`maintenance.damage.kind.<snake_case>`、`maintenance.damage.size.<snake_case>`、`maintenance.damage.cause.<snake_case>`、`maintenance.damage.status.<snake_case>`、`maintenance.issue.missing_damage_location`、`maintenance.issue.missing_damage_kind`、画面の見出しなど画面で使うキー
+
+### 7.6 受け入れ条件
+- Domain: 損傷の記録の符号化と復号(damage なしの JSON は nil で読める、damage ありは往復で等しい、nil は書かない)
+- Application: 7.3 の規則と境界(入力チェックの4種と並び、各計算から損傷の記録を除くこと、絞り込み、見出し、未修理の印の対象と並び、修理候補、図の判定の内側・外側・境界、全領域が重ならないこと、場所の入り切り)のテストが通る
+- 画面: 7.4 の内容。View に新しい判定がない。両 OS のビルド、整備関連の全テスト、複雑さチェックが通る。View が使う `maintenance.` のキーがすべて xcstrings にある

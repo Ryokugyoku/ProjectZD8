@@ -6,6 +6,8 @@ import SwiftUI
 struct IOSMaintenancePhotoAddButtons: View {
     /// 写真のデータを追加する処理です。
     let onAdd: (Data) -> Void
+    /// カメラのボタンを大きく目立たせるかを示します。傷の記録で使います。
+    var isProminent = false
     /// 写真ライブラリで選んだ項目です。
     @State private var pickerItems: [PhotosPickerItem] = []
     /// カメラの撮影画面を表示するかを示します。
@@ -15,25 +17,51 @@ struct IOSMaintenancePhotoAddButtons: View {
     ///
     /// 責務: 写真の取得元ごとのボタンを出し、得たデータを渡します。
     var body: some View {
-        HStack {
-            PhotosPicker(selection: $pickerItems, matching: .images) {
-                Label("maintenance.photo.library", systemImage: "photo.on.rectangle")
+        layout
+            .onChange(of: pickerItems) { _, items in
+                guard !items.isEmpty else { return }
+                pickerItems = []
+                Task { await load(items) }
             }
-            if IOSMaintenanceCameraPicker.isAvailable {
-                Button { showsCamera = true } label: {
-                    Label("maintenance.photo.camera", systemImage: "camera")
+            .fullScreenCover(isPresented: $showsCamera) {
+                IOSMaintenanceCameraPicker(onCapture: onAdd, onDismiss: { showsCamera = false })
+                    .ignoresSafeArea()
+            }
+    }
+
+    /// 目立たせる時はカメラを上に大きく、そうでなければ横に並べます。
+    @ViewBuilder
+    private var layout: some View {
+        if isProminent {
+            VStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
+                if IOSMaintenanceCameraPicker.isAvailable {
+                    Button { showsCamera = true } label: {
+                        Label("maintenance.photo.camera", systemImage: "camera.fill")
+                            .frame(maxWidth: .infinity, minHeight: IOSMaintenanceMetrics.damageCameraButtonHeight)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.cyan)
+                    .accessibilityIdentifier("ios-maintenance-damage-camera")
                 }
-                .buttonStyle(.bordered)
+                libraryPicker
+            }
+        } else {
+            HStack {
+                libraryPicker
+                if IOSMaintenanceCameraPicker.isAvailable {
+                    Button { showsCamera = true } label: {
+                        Label("maintenance.photo.camera", systemImage: "camera")
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
         }
-        .onChange(of: pickerItems) { _, items in
-            guard !items.isEmpty else { return }
-            pickerItems = []
-            Task { await load(items) }
-        }
-        .fullScreenCover(isPresented: $showsCamera) {
-            IOSMaintenanceCameraPicker(onCapture: onAdd, onDismiss: { showsCamera = false })
-                .ignoresSafeArea()
+    }
+
+    /// 写真ライブラリから選ぶボタンです。
+    private var libraryPicker: some View {
+        PhotosPicker(selection: $pickerItems, matching: .images) {
+            Label("maintenance.photo.library", systemImage: "photo.on.rectangle")
         }
     }
 

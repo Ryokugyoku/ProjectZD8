@@ -27,6 +27,8 @@ struct MacOSMaintenanceEntrySheet: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: metrics.editorSpacing) {
+                    Button { start(.damage) } label: { Label("maintenance.entry.damage", systemImage: "exclamationmark.triangle") }
+                        .accessibilityIdentifier("macos-maintenance-entry-damage")
                     if !state.recentShortcuts.isEmpty {
                         shortcutSection(titleKey: "maintenance.entry.recent", shortcuts: state.recentShortcuts)
                     }

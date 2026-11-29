@@ -8,4 +8,6 @@ nonisolated enum MaintenanceEntryRequest: Equatable, Sendable {
     case part(MaintenanceCatalogPartID, MaintenanceWorkType)
     /// 部品を決めずに自由に記録します。
     case freeform
+    /// 外装の傷・損傷の記録を始めます。
+    case damage
 }

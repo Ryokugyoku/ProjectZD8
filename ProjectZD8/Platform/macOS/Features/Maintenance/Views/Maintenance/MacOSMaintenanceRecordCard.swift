@@ -19,6 +19,9 @@ struct MacOSMaintenanceRecordCard: View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
+                    if let damage = record.damage {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(damage.status.macOSColor)
+                    }
                     MacOSMaintenanceRecordHeadlineText(record: record, catalog: catalog)
                         .font(.headline).lineLimit(1)
                     Spacer()
@@ -29,6 +32,10 @@ struct MacOSMaintenanceRecordCard: View {
                 }
                 Text(record.performedAt, format: .dateTime.year().month().day())
                     .font(.caption).foregroundStyle(.secondary)
+                if let status = record.damage?.status {
+                    Label(LocalizedStringKey(status.localizationKey), systemImage: "circle.fill")
+                        .font(.caption2.weight(.semibold)).foregroundStyle(status.macOSColor)
+                }
                 details
             }
             .padding(metrics.cardPadding)

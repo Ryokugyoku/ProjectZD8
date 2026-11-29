@@ -53,7 +53,8 @@ nonisolated enum MaintenanceDueStatusCalculator: Sendable {
     private static func latestItems(records: [MaintenanceRecord], vehicleID: VehicleID) -> [LatestItem] {
         var latest: [MaintenanceCatalogPartID: LatestItem] = [:]
         var order: [MaintenanceCatalogPartID] = []
-        for record in records where record.vehicleID == vehicleID && record.deletedAt == nil && record.status == .completed {
+        for record in records where record.vehicleID == vehicleID && record.deletedAt == nil && record.status == .completed
+                && !record.isDamageReport {
             for item in record.workItems where trackedWorkTypes.contains(item.workType) {
                 guard let partID = item.partID else { continue }
                 if let current = latest[partID], current.record.performedAt >= record.performedAt { continue }

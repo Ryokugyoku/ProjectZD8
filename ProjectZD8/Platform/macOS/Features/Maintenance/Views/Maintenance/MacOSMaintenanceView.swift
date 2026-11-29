@@ -60,6 +60,11 @@ struct MacOSMaintenanceView: View {
                 isSaving: state.phase == .saving,
                 failureKey: state.failureKey,
                 send: send,
+                repairRecords: MaintenanceDamageRepairCandidates.records(
+                    records: state.records,
+                    vehicleID: draft.vehicleID,
+                    excluding: draft.recordID
+                ),
                 metrics: maintenanceMetrics
             )
         } else {

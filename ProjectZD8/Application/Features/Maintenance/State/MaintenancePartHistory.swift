@@ -17,7 +17,7 @@ nonisolated enum MaintenancePartHistory: Sendable {
     ) -> [MaintenancePartHistoryEntry] {
         records
             .enumerated()
-            .filter { $0.element.vehicleID == vehicleID && $0.element.deletedAt == nil }
+            .filter { $0.element.vehicleID == vehicleID && $0.element.deletedAt == nil && !$0.element.isDamageReport }
             .sorted { lhs, rhs in
                 lhs.element.performedAt != rhs.element.performedAt
                     ? lhs.element.performedAt > rhs.element.performedAt

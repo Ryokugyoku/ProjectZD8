@@ -13,6 +13,8 @@ struct MacOSMaintenanceEditorView: View {
     let failureKey: String?
     /// 操作をMaintenanceへ通知する処理です。
     let send: (MaintenanceAction) -> Void
+    /// 傷の記録に結べる修理の整備記録です。
+    let repairRecords: [MaintenanceRecord]
     /// 寸法です。
     let metrics: MacOSMaintenanceMetrics
 
@@ -26,18 +28,34 @@ struct MacOSMaintenanceEditorView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: metrics.editorSpacing) {
-                    MacOSMaintenanceEditorCommonSection(draft: draft, send: send, metrics: metrics)
-                    MacOSMaintenanceEditorWorkItemsSection(draft: draft, catalog: catalog, send: send, metrics: metrics)
-                    MacOSMaintenanceEditorPhotosSection(draft: draft, send: send, metrics: metrics)
-                    if draft.hasHeavyWork || !draft.fastenerGroups.isEmpty {
-                        MacOSMaintenanceEditorFastenersSection(draft: draft, send: send, metrics: metrics)
-                    }
+                    sections
                     MacOSMaintenanceEditorIssuesSection(issues: issues, failureKey: failureKey)
                 }
                 .padding(metrics.editorPadding)
                 .frame(maxWidth: metrics.editorMaxWidth, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// 通常の記録の区画か、傷の記録の区画です。
+    @ViewBuilder
+    private var sections: some View {
+        if draft.isDamageReport {
+            MacOSMaintenanceEditorDamageSections(
+                draft: draft,
+                repairRecords: repairRecords,
+                catalog: catalog,
+                send: send,
+                metrics: metrics
+            )
+        } else {
+            MacOSMaintenanceEditorCommonSection(draft: draft, send: send, metrics: metrics)
+            MacOSMaintenanceEditorWorkItemsSection(draft: draft, catalog: catalog, send: send, metrics: metrics)
+            MacOSMaintenanceEditorPhotosSection(draft: draft, send: send, metrics: metrics)
+            if draft.hasHeavyWork || !draft.fastenerGroups.isEmpty {
+                MacOSMaintenanceEditorFastenersSection(draft: draft, send: send, metrics: metrics)
+            }
         }
     }
 

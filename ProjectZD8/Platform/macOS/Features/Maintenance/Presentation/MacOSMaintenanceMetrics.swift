@@ -54,6 +54,28 @@ struct MacOSMaintenanceMetrics: Equatable {
     var historySheetHeight: CGFloat { 520 * scale }
     /// 部品選択の一覧の高さです。
     var partSelectorHeight: CGFloat { 260 * scale }
+    /// 傷の車の図の幅と高さの比(幅 / 高さ)です。
+    var diagramAspectRatio: CGFloat { 0.62 }
+    /// 傷の車の図の最大の幅です。
+    var diagramMaxWidth: CGFloat { 240 * scale }
+    /// 一覧の左ペインに出す傷の車の図の最大の幅です。
+    var sidebarDiagramMaxWidth: CGFloat { 170 * scale }
+    /// 車の図の領域の角丸です。
+    var diagramRegionCornerRadius: CGFloat { 4 * scale }
+    /// 車の図の車体の輪郭の角丸です。
+    var diagramBodyCornerRadius: CGFloat { 36 * scale }
+    /// 車の図の車体の輪郭の左端(図の幅に対する割合)です。
+    var diagramBodyX: CGFloat { 0.15 }
+    /// 車の図の車体の輪郭の幅(図の幅に対する割合)です。
+    var diagramBodyWidth: CGFloat { 0.7 }
+    /// 未修理の印の点の直径です。
+    var diagramMarkerSize: CGFloat { 12 * scale }
+    /// 未修理の印を押せる範囲の一辺です。
+    var diagramMarkerTapSize: CGFloat { 24 * scale }
+    /// 同じ場所に複数の印がある時の、印どうしのずらし幅です。
+    var diagramMarkerStep: CGFloat { 8 * scale }
+    /// 傷の種類チップの最小の幅です。
+    var damageChipMinWidth: CGFloat { 110 * scale }
     /// 見出しの文字サイズです。
     var titleFontSize: CGFloat { 24 * scale }
     /// 案内の見出しの文字サイズです。

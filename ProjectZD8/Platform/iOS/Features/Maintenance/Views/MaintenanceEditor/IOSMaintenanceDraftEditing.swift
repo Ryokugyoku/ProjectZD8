@@ -40,5 +40,33 @@ struct IOSMaintenanceDraftEditing {
             }
         )
     }
+
+    /// 傷の記録の1項目を読み書きする Binding です。
+    ///
+    /// 責務: 傷の記録がない入力でも既定の値を返し、書き込みは傷の記録ごと入力全体を送る操作へ変換します。
+    /// - Parameter keyPath: 傷の記録の書き込める項目。
+    /// - Returns: 入力欄へ渡す Binding。
+    func damageBinding<Value>(_ keyPath: WritableKeyPath<MaintenanceDamageReport, Value>) -> Binding<Value> {
+        Binding(
+            get: { (draft.damage ?? MaintenanceDamageReport())[keyPath: keyPath] },
+            set: { value in
+                var report = draft.damage ?? MaintenanceDamageReport()
+                report[keyPath: keyPath] = value
+                var changed = draft
+                changed.damage = report
+                send(.draftChanged(changed))
+            }
+        )
+    }
+
+    /// 図で押された場所を、傷の場所へ入れる・外す操作として送ります。
+    ///
+    /// 責務: `MaintenanceDamageEditing.toggled` の結果を入力全体として送ります。
+    /// - Parameter location: 押された場所。
+    func toggleDamageLocation(_ location: MaintenanceDamageLocation) {
+        var changed = draft
+        changed.damage = MaintenanceDamageEditing.toggled(draft.damage ?? MaintenanceDamageReport(), location: location)
+        send(.draftChanged(changed))
+    }
 }
 #endif

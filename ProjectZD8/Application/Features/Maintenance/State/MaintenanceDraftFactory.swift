@@ -26,17 +26,24 @@ nonisolated enum MaintenanceDraftFactory: Sendable {
     ) -> MaintenanceEditorDraft {
         var draft = MaintenanceEditorDraft(vehicleID: vehicleID, now: now)
         draft.odometerKilometers = odometerReading ?? maxOdometer(vehicleID: vehicleID, records: records)
-        let targets: [(MaintenanceCatalogPartID?, MaintenanceWorkType)]
-        switch request {
-        case let .shortcut(shortcut): targets = shortcut.items.map { ($0.partID, $0.workType) }
-        case let .part(partID, workType): targets = [(partID, workType)]
-        case .freeform: targets = [(nil, .partReplacement)]
-        }
-        draft.workItems = targets.map {
+        if request == .damage { draft.damage = MaintenanceDamageReport() }
+        draft.workItems = workTargets(for: request).map {
             makeWorkItem(partID: $0.0, workType: $0.1, vehicleID: vehicleID, records: records, catalog: catalog)
         }
         draft.resetBaseline()
         return draft
+    }
+
+    /// 入口の種類から、明細にする (部品, 作業の型) を決めます。損傷の記録は明細を持ちません。
+    ///
+    /// 責務: 入口ごとの明細の元を1か所にまとめます。
+    private static func workTargets(for request: MaintenanceEntryRequest) -> [(MaintenanceCatalogPartID?, MaintenanceWorkType)] {
+        switch request {
+        case let .shortcut(shortcut): shortcut.items.map { ($0.partID, $0.workType) }
+        case let .part(partID, workType): [(partID, workType)]
+        case .freeform: [(nil, .partReplacement)]
+        case .damage: []
+        }
     }
 
     /// 部品と作業の型から明細の初期値を作ります。
@@ -85,7 +92,7 @@ nonisolated enum MaintenanceDraftFactory: Sendable {
         records: [MaintenanceRecord]
     ) -> MaintenanceWorkItem? {
         var best: (date: Date, item: MaintenanceWorkItem)?
-        for record in records where record.vehicleID == vehicleID && record.deletedAt == nil {
+        for record in records where record.vehicleID == vehicleID && record.deletedAt == nil && !record.isDamageReport {
             guard let item = record.workItems.first(where: { $0.partID == partID }) else { continue }
             if let current = best, current.date >= record.performedAt { continue }
             best = (record.performedAt, item)

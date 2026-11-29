@@ -26,6 +26,11 @@ struct MacOSMaintenanceSidebar: View {
             syncStatus
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: metrics.sidebarSpacing) {
+                    MacOSMaintenanceDamageOverviewSection(
+                        markers: state.unrepairedDamageMarkers,
+                        metrics: metrics,
+                        onSelect: { send(.editRequested($0)) }
+                    )
                     MacOSMaintenanceDueSection(
                         statuses: state.dueStatuses,
                         catalog: state.catalog,
