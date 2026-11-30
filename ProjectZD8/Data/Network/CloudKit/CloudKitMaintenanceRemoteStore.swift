@@ -1,8 +1,7 @@
 import CloudKit
-import CryptoKit
 import Foundation
 
-/// CloudKit private databaseへ写真を含む整備カタログをAsset保存します。
+/// CloudKit private databaseへ整備カタログをAsset保存します。
 @MainActor
 final class CloudKitMaintenanceRemoteStore: MaintenanceRemoteStore, AccountMaintenanceDataErasurePort {
     /// 整備カタログのCloudKitレコード種別です。
@@ -13,16 +12,27 @@ final class CloudKitMaintenanceRemoteStore: MaintenanceRemoteStore, AccountMaint
     private let injectedContainer: CKContainer?
     /// Asset一時ファイルを操作する境界です。
     private let fileManager: FileManager
+    /// 全削除で写真を消す写真の保存先です。
+    private let photoStore: CloudKitMaintenancePhotoRemoteStore
 
     /// CloudKitコンテナとファイル境界を注入します。
     ///
-    /// 責務: 整備カタログの遠隔保存先と一時Asset操作先を固定します。
+    /// 責務: 整備カタログの遠隔保存先と一時Asset操作先、写真の保存先を固定します。
     /// - Parameters:
     ///   - container: private databaseを提供するCloudKitコンテナ。
     ///   - fileManager: Asset一時ファイルの操作境界。
-    init(container: CKContainer? = nil, fileManager: FileManager = .default) {
+    ///   - photoStore: 全削除で写真を消すために使う写真の保存先。省略時は同じコンテナの保存先。
+    init(
+        container: CKContainer? = nil,
+        fileManager: FileManager = .default,
+        photoStore: CloudKitMaintenancePhotoRemoteStore? = nil
+    ) {
         injectedContainer = container
         self.fileManager = fileManager
+        self.photoStore = photoStore ?? CloudKitMaintenancePhotoRemoteStore(
+            recordStore: CKDatabasePrivateRecordStore(container: container),
+            fileManager: fileManager
+        )
     }
 
     /// CloudKitから写真と墓石を含む整備カタログを取得します。
@@ -74,6 +84,7 @@ final class CloudKitMaintenanceRemoteStore: MaintenanceRemoteStore, AccountMaint
     /// - Parameter accountIdentifier: 削除対象のAppleアカウント識別子。
     /// - Throws: CloudKitレコード削除に失敗した場合のエラー。
     func deleteAllMaintenanceData(for accountIdentifier: String) async throws {
+        try await photoStore.deleteAllPhotos(for: accountIdentifier)
         do {
             _ = try await privateDatabase.deleteRecord(withID: recordID(for: accountIdentifier))
         } catch let error as CKError where error.code == .unknownItem {
@@ -92,17 +103,6 @@ final class CloudKitMaintenanceRemoteStore: MaintenanceRemoteStore, AccountMaint
     /// - Parameter accountIdentifier: Appleアカウントのアプリ固有識別子。
     /// - Returns: private database内で安定するレコードID。
     private func recordID(for accountIdentifier: String) -> CKRecord.ID {
-        CKRecord.ID(recordName: "maintenance-catalog-\(fingerprint(for: accountIdentifier))")
-    }
-
-    /// Apple識別子からSHA-256フィンガープリントを生成します。
-    ///
-    /// 責務: 1件のApple識別子を小文字16進の不可逆値へ変換します。
-    /// - Parameter accountIdentifier: Appleアカウントのアプリ固有識別子。
-    /// - Returns: 小文字16進表現のSHA-256値。
-    private func fingerprint(for accountIdentifier: String) -> String {
-        SHA256.hash(data: Data(accountIdentifier.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
+        CKRecord.ID(recordName: "maintenance-catalog-\(CloudKitAccountFingerprint.value(for: accountIdentifier))")
     }
 }

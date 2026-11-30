@@ -49,7 +49,6 @@ final class ProjectZD8AccountDataEraserMaintenanceTests: XCTestCase {
         MaintenanceRecord(
             id: MaintenanceRecordID(),
             vehicleID: VehicleID(),
-            kind: .light,
             title: title,
             updatedAt: Date(timeIntervalSince1970: 100)
         )

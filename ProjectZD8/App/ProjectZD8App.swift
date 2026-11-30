@@ -169,6 +169,9 @@ struct ProjectZD8App: App {
             .onChange(of: vehicleManagementModel.state.vehicles) { _, vehicles in
                 maintenanceModel.send(.vehiclesChanged(vehicles))
             }
+            .onChange(of: vehicleManagementModel.state.activityByVehicleID) { _, _ in
+                sendOdometerReadingsToMaintenance()
+            }
             #if os(iOS)
             .onChange(of: iOSSettingsModel.state.defaultAdapterPreference) { _, _ in
                 adapterLinkSupervision.defaultAdapterPreferenceDidChange()
@@ -259,6 +262,14 @@ struct ProjectZD8App: App {
         maintenanceModel.send(.refreshRequested)
     }
 
+    /// 車両ごとの最新の走行距離を整備へ渡します。
+    ///
+    /// 責務: 走行距離が分かる車両だけを抜き出して通知します。
+    private func sendOdometerReadingsToMaintenance() {
+        let readings = vehicleManagementModel.state.activityByVehicleID.compactMapValues(\.latestOdometerKilometers)
+        maintenanceModel.send(.odometerReadingsChanged(readings))
+    }
+
     /// 認証済みAppleユーザーを設定、車両、整備、接続履歴の保存スコープへ反映します。
     ///
     /// 責務: 現在の認証セッション識別子を各アカウントスコープ付き機能へ通知します。
@@ -275,6 +286,7 @@ struct ProjectZD8App: App {
         maintenanceModel.send(
             .vehiclesChanged(vehicleManagementModel.state.vehicles)
         )
+        sendOdometerReadingsToMaintenance()
         maintenanceModel.send(
             .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
         )

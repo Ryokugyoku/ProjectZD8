@@ -15,6 +15,8 @@ final class MaintenanceModel {
     @ObservationIgnored private let photoImporter: any MaintenancePhotoImportPort
     /// 更新日時をテスト可能に生成する処理です。
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// メンテナンス状況の期間・日数計算に使うカレンダーです。
+    @ObservationIgnored private let calendar: Calendar
     /// 現在の整備記録を所有するAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
 
@@ -26,48 +28,78 @@ final class MaintenanceModel {
     ///   - repository: 端末内の整備記録保存先。
     ///   - synchronize: 双方向同期ユースケース。
     ///   - photoImporter: 選択写真の読込境界。
-    ///   - now: 作成、更新、削除日時の生成処理。
+    ///   - catalog: 部品と作業の型の定義。
+    ///   - now: 作成、更新、削除日時とメンテナンス状況の基準日時の生成処理。
+    ///   - calendar: メンテナンス状況の期間・日数計算に使うカレンダー。
     init(
         state: MaintenanceState,
         repository: any MaintenanceRecordRepository,
         synchronize: SynchronizeMaintenanceRecordsUseCase,
         photoImporter: any MaintenancePhotoImportPort,
-        now: @escaping @Sendable () -> Date = Date.init
+        catalog: MaintenanceCatalog = MaintenanceStandardCatalog.catalog,
+        now: @escaping @Sendable () -> Date = Date.init,
+        calendar: Calendar = .current
     ) {
-        self.state = state
+        var initialState = state
+        initialState.catalog = catalog
+        self.state = initialState
         self.repository = repository
         self.synchronize = synchronize
         self.photoImporter = photoImporter
         self.now = now
+        self.calendar = calendar
+        refreshDueStatuses()
     }
 
     /// 1件の型付き操作を整備状態と副作用へ反映します。
     ///
-    /// 責務: 整備操作を対応する状態更新または非同期ワークフロー1件へ振り分けます。
+    /// 責務: 保存・同期・写真などの副作用を起こす操作だけを扱い、残りは状態遷移へ渡します。
     /// - Parameter action: PlatformまたはAppから通知された操作。
     func send(_ action: MaintenanceAction) {
         switch action {
         case let .accountIdentifierChanged(identifier): activateAccount(identifier)
-        case let .vehiclesChanged(vehicles): updateVehicles(vehicles)
-        case let .vehicleSelected(id): state.selectedVehicleID = id
-        case let .kindFilterChanged(kind): state.kindFilter = kind
-        case let .createRequested(kind): beginCreation(kind: kind)
-        case let .editRequested(id): beginEditing(id: id)
-        case let .draftChanged(draft): state.draft = draft
-        case .workItemAdded: addWorkItem()
-        case let .workItemRemoved(id): state.draft?.workItems.removeAll { $0.id == id }
-        case .fastenerGroupAdded: addFastenerGroup()
-        case let .fastenerAdded(groupID): addFastener(to: groupID)
-        case let .fastenerConfirmed(groupID, evidenceID): confirmFastener(groupID: groupID, evidenceID: evidenceID)
-        case let .latestPhotoLinked(groupID, evidenceID): linkLatestPhoto(groupID: groupID, evidenceID: evidenceID)
-        case let .fastenerGroupRemoved(id): state.draft?.fastenerGroups.removeAll { $0.id == id }
+        case let .vehiclesChanged(vehicles): MaintenanceListTransitions.updateVehicles(vehicles, in: &state)
         case let .photoSelected(url): Task { await importPhoto(at: url) }
-        case let .photoRemoved(id): state.draft?.photos.removeAll { $0.id == id }
+        case let .photoDataAdded(data): appendPhoto(data)
         case .saveRequested: Task { await saveDraft() }
-        case .editingCancelled: finishEditing()
-        case let .deleteRequested(id): Task { await deleteRecord(id: id) }
         case .refreshRequested: Task { await synchronizeRecords() }
+        case .confirmationAccepted: acceptConfirmation()
+        default: applyTransition(action)
         }
+        refreshDueStatuses()
+    }
+
+    /// メンテナンス状況を注入された時刻で計算し直します。
+    ///
+    /// 責務: 記録・走行距離・選択車両の変化を、保存された `dueStatuses` へ反映します。
+    private func refreshDueStatuses() {
+        let statuses = Self.dueStatuses(for: state, now: now(), calendar: calendar)
+        if statuses != state.dueStatuses { state.dueStatuses = statuses }
+    }
+
+    /// 選択車両のメンテナンス状況を求めます。
+    ///
+    /// 責務: 選択車両の記録と最新の走行距離から、部品ごとの次回目安までの残りを求めます。
+    private static func dueStatuses(for state: MaintenanceState, now: Date, calendar: Calendar) -> [MaintenanceDueStatus] {
+        guard let vehicleID = state.selectedVehicleID else { return [] }
+        return MaintenanceDueStatusCalculator.statuses(
+            records: state.records,
+            vehicleID: vehicleID,
+            catalog: state.catalog,
+            currentOdometer: state.odometerReadings[vehicleID],
+            now: now,
+            calendar: calendar
+        )
+    }
+
+    /// 副作用のない操作を状態遷移へ振り分けます。
+    ///
+    /// 責務: 一覧、入力、確認の遷移を順に試し、処理した遷移で止めます。
+    /// - Parameter action: 通知された操作。
+    private func applyTransition(_ action: MaintenanceAction) {
+        if MaintenanceListTransitions.apply(action, to: &state) { return }
+        if MaintenanceDraftTransitions.apply(action, to: &state, now: now()) { return }
+        _ = MaintenanceConfirmationTransitions.apply(action, to: &state)
     }
 
     /// 認証アカウント変更時に状態を初期化してローカル読込と同期を開始します。
@@ -77,111 +109,23 @@ final class MaintenanceModel {
     private func activateAccount(_ identifier: String?) {
         guard identifier != accountIdentifier else { return }
         accountIdentifier = identifier
-        let vehicles = state.vehicles
-        state = MaintenanceState(vehicles: vehicles, selectedVehicleID: vehicles.first?.id)
+        var reset = MaintenanceState(vehicles: state.vehicles, selectedVehicleID: state.vehicles.first?.id)
+        reset.catalog = state.catalog
+        reset.odometerReadings = state.odometerReadings
+        state = reset
         guard identifier?.isEmpty == false else { return }
         Task { await loadLocalThenSynchronize() }
     }
 
-    /// Garage由来の登録車両集合を整備対象選択へ反映します。
+    /// 確認待ちの操作を実行します。
     ///
-    /// 責務: 現在の車両集合を保持し無効な選択だけを先頭車両へ修正します。
-    /// - Parameter vehicles: 現在のアカウントに属する登録車両。
-    private func updateVehicles(_ vehicles: [VehicleProfile]) {
-        state.vehicles = vehicles
-        if let selected = state.selectedVehicleID, vehicles.contains(where: { $0.id == selected }) {
-            return
+    /// 責務: 承認された取り消しは入力を破棄し、削除は削除墓石の保存へ進めます。
+    private func acceptConfirmation() {
+        switch MaintenanceConfirmationTransitions.takeAccepted(from: &state) {
+        case .discardChanges: MaintenanceDraftTransitions.finishEditing(in: &state)
+        case let .delete(id): Task { await deleteRecord(id: id) }
+        case nil: break
         }
-        state.selectedVehicleID = vehicles.first?.id
-    }
-
-    /// 選択車両へ新規整備入力を作成します。
-    ///
-    /// 責務: 1件の整備区分を現在車両へ必須関連付けした編集入力へ変換します。
-    /// - Parameter kind: 開始する軽整備または重整備。
-    private func beginCreation(kind: MaintenanceKind) {
-        guard let vehicleID = state.selectedVehicleID else {
-            state.failureKey = "maintenance.error.vehicle_required"
-            return
-        }
-        state.draft = MaintenanceEditorDraft(vehicleID: vehicleID, kind: kind, now: now())
-        state.phase = .editing
-        state.failureKey = nil
-        addWorkItem()
-    }
-
-    /// 保存済み整備記録を編集入力へ変換します。
-    ///
-    /// 責務: 指定IDの1件を見つけて編集段階へ移行します。
-    /// - Parameter id: 編集する整備記録ID。
-    private func beginEditing(id: MaintenanceRecordID) {
-        guard let record = state.records.first(where: { $0.id == id }) else { return }
-        state.draft = MaintenanceEditorDraft(record: record)
-        state.phase = .editing
-        state.failureKey = nil
-    }
-
-    /// 編集中区分に適した初期作業項目を追加します。
-    ///
-    /// 責務: 現在の入力へ軽整備または重整備の既定作業項目を1件追加します。
-    private func addWorkItem() {
-        guard var draft = state.draft else { return }
-        let item = MaintenanceWorkItem(
-            component: draft.kind == .light ? .engineOil : .engineAssembly,
-            operation: draft.kind == .light ? .replacement : .inspection
-        )
-        draft.workItems.append(item)
-        state.draft = draft
-    }
-
-    /// 重整備入力へ可変本数の締結グループを追加します。
-    ///
-    /// 責務: 現在の重整備入力へ空の分解・締結追跡単位を1件追加します。
-    private func addFastenerGroup() {
-        guard var draft = state.draft, draft.kind == .heavy else { return }
-        draft.fastenerGroups.append(MaintenanceFastenerGroup(name: ""))
-        state.draft = draft
-    }
-
-    /// 指定締結グループへ個別位置を追加します。
-    ///
-    /// 責務: 1件の締結グループへ追跡可能な個別締結証跡を追加します。
-    /// - Parameter groupID: 追加先の締結グループID。
-    private func addFastener(to groupID: UUID) {
-        guard var draft = state.draft,
-              let index = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }) else { return }
-        draft.fastenerGroups[index].installations.append(FastenerInstallationEvidence(position: ""))
-        state.draft = draft
-    }
-
-    /// 個別締結へApplicationが生成した完了日時を記録します。
-    ///
-    /// 責務: 指定した1本の締結証跡へ現在の完了日時を設定します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    private func confirmFastener(groupID: UUID, evidenceID: UUID) {
-        guard var draft = state.draft,
-              let groupIndex = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = draft.fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }) else { return }
-        draft.fastenerGroups[groupIndex].installations[evidenceIndex].tightenedAt = now()
-        state.draft = draft
-    }
-
-    /// 最新の作業写真を個別締結証跡へ関連付けます。
-    ///
-    /// 責務: 現在入力の最新写真IDを指定した1本の締結証跡へ重複なく追加します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    private func linkLatestPhoto(groupID: UUID, evidenceID: UUID) {
-        guard var draft = state.draft, let photoID = draft.photos.last?.id,
-              let groupIndex = draft.fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = draft.fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }) else { return }
-        if !draft.fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.contains(photoID) {
-            draft.fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.append(photoID)
-        }
-        state.draft = draft
     }
 
     /// 選択写真を現在の編集入力へ追加します。
@@ -191,44 +135,39 @@ final class MaintenanceModel {
     private func importPhoto(at url: URL) async {
         guard state.draft != nil else { return }
         do {
-            let data = try await photoImporter.importPhoto(at: url)
-            guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
-            state.draft?.photos.append(MaintenancePhoto(data: data, capturedAt: now()))
-            state.failureKey = nil
+            appendPhoto(try await photoImporter.importPhoto(at: url))
         } catch {
             state.failureKey = "maintenance.error.photo"
         }
     }
 
-    /// 現在の編集入力を車両別Domain記録として保存します。
+    /// 読み込み済みの画像データを現在の編集入力へ追加します。
     ///
-    /// 責務: 1件の有効な整備入力をローカル保存しCloudKit同期へ進めます。
-    private func saveDraft() async {
-        guard let accountIdentifier, let draft = state.draft else { return }
-        let trimmedTitle = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty, !draft.workItems.isEmpty else {
-            state.failureKey = "maintenance.error.required"
+    /// 責務: 空データは追加せず失敗を示し、それ以外は撮影日時つきの写真として足します。
+    /// - Parameter data: 画像データ。
+    private func appendPhoto(_ data: Data) {
+        guard state.draft != nil else { return }
+        guard !data.isEmpty else {
+            state.failureKey = "maintenance.error.photo"
             return
         }
+        state.draft?.photos.append(MaintenancePhoto(data: data, capturedAt: now()))
+        state.failureKey = nil
+    }
+
+    /// 現在の編集入力を入力チェックのうえ車両別Domain記録として保存します。
+    ///
+    /// 責務: 問題があれば保存せず `draftIssues` に示し、なければローカル保存してCloudKit同期へ進めます。
+    private func saveDraft() async {
+        guard let draft = state.draft else { return }
+        let issues = MaintenanceDraftValidator.issues(for: draft)
+        state.draftIssues = issues
+        guard issues.isEmpty, let accountIdentifier else { return }
         state.phase = .saving
-        let timestamp = now()
-        let record = MaintenanceRecord(
-            id: draft.recordID ?? MaintenanceRecordID(),
-            vehicleID: draft.vehicleID,
-            kind: draft.kind,
-            title: trimmedTitle,
-            performedAt: draft.performedAt,
-            odometerKilometers: draft.odometerKilometers,
-            notes: draft.notes,
-            workItems: draft.workItems,
-            photos: draft.photos,
-            fastenerGroups: draft.kind == .heavy ? draft.fastenerGroups : [],
-            createdAt: draft.createdAt,
-            updatedAt: timestamp
-        )
+        let record = draft.makeRecord(updatedAt: now())
         do {
             try await repository.save(record, for: accountIdentifier)
-            state.draft = nil
+            MaintenanceDraftTransitions.finishEditing(in: &state)
             await synchronizeRecords()
         } catch {
             state.phase = .failed
@@ -248,21 +187,12 @@ final class MaintenanceModel {
         record.updatedAt = timestamp
         do {
             try await repository.save(record, for: accountIdentifier)
-            state.draft = nil
+            MaintenanceDraftTransitions.finishEditing(in: &state)
             await synchronizeRecords()
         } catch {
             state.phase = .failed
             state.failureKey = "maintenance.error.delete"
         }
-    }
-
-    /// 編集入力を破棄して一覧へ戻ります。
-    ///
-    /// 責務: 現在の未保存入力だけを破棄し整備一覧を再表示します。
-    private func finishEditing() {
-        state.draft = nil
-        state.phase = .idle
-        state.failureKey = nil
     }
 
     /// ローカル記録を先に表示してからCloudKit双方向同期を実行します。
@@ -272,9 +202,8 @@ final class MaintenanceModel {
         guard let accountIdentifier else { return }
         state.phase = .syncing
         do {
-            state.records = try await repository.records(for: accountIdentifier)
-                .filter { $0.deletedAt == nil }
-                .sorted { $0.performedAt > $1.performedAt }
+            state.records = Self.visible(try await repository.records(for: accountIdentifier))
+            refreshDueStatuses()
         } catch {
             state.phase = .failed
             state.failureKey = "maintenance.error.load"
@@ -291,15 +220,22 @@ final class MaintenanceModel {
         state.phase = .syncing
         do {
             state.records = try await synchronize.execute(accountIdentifier: accountIdentifier)
+            refreshDueStatuses()
             state.lastSynchronizedAt = now()
             state.phase = .idle
             state.failureKey = nil
         } catch {
-            state.records = ((try? await repository.records(for: accountIdentifier)) ?? [])
-                .filter { $0.deletedAt == nil }
-                .sorted { $0.performedAt > $1.performedAt }
+            state.records = Self.visible((try? await repository.records(for: accountIdentifier)) ?? [])
+            refreshDueStatuses()
             state.phase = .failed
             state.failureKey = "maintenance.error.sync"
         }
+    }
+
+    /// 削除墓石を除き、実施日時の新しい順に並べます。
+    ///
+    /// 責務: 保存先から読んだ記録を一覧表示用に整えます。
+    private static func visible(_ records: [MaintenanceRecord]) -> [MaintenanceRecord] {
+        records.filter { $0.deletedAt == nil }.sorted { $0.performedAt > $1.performedAt }
     }
 }

@@ -1,0 +1,175 @@
+import XCTest
+@testable import ProjectZD8
+
+/// `MaintenanceDueStatusCalculator` の対象選定・目安の優先・並び順を検証します。
+final class MaintenanceDueStatusCalculatorTests: XCTestCase {
+    private typealias F = MaintenanceTestFixtures
+    private let now = F.date(2025, 1, 15)
+
+    private func statuses(_ records: [MaintenanceRecord], current: Double? = nil, now: Date? = nil) -> [MaintenanceDueStatus] {
+        MaintenanceDueStatusCalculator.statuses(
+            records: records, vehicleID: F.vehicleA, catalog: F.catalog(),
+            currentOdometer: current, now: now ?? self.now, calendar: F.calendar
+        )
+    }
+
+    private func completed(_ item: MaintenanceWorkItem, at date: Date = F.date(2025, 1, 1), odometer: Double? = 10_000) -> MaintenanceRecord {
+        F.record(at: date, odometer: odometer, items: [item])
+    }
+
+    /// 対象は定期交換・部品交換・ユニット載せ替えだけです。
+    ///
+    /// 責務: 他の作業の型の明細が目安の対象外であることを確認します。
+    func testOnlyReplacementWorkTypesAreTargets() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: 6)
+        let excluded: [MaintenanceWorkType] = [.inspection, .overhaul, .installation, .troubleshooting]
+        let excludedRecords = excluded.map { completed(F.item(F.oil, $0, nextDue: interval)) }
+        XCTAssertTrue(statuses(excludedRecords).isEmpty)
+
+        let included: [(MaintenanceCatalogPartID, MaintenanceWorkType)] = [
+            (F.oil, .periodicReplacement), (F.pads, .partReplacement), (F.tires, .unitSwap)
+        ]
+        let includedRecords = included.map { completed(F.item($0.0, $0.1, nextDue: interval)) }
+        XCTAssertEqual(Set(statuses(includedRecords).map(\.partID)), [F.oil, F.pads, F.tires])
+    }
+
+    /// 作業中・削除済み・他の車両の記録は使いません。
+    ///
+    /// 責務: 3種類の除外を確認します。
+    func testExcludesInProgressDeletedAndOtherVehicleRecords() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: 6)
+        let items = [F.item(F.oil, nextDue: interval)]
+        let records = [
+            F.record(at: F.date(2025, 1, 1), odometer: 1, status: .inProgress, items: items),
+            F.record(at: F.date(2025, 1, 1), odometer: 1, deleted: true, items: items),
+            F.record(vehicle: F.vehicleB, at: F.date(2025, 1, 1), odometer: 1, items: items)
+        ]
+
+        XCTAssertTrue(statuses(records).isEmpty)
+    }
+
+    /// 部品ごとに一番新しい対象の明細を使います。
+    ///
+    /// 責務: 新しい記録が古い記録より優先され、同じ部品は1件にまとまることを確認します。
+    func testUsesNewestTargetItemPerPart() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let records = [
+            completed(F.item(F.oil, nextDue: interval), at: F.date(2024, 6, 1), odometer: 5_000),
+            completed(F.item(F.oil, nextDue: interval), at: F.date(2025, 1, 1), odometer: 12_000),
+            completed(F.item(F.pads, nextDue: interval), at: F.date(2024, 12, 1), odometer: 8_000)
+        ]
+
+        let result = statuses(records, current: 13_000)
+
+        XCTAssertEqual(result.count, 2)
+        let oil = result.first { $0.partID == F.oil }
+        XCTAssertEqual(oil?.lastOdometerKilometers, 12_000)
+        XCTAssertEqual(oil?.dueOdometerKilometers, 22_000)
+    }
+
+    /// 新しい記録が対象外(作業中・点検)なら、その前の対象の明細を使います。
+    ///
+    /// 責務: 除外された新しい記録が古い対象を隠さないことを確認します。
+    func testSkipsNewerNonTargetItemsAndFallsBackToOlderTarget() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let records = [
+            completed(F.item(F.oil, nextDue: interval), at: F.date(2024, 6, 1), odometer: 5_000),
+            F.record(at: F.date(2025, 1, 1), odometer: 12_000, status: .inProgress, items: [F.item(F.oil, nextDue: interval)]),
+            completed(F.item(F.oil, .inspection, nextDue: interval), at: F.date(2025, 1, 5), odometer: 13_000)
+        ]
+
+        let result = statuses(records, current: 6_000)
+
+        XCTAssertEqual(result.map(\.lastOdometerKilometers), [5_000])
+    }
+
+    /// 明細の `nextDue` はカタログの既定より優先し、混ぜません。
+    ///
+    /// 責務: 明細の値(距離のみ)の場合に既定の月数が使われないことを確認します。
+    func testItemNextDueOverridesCatalogDefaultCompletely() {
+        let own = MaintenanceInterval(kilometers: 5_000, months: nil)
+
+        let result = statuses([completed(F.item(F.oil, nextDue: own))], current: 11_000)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].dueOdometerKilometers, 15_000)
+        XCTAssertNil(result[0].dueDate)
+        XCTAssertNil(result[0].remainingDays)
+    }
+
+    /// 明細に目安がなければカタログの既定を使います。
+    ///
+    /// 責務: 既定(10000 km / 12か月)から期限が出ることを確認します。
+    func testCatalogDefaultIsUsedWhenItemHasNoNextDue() {
+        let result = statuses([completed(F.item(F.oil))], current: 11_000)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].dueOdometerKilometers, 20_000)
+        XCTAssertEqual(result[0].dueDate, F.date(2026, 1, 1))
+        XCTAssertEqual(result[0].remainingKilometers, 9_000)
+        XCTAssertEqual(result[0].remainingDays, 351)
+        XCTAssertEqual(result[0].level, .ok)
+    }
+
+    /// 目安がどこにもない部品と、部品なしの明細は対象外です。
+    ///
+    /// 責務: 明細にもカタログにも目安がない場合と、部品なしの場合を確認します。
+    func testNoIntervalOrNoPartIsExcluded() {
+        let records = [
+            completed(F.item(F.filter)),
+            completed(F.item(nil, .partReplacement, nextDue: MaintenanceInterval(kilometers: 1_000, months: 1)))
+        ]
+
+        XCTAssertTrue(statuses(records, current: 50_000).isEmpty)
+    }
+
+    /// 結果の各項目が前回の記録と目安から決まります。
+    ///
+    /// 責務: 期限・残り・前回の値を確認します(距離と期間の両方)。
+    func testStatusValuesForDistanceAndPeriod() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: 3)
+
+        let result = statuses([completed(F.item(F.oil, nextDue: interval))], current: 15_000)
+
+        XCTAssertEqual(result.count, 1)
+        let status = result[0]
+        XCTAssertEqual(status.partID, F.oil)
+        XCTAssertEqual(status.lastPerformedAt, F.date(2025, 1, 1))
+        XCTAssertEqual(status.lastOdometerKilometers, 10_000)
+        XCTAssertEqual(status.dueOdometerKilometers, 20_000)
+        XCTAssertEqual(status.remainingKilometers, 5_000)
+        XCTAssertEqual(status.dueDate, F.date(2025, 4, 1))
+        XCTAssertEqual(status.remainingDays, 76)
+        XCTAssertEqual(status.level, .ok)
+    }
+
+    /// 並びは overdue → soon → ok、同じ段階では残り日数の少ない順、日数なしは最後です。
+    ///
+    /// 責務: 並び順の全規則を1つの入力で確認します。
+    func testSortOrder() {
+        let records = [
+            completed(F.item(F.oil, nextDue: MaintenanceInterval(months: 3)), at: F.date(2025, 1, 1)),
+            completed(F.item(F.filter, nextDue: MaintenanceInterval(months: 2)), at: F.date(2025, 1, 1)),
+            completed(F.item(F.plug, nextDue: MaintenanceInterval(months: 1)), at: F.date(2025, 1, 1)),
+            completed(F.item(F.tires, nextDue: MaintenanceInterval(months: 1)), at: F.date(2024, 10, 1)),
+            completed(F.item(F.pads, nextDue: MaintenanceInterval(kilometers: 100_000)), at: F.date(2025, 1, 1))
+        ]
+
+        let result = statuses(records, current: 10_000)
+
+        XCTAssertEqual(result.map(\.partID), [F.tires, F.plug, F.filter, F.oil, F.pads])
+        XCTAssertEqual(result.map(\.level), [.overdue, .soon, .ok, .ok, .ok])
+    }
+
+    /// 同じ段階では残り日数が少ない(より超過している)順です。
+    ///
+    /// 責務: overdue 同士の並びを確認します。
+    func testOverdueItemsAreOrderedByRemainingDays() {
+        let records = [
+            completed(F.item(F.oil, nextDue: MaintenanceInterval(months: 1)), at: F.date(2024, 12, 1)),
+            completed(F.item(F.filter, nextDue: MaintenanceInterval(months: 1)), at: F.date(2024, 10, 1))
+        ]
+
+        XCTAssertEqual(statuses(records).map(\.partID), [F.filter, F.oil])
+    }
+}

@@ -68,9 +68,11 @@ final class InMemoryCloudKitPrivateRecordStore: CloudKitPrivateRecordStore {
     /// 責務: 呼び出しと Asset の中身を記録してから、注入された失敗があれば投げ、無ければ ID をキーに保存します。
     func overwrite(_ record: CKRecord) async throws {
         overwriteCount += 1
-        if let asset = record["payloadAsset"] as? CKAsset, let url = asset.fileURL {
-            overwrittenAssetURLs.append(url)
-            overwrittenAssetBytes.append(try Data(contentsOf: url))
+        for key in ["payloadAsset", "photoAsset"] {
+            if let asset = record[key] as? CKAsset, let url = asset.fileURL {
+                overwrittenAssetURLs.append(url)
+                overwrittenAssetBytes.append(try Data(contentsOf: url))
+            }
         }
         if let overwriteError { throw overwriteError }
         storedRecords[record.recordID] = record

@@ -1,0 +1,63 @@
+import Foundation
+
+/// 旧形式の整備記録が持っていた部品の区分です。旧データの復号と変換だけに使います。
+nonisolated enum MaintenanceLegacyComponent: String, Equatable, Codable, CaseIterable, Sendable {
+    /// エンジンオイルです。
+    case engineOil
+    /// オイルフィルターです。
+    case oilFilter
+    /// エアフィルターです。
+    case airFilter
+    /// タイヤです。
+    case tires
+    /// ブレーキパッドです。
+    case brakePads
+    /// 補機バッテリーです。
+    case auxiliaryBattery
+    /// ワイパーです。
+    case wipers
+    /// 冷却液です。
+    case coolant
+    /// トランスミッションフルードです。
+    case transmissionFluid
+    /// デファレンシャルオイルです。
+    case differentialFluid
+    /// スパークプラグです。
+    case sparkPlugs
+    /// ベルト類です。
+    case belts
+    /// 灯火類です。
+    case bulbs
+    /// エンジン本体です。
+    case engineAssembly
+    /// トランスミッション本体です。
+    case transmission
+    /// 駆動系です。
+    case driveline
+    /// サスペンションです。
+    case suspension
+    /// ステアリングです。
+    case steering
+    /// ブレーキシステムです。
+    case brakingSystem
+    /// 排気系です。
+    case exhaust
+    /// 燃料系です。
+    case fuelSystem
+    /// 冷却系です。
+    case coolingSystem
+    /// 電装系です。
+    case electrical
+    /// 空調系です。
+    case airConditioning
+    /// 安全装置です。
+    case safetySystem
+    /// 高電圧バッテリーです。
+    case highVoltageBattery
+    /// 駆動モーターまたは発電機です。
+    case tractionMotor
+    /// ボディまたはフレームです。
+    case bodyFrame
+    /// 一覧外の部品です。
+    case other
+}

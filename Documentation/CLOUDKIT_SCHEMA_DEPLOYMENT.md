@@ -30,6 +30,7 @@ TestFlight 版と App Store 版は CloudKit の**本番環境**を使う。本�
 | `ConnectionSessionDeletion` | `accountFingerprint`(String)、`sessionID`(String) | `accountFingerprint ==` | 同上 |
 | `ConnectionSessionLocationTrack` | `accountFingerprint`(String)、`sessionID`(String)、`payloadFormatVersion`(Int64)、`manifestDigest`(String)、`sampleCount`(Int64)、`eventCount`(Int64)、`payloadAsset`(Asset) | `accountFingerprint ==` | `ConnectionSessionLocationTrackRecordMapper` |
 | `VehicleCatalog` | `catalogAsset`(Asset)、`updatedAt`(Date/Time) | なし(レコードIDで取得) | `CloudKitVehicleRepository` |
+| `MaintenancePhoto` | `accountFingerprint`(String)、`photoID`(String)、`photoAsset`(Asset) | `accountFingerprint ==` | `CloudKitMaintenancePhotoRemoteStore` |
 | `MaintenanceCatalog` | `catalogAsset`(Asset)、`updatedAt`(Date/Time) | なし(レコードIDで取得) | `CloudKitMaintenanceRemoteStore` |
 | `AccountDeletionMarker` | `deletedAt`(Date/Time) | なし(レコードIDで取得) | `CloudKitAccountDeletionMarkerStore` |
 

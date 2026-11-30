@@ -1,74 +1,9 @@
 import Foundation
 
-/// 整備編集画面へ表示する未保存入力です。
-struct MaintenanceEditorDraft: Equatable {
-    /// 編集元記録IDです。
-    let recordID: MaintenanceRecordID?
-    /// 必ず関連付ける登録車両IDです。
-    var vehicleID: VehicleID
-    /// 軽整備または重整備の区分です。
-    var kind: MaintenanceKind
-    /// 作業表題です。
-    var title: String
-    /// 作業実施日時です。
-    var performedAt: Date
-    /// 走行距離入力です。
-    var odometerKilometers: Double?
-    /// 作業全体の詳細記録です。
-    var notes: String
-    /// 部品ごとの作業入力です。
-    var workItems: [MaintenanceWorkItem]
-    /// 作業写真です。
-    var photos: [MaintenancePhoto]
-    /// 分解・締結証跡です。
-    var fastenerGroups: [MaintenanceFastenerGroup]
-    /// 編集元の作成日時です。
-    let createdAt: Date
-
-    /// 新規整備入力を車両と区分から生成します。
-    ///
-    /// 責務: 1台分の未保存整備入力を安全な初期値で生成します。
-    /// - Parameters:
-    ///   - vehicleID: 整備対象の登録車両ID。
-    ///   - kind: 軽整備または重整備。
-    ///   - now: 初期の実施日時と作成日時。
-    init(vehicleID: VehicleID, kind: MaintenanceKind, now: Date = Date()) {
-        recordID = nil
-        self.vehicleID = vehicleID
-        self.kind = kind
-        title = ""
-        performedAt = now
-        odometerKilometers = nil
-        notes = ""
-        workItems = []
-        photos = []
-        fastenerGroups = []
-        createdAt = now
-    }
-
-    /// 保存済み記録から編集入力を生成します。
-    ///
-    /// 責務: 1件のDomain整備記録を変更可能な画面入力へ写像します。
-    /// - Parameter record: 編集する保存済み整備記録。
-    init(record: MaintenanceRecord) {
-        recordID = record.id
-        vehicleID = record.vehicleID
-        kind = record.kind
-        title = record.title
-        performedAt = record.performedAt
-        odometerKilometers = record.odometerKilometers
-        notes = record.notes
-        workItems = record.workItems
-        photos = record.photos
-        fastenerGroups = record.fastenerGroups
-        createdAt = record.createdAt
-    }
-}
-
 /// 整備画面が描画する同期済み一覧と編集状態です。
-struct MaintenanceState: Equatable {
+nonisolated struct MaintenanceState: Equatable, Sendable {
     /// 整備機能の現在段階です。
-    enum Phase: Equatable {
+    nonisolated enum Phase: Equatable, Sendable {
         /// 操作待ちです。
         case idle
         /// ローカルとCloudKitを同期しています。
@@ -81,6 +16,9 @@ struct MaintenanceState: Equatable {
         case failed
     }
 
+    /// 「最近の作業」として並べる最大件数です。
+    static let recentShortcutLimit = 4
+
     /// 現在のワークフロー段階です。
     var phase: Phase = .idle
     /// 整備対象として選べる登録車両です。
@@ -89,20 +27,70 @@ struct MaintenanceState: Equatable {
     var selectedVehicleID: VehicleID?
     /// 削除墓石を除く整備記録です。
     var records: [MaintenanceRecord] = []
-    /// 軽整備または重整備で絞り込む選択です。
-    var kindFilter: MaintenanceKind?
+    /// 部品と作業の型の定義です。
+    var catalog: MaintenanceCatalog = MaintenanceStandardCatalog.catalog
+    /// 車両ごとの最新の走行距離です。Appが車両管理から送ります。
+    var odometerReadings: [VehicleID: Double] = [:]
+    /// 領域IDで絞り込む選択です。nil なら絞り込みません。
+    var areaFilter: String?
     /// 表示中の未保存編集入力です。
     var draft: MaintenanceEditorDraft?
+    /// 直近の保存で見つかった入力の問題です。
+    var draftIssues: [MaintenanceDraftIssue] = []
+    /// ユーザーの確認を待っている操作です。
+    var pendingConfirmation: MaintenancePendingConfirmation?
+    /// 選択車両のメンテナンス状況です。`MaintenanceModel` が記録・走行距離・選択車両の変化で計算し直します。
+    var dueStatuses: [MaintenanceDueStatus] = []
+    /// 部品別履歴を表示している部品です。
+    var historyPartID: MaintenanceCatalogPartID?
     /// 直近の失敗を説明するローカライズキーです。
     var failureKey: String?
     /// CloudKitとの同期を最後に完了した日時です。
     var lastSynchronizedAt: Date?
 
-    /// 選択車両と区分に一致する表示用記録です。
+    /// 選択車両と領域に一致する表示用記録です。
     var visibleRecords: [MaintenanceRecord] {
         records.filter { record in
             (selectedVehicleID == nil || record.vehicleID == selectedVehicleID)
-                && (kindFilter == nil || record.kind == kindFilter)
+                && matchesAreaFilter(record)
         }
+    }
+
+    /// 選択車両の未修理の傷の印です。
+    var unrepairedDamageMarkers: [MaintenanceDamageMarker] {
+        guard let vehicleID = selectedVehicleID else { return [] }
+        return MaintenanceDamageOverview.unrepaired(records: records, vehicleID: vehicleID)
+    }
+
+    /// 領域の絞り込みに一致するかを返します。損傷の記録は絞り込みなしか `body` の時に一致します。
+    private func matchesAreaFilter(_ record: MaintenanceRecord) -> Bool {
+        guard let areaFilter else { return true }
+        if record.isDamageReport { return areaFilter == "body" }
+        return record.workItems.contains { $0.partID?.areaID == areaFilter }
+    }
+
+    /// 選択車両で最近行った作業の入口です。
+    var recentShortcuts: [MaintenanceEntryShortcut] {
+        guard let vehicleID = selectedVehicleID else { return [] }
+        return MaintenanceEntryShortcuts.recent(
+            records: records,
+            vehicleID: vehicleID,
+            catalog: catalog,
+            limit: Self.recentShortcutLimit
+        )
+    }
+
+    /// 履歴を表示中の部品について、選択車両の作業履歴です。
+    var partHistory: [MaintenancePartHistoryEntry] {
+        guard let vehicleID = selectedVehicleID, let partID = historyPartID else { return [] }
+        return MaintenancePartHistory.entries(records: records, vehicleID: vehicleID, partID: partID)
+    }
+}
+
+/// 部品IDから領域IDを取り出します。
+nonisolated private extension MaintenanceCatalogPartID {
+    /// `<領域>.<部位>.<部品>` の先頭の領域IDです。
+    var areaID: String? {
+        rawValue.split(separator: ".").first.map(String.init)
     }
 }

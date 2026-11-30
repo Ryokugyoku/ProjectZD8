@@ -22,9 +22,8 @@ final class GRDBMaintenanceRecordRepositoryTests: XCTestCase {
         )
         let record = MaintenanceRecord(
             vehicleID: VehicleID(),
-            kind: .heavy,
             title: "Engine overhaul",
-            workItems: [MaintenanceWorkItem(component: .engineAssembly, operation: .overhaul)],
+            workItems: [MaintenanceWorkItem(workType: .overhaul, partID: MaintenanceCatalogPartID(rawValue: "engine.assembly.engine"))],
             photos: [photo],
             fastenerGroups: [
                 MaintenanceFastenerGroup(
@@ -42,6 +41,7 @@ final class GRDBMaintenanceRecordRepositoryTests: XCTestCase {
         let restored = try XCTUnwrap(records.first)
 
         XCTAssertEqual(restored, record)
+        XCTAssertEqual(restored.kind, .heavy)
         XCTAssertEqual(restored.fastenerGroups.first?.installations.first?.torqueNewtonMeters, 30)
         XCTAssertEqual(restored.fastenerGroups.first?.installations.first?.photoIDs, [photo.id])
     }
@@ -51,8 +51,8 @@ final class GRDBMaintenanceRecordRepositoryTests: XCTestCase {
     /// 責務: 同じSQLite内でも別Appleアカウントの整備履歴が相互に見えないことを確認します。
     func testRecordsAreAccountScoped() async throws {
         let repository = try GRDBMaintenanceRecordRepository(databaseQueue: DatabaseQueue())
-        let first = MaintenanceRecord(vehicleID: VehicleID(), kind: .light, title: "First")
-        let second = MaintenanceRecord(vehicleID: VehicleID(), kind: .heavy, title: "Second")
+        let first = MaintenanceRecord(vehicleID: VehicleID(), title: "First")
+        let second = MaintenanceRecord(vehicleID: VehicleID(), title: "Second", workItems: [MaintenanceWorkItem(workType: .overhaul)])
 
         try await repository.save(first, for: "account-a")
         try await repository.save(second, for: "account-b")
@@ -159,7 +159,6 @@ final class GRDBMaintenanceRecordRepositoryTests: XCTestCase {
     private func makeRecord(title: String, updatedAt: TimeInterval, deletedAt: Date? = nil) -> MaintenanceRecord {
         MaintenanceRecord(
             vehicleID: VehicleID(),
-            kind: .light,
             title: title,
             performedAt: Date(timeIntervalSince1970: 50),
             createdAt: Date(timeIntervalSince1970: 50),
