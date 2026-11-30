@@ -85,7 +85,7 @@ struct MaintenanceModelHarness {
         let model = MaintenanceModel(
             state: MaintenanceState(),
             repository: repository,
-            synchronize: SynchronizeMaintenanceRecordsUseCase(localRepository: repository, remoteStore: remote),
+            synchronize: SynchronizeMaintenanceRecordsUseCase(localRepository: repository, remoteStore: remote, photoStore: MaintenancePhotoRemoteStoreFake()),
             photoImporter: MaintenanceModelPhotoImporterFake(),
             catalog: F.catalog(),
             now: { fixedNow },

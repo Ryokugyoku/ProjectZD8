@@ -12,7 +12,9 @@ struct IOSMaintenancePhotoThumbnail: View {
     /// 責務: データを画像にして表示し、読めなければ印を出します。
     var body: some View {
         Group {
-            if let image = UIImage(data: data) {
+            if data.isEmpty {
+                unavailableLabel
+            } else if let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
@@ -21,6 +23,15 @@ struct IOSMaintenancePhotoThumbnail: View {
         .frame(width: IOSMaintenanceMetrics.photoThumbnailWidth, height: IOSMaintenanceMetrics.photoThumbnailHeight)
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.photoThumbnailCornerRadius))
+    }
+
+    /// 画像をまだ取得できていない時の表示です。画像データが空(`MaintenancePhoto.hasImageData` が false)の時に出します。
+    private var unavailableLabel: some View {
+        Text("maintenance.photo.unavailable")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .padding(IOSMaintenanceMetrics.photoUnavailablePadding)
     }
 }
 #endif

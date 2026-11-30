@@ -78,7 +78,7 @@ final class SynchronizeMaintenanceRecordsUseCaseTests: XCTestCase {
         let remoteRecord = MaintenanceRecord(vehicleID: VehicleID(), title: "Engine", workItems: [MaintenanceWorkItem(workType: .overhaul)])
         let local = MaintenanceRecordRepositoryFake(records: [localRecord])
         let remote = MaintenanceRemoteStoreFake(records: [remoteRecord])
-        let useCase = SynchronizeMaintenanceRecordsUseCase(localRepository: local, remoteStore: remote)
+        let useCase = SynchronizeMaintenanceRecordsUseCase(localRepository: local, remoteStore: remote, photoStore: MaintenancePhotoRemoteStoreFake())
 
         let visible = try await useCase.execute(accountIdentifier: "account")
 

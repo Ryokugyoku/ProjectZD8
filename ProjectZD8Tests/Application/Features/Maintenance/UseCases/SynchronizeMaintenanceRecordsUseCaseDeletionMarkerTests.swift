@@ -85,6 +85,7 @@ final class SynchronizeMaintenanceRecordsUseCaseDeletionMarkerTests: XCTestCase 
         let useCase = SynchronizeMaintenanceRecordsUseCase(
             localRepository: local,
             remoteStore: remote,
+            photoStore: MaintenancePhotoRemoteStoreFake(),
             accountDeletionCheck: { try await gate.ensureAccountNotDeleted(for: $0) }
         )
         return Fixture(useCase: useCase, local: local, remote: remote, marker: marker, localRecord: localRecord, remoteRecord: remoteRecord)

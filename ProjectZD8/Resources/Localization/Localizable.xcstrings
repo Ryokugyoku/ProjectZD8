@@ -22856,6 +22856,28 @@
         }
       }
     },
+    "maintenance.photo.unavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo not downloaded yet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La foto aún no se ha descargado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真をまだ取得できていません"
+          }
+        }
+      }
+    },
     "maintenance.picker.back" : {
       "localizations" : {
         "en" : {

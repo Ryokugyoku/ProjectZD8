@@ -7,6 +7,8 @@ struct SynchronizeMaintenanceRecordsUseCase {
     private let localRepository: any MaintenanceRecordRepository
     /// 端末間で共有する遠隔保存先です。
     private let remoteStore: any MaintenanceRemoteStore
+    /// 写真の画像を遠隔へ同期する処理です。
+    private let photoSynchronizer: MaintenancePhotoSynchronizer
     /// 同期の直前にアカウントの削除済みの印を確認する処理です。印があれば投げ、未設定なら確認しません。
     private let accountDeletionCheck: (@MainActor (String) async throws -> Void)?
 
@@ -16,15 +18,18 @@ struct SynchronizeMaintenanceRecordsUseCase {
     /// - Parameters:
     ///   - localRepository: GRDBなどの端末内保存先。
     ///   - remoteStore: CloudKitなどの端末間共有先。
+    ///   - photoStore: 写真の画像を記録とは別に保存する遠隔の境界。
     ///   - accountDeletionCheck: 同期の直前に削除済みの印を確認する処理。省略時は確認しません。
     init(
         localRepository: any MaintenanceRecordRepository,
         remoteStore: any MaintenanceRemoteStore,
+        photoStore: any MaintenancePhotoRemoteStore,
         accountDeletionCheck: (@MainActor (String) async throws -> Void)? = nil
     ) {
         self.accountDeletionCheck = accountDeletionCheck
         self.localRepository = localRepository
         self.remoteStore = remoteStore
+        photoSynchronizer = MaintenancePhotoSynchronizer(photoStore: photoStore)
     }
 
     /// ローカルと遠隔の記録を統合して両方へ同一集合を保存します。
@@ -39,11 +44,30 @@ struct SynchronizeMaintenanceRecordsUseCase {
         let remote = try await remoteStore.fetchRecords(for: accountIdentifier)
         let local = try await localTask
         let merged = Self.merge(local: local, remote: remote)
-        try await localRepository.replaceAll(merged, for: accountIdentifier)
-        try await remoteStore.saveRecords(merged, for: accountIdentifier)
-        return merged
+        let synchronized = try await photoSynchronizer.synchronize(
+            merged: merged,
+            local: local,
+            remote: remote,
+            accountIdentifier: accountIdentifier
+        )
+        try await localRepository.replaceAll(synchronized, for: accountIdentifier)
+        try await remoteStore.saveRecords(Self.strippingImages(synchronized), for: accountIdentifier)
+        return synchronized
             .filter { $0.deletedAt == nil }
             .sorted { $0.performedAt > $1.performedAt }
+    }
+
+    /// 全写真の画像を空にします。
+    ///
+    /// 責務: カタログには写真の説明と ID だけを残します。
+    private static func strippingImages(_ records: [MaintenanceRecord]) -> [MaintenanceRecord] {
+        records.map { record in
+            var copy = record
+            copy.photos = record.photos.map {
+                MaintenancePhoto(id: $0.id, data: Data(), caption: $0.caption, capturedAt: $0.capturedAt)
+            }
+            return copy
+        }
     }
 
     /// 同一IDの新しい更新だけを採用して同期集合を作成します。

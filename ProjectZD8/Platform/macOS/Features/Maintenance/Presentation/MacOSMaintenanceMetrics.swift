@@ -36,6 +36,8 @@ struct MacOSMaintenanceMetrics: Equatable {
     var numberFieldWidth: CGFloat { 120 * scale }
     /// 写真サムネイルの辺です。
     var photoThumbnailSize: CGFloat { 105 * scale }
+    /// 画像を取得できていない写真の説明文の余白です。
+    static let photoUnavailablePadding: CGFloat = 4
     /// 明細に紐づける小さな写真の辺です。
     var linkedPhotoSize: CGFloat { 44 * scale }
     /// 案内の大きなアイコンの大きさです。

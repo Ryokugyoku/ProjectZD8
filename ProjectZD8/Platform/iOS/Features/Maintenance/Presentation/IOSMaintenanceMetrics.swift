@@ -35,6 +35,8 @@ enum IOSMaintenanceMetrics {
     static let photoThumbnailHeight: CGFloat = 84
     /// 写真のサムネイルの角の半径です。
     static let photoThumbnailCornerRadius: CGFloat = 12
+    /// 画像を取得できていない写真の説明文の余白です。
+    static let photoUnavailablePadding: CGFloat = 4
     /// 写真の説明欄を含む1枚分の縦の間隔です。
     static let photoItemSpacing: CGFloat = 6
     /// 入力欄グループの見出しと欄の縦の間隔です。

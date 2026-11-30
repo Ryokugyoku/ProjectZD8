@@ -145,6 +145,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             synchronize: SynchronizeMaintenanceRecordsUseCase(
                 localRepository: repository,
                 remoteStore: CloudKitMaintenanceRemoteStore(),
+                photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
                 accountDeletionCheck: AccountDeletionMarkerComposition.check
             ),
             photoImporter: MaintenancePhotoFileImporter()

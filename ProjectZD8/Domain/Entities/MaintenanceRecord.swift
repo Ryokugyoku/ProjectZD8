@@ -1,27 +1,5 @@
 import Foundation
 
-/// 整備記録に添付する写真エビデンスです。
-nonisolated struct MaintenancePhoto: Identifiable, Equatable, Codable, Sendable {
-    /// 写真を同期先でも識別する安定IDです。
-    let id: UUID
-    /// 写真の画像データです。
-    let data: Data
-    /// 写真が示す内容の説明です。
-    var caption: String
-    /// 写真を記録へ追加した日時です。
-    let capturedAt: Date
-
-    /// 画像データを説明付きの整備エビデンスへ変換します。
-    ///
-    /// 責務: 1枚の画像を追跡可能な整備写真として生成します。
-    init(id: UUID = UUID(), data: Data, caption: String = "", capturedAt: Date = Date()) {
-        self.id = id
-        self.data = data
-        self.caption = caption
-        self.capturedAt = capturedAt
-    }
-}
-
 /// 1本の締結部品に対する組立時エビデンスです。
 nonisolated struct FastenerInstallationEvidence: Identifiable, Equatable, Codable, Sendable {
     /// 締結証跡の安定IDです。

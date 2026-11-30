@@ -90,7 +90,7 @@
 | 4b | 両 OS の画面に残った変換・判定を Application へ移し、文言キーを統一して3言語で入れる。詳細は §6.6 | 4・5 | 完了 |
 | 6 | オーバーホールの段階とネジのチェックリスト(§1.6)。詳細は §8 | 6b | 完了(画面は実機で確認) |
 | 6b | 外装の傷・損傷の記録(§1.7)。詳細は §7 | 4b | 完了(画面は実機で確認) |
-| 7 | 写真を記録から分けて同期(CloudKit の種別を足す場合は `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要) | 4・5 | 未着手 |
+| 7 | 写真を記録から分けて同期(CloudKit の種別を足すので `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要)。詳細は §9 | 4・5 | 完了(本番スキーマへの反映と実機での同期の確認が必要) |
 
 段階3以降の依頼文は、前の段階が終わった時点のコードを見てこの文書に足す。
 
@@ -510,3 +510,58 @@ Application 層(`Application/Features/Maintenance/`)だけを作り直す。判�
 - Domain: 新しい項目のない既存の JSON(段階1の形・旧形式)を読める、往復で等しい、空の時は書かない
 - Application: 8.2 の各規則と境界(本数を増やす・減らす・0・負、✓の入り切り、写真の入り切り、`status` の各フラグの境界、段階の入り切りと並び、`summary`)、モデルの Action(時刻は注入した値)のテストが通る
 - 画面: 8.3。View に新しい判定がない。両 OS のビルド、整備関連の全テスト、複雑さチェックが通る
+
+## 9. 段階7の詳細: 写真を記録から分けて同期
+
+今は全記録を写真の画像ごと1つの JSON アセット(`MaintenanceCatalog`)で同期しており、写真が増えるほど毎回の同期が重くなる。写真の画像を1枚ずつ別の CloudKit レコードにし、カタログには写真の説明と ID だけを残す。端末内の DB(`maintenance_records.payload`)は今のまま画像を含めて保存する(端末内の分離は範囲外)。
+
+### 9.1 Domain
+- `MaintenancePhoto` の `data` が空の時は JSON に `data` を書かない。読む時に `data` が無ければ空の `Data` にする。`data` を含む既存の JSON はそのまま読める。
+- `MaintenancePhoto.hasImageData`(`data` が空でない時 true)を足す。空は「画像をまだ取得できていない」を表す。
+
+### 9.2 Application
+ポート `Application/Features/Maintenance/Ports/MaintenancePhotoRemoteStore.swift`(`@MainActor`):
+
+```swift
+protocol MaintenancePhotoRemoteStore {
+    /// ids のうち遠隔にある写真の ID を返す。
+    func existingPhotoIDs(among ids: Set<UUID>, for accountIdentifier: String) async throws -> Set<UUID>
+    /// 写真1枚の画像を遠隔へ保存する(同じ ID は上書き)。
+    func uploadPhoto(_ photo: MaintenancePhoto, for accountIdentifier: String) async throws
+    /// ids の画像を返す。遠隔に無い ID は結果に含めない(失敗にしない)。
+    func photoData(for ids: Set<UUID>, accountIdentifier: String) async throws -> [UUID: Data]
+    /// ids の写真を遠隔から消す。無い ID は成功として扱う。
+    func deletePhotos(_ ids: Set<UUID>, for accountIdentifier: String) async throws
+}
+```
+
+`SynchronizeMaintenanceRecordsUseCase.init(localRepository:remoteStore:photoStore:accountDeletionCheck:)`(`photoStore` は必須)。`execute` の手順:
+
+1. 削除済みの印を確かめ、端末内とカタログを読み、今の `merge` で1つにする。
+2. 削除済み(`deletedAt != nil`)の記録は `photos` を空にする。
+3. 画像の手元の在りか: 端末内とカタログ(統合前)の全記録の写真のうち、`data` が空でないもの。同じ ID は端末内を優先する。
+4. 「生きている写真」= 削除済みでない記録の写真。手元に画像が無い ID があれば、まとめて `photoData` で取り、得た画像で埋める。遠隔にも無い ID は `data` を空のまま残す(画面では「取得できていない」と出す)。
+5. アップロード: 生きている写真のうち、画像があり、かつ統合前のカタログに「`data` が空の写真」として載っていなかった ID を候補にする(カタログに空で載っている写真は、アップロード済みとみなす)。候補があれば `existingPhotoIDs` で確かめ、遠隔に無いものだけ `uploadPhoto` する。
+6. 削除: 統合前の端末内とカタログの全記録に出てくる写真 ID から、生きている写真の ID を除いたものがあれば `deletePhotos` する。
+7. 端末内へ画像込みで `replaceAll`、カタログへ全写真の `data` を空にして `saveRecords` する。返り値は今と同じ。
+- 写真が1枚も関わらない時は、ポートを1回も呼ばない。
+- ポートが投げたら `execute` も投げ、手順7のどちらの保存もしない。
+- 旧形式(カタログに画像が入っている)は、手順3で画像の在りかとして使い、手順5で1回だけアップロードされる。これで移行が済む。
+
+### 9.3 Data
+- `Data/Network/CloudKit/CloudKitMaintenancePhotoRemoteStore`(`MaintenancePhotoRemoteStore` を実装)。`init(recordStore: any CloudKitPrivateRecordStore, fileManager: FileManager = .default)`。
+  - レコード種別 `MaintenancePhoto`。レコード名 `maintenance-photo-<アカウントの指紋>-<写真IDの小文字>`。フィールド `accountFingerprint`(String)、`photoID`(String、小文字)、`photoAsset`(Asset)。
+  - 有無の確認は `desiredKeys: []` で1件ずつ取る。画像は `photoAsset` のファイルを読む。アップロードは一時ファイルに書いて上書き保存し、一時ファイルを消す。削除は `deleteRecordIfPresent`。
+  - `deleteAllPhotos(for:)`: `accountFingerprint ==` のクエリで全件を取り、1件ずつ消す。
+- アカウントの指紋(SHA-256 の小文字16進)は新しい型 `CloudKitAccountFingerprint` にまとめ、新しい店と `CloudKitMaintenanceRemoteStore` で使う(ほかのファイルは触らない)。
+- `CloudKitMaintenanceRemoteStore.deleteAllMaintenanceData` は、写真を全部消してからカタログを消す。
+- 両 OS の組み立てで `photoStore` を渡す。
+- `Documentation/CLOUDKIT_SCHEMA_DEPLOYMENT.md` の表に `MaintenancePhoto` を足す(`accountFingerprint` は Queryable)。
+
+### 9.4 画面
+- 写真のサムネイル(両 OS の `*MaintenancePhotoThumbnail` と、画像を直接描く箇所すべて)は、`hasImageData` が false の時に画像の代わりに「写真をまだ取得できていません」(`maintenance.photo.unavailable`、ja・en・es)を出す。
+
+### 9.5 受け入れ条件
+- 9.1 の読み書きと旧形式の読み込み、9.2 の手順ごとの分岐(新しい写真のアップロード、取得、遠隔に無い写真、旧形式の移行、アップロード済みの省略、写真の削除、削除済みの記録、ポートの失敗、写真なし)、9.3 の店の振る舞い(レコード名・フィールド・有無・取得・削除・全削除)のテストが通る
+- 両 OS のビルド、整備関連の全テスト、複雑さチェックが通る
+- PR 説明に「本番スキーマへの反映が必要」と書く。反映前の TestFlight 版では、新しい写真を含む同期が失敗する
