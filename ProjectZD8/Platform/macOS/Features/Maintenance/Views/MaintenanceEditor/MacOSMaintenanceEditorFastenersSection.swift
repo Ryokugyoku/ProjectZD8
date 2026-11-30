@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// オーバーホールの分解本数と締結トルクを記録する区画です。作り直しは別段階で、中身は従来のUIを移したものです。
+/// ネジ記録(部位ごとの本数・段階締め・組立時のチェックリスト)の区画です。
 struct MacOSMaintenanceEditorFastenersSection: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
@@ -10,9 +10,9 @@ struct MacOSMaintenanceEditorFastenersSection: View {
     /// 寸法です。
     let metrics: MacOSMaintenanceMetrics
 
-    /// 案内、締結グループ、追加ボタンを並べます。
+    /// 案内、部位ごとのカード、追加ボタンを並べます。
     ///
-    /// 責務: グループの変更・削除・本数の追加を Action へ接続します。
+    /// 責務: 部位の追加を Action へ接続します。
     var body: some View {
         GroupBox("maintenance.section.fasteners") {
             VStack(alignment: .leading, spacing: 14 * metrics.scale) {
@@ -20,9 +20,8 @@ struct MacOSMaintenanceEditorFastenersSection: View {
                 ForEach(draft.fastenerGroups) { group in
                     MacOSMaintenanceEditorFastenerGroupCard(
                         group: group,
-                        hasPhotos: !draft.photos.isEmpty,
+                        photos: draft.photos,
                         metrics: metrics,
-                        onChange: replace,
                         send: send
                     )
                 }
@@ -30,13 +29,6 @@ struct MacOSMaintenanceEditorFastenersSection: View {
             }
             .padding(12 * metrics.scale)
         }
-    }
-
-    /// 同じIDの締結グループを置き換えて入力へ反映します。
-    private func replace(_ group: MaintenanceFastenerGroup) {
-        var changed = draft
-        changed.fastenerGroups = draft.fastenerGroups.map { $0.id == group.id ? group : $0 }
-        send(.draftChanged(changed))
     }
 }
 #endif

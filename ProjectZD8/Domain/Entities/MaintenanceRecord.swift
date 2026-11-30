@@ -65,49 +65,6 @@ nonisolated struct FastenerInstallationEvidence: Identifiable, Equatable, Codabl
     }
 }
 
-/// 分解時のネジ本数と組立時の個別締結証跡をまとめます。
-nonisolated struct MaintenanceFastenerGroup: Identifiable, Equatable, Codable, Sendable {
-    /// 締結グループの安定IDです。
-    let id: UUID
-    /// エンジン部位やカバー名などのグループ名称です。
-    var name: String
-    /// 車両上の分解位置です。
-    var location: String
-    /// 分解前に想定した本数です。
-    var expectedCount: Int?
-    /// 分解時に実際に回収した本数です。
-    var removedCount: Int
-    /// 分解順序、保管場所、異常などの記録です。
-    var removalNotes: String
-    /// 分解状態を示す写真IDです。
-    var removalPhotoIDs: [UUID]
-    /// 組立時に1本ずつ残す締結証跡です。
-    var installations: [FastenerInstallationEvidence]
-
-    /// 任意のエンジン構成に対応する可変締結グループを生成します。
-    ///
-    /// 責務: 1か所の分解本数と個別組立証跡を追跡可能にします。
-    init(
-        id: UUID = UUID(),
-        name: String,
-        location: String = "",
-        expectedCount: Int? = nil,
-        removedCount: Int = 0,
-        removalNotes: String = "",
-        removalPhotoIDs: [UUID] = [],
-        installations: [FastenerInstallationEvidence] = []
-    ) {
-        self.id = id
-        self.name = name
-        self.location = location
-        self.expectedCount = expectedCount
-        self.removedCount = removedCount
-        self.removalNotes = removalNotes
-        self.removalPhotoIDs = removalPhotoIDs
-        self.installations = installations
-    }
-}
-
 /// 1台の登録車両へ必ず関連付く整備記録です。重さ(`kind`)は明細から導出します。
 nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable {
     /// 現在の保存形式の版番号です。
@@ -147,6 +104,8 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
     var deletedAt: Date?
     /// 外装の傷・損傷の内容です。nil でない記録を「損傷の記録」とします。
     var damage: MaintenanceDamageReport?
+    /// オーバーホールの段階ごとの完了の記録です。`MaintenanceOverhaulStage.allCases` の順に並びます。
+    var overhaulStageChecks: [MaintenanceOverhaulStageCheck]
 
     /// 損傷の記録かを示します。
     var isDamageReport: Bool { damage != nil }
@@ -176,7 +135,8 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         deletedAt: Date? = nil,
-        damage: MaintenanceDamageReport? = nil
+        damage: MaintenanceDamageReport? = nil,
+        overhaulStageChecks: [MaintenanceOverhaulStageCheck] = []
     ) {
         self.id = id
         self.vehicleID = vehicleID
@@ -195,6 +155,7 @@ nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
         self.damage = damage
+        self.overhaulStageChecks = overhaulStageChecks
     }
 }
 
@@ -204,7 +165,7 @@ nonisolated extension MaintenanceRecord {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, vehicleID, title, isTitleCustomized, performedAt, odometerKilometers
         case performer, totalCost, notes, status, workItems, photos, fastenerGroups
-        case createdAt, updatedAt, deletedAt, damage
+        case createdAt, updatedAt, deletedAt, damage, overhaulStageChecks
     }
 
     /// 版番号に応じて新形式または旧形式として復号します。
@@ -251,7 +212,8 @@ nonisolated extension MaintenanceRecord {
             createdAt: try container.decode(Date.self, forKey: .createdAt),
             updatedAt: try container.decode(Date.self, forKey: .updatedAt),
             deletedAt: try container.decodeIfPresent(Date.self, forKey: .deletedAt),
-            damage: try container.decodeIfPresent(MaintenanceDamageReport.self, forKey: .damage)
+            damage: try container.decodeIfPresent(MaintenanceDamageReport.self, forKey: .damage),
+            overhaulStageChecks: try container.decodeIfPresent([MaintenanceOverhaulStageCheck].self, forKey: .overhaulStageChecks) ?? []
         )
     }
 
@@ -280,5 +242,8 @@ nonisolated extension MaintenanceRecord {
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
         try container.encodeIfPresent(damage, forKey: .damage)
+        if !overhaulStageChecks.isEmpty {
+            try container.encode(overhaulStageChecks, forKey: .overhaulStageChecks)
+        }
     }
 }

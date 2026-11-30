@@ -30,6 +30,8 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
     var fastenerGroups: [MaintenanceFastenerGroup]
     /// 損傷の内容です。nil でなければ損傷の記録の入力です。
     var damage: MaintenanceDamageReport?
+    /// オーバーホールの段階ごとの完了の記録です。
+    var overhaulStageChecks: [MaintenanceOverhaulStageCheck]
     /// 編集元の作成日時です。
     let createdAt: Date
     /// 編集開始時の内容です。未保存の変更の判定に使います。
@@ -61,6 +63,7 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
         photos = []
         fastenerGroups = []
         damage = nil
+        overhaulStageChecks = []
         createdAt = now
         baseline = MaintenanceRecord(vehicleID: vehicleID, title: "")
         resetBaseline()
@@ -85,6 +88,7 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
         photos = record.photos
         fastenerGroups = record.fastenerGroups
         damage = record.damage
+        overhaulStageChecks = record.overhaulStageChecks
         createdAt = record.createdAt
         baseline = record
         resetBaseline()
@@ -93,6 +97,11 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
     /// 記録の重さを明細と締結記録から導きます。
     var hasHeavyWork: Bool {
         workItems.contains { $0.workType.isHeavy } || !fastenerGroups.isEmpty
+    }
+
+    /// 明細にオーバーホールがあるかを示します。段階のチェックの表示に使います。
+    var hasOverhaulWork: Bool {
+        workItems.contains { $0.workType == .overhaul }
     }
 
     /// 損傷の記録の入力かを示します。
@@ -117,35 +126,6 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
     /// 責務: 作成直後に入れた初期の明細を「未保存の変更」に数えないようにします。
     mutating func resetBaseline() {
         baseline = comparisonRecord()
-    }
-
-    /// 個別締結へ完了日時を記録します。
-    ///
-    /// 責務: 指定した1本の締結証跡へ渡された完了日時を設定します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    ///   - date: 完了日時。
-    mutating func confirmFastener(groupID: UUID, evidenceID: UUID, at date: Date) {
-        guard let groupIndex = fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID })
-        else { return }
-        fastenerGroups[groupIndex].installations[evidenceIndex].tightenedAt = date
-    }
-
-    /// 最新の作業写真を個別締結証跡へ関連付けます。
-    ///
-    /// 責務: 最新写真のIDを指定した1本の締結証跡へ重複なく追加します。
-    /// - Parameters:
-    ///   - groupID: 締結グループID。
-    ///   - evidenceID: 個別締結証跡ID。
-    mutating func linkLatestPhoto(groupID: UUID, evidenceID: UUID) {
-        guard let photoID = photos.last?.id,
-              let groupIndex = fastenerGroups.firstIndex(where: { $0.id == groupID }),
-              let evidenceIndex = fastenerGroups[groupIndex].installations.firstIndex(where: { $0.id == evidenceID }),
-              !fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.contains(photoID)
-        else { return }
-        fastenerGroups[groupIndex].installations[evidenceIndex].photoIDs.append(photoID)
     }
 
     /// 入力をDomain整備記録へ変換します。
@@ -184,7 +164,8 @@ nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {
             fastenerGroups: fastenerGroups,
             createdAt: createdAt,
             updatedAt: updatedAt,
-            damage: damage
+            damage: damage,
+            overhaulStageChecks: overhaulStageChecks
         )
     }
 }

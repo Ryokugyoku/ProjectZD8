@@ -45,6 +45,10 @@ enum IOSMaintenanceMetrics {
     static let evidencePadding: CGFloat = 10
     /// 締結証跡の枠の角の半径です。
     static let evidenceCornerRadius: CGFloat = 12
+    /// チェックリストの✓ボタンの一辺です。
+    static let checkButtonSize: CGFloat = 44
+    /// 段階締めの数値欄の幅です。
+    static let stepValueWidth: CGFloat = 88
     /// 傷の車の図の幅と高さの比(幅 / 高さ)です。
     static let diagramAspectRatio: CGFloat = 0.62
     /// 傷の車の図の最大の幅です。

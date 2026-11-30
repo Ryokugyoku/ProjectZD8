@@ -28,14 +28,18 @@ enum MaintenanceAction {
     case workItemRemoved(UUID)
     /// 重整備入力へ締結グループを追加します。
     case fastenerGroupAdded
-    /// 締結グループへ個別の締結位置を追加します。
-    case fastenerAdded(UUID)
-    /// 個別締結を現在日時で完了証跡として確定します。
-    case fastenerConfirmed(UUID, UUID)
-    /// 最新の作業写真を個別締結証跡へ関連付けます。
-    case latestPhotoLinked(UUID, UUID)
     /// 現在の入力から締結グループを削除します。
     case fastenerGroupRemoved(UUID)
+    /// 締結グループを同じIDのグループで置き換えます。
+    case fastenerGroupChanged(MaintenanceFastenerGroup)
+    /// 締結グループの本数を変え、チェックリストを本数に合わせます。
+    case fastenerCountChanged(UUID, Int)
+    /// 締結グループの1本の✓を現在日時で入り切りします。引数はグループIDと1本のIDです。
+    case fastenerToggled(UUID, UUID)
+    /// 締結グループの1本へ写真の紐づけを入り切りします。引数はグループID・1本のID・写真IDです。
+    case fastenerPhotoToggled(UUID, UUID, UUID)
+    /// オーバーホールの段階の完了を現在日時で入り切りします。
+    case overhaulStageToggled(MaintenanceOverhaulStage)
     /// ファイル選択済み写真を現在の入力へ追加します。
     case photoSelected(URL)
     /// 撮影や写真ライブラリで得た画像データを現在の入力へ追加します。

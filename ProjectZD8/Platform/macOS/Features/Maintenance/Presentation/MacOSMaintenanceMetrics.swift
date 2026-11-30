@@ -54,6 +54,10 @@ struct MacOSMaintenanceMetrics: Equatable {
     var historySheetHeight: CGFloat { 520 * scale }
     /// 部品選択の一覧の高さです。
     var partSelectorHeight: CGFloat { 260 * scale }
+    /// チェックリストの✓ボタンの一辺です。
+    var checkButtonSize: CGFloat { 26 * scale }
+    /// 段階締めの数値欄の幅です。
+    var stepValueWidth: CGFloat { 90 * scale }
     /// 傷の車の図の幅と高さの比(幅 / 高さ)です。
     var diagramAspectRatio: CGFloat { 0.62 }
     /// 傷の車の図の最大の幅です。

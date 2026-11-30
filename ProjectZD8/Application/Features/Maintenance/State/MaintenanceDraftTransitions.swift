@@ -54,15 +54,34 @@ enum MaintenanceDraftTransitions {
     private static func applyFastener(_ action: MaintenanceAction, to state: inout MaintenanceState, now: Date) -> Bool {
         switch action {
         case .fastenerGroupAdded: state.draft?.fastenerGroups.append(MaintenanceFastenerGroup(name: ""))
-        case let .fastenerAdded(groupID): addFastener(to: groupID, in: &state)
-        case let .fastenerConfirmed(groupID, evidenceID):
-            state.draft?.confirmFastener(groupID: groupID, evidenceID: evidenceID, at: now)
-        case let .latestPhotoLinked(groupID, evidenceID):
-            state.draft?.linkLatestPhoto(groupID: groupID, evidenceID: evidenceID)
         case let .fastenerGroupRemoved(id): state.draft?.fastenerGroups.removeAll { $0.id == id }
+        case let .fastenerGroupChanged(group): replaceFastenerGroup(group.id, in: &state) { _ in group }
+        case let .fastenerCountChanged(id, count):
+            replaceFastenerGroup(id, in: &state) { MaintenanceFastenerChecklist.resized($0, boltCount: count) }
+        case let .fastenerToggled(id, evidenceID):
+            replaceFastenerGroup(id, in: &state) { MaintenanceFastenerChecklist.toggled($0, evidenceID: evidenceID, at: now) }
+        case let .fastenerPhotoToggled(id, evidenceID, photoID):
+            replaceFastenerGroup(id, in: &state) {
+                MaintenanceFastenerChecklist.photoToggled($0, evidenceID: evidenceID, photoID: photoID)
+            }
+        case let .overhaulStageToggled(stage):
+            guard let checks = state.draft?.overhaulStageChecks else { break }
+            state.draft?.overhaulStageChecks = MaintenanceOverhaulProgress.toggled(checks, stage: stage, at: now)
         default: return false
         }
         return true
+    }
+
+    /// 指定IDの締結グループを変換した結果で置き換えます。
+    ///
+    /// 責務: グループがなければ何もせず、あれば1件だけ更新します。
+    private static func replaceFastenerGroup(
+        _ id: UUID,
+        in state: inout MaintenanceState,
+        transform: (MaintenanceFastenerGroup) -> MaintenanceFastenerGroup
+    ) {
+        guard let groups = state.draft?.fastenerGroups, let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        state.draft?.fastenerGroups[index] = transform(groups[index])
     }
 
     /// 選択車両へ新規整備入力を作成します。
@@ -117,13 +136,5 @@ enum MaintenanceDraftTransitions {
             records: state.records,
             catalog: state.catalog
         ))
-    }
-
-    /// 指定締結グループへ個別位置を追加します。
-    ///
-    /// 責務: 1件の締結グループへ追跡可能な個別締結証跡を追加します。
-    private static func addFastener(to groupID: UUID, in state: inout MaintenanceState) {
-        guard let index = state.draft?.fastenerGroups.firstIndex(where: { $0.id == groupID }) else { return }
-        state.draft?.fastenerGroups[index].installations.append(FastenerInstallationEvidence(position: ""))
     }
 }

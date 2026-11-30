@@ -35,7 +35,7 @@ struct IOSMaintenanceEditorView: View {
 
     /// 入力欄のセクションを並べたフォームです。
     ///
-    /// 責務: 共通欄・明細・写真・締結記録(傷の記録では写真・図・種類・状態・詳細)・問題・削除を順に並べます。
+    /// 責務: 共通欄・明細・写真・オーバーホールの段階・ネジ記録(傷の記録では写真・図・種類・状態・詳細)・問題・削除を順に並べます。
     /// - Parameter draft: 入力中の記録。
     /// - Returns: フォーム。
     private func form(_ draft: MaintenanceEditorDraft) -> some View {
@@ -48,6 +48,9 @@ struct IOSMaintenanceEditorView: View {
                 IOSMaintenanceEditorCommonSection(editing: editing)
                 IOSMaintenanceEditorWorkItemsSection(editing: editing, catalog: state.catalog, issues: issues)
                 IOSMaintenanceEditorPhotoSection(editing: editing)
+                if draft.hasOverhaulWork {
+                    IOSMaintenanceEditorOverhaulStageSection(editing: editing)
+                }
                 if draft.hasHeavyWork {
                     IOSMaintenanceEditorFastenerSection(editing: editing)
                 }

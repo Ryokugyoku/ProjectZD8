@@ -1,14 +1,14 @@
 #if os(iOS)
 import SwiftUI
 
-/// 重整備の締結記録(分解・締結の証跡)のセクションです。作り直しは後の段階で行うため、従来の入力をそのまま移しています。
+/// 重整備のネジ記録(部位ごとの本数・段階締め・組立時のチェックリスト)のセクションです。
 struct IOSMaintenanceEditorFastenerSection: View {
     /// 入力の読み書きの窓口です。
     let editing: IOSMaintenanceDraftEditing
 
-    /// 締結グループの一覧と、追加のボタンを描画します。
+    /// 部位ごとのカードと、部位の追加のボタンを描画します。
     ///
-    /// 責務: 締結グループごとの入力と、グループの追加を並べます。
+    /// 責務: 部位ごとの入力と、部位の追加を並べます。
     var body: some View {
         Section("maintenance.section.fasteners") {
             Text("maintenance.fastener.guidance").font(.caption).foregroundStyle(.secondary)

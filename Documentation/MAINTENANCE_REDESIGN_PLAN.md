@@ -88,7 +88,7 @@
 | 4 | iOS 画面(1画面1フォルダ、カメラ/写真ライブラリ対応)。詳細は §6.2・§6.3 | 4a | 完了(画面は実機で確認) |
 | 5 | macOS 画面(1画面1フォルダ)。詳細は §6.2・§6.4 | 4a(4と並行) | 完了(画面は実機で確認) |
 | 4b | 両 OS の画面に残った変換・判定を Application へ移し、文言キーを統一して3言語で入れる。詳細は §6.6 | 4・5 | 完了 |
-| 6 | オーバーホールの段階とネジのチェックリスト(§1.6) | 3 | 未着手 |
+| 6 | オーバーホールの段階とネジのチェックリスト(§1.6)。詳細は §8 | 6b | 完了(画面は実機で確認) |
 | 6b | 外装の傷・損傷の記録(§1.7)。詳細は §7 | 4b | 完了(画面は実機で確認) |
 | 7 | 写真を記録から分けて同期(CloudKit の種別を足す場合は `CLOUDKIT_SCHEMA_DEPLOYMENT.md` を更新し、本番スキーマへの反映が必要) | 4・5 | 未着手 |
 
@@ -480,3 +480,33 @@ Application 層(`Application/Features/Maintenance/`)だけを作り直す。判�
 - Domain: 損傷の記録の符号化と復号(damage なしの JSON は nil で読める、damage ありは往復で等しい、nil は書かない)
 - Application: 7.3 の規則と境界(入力チェックの4種と並び、各計算から損傷の記録を除くこと、絞り込み、見出し、未修理の印の対象と並び、修理候補、図の判定の内側・外側・境界、全領域が重ならないこと、場所の入り切り)のテストが通る
 - 画面: 7.4 の内容。View に新しい判定がない。両 OS のビルド、整備関連の全テスト、複雑さチェックが通る。View が使う `maintenance.` のキーがすべて xcstrings にある
+
+## 8. 段階6の詳細: オーバーホールの段階とネジのチェックリスト
+
+### 8.1 Domain(既存の項目は残し、足すだけ。旧形式からの変換は不要)
+- `MaintenanceTighteningStep`(列挙、Codable): `torque(newtonMeters: Double)`、`angle(degrees: Double)`
+- `MaintenanceFastenerGroup` に `specifiedSteps: [MaintenanceTighteningStep]`(既定 `[]`)と `tighteningOrder: String`(既定 `""`)を足す。既存の JSON(キーなし)を読めるよう `init(from:)` で `decodeIfPresent` を使う。`expectedCount` は「本数」として使う
+- `MaintenanceOverhaulStage`(String の列挙、`CaseIterable`、この順): `disassembly, measurement, partReplacement, assembly, startupCheck`(raw value は snake_case)
+- `MaintenanceOverhaulStageCheck { stage: MaintenanceOverhaulStage; completedAt: Date }`
+- `MaintenanceRecord` に `overhaulStageChecks: [MaintenanceOverhaulStageCheck]`(既定 `[]`、`decodeIfPresent`、空なら書かない)
+
+### 8.2 Application(`State/`、Foundation のみ)
+- `MaintenanceFastenerChecklist`(列挙):
+  - `resized(_ group:, boltCount: Int) -> MaintenanceFastenerGroup`: `expectedCount = boltCount`(0未満は0)。`installations` を `boltCount` 件にする。先頭から既存のものを内容ごと保ち、足りなければ `position` が `"#<番号>"`(1始まり)の新しいものを末尾に足し、多ければ末尾から捨てる
+  - `toggled(_ group:, evidenceID: UUID, at date: Date) -> MaintenanceFastenerGroup`: その1本の `tightenedAt` が nil なら `date`、あれば nil
+  - `photoToggled(_ group:, evidenceID: UUID, photoID: UUID) -> MaintenanceFastenerGroup`: その1本の `photoIDs` に無ければ末尾に足し、あれば外す
+  - `status(of group:) -> MaintenanceFastenerGroupStatus { total: Int; checked: Int; removalShortage: Bool; countMismatch: Bool; isComplete: Bool }`。`total` は `installations.count`、`checked` は `tightenedAt` がある数。`removalShortage` は `expectedCount` があり `removedCount < expectedCount`。`countMismatch` は `removedCount > 0` かつ `removedCount != total`。`isComplete` は `total > 0` かつ `checked == total`
+- `MaintenanceOverhaulProgress`(列挙): `toggled(_ checks: [MaintenanceOverhaulStageCheck], stage:, at date: Date) -> [MaintenanceOverhaulStageCheck]`(あれば外し、なければ足す。結果は `MaintenanceOverhaulStage.allCases` の順に並べる)、`summary(of checks:) -> MaintenanceOverhaulProgressSummary { completedCount: Int; totalCount: Int(5); nextStage: MaintenanceOverhaulStage? }`(`nextStage` は順に見て最初の未完了、全部済みなら nil)
+- `MaintenanceEditorDraft` に `overhaulStageChecks` を足して `makeRecord` で写し、`var hasOverhaulWork: Bool`(明細に `overhaul` がある)を足す
+- `MaintenanceAction`: `fastenerAdded`・`fastenerConfirmed`・`latestPhotoLinked` を消し、`fastenerGroupChanged(MaintenanceFastenerGroup)`(id で置き換え)、`fastenerCountChanged(UUID, Int)`(`resized`)、`fastenerToggled(UUID, UUID)`(`toggled`、時刻は注入した `now()`)、`fastenerPhotoToggled(UUID, UUID, UUID)`、`overhaulStageToggled(MaintenanceOverhaulStage)`(時刻は `now()`)を足す。`fastenerGroupAdded`・`fastenerGroupRemoved` は残す
+- 表示用のキー(両 OS 共通): `MaintenanceOverhaulStage.localizationKey`(`maintenance.overhaul.stage.<snake_case>`)、`MaintenanceTighteningStep` の書式キー(`maintenance.fastener.step.torque`「%@ N·m」・`maintenance.fastener.step.angle`「%@°」)を返すプロパティ
+
+### 8.3 画面(両 OS、`Views/MaintenanceEditor/` の締結記録の部品を作り直す)
+- オーバーホールの段階: `draft.hasOverhaulWork` の時、5段階のチェック(完了日時つき)と「次は◯◯」の表示
+- ネジ: `draft.hasHeavyWork` の時。部位ごとのカードに 名前・場所・本数(ステッパー → `fastenerCountChanged`)・回収本数・段階締めの指定(トルク/角度の行を足す・消す)・締め付け順・分解時のメモ、警告(`removalShortage`・`countMismatch`)、進み具合(`checked/total`)、番号つきのチェックリスト(押すと ✓ と時刻。1本ごとに実測トルク・工具・写真の紐づけを開ける)
+- 文言は ja・en・es で足し、View が使う `maintenance.` のキーがすべて xcstrings にあることを確かめる
+
+### 8.4 受け入れ条件
+- Domain: 新しい項目のない既存の JSON(段階1の形・旧形式)を読める、往復で等しい、空の時は書かない
+- Application: 8.2 の各規則と境界(本数を増やす・減らす・0・負、✓の入り切り、写真の入り切り、`status` の各フラグの境界、段階の入り切りと並び、`summary`)、モデルの Action(時刻は注入した値)のテストが通る
+- 画面: 8.3。View に新しい判定がない。両 OS のビルド、整備関連の全テスト、複雑さチェックが通る

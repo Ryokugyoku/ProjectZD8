@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// 整備記録の入力ペインです。共通欄、明細、写真、締結記録を縦に並べます。
+/// 整備記録の入力ペインです。共通欄、明細、写真、オーバーホールの段階、ネジ記録を縦に並べます。
 struct MacOSMaintenanceEditorView: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
@@ -53,7 +53,10 @@ struct MacOSMaintenanceEditorView: View {
             MacOSMaintenanceEditorCommonSection(draft: draft, send: send, metrics: metrics)
             MacOSMaintenanceEditorWorkItemsSection(draft: draft, catalog: catalog, send: send, metrics: metrics)
             MacOSMaintenanceEditorPhotosSection(draft: draft, send: send, metrics: metrics)
-            if draft.hasHeavyWork || !draft.fastenerGroups.isEmpty {
+            if draft.hasOverhaulWork {
+                MacOSMaintenanceEditorOverhaulStageSection(draft: draft, send: send, metrics: metrics)
+            }
+            if draft.hasHeavyWork {
                 MacOSMaintenanceEditorFastenersSection(draft: draft, send: send, metrics: metrics)
             }
         }
