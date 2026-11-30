@@ -46,7 +46,7 @@ final class MaintenancePhotoRemoteStoreFake: MaintenancePhotoRemoteStore {
     /// 遠隔にある ID を返します。
     ///
     /// 責務: 履歴を残し、`ids` のうち `remotePhotos` に在るものを返します。
-    func existingPhotoIDs(among ids: Set<UUID>, for accountIdentifier: String) async throws -> Set<UUID> {
+    func existingPhotoIDs(among ids: Set<UUID>, for _: String) async throws -> Set<UUID> {
         existenceChecks.append(ids)
         if let existenceError { throw existenceError }
         return ids.intersection(remotePhotos.keys)
@@ -55,7 +55,7 @@ final class MaintenancePhotoRemoteStoreFake: MaintenancePhotoRemoteStore {
     /// 写真を遠隔へ保存します。
     ///
     /// 責務: 履歴を残し、画像を `remotePhotos` へ上書き保存します。
-    func uploadPhoto(_ photo: MaintenancePhoto, for accountIdentifier: String) async throws {
+    func uploadPhoto(_ photo: MaintenancePhoto, for _: String) async throws {
         uploadedPhotos.append(photo)
         if let uploadError { throw uploadError }
         remotePhotos[photo.id] = photo.data
@@ -64,7 +64,7 @@ final class MaintenancePhotoRemoteStoreFake: MaintenancePhotoRemoteStore {
     /// 遠隔の画像を返します。
     ///
     /// 責務: 履歴を残し、遠隔に在る ID だけの画像を返します。
-    func photoData(for ids: Set<UUID>, accountIdentifier: String) async throws -> [UUID: Data] {
+    func photoData(for ids: Set<UUID>, accountIdentifier _: String) async throws -> [UUID: Data] {
         fetchRequests.append(ids)
         if let fetchError { throw fetchError }
         return remotePhotos.filter { ids.contains($0.key) }
@@ -73,7 +73,7 @@ final class MaintenancePhotoRemoteStoreFake: MaintenancePhotoRemoteStore {
     /// 写真を遠隔から消します。
     ///
     /// 責務: 履歴を残し、`remotePhotos` から取り除きます(無くても成功)。
-    func deletePhotos(_ ids: Set<UUID>, for accountIdentifier: String) async throws {
+    func deletePhotos(_ ids: Set<UUID>, for _: String) async throws {
         deleteRequests.append(ids)
         if let deleteError { throw deleteError }
         for id in ids { remotePhotos.removeValue(forKey: id) }

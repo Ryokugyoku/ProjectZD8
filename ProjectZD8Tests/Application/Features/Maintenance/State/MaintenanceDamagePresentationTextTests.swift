@@ -11,7 +11,7 @@ final class MaintenanceDamagePresentationTextTests: XCTestCase {
     }
 
     private func entries<E: CaseIterable & RawRepresentable>(
-        _ type: E.Type, group: String, key: (E) -> String
+        _: E.Type, group: String, key: (E) -> String
     ) -> [KeyEntry] where E.RawValue == String {
         E.allCases.map { KeyEntry(key: key($0), expected: "maintenance.damage.\(group).\($0.rawValue)", context: "\(group) \($0.rawValue)") }
     }

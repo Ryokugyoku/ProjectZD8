@@ -145,7 +145,12 @@ struct IOSMaintenanceView: View {
 
     /// 入力の表示状態を `draft` の有無へ結ぶ Binding です。取り消しは入力画面のボタンから送ります。
     private var draftPresented: Binding<Bool> {
-        Binding(get: { state.draft != nil }, set: { _ in })
+        Binding(
+            get: { state.draft != nil },
+            set: { _ in
+                // 閉じる操作は入力画面のボタンから Action で送るため、ここでは何もしない。
+            }
+        )
     }
 }
 #endif

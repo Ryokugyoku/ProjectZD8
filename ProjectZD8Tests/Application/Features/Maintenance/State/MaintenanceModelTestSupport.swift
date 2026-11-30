@@ -27,9 +27,9 @@ nonisolated final class MaintenanceModelRepositoryFake: MaintenanceRecordReposit
     /// 現在保持している記録を返します。
     var storedRecords: [MaintenanceRecord] { lock.withLock { records } }
 
-    func records(for accountIdentifier: String) async throws -> [MaintenanceRecord] { storedRecords }
+    func records(for _: String) async throws -> [MaintenanceRecord] { storedRecords }
 
-    func save(_ record: MaintenanceRecord, for accountIdentifier: String) async throws {
+    func save(_ record: MaintenanceRecord, for _: String) async throws {
         try lock.withLock {
             if failing { throw CocoaError(.fileWriteUnknown) }
             saves.append(record)
@@ -38,7 +38,7 @@ nonisolated final class MaintenanceModelRepositoryFake: MaintenanceRecordReposit
         }
     }
 
-    func replaceAll(_ newRecords: [MaintenanceRecord], for accountIdentifier: String) async throws {
+    func replaceAll(_ newRecords: [MaintenanceRecord], for _: String) async throws {
         lock.withLock { records = newRecords }
     }
 }
@@ -49,16 +49,16 @@ final class MaintenanceModelRemoteFake: MaintenanceRemoteStore {
     /// 現在保持する遠隔記録です。
     var storedRecords: [MaintenanceRecord] = []
 
-    func fetchRecords(for accountIdentifier: String) async throws -> [MaintenanceRecord] { storedRecords }
+    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] { storedRecords }
 
-    func saveRecords(_ records: [MaintenanceRecord], for accountIdentifier: String) async throws {
+    func saveRecords(_ records: [MaintenanceRecord], for _: String) async throws {
         storedRecords = records
     }
 }
 
 /// `MaintenanceModel` のテストで使う、写真取り込みの代替です。
 struct MaintenanceModelPhotoImporterFake: MaintenancePhotoImportPort {
-    func importPhoto(at url: URL) async throws -> Data { Data([1, 2, 3]) }
+    func importPhoto(at _: URL) async throws -> Data { Data([1, 2, 3]) }
 }
 
 /// `MaintenanceModel` と代替の保存先をまとめたテスト用の入れ物です。

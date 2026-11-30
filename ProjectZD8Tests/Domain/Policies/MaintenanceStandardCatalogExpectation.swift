@@ -47,11 +47,16 @@ enum MaintenanceStandardCatalogExpectation {
     /// 期待する全部品 ID(`領域.部位.部品`)の配列です。
     static var partIDs: [String] {
         tree.flatMap { area, sections in
-            sections.flatMap { spec -> [String] in
-                let pair = spec.split(separator: ":")
-                return pair[1].split(separator: ",").map { "\(area).\(pair[0]).\($0)" }
-            }
+            sections.flatMap { partIDs(area: area, spec: $0) }
         }
+    }
+
+    /// 領域と `部位:部品,部品` 形式の指定から、部品 ID の配列を作ります。
+    ///
+    /// 責務: 1つの部位指定を `領域.部位.部品` の ID へ展開します。
+    private static func partIDs(area: String, spec: String) -> [String] {
+        let pair = spec.split(separator: ":")
+        return pair[1].split(separator: ",").map { "\(area).\(pair[0]).\($0)" }
     }
 }
 

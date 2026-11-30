@@ -25,7 +25,9 @@ struct IOSMaintenanceCameraPicker: UIViewControllerRepresentable {
     }
 
     /// 更新は不要です。
-    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+    func updateUIViewController(_: UIImagePickerController, context _: Context) {
+        // 表示中に更新する値はない(撮影画面の設定は作成時に済んでいる)。
+    }
 
     /// 撮影結果を受け取る委譲先を作ります。
     func makeCoordinator() -> Coordinator {
@@ -49,7 +51,7 @@ struct IOSMaintenanceCameraPicker: UIViewControllerRepresentable {
         ///
         /// 責務: 撮影結果を `Data` へ変換して通知します。
         func imagePickerController(
-            _ picker: UIImagePickerController,
+            _: UIImagePickerController,
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
             if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.85) {
@@ -59,7 +61,7 @@ struct IOSMaintenanceCameraPicker: UIViewControllerRepresentable {
         }
 
         /// 撮影を取り消して画面を閉じます。
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        func imagePickerControllerDidCancel(_: UIImagePickerController) {
             onDismiss()
         }
     }

@@ -83,7 +83,7 @@ nonisolated struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable
         ///
         /// 責務: 整数キーでの生成を常に拒否します。
         /// - Parameter intValue: 使用しない整数。
-        init?(intValue: Int) {
+        init?(intValue _: Int) {
             return nil
         }
     }
