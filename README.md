@@ -30,7 +30,7 @@ Open `ProjectZD8.xcodeproj` in Xcode to build and run the app.
 ## Development rules
 
 Architecture, build commands, and the documentation map are summarized in
-[CLAUDE.md](CLAUDE.md).
+[AGENTS.md](AGENTS.md).
 
 ## License
 
