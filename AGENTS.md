@@ -107,6 +107,24 @@ python3 -m unittest discover -s Tools/XcodeTestRunner/Tests -v
 - UI 文字列は `Resources/Localization/Localizable.xcstrings` に集約する。UI 寸法は `MacOSAppShellMetrics` / `IOSLoginMetrics` 等の Metrics 型に集約する。
 - アクセント色はシアン。オレンジは警告・ピーク用の小さな強調のみに使用する。
 
+## 設計・レビュー時の横断チェック基準
+
+グローバルルール（計画作成・計画レビュー・製造後レビュー）を補完する本リポジトリ固有の重点確認観点。新規実装・改修時は以下を必ず確認する。
+
+- **OS ライフサイクル・バックグラウンド制約**:
+  - iOS バックグラウンド起動（BLE 状態復元・BGTask）時に View の `.onAppear` 依存で認証・設定・車両一覧・履歴の配線が抜けないか。
+  - `Task.sleep` 待機中のバックグラウンドサスペンド、ActivityKit の前面制約、カメラ / PhotosPicker 戻り時の `scenePhase == .active` 発火による意図しない再同期が起きないか。
+- **分散同期（CloudKit）・削除の原子性と整合性**:
+  - 削除済み ID（墓石）を同期・アップロードの双方で必ず除外し、削除済みデータが復活しないか。
+  - 関連バイナリ（写真・軌跡）の物理削除はカタログ／メタデータ確定後に行い、途中失敗でデータが永久消失しないか。
+  - 保存失敗前にローカルキャッシュ（`UserDefaults` 等）を先行書き換えしないか。SQLite 外部キー制約（`ON DELETE CASCADE` 等）がローカルキャッシュ解放と矛盾しないか。
+- **非同期タスク競合・編集保護・クリーンアップ**:
+  - アカウント切替・ログアウト・リモート失効・キャンセル時に進行中タスクのキャンセル・世代管理・取得停止（ドレイン）が消去処理より先に完了するか。
+  - 編集中の画面で `.onChange` や前面復帰同期により未保存ドラフトが上書き・消失しないか。エラー状態（`failureKey` / `syncPhase == .failed`）が UI に必ず表示され、無関係な画面（Home 等）を乗っ取らないか。
+- **iOS / macOS 配線対称性とカスケード影響**:
+  - `IOSApplicationRoot` と `ApplicationRootAssembly`、および iOS / macOS 各 View（`.onAppear` / `.onDisappear` / エラー表示 / 戻る遷移）の配線に意図しない欠落がないか。
+  - 車両削除・セッション削除・アカウント削除・状態変更時に、他 Feature（`Maintenance` / `LogHistory` / `LiveTelemetry` / `Live Activity` / `VehiclePIDCapability` / `BGTask`）に孤立データや残留状態が生じないか。
+
 ## 見つけにくい場所
 
 - **DB スキーマ / マイグレーション**: `Data/Persistence/GRDB/Database/ProjectZD8DatabaseMigrator.swift`（PID シード: `StandardOBDPIDSeed.swift`、`ZD8OBDPIDSeed.swift`）

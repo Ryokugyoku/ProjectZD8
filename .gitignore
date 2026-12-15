@@ -26,3 +26,6 @@ DerivedData/
 # Python
 __pycache__/
 *.pyc
+
+# SonarQube
+.scannerwork/
