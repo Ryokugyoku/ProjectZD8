@@ -99,9 +99,9 @@ struct MaintenanceModelHarness {
     /// 責務: 保存済みの記録を持つ状態から各 Action のテストを始められるようにします。
     static func makeLoaded(records: [MaintenanceRecord] = [], calendar: Calendar = F.calendar) async throws -> MaintenanceModelHarness {
         let harness = makeUnloaded(records: records, calendar: calendar)
-        harness.model.send(.vehiclesChanged([VehicleProfile(id: F.vehicleA, vin: "VIN-A", name: "A")]))
         harness.model.send(.accountIdentifierChanged(account))
         try await waitUntil("初回の同期") { harness.model.state.lastSynchronizedAt != nil && harness.model.state.phase == .idle }
+        harness.model.send(.vehiclesChanged([VehicleProfile(id: F.vehicleA, vin: "VIN-A", name: "A")]))
         return harness
     }
 }

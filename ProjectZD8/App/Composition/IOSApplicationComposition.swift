@@ -276,7 +276,11 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             connectionSessionStorage: connectionSessionStorage,
             vehicleDataEraser: vehicleDataEraser,
             vehiclePIDCapabilityEraser: vehiclePIDCapabilityEraser,
-            maintenanceRecordRepository: ProductDatabaseRepositoryFactory().makeMaintenanceRecordRepository(database: database)
+            maintenanceRecordRepository: ProductDatabaseRepositoryFactory().makeMaintenanceRecordRepository(database: database),
+            automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(),
+            automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(),
+            routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(),
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore()
         )
         return AccountDeletionComposition.makeAuthenticationSessionModel(
             state: initialAuthenticationState,
@@ -284,7 +288,10 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             sessionStore: sessionStore,
             sessionRevocation: sessionRevocation,
             vehicleDataEraser: vehicleDataEraser,
-            dataEraser: dataEraser
+            dataEraser: dataEraser,
+            eraseDeviceLocalPreferencesOnDrainFailure: {
+                dataEraser.eraseDeviceLocalPreferences()
+            }
         )
     }
 
@@ -398,7 +405,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         }
     }
 
-    /// Debug UIテストが要求した認証済み起動状態または通常の確認中状態です。
+    /// Debug UIテストまたは単体テストホストが要求した初期状態、または通常の確認中状態です。
     private static var initialAuthenticationState: AuthenticationState {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--ui-test-authenticated") {
@@ -408,6 +415,9 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             )
         }
         if ProcessInfo.processInfo.arguments.contains("--ui-test-signed-out") {
+            return AuthenticationState(phase: .signedOut)
+        }
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
             return AuthenticationState(phase: .signedOut)
         }
         #endif

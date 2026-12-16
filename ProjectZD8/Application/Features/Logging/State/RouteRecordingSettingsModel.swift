@@ -56,6 +56,8 @@ final class RouteRecordingSettingsModel {
             toggle(isEnabled)
         case let .permissionChanged(newPermission):
             applyPermission(newPermission)
+        case .reloadPreference:
+            reloadPreference()
         }
     }
 
@@ -102,5 +104,17 @@ final class RouteRecordingSettingsModel {
             authorization.requestAlwaysAuthorization()
         }
         section = RouteRecordingSettingsSection(isEnabled: section.isEnabled, permission: newPermission)
+    }
+
+    /// 端末ローカル保存先から記録設定を読み直し、表示と記録ユースケースへ反映します。
+    ///
+    /// 責務: 保存値消去後の初期値復帰を表示状態・保留中許可フラグ・通知先ユースケースへ同期します。
+    private func reloadPreference() {
+        let savedValue = preference.load()
+        if !savedValue {
+            isAlwaysAuthorizationRequestPending = false
+        }
+        section = RouteRecordingSettingsSection(isEnabled: savedValue, permission: permission)
+        preferenceDidChange(savedValue)
     }
 }

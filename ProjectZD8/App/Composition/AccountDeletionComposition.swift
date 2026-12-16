@@ -11,6 +11,7 @@ enum AccountDeletionComposition {
     ///   - sessionRevocation: 端末間のセッション失効通知の境界。
     ///   - vehicleDataEraser: CloudKitと端末キャッシュの車両カタログを削除する境界。
     ///   - dataEraser: 端末内データを消去する境界。
+    ///   - eraseDeviceLocalPreferencesOnDrainFailure: 遠隔失効の取得終了待機や端末内データ消去に失敗した時、DB 競合を避けて端末ローカル設定だけを削除する処理。
     /// - Returns: 削除済みの印の検出と削除失敗の分類を結び付けた認証セッションモデル。
     static func makeAuthenticationSessionModel(
         state: AuthenticationState,
@@ -18,7 +19,8 @@ enum AccountDeletionComposition {
         sessionStore: any AuthenticationSessionStorePort,
         sessionRevocation: any AccountSessionRevocationPort,
         vehicleDataEraser: any AccountVehicleDataErasurePort,
-        dataEraser: any AccountDataErasurePort
+        dataEraser: any AccountDataErasurePort,
+        eraseDeviceLocalPreferencesOnDrainFailure: @escaping @MainActor @Sendable () -> Void = {}
     ) -> AuthenticationSessionModel {
         let model = AuthenticationSessionModel(
             state: state,
@@ -48,7 +50,8 @@ enum AccountDeletionComposition {
                 sessionStore: sessionStore
             ),
             sessionRevocation: sessionRevocation,
-            deletionFailureClassifier: CloudKitAccountDeletionFailureClassifier()
+            deletionFailureClassifier: CloudKitAccountDeletionFailureClassifier(),
+            eraseDeviceLocalPreferencesOnDrainFailure: eraseDeviceLocalPreferencesOnDrainFailure
         )
         AccountDeletionMarkerComposition.gate.onAccountDeleted = { [weak model] accountIdentifier in
             model?.applyRemoteSessionRevocation(for: accountIdentifier)

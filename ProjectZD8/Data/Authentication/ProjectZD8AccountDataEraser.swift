@@ -19,9 +19,21 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     /// 端末内の整備記録(整備写真を含む)の削除境界です。
     private let maintenanceRecordRepository: any MaintenanceRecordRepository
 
-    /// アカウント設定と端末固有設定の具体保存先を注入します。
+    /// 車両検知時の自動記録設定の端末ローカル保存先です。
+    private let automaticRecordingStore: any AutomaticRecordingPreferencePort
+
+    /// 自動記録の選択画面表示済みフラグの端末ローカル保存先です。
+    private let automaticRecordingPromptStore: any AutomaticRecordingChoicePromptCompletionPort
+
+    /// 走行ルート記録設定の端末ローカル保存先です。
+    private let routeRecordingStore: any RouteRecordingPreferencePort
+
+    /// エンジン停止とみなす時間設定の端末ローカル保存先です。
+    private let vehicleOffDelayStore: any VehicleOffDetectionDelayPreferencePort
+
+    /// アカウント設定と端末固有設定の保存先を注入します。
     ///
-    /// 責務: 現在のProjectZD8が永続化するローカル運転データと2種類の設定保存先を削除境界へ固定します。
+    /// 責務: 現在のProjectZD8が永続化するローカル運転データ、同期設定、端末ローカル設定の削除境界を固定します。
     /// - Parameters:
     ///   - accountSettingsStore: iCloud共有設定と端末内コピーの保存先。
     ///   - defaultAdapterStore: 端末固有のデフォルトアダプター設定保存先。
@@ -29,13 +41,21 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     ///   - vehicleDataEraser: 車両プロフィールと写真の端末内キャッシュ削除境界。
     ///   - vehiclePIDCapabilityEraser: 登録車両別PID設定のローカル削除境界。
     ///   - maintenanceRecordRepository: 端末内整備記録の削除境界。
+    ///   - automaticRecordingStore: 車両検知時の自動記録設定保存先。
+    ///   - automaticRecordingPromptStore: 自動記録の選択画面表示済みフラグ保存先。
+    ///   - routeRecordingStore: 走行ルート記録設定保存先。
+    ///   - vehicleOffDelayStore: エンジン停止とみなす時間設定保存先。
     init(
         accountSettingsStore: UbiquitousKeyValueStoreAccountSettingsStore,
         defaultAdapterStore: UserDefaultsDefaultAdapterPreferenceStore,
         connectionSessionStorage: any AccountConnectionSessionErasureRepository,
         vehicleDataEraser: any AccountVehicleDataErasurePort,
         vehiclePIDCapabilityEraser: any AccountVehiclePIDCapabilityErasureRepository,
-        maintenanceRecordRepository: any MaintenanceRecordRepository
+        maintenanceRecordRepository: any MaintenanceRecordRepository,
+        automaticRecordingStore: (any AutomaticRecordingPreferencePort)? = nil,
+        automaticRecordingPromptStore: (any AutomaticRecordingChoicePromptCompletionPort)? = nil,
+        routeRecordingStore: (any RouteRecordingPreferencePort)? = nil,
+        vehicleOffDelayStore: (any VehicleOffDetectionDelayPreferencePort)? = nil
     ) {
         self.accountSettingsStore = accountSettingsStore
         self.defaultAdapterStore = defaultAdapterStore
@@ -43,6 +63,11 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         self.vehicleDataEraser = vehicleDataEraser
         self.vehiclePIDCapabilityEraser = vehiclePIDCapabilityEraser
         self.maintenanceRecordRepository = maintenanceRecordRepository
+        self.automaticRecordingStore = automaticRecordingStore ?? UserDefaultsAutomaticRecordingPreferenceStore()
+        self.automaticRecordingPromptStore = automaticRecordingPromptStore
+            ?? UserDefaultsAutomaticRecordingChoicePromptCompletionStore()
+        self.routeRecordingStore = routeRecordingStore ?? UserDefaultsRouteRecordingPreferenceStore()
+        self.vehicleOffDelayStore = vehicleOffDelayStore ?? UserDefaultsVehicleOffDetectionDelayStore()
     }
 
     /// 指定アカウントのローカル運転データ、整備記録、共有設定、端末内アダプター設定を消去します。
@@ -57,17 +82,53 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
 
     /// 控えた車両IDを使って、指定アカウントの端末内データを消去します。
     ///
-    /// 責務: 車両キャッシュが既に消えていても、渡された車両IDの別PID設定を含めてローカルデータを消去します。
+    /// 責務: セッションと整備記録を消す前に、車両キャッシュ・接続セッション・整備記録から対象車両IDを統合収集して
+    /// `vehicle_pid_capabilities` を削除し、続けて運転データ・同期設定・端末ローカル設定をすべて消去します。
     /// - Parameters:
     ///   - userIdentifier: Appleがこのアプリへ割り当てた空でないユーザー識別子。
     ///   - vehicleIDs: 車両キャッシュ削除より前に控えた登録車両ID群。
     /// - Throws: ローカル接続履歴、Rawログ、または整備記録を完全に削除できない場合の保存先エラー。
     func eraseAllData(for userIdentifier: String, knownVehicleIDs vehicleIDs: [VehicleID]) async throws {
+        let sessionVehicleIDs = try connectionSessionStorage.vehicleIDs(for: userIdentifier)
+        let maintenanceVehicleIDs = try await maintenanceRecordRepository.records(for: userIdentifier).map(\.vehicleID)
+        let mergedVehicleIDs = Self.deduplicatedVehicleIDs(
+            vehicleIDs,
+            vehicleDataEraser.localVehicleIDs(for: userIdentifier),
+            sessionVehicleIDs,
+            maintenanceVehicleIDs
+        )
+        try vehiclePIDCapabilityEraser.deleteCapabilities(for: mergedVehicleIDs)
         try connectionSessionStorage.deleteSessions(for: userIdentifier)
-        try vehiclePIDCapabilityEraser.deleteCapabilities(for: vehicleIDs)
         try await maintenanceRecordRepository.replaceAll([], for: userIdentifier)
         vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
         accountSettingsStore.remove(for: userIdentifier)
+        eraseDeviceLocalPreferences()
+    }
+
+    /// 端末ローカルに保持している設定4項目と既定アダプター選択をすべて消去します。
+    ///
+    /// 責務: アカウント切替や次期サインインへ端末ローカル設定を持ち越さないよう、DB 消去とは独立して `UserDefaults` を初期化します。
+    func eraseDeviceLocalPreferences() {
+        automaticRecordingStore.remove()
+        automaticRecordingPromptStore.remove()
+        routeRecordingStore.remove()
+        vehicleOffDelayStore.remove()
         defaultAdapterStore.remove()
+    }
+
+    /// 複数経路から収集した車両ID配列を、出現順を保ったまま重複排除します。
+    ///
+    /// 責務: 車両キャッシュ・セッション・整備記録等から集めたID群を1つの一意な削除対象配列へ統合します。
+    /// - Parameter groups: 統合対象の車両ID配列群。
+    /// - Returns: 重複を除いた車両ID配列。
+    private static func deduplicatedVehicleIDs(_ groups: [VehicleID]...) -> [VehicleID] {
+        var seen = Set<VehicleID>()
+        var result: [VehicleID] = []
+        for group in groups {
+            for vehicleID in group where seen.insert(vehicleID).inserted {
+                result.append(vehicleID)
+            }
+        }
+        return result
     }
 }

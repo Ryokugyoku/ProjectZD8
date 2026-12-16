@@ -29,6 +29,8 @@ final class VehicleOffDetectionDelayModel {
         case let .delaySelected(delay):
             preference.save(delay)
             section = VehicleOffDetectionSettingsSection(selectedDelay: preference.load())
+        case .reloadPreference:
+            section = VehicleOffDetectionSettingsSection(selectedDelay: preference.load())
         }
     }
 }

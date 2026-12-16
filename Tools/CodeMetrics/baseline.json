@@ -103,11 +103,6 @@
     }
   },
   "functions": {
-    "ProjectZD8/Application/Features/Analysis/State/SessionLogAnalysisModel.swift": {
-      "beginLoading#0": {
-        "cyclomatic": 17
-      }
-    },
     "ProjectZD8/Application/Features/Analysis/State/SessionLogVisualization.swift": {
       "interpretationKey#0": {
         "cyclomatic": 18

@@ -203,6 +203,40 @@ final class RouteRecordingSettingsModelTests: XCTestCase {
         XCTAssertEqual(notifiedValues, [false])
     }
 
+    /// 保存先消去後の `.reloadPreference` で表示がオフに戻り、`preferenceDidChange(false)` が通知され、保留中の常に許可要求も解除されることを検証します。
+    ///
+    /// 責務: `isEnabled` の初期値復帰、`preferenceDidChange` 再通知、および `isAlwaysAuthorizationRequestPending` のクリアを確認します。
+    func testReloadPreferenceAfterRemovalResetsSectionNotifiesAndClearsPendingAlways() {
+        let model = makeModel(isEnabled: false, permission: Self.permission(.notDetermined))
+        model.send(.toggled(isEnabled: true))
+        XCTAssertTrue(model.section.isEnabled)
+        XCTAssertEqual(notifiedValues, [true])
+
+        store.remove()
+        model.send(.reloadPreference)
+
+        XCTAssertFalse(model.section.isEnabled)
+        XCTAssertEqual(model.section.status, .off)
+        XCTAssertEqual(notifiedValues, [true, false])
+
+        changePermission(Self.permission(.whenInUse), on: model)
+        XCTAssertEqual(authorization.requests, [.whenInUse])
+    }
+
+    /// 保存先が外部で有効化されている場合の `.reloadPreference` で表示と通知がオンへ同期されることを検証します。
+    ///
+    /// 責務: `.reloadPreference` が `store` の最新値を読み出して `section` と `preferenceDidChange` へ反映することを確認します。
+    func testReloadPreferenceSyncsExternalEnablement() {
+        let model = makeModel(isEnabled: false, permission: Self.permission(.always))
+        store.save(true)
+
+        model.send(.reloadPreference)
+
+        XCTAssertTrue(model.section.isEnabled)
+        XCTAssertEqual(model.section.status, .recordsInBackground)
+        XCTAssertEqual(notifiedValues, [true])
+    }
+
     /// 正確な位置の許可状態を作ります。
     ///
     /// 責務: 許可の段階から精度ありの許可状態を返します。

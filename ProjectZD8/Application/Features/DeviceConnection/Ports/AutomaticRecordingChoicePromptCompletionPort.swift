@@ -11,4 +11,9 @@ protocol AutomaticRecordingChoicePromptCompletionPort: AnyObject {
     ///
     /// 責務: 表示済みフラグを端末ローカルへ保存し、以後の起動とサインインで選択画面を出さないようにします。
     func markCompleted()
+
+    /// 保存済みの表示済みフラグを削除します。
+    ///
+    /// 責務: 端末ローカルの表示済みフラグを未保存状態へ戻します。
+    func remove()
 }

@@ -11962,6 +11962,28 @@
         }
       }
     },
+    "auth.signing_out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing out…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrando sesión…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインアウト中…"
+          }
+        }
+      }
+    },
     "auth.subtitle" : {
       "localizations" : {
         "en" : {

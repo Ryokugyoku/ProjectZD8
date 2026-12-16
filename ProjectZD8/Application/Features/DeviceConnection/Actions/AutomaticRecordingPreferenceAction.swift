@@ -6,4 +6,6 @@ enum AutomaticRecordingPreferenceAction: Equatable, Sendable {
     case settingsChoiceSelected(AutomaticRecordingChoice)
     /// 初回の選択画面で選択肢が選ばれたことを通知します。
     case promptChoiceSelected(AutomaticRecordingChoice)
+    /// 端末ローカル保存先から最新の設定と表示済みフラグを読み直し、表示状態へ反映します。
+    case reloadPreference
 }

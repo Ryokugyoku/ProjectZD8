@@ -59,6 +59,10 @@ final class AuthenticationSessionModel {
     @ObservationIgnored
     private let recheckScheduler: AuthenticationSessionRecheckScheduler
 
+    /// 遠隔失効時の取得停止待機や端末内データ消去に失敗した時、端末ローカル設定だけを消す処理です。
+    @ObservationIgnored
+    private let eraseDeviceLocalPreferencesOnDrainFailure: @MainActor @Sendable () -> Void
+
     /// 直近のサインイン確認が照会の失敗(throw)のまま解決していないかどうかです。手動サインインの開始で解除します。
     @ObservationIgnored
     private var isSessionCheckUnresolved = false
@@ -76,6 +80,7 @@ final class AuthenticationSessionModel {
     ///   - deletionFailureClassifier: 基盤固有の削除エラーを表示用の原因へ分類する境界。省略時は分類しません。
     ///   - recheckPolicy: サインイン確認が照会の失敗だった時の再確認の待ち時間と上限。
     ///   - recheckSleep: 再確認の待機に使う処理。テストは実時間を待たない実装を渡します。
+    ///   - eraseDeviceLocalPreferencesOnDrainFailure: 遠隔失効の取得終了待機や端末内データ消去に失敗した時、DB 競合を避けて端末ローカル設定だけを削除する処理。
     init(
         state: AuthenticationState,
         restoreSession: RestoreAuthenticationSessionUseCase,
@@ -85,7 +90,8 @@ final class AuthenticationSessionModel {
         sessionRevocation: any AccountSessionRevocationPort,
         deletionFailureClassifier: (any AccountDeletionFailureClassifying)? = nil,
         recheckPolicy: AuthenticationSessionRecheckPolicy = .standard,
-        recheckSleep: @escaping AuthenticationSessionRecheckScheduler.Sleep = { try await Task.sleep(for: $0) }
+        recheckSleep: @escaping AuthenticationSessionRecheckScheduler.Sleep = { try await Task.sleep(for: $0) },
+        eraseDeviceLocalPreferencesOnDrainFailure: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         self.state = state
         self.recheckPolicy = recheckPolicy
@@ -95,6 +101,7 @@ final class AuthenticationSessionModel {
         self.deleteAccount = deleteAccount
         self.remoteAccountLogout = remoteAccountLogout
         self.sessionRevocation = sessionRevocation
+        self.eraseDeviceLocalPreferencesOnDrainFailure = eraseDeviceLocalPreferencesOnDrainFailure
         deletionFailureResolver = AccountDeletionFailureResolver(classifier: deletionFailureClassifier)
 
         if state.phase == .signedIn, let userIdentifier = state.session?.userIdentifier {
@@ -344,7 +351,8 @@ final class AuthenticationSessionModel {
 
     /// 他端末から失効された現在アカウントを端末内からログアウトします。
     ///
-    /// 責務: 1件の遠隔失効を端末内消去結果とログイン画面への状態遷移へ変換します。消去の完了を待ってから遷移します。
+    /// 責務: 遠隔失効を検知した瞬間に `.revokingSession` へ移して各機能の取得・同期・自動アップロードを止め、
+    /// 進行中の取得の保存完了を待ってから端末内データ消去とサインアウト状態への遷移を実行します。
     /// 削除済みの印を検出した場合も、同じ処理でログアウトします。
     /// - Parameter userIdentifier: 失効通知または削除済みの印の対象となったAppleユーザー識別子。
     func applyRemoteSessionRevocation(for userIdentifier: String) {
@@ -354,19 +362,50 @@ final class AuthenticationSessionModel {
             remoteLogoutTask == nil
         else { return }
 
+        state.accountDeletionPhase = .idle
+        state.accountDeletionFailure = nil
+        state.phase = .revokingSession
         remoteLogoutTask = Task { [weak self] in
             guard let self else { return }
             defer { remoteLogoutTask = nil }
-            do {
-                try await remoteAccountLogout.execute(userIdentifier: userIdentifier)
-            } catch {
-                state.failure = .remoteLogoutPersistenceFailed
-            }
-            sessionRevocation.stopObserving()
-            state.accountDeletionPhase = .idle
-            state.accountDeletionFailure = nil
-            state.session = nil
-            state.phase = .signedOut
+            await runRemoteSessionRevocation(userIdentifier: userIdentifier)
         }
+    }
+
+    /// 取得の停止完了を待ってから端末内データを消去し、サインアウトへ遷移します。
+    ///
+    /// 責務: 取得停止の待機に失敗した場合は DB 競合を防ぐため DB 消去をスキップし、端末ローカル設定のみ消去して失敗付きサインアウトへ移します。
+    /// DB 消去自体が途中で失敗した場合も端末ローカル設定のみ消去し、次期サインインへの設定残存を防ぎます。
+    /// - Parameter userIdentifier: 失効対象となったAppleユーザー識別子。
+    private func runRemoteSessionRevocation(userIdentifier: String) async {
+        do {
+            try await acquisitionDrain?.endAcquisitionAndWaitUntilSaved()
+        } catch {
+            eraseDeviceLocalPreferencesOnDrainFailure()
+            completeRemoteSessionRevocation(failure: .remoteLogoutPersistenceFailed)
+            return
+        }
+        do {
+            try await remoteAccountLogout.execute(userIdentifier: userIdentifier)
+            completeRemoteSessionRevocation(failure: nil)
+        } catch {
+            eraseDeviceLocalPreferencesOnDrainFailure()
+            completeRemoteSessionRevocation(failure: .remoteLogoutPersistenceFailed)
+        }
+    }
+
+    /// 遠隔失効処理の後片付けを行い、ログイン画面へ遷移します。
+    ///
+    /// 責務: 監視停止・削除状態とセッションのクリア・失敗理由の反映・`.signedOut` 遷移を一括で確定します。
+    /// - Parameter failure: 端末内消去または取得停止に失敗した場合のエラー。成功時は `nil`。
+    private func completeRemoteSessionRevocation(failure: AuthenticationFailure?) {
+        if let failure {
+            state.failure = failure
+        }
+        sessionRevocation.stopObserving()
+        state.accountDeletionPhase = .idle
+        state.accountDeletionFailure = nil
+        state.session = nil
+        state.phase = .signedOut
     }
 }

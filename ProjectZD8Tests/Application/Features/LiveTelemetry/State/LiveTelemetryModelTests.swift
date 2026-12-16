@@ -186,6 +186,119 @@ final class LiveTelemetryModelTests: XCTestCase {
         )
     }
 
+    /// `.accountSignedOut` での通常停止後に表示状態と取得キャッシュがすべて初期化されることを検証します。
+    ///
+    /// 責務: 正常取得中にサインアウト終了を受けると、全メモリ状態がクリアされることを確認します。
+    func testAccountSignedOutClearsMemoryStateOnNormalStop() async {
+        let fixture = await makeLoadedWithProbeEvidence()
+
+        fixture.model.send(.endRequested(.accountSignedOut))
+        await fixture.waitUntil("サインアウト完了") { fixture.model.state.phase == .idle }
+
+        XCTAssertEqual(fixture.notifications.endReasons, [.accountSignedOut])
+        assertClearedAccountMemoryState(fixture.model.state)
+    }
+
+    /// 先行停止の待機競合中に `.accountSignedOut` が届いた場合も停止完了時にメモリ状態が初期化されることを検証します。
+    ///
+    /// 責務: `pendingStopGeneration` 一致時でも保留中フラグにより完了時に全メモリ状態が消去されることを確認します。
+    func testAccountSignedOutClearsMemoryStateWhileWaitingForPendingStop() async {
+        let fixture = await makeLoadedWithProbeEvidence()
+
+        fixture.model.send(.stopRequested)
+        fixture.model.send(.endRequested(.accountSignedOut))
+        await fixture.waitUntil("停止完了") { fixture.model.state.phase == .idle }
+
+        XCTAssertEqual(fixture.notifications.endReasons, [.userDisconnected])
+        assertClearedAccountMemoryState(fixture.model.state)
+    }
+
+    /// `.accountSignedOut` 停止時に記録終了が `.recordingFailed` で失敗してもメモリ状態が初期化されることを検証します。
+    ///
+    /// 責務: 記録失敗出口でもサインアウト時は `.failed` や `failureKey`・車両情報を残さずクリアすることを確認します。
+    func testAccountSignedOutClearsMemoryStateOnRecordingFailure() async {
+        let recorder = LiveTelemetryRecordingPortSpy(failing: .finish)
+        let fixture = await makeLoadedWithProbeEvidence(recorder: recorder)
+
+        fixture.model.send(.endRequested(.accountSignedOut))
+        await fixture.waitUntil("記録失敗後のサインアウトクリア") { fixture.model.state.endpoint == nil }
+
+        XCTAssertEqual(fixture.notifications.endReasons, [.acquisitionFailed])
+        assertClearedAccountMemoryState(fixture.model.state)
+    }
+
+    /// 非アクティブ状態（準備失敗後など）で `.accountSignedOut` を受けた場合も即座にメモリ状態が初期化されることを検証します。
+    ///
+    /// 責務: 取得タスク非稼働時でも残存する `endpoint` / `vehicle` / `adapterProbeEvidence` / `failureKey` が即座に消去されることを確認します。
+    func testAccountSignedOutClearsMemoryStateWhenInactive() async {
+        let fixture = make(catalog: [], failsCatalog: true)
+        let probe = AcquisitionAdapterProbeEvidence(chipFamily: .stn, monitorProbeOutcome: nil)
+        fixture.model.send(
+            .startRequested(
+                LiveTelemetryTestDefinitions.endpoint,
+                .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: nil),
+                adapterProbeEvidence: probe
+            )
+        )
+        await fixture.waitUntil("失敗表示") { fixture.model.state.phase == .failed }
+        XCTAssertNotNil(fixture.model.state.failureKey)
+        XCTAssertNotNil(fixture.model.state.endpoint)
+
+        fixture.model.send(.endRequested(.accountSignedOut))
+
+        XCTAssertEqual(fixture.notifications.endReasons, [.acquisitionFailed])
+        assertClearedAccountMemoryState(fixture.model.state)
+    }
+
+    /// 通常のユーザー切断（`.stopRequested`）では再試行用に終端と車両が保持されることを検証します。
+    ///
+    /// 責務: `.accountSignedOut` 専用クリアの導入で通常の再試行導線が壊れていないことを確認します。
+    func testUserStopPreservesEndpointAndVehicleForRetry() async {
+        let fixture = await makeLoadedWithProbeEvidence()
+
+        fixture.model.send(.stopRequested)
+        await fixture.waitUntil("停止完了") { fixture.model.state.phase == .idle }
+
+        XCTAssertNotNil(fixture.model.state.endpoint)
+        XCTAssertNotNil(fixture.model.state.vehicle)
+        XCTAssertNotNil(fixture.model.state.adapterProbeEvidence)
+    }
+
+    /// `adapterProbeEvidence` と受信サンプルを揃えた読み込み済みモデルを返します。
+    ///
+    /// 責務: メモリクリア検証に必要な全状態項目が非初期値になった開始済みモデルを構築します。
+    private func makeLoadedWithProbeEvidence(
+        recorder: LiveTelemetryRecordingPortSpy? = nil
+    ) async -> LiveTelemetryModelFixture {
+        let fixture = make(catalog: LiveTelemetryTestDefinitions.standard([0x0C]), recorder: recorder)
+        let probe = AcquisitionAdapterProbeEvidence(chipFamily: .stn, monitorProbeOutcome: nil)
+        fixture.model.send(
+            .startRequested(
+                LiveTelemetryTestDefinitions.endpoint,
+                .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: ZD8VehicleModelPolicy.modelCode),
+                adapterProbeEvidence: probe
+            )
+        )
+        await fixture.telemetry.release(.responded([10]))
+        await fixture.waitUntil("読み込み済み") { fixture.model.state.phase == .loaded && !fixture.model.state.samples.isEmpty }
+        return fixture
+    }
+
+    /// アカウントサインアウト後の全メモリ状態が初期値へ消去されていることを検証します。
+    ///
+    /// 責務: `LiveTelemetryState` のクリア対象8項目すべてが空・初期値であることを一括検証します。
+    private func assertClearedAccountMemoryState(_ state: LiveTelemetryState) {
+        XCTAssertEqual(state.phase, .idle)
+        XCTAssertNil(state.endpoint)
+        XCTAssertNil(state.vehicle)
+        XCTAssertNil(state.adapterProbeEvidence)
+        XCTAssertTrue(state.samples.isEmpty)
+        XCTAssertEqual(state.supportedPIDCount, 0)
+        XCTAssertEqual(state.receivedResponseCount, 0)
+        XCTAssertNil(state.failureKey)
+        XCTAssertNil(state.pauseStatus)
+    }
+
     /// モデル部品を生成して後片付けの対象にします。
     ///
     /// 責務: カタログ・失敗指定・記録ポートを固定したモデル部品を返します。

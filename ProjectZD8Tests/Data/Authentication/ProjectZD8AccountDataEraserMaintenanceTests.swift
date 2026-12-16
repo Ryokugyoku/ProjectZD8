@@ -29,7 +29,11 @@ final class ProjectZD8AccountDataEraserMaintenanceTests: XCTestCase {
             connectionSessionStorage: MaintenanceEraserSessionRepositoryFake(),
             vehicleDataEraser: MaintenanceEraserVehiclePortFake(),
             vehiclePIDCapabilityEraser: MaintenanceEraserCapabilityRepositoryFake(),
-            maintenanceRecordRepository: maintenance
+            maintenanceRecordRepository: maintenance,
+            automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
+            automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
+            routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
         )
 
         try await eraser.eraseAllData(for: "account")
@@ -93,6 +97,13 @@ private actor MaintenanceRecordRepositoryFake: MaintenanceRecordRepository {
 
 /// 端末内接続履歴の削除要求を受け流すFakeです。
 private final class MaintenanceEraserSessionRepositoryFake: AccountConnectionSessionErasureRepository {
+    /// 空の車両ID一覧を返します。
+    ///
+    /// 責務: このテストで対象外の車両ID収集境界を満たします。
+    /// - Parameter _: 使用しないアカウント識別子。
+    /// - Returns: 空配列。
+    func vehicleIDs(for _: String) throws -> [VehicleID] { [] }
+
     /// 削除要求を受け流します。
     ///
     /// 責務: このテストで対象外の削除境界を満たします。

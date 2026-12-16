@@ -11,6 +11,8 @@ final class RouteRecordingPreferenceStoreFake: RouteRecordingPreferencePort {
     private(set) var loadCount = 0
     /// 受け取った保存要求の値です(受信順)。
     private(set) var savedValues: [Bool] = []
+    /// 削除回数です。
+    private(set) var removeCount = 0
 
     /// 初期値と保存の振る舞いを指定して生成します。
     ///
@@ -40,5 +42,14 @@ final class RouteRecordingPreferenceStoreFake: RouteRecordingPreferencePort {
         savedValues.append(isEnabled)
         guard !ignoresSave else { return }
         self.isEnabled = isEnabled
+    }
+
+    /// 保存値を削除して既定値(オフ)へ戻します。
+    ///
+    /// 責務: 削除回数を数え、無視する指定がなければ保存値を `false` に戻します。
+    func remove() {
+        removeCount += 1
+        guard !ignoresSave else { return }
+        isEnabled = false
     }
 }

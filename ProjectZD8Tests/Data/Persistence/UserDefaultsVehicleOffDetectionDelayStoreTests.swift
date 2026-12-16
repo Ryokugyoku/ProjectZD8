@@ -121,4 +121,21 @@ final class UserDefaultsVehicleOffDetectionDelayStoreTests: XCTestCase {
 
         XCTAssertEqual(UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults).load(), .seconds60)
     }
+
+    /// `remove()` により保存値が削除され別キーへ影響せず既定の30秒へ戻ることを検証します。
+    ///
+    /// 責務: `remove()` 後に該当キーのみ削除され `load()` が `.seconds30` へ戻ることを確認します。
+    func testRemoveClearsOnlyTargetKey() throws {
+        let defaults = try makeSuite()
+        let first = UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults, key: key)
+        let second = UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults, key: key + ".other")
+        first.save(.seconds180)
+        second.save(.seconds60)
+
+        first.remove()
+
+        XCTAssertEqual(first.load(), .seconds30)
+        XCTAssertNil(defaults.object(forKey: key))
+        XCTAssertEqual(second.load(), .seconds60)
+    }
 }

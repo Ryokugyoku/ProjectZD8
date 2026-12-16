@@ -36,4 +36,11 @@ final class UserDefaultsAutomaticRecordingChoicePromptCompletionStore: Automatic
     func markCompleted() {
         defaults.set(true, forKey: key)
     }
+
+    /// 保存済みの表示済みフラグを削除します。
+    ///
+    /// 責務: 端末ローカルの表示済みフラグキーを存在しない状態へします。
+    func remove() {
+        defaults.removeObject(forKey: key)
+    }
 }

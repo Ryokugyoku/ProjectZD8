@@ -48,6 +48,20 @@ final class VehicleOffDetectionDelayModelTests: XCTestCase {
         XCTAssertEqual(model.section.selectedDelay, .seconds180)
     }
 
+    /// 保存先が消去された後に `.reloadPreference` を送ると表示上の選択時間が既定の30秒へ戻ることを検証します。
+    ///
+    /// 責務: 外部の `remove()` 後に `section.selectedDelay` が `.seconds30` へ再同期されることを確認します。
+    func testReloadPreferenceResetsSectionAfterPortRemoval() {
+        let port = VehicleOffDetectionDelayPreferencePortFake(initial: .seconds180)
+        let model = makeModel(port: port)
+        XCTAssertEqual(model.section.selectedDelay, .seconds180)
+
+        port.remove()
+        model.send(.reloadPreference)
+
+        XCTAssertEqual(model.section.selectedDelay, .seconds30)
+    }
+
     /// 保存ポートを使うモデルを生成します。
     ///
     /// 責務: テスト用のモデルを組み立てます。

@@ -37,4 +37,11 @@ nonisolated final class UserDefaultsVehicleOffDetectionDelayStore: VehicleOffDet
     func save(_ delay: VehicleOffDetectionDelay) {
         defaults.set(delay.rawValue, forKey: key)
     }
+
+    /// 保存済みの時間を削除します。
+    ///
+    /// 責務: 端末ローカルの設定キーを存在しない状態へします。
+    func remove() {
+        defaults.removeObject(forKey: key)
+    }
 }

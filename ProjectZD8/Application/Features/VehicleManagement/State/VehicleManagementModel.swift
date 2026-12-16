@@ -44,6 +44,18 @@ final class VehicleManagementModel {
     @ObservationIgnored private let unregisteredConnectionVehicleDidRegister: @MainActor (VehicleProfile) -> Void
     /// 現在の車両を所有するAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
+    /// アカウント切替ごとに更新し、古い世代の非同期結果を破棄するための世代番号です。
+    @ObservationIgnored private var accountGeneration: UInt = 0
+    /// 車両一覧の読込・再読込を実行中のタスクです。
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    /// ローカル補完車両のバックグラウンド保存を実行中のタスクです。
+    @ObservationIgnored private var uploadTargetsTask: Task<Void, Never>?
+    /// OBD接続時の車両識別を実行中のタスクです。
+    @ObservationIgnored private var identificationTask: Task<Void, Never>?
+    /// 車両保存・削除の永続化を実行中のタスクです。
+    @ObservationIgnored private var persistenceTask: Task<Void, Never>?
+    /// 選択画像ファイルの取込を実行中のタスクです。
+    @ObservationIgnored private var photoImportTask: Task<Void, Never>?
 
     /// 初期状態、注入済み境界、車両確定通知先を使ってモデルを生成します。
     ///
@@ -108,6 +120,15 @@ final class VehicleManagementModel {
         self.unregisteredConnectionVehicleDidRegister = unregisteredConnectionVehicleDidRegister
     }
 
+    /// 実行中の車両管理タスクをすべて破棄します。
+    deinit {
+        loadTask?.cancel()
+        uploadTargetsTask?.cancel()
+        identificationTask?.cancel()
+        persistenceTask?.cancel()
+        photoImportTask?.cancel()
+    }
+
     /// 1件の型付き操作を車両管理状態と副作用へ反映します。
     ///
     /// 責務: 車両管理操作を、識別・登録編集・PID設定・非同期の永続化ワークフローのいずれか1件へ振り分けます。
@@ -115,10 +136,13 @@ final class VehicleManagementModel {
     func send(_ action: VehicleManagementAction) {
         switch action {
         case let .accountIdentifierChanged(identifier): activateAccount(identifier)
-        case let .identifyRequested(endpoint): Task { await identifyVehicle(using: endpoint) }
+        case let .identifyRequested(endpoint): startIdentification(using: endpoint)
         case .identificationRetryRequested: retryIdentification()
-        case .identificationConfirmed, .observedVINRegistrationRequested, .registrationCancelled,
-             .editRequested, .editCancelled:
+        case .identificationConfirmed, .observedVINRegistrationRequested, .editRequested:
+            profileEditing.apply(action, to: &state)
+        case .registrationCancelled, .editCancelled:
+            photoImportTask?.cancel()
+            photoImportTask = nil
             profileEditing.apply(action, to: &state)
         case .pidSettingsRequested, .pidCollectionChanged, .pidSettingsClosed:
             pidSettings.apply(action, to: &state)
@@ -142,97 +166,167 @@ final class VehicleManagementModel {
         state.phase = .idle
     }
 
+    /// 指定OBD終端での車両識別タスクを世代捕捉付きで開始します。
+    ///
+    /// 責務: 既存の識別タスクを取り消した上で、現在のアカウント世代に紐づく識別処理を起動します。
+    private func startIdentification(using endpoint: OBDConnectionEndpoint) {
+        guard let expectedAccount = accountIdentifier, state.phase != .identifying else { return }
+        let expectedGeneration = accountGeneration
+        identificationTask?.cancel()
+        identificationTask = Task { [weak self] in
+            await self?.identifyVehicle(using: endpoint, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        }
+    }
+
     /// 直前と同じOBD終端で車両識別を再試行します。
     ///
     /// 責務: 保持中の接続終端がある時だけ、その終端で識別ワークフロー1件を開始します。
     private func retryIdentification() {
         guard let endpoint = state.connectionEndpoint else { return }
-        Task { await identifyVehicle(using: endpoint) }
+        startIdentification(using: endpoint)
     }
 
     /// 保存・写真取込・削除・再読込の操作を非同期ワークフローとして開始します。
     ///
-    /// 責務: 永続化や取込を伴う操作1件を、対応する非同期ワークフロー1件へ振り分けます。それ以外の操作は無視します。
-    /// - Parameter action: PlatformまたはAppから通知された操作。
+    /// 責務: 永続化や取込を伴う操作1件を、対応する個別管理タスク1件へ振り分けます。それ以外の操作は無視します。
     private func startPersistenceWorkflow(for action: VehicleManagementAction) {
+        guard let expectedAccount = accountIdentifier else { return }
+        let expectedGeneration = accountGeneration
         switch action {
-        case let .vehicleSaved(vehicle): Task { await save(vehicle) }
-        case let .photoSelected(url): Task { await importPhoto(at: url) }
-        case let .vehicleDeleted(id): Task { await delete(id) }
-        case .refreshRequested: Task { await refresh() }
+        case let .vehicleSaved(vehicle):
+            photoImportTask?.cancel()
+            photoImportTask = nil
+            persistenceTask?.cancel()
+            persistenceTask = Task { [weak self] in
+                await self?.save(vehicle, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+            }
+        case let .photoSelected(url):
+            photoImportTask?.cancel()
+            photoImportTask = Task { [weak self] in
+                await self?.importPhoto(at: url, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+            }
+        case let .vehicleDeleted(id):
+            persistenceTask?.cancel()
+            persistenceTask = Task { [weak self] in
+                await self?.delete(id, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+            }
+        case .refreshRequested:
+            loadActivitySummaries(for: expectedAccount)
+            guard state.phase == .idle else { return }
+            loadTask?.cancel()
+            loadTask = Task { [weak self] in
+                await self?.refresh(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+            }
         default: break
         }
     }
 
     /// 新しいアカウントスコープを有効化または解除します。
     ///
-    /// 責務: 1件の認証識別子変更を車両状態の初期化と再読込へ反映します。
-    /// - Parameter identifier: 新しいAppleアカウント識別子。
+    /// 責務: 認証識別子の変化時に全非同期タスク破棄・世代更新・状態初期化を行い、有効アカウントなら再読込を開始します。
     private func activateAccount(_ identifier: String?) {
-        guard identifier != accountIdentifier else { return }
-        accountIdentifier = identifier
+        let normalized = identifier?.isEmpty == true ? nil : identifier
+        guard normalized != accountIdentifier else { return }
+        cancelAllTasks()
+        accountIdentifier = normalized
+        accountGeneration &+= 1
         state = VehicleManagementState()
-        guard identifier?.isEmpty == false else { return }
-        Task { await loadVehicles() }
+        guard let normalized else { return }
+        let expectedGeneration = accountGeneration
+        loadTask = Task { [weak self] in await self?.loadVehicles(expectedAccount: normalized, expectedGeneration: expectedGeneration) }
+    }
+
+    /// 進行中のすべての車両管理非同期タスクをキャンセルして解放します。
+    ///
+    /// 責務: アカウント切替やサインアウト時に残存するタスク参照を一括で安全に停止します。
+    private func cancelAllTasks() {
+        loadTask?.cancel()
+        loadTask = nil
+        uploadTargetsTask?.cancel()
+        uploadTargetsTask = nil
+        identificationTask?.cancel()
+        identificationTask = nil
+        persistenceTask?.cancel()
+        persistenceTask = nil
+        photoImportTask?.cancel()
+        photoImportTask = nil
+    }
+
+    /// 現在のアカウント識別子と世代番号が開始時点と一致し、未キャンセルであるかを返します。
+    ///
+    /// 責務: 非同期処理の前後でアカウント切替やタスク取消が発生していないかを判定します。
+    private func isCurrentAccount(_ expectedAccount: String, generation expectedGeneration: UInt) -> Bool {
+        !Task.isCancelled && accountGeneration == expectedGeneration && accountIdentifier == expectedAccount
     }
 
     /// 現在アカウントの車両一覧を同期先またはキャッシュから読み込みます。
     ///
     /// 責務: 現在の1件のアカウントスコープへ車両一覧読込結果を反映し、更新日時ベースで同期待ち合わせします。
-    private func loadVehicles() async {
-        guard let accountIdentifier else { return }
+    private func loadVehicles(expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         state.phase = .loading
         do {
-            let remote = try await repository.loadVehicles(for: accountIdentifier)
+            let remote = try await repository.loadVehicles(for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             let syncResult = VehicleCatalogReconciliation(local: state.vehicles, remote: remote)
             state.vehicles = syncResult.merged
             state.hasLoadedVehicles = true
-            loadActivitySummaries(for: accountIdentifier)
+            loadActivitySummaries(for: expectedAccount)
             if let registrations = pidSettings.specialModelCodes(for: state.vehicles) {
                 state.specialPIDModelCodeByVehicleID = registrations
             }
             state.phase = .idle
             state.failureKey = nil
-            Task { [accountIdentifier] in
-                for vehicle in syncResult.uploadTargets {
-                    try? await repository.saveVehicle(vehicle, for: accountIdentifier)
-                }
-            }
+            startUploadTargets(syncResult.uploadTargets, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "garage.error.sync"
+        }
+    }
+
+    /// ローカル側のみに存在する車両をバックグラウンドで同期先へ順次アップロードします。
+    ///
+    /// 責務: 各反復前にキャンセルとアカウント世代を確認し、切替後の残余アップロードを防ぎます。
+    private func startUploadTargets(_ targets: [VehicleProfile], expectedAccount: String, expectedGeneration: UInt) {
+        uploadTargetsTask?.cancel()
+        guard !targets.isEmpty else {
+            uploadTargetsTask = nil
+            return
+        }
+        uploadTargetsTask = Task { [weak self] in
+            for vehicle in targets {
+                guard let self, self.isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+                try? await self.repository.saveVehicle(vehicle, for: expectedAccount)
+            }
         }
     }
 
     /// 現在アカウントの接続履歴をGarage用の車両別集計へ読み込みます。
     ///
     /// 責務: 1件のアカウント識別子へ対応する車両別ログ集計を現在状態へ反映します。
-    /// - Parameter accountIdentifier: 集計対象のAppleアカウント識別子。
     private func loadActivitySummaries(for accountIdentifier: String) {
         guard let loadVehicleActivitySummaries else { return }
-        state.activityByVehicleID = (try? loadVehicleActivitySummaries.execute(
-            accountIdentifier: accountIdentifier
-        )) ?? [:]
+        state.activityByVehicleID = (try? loadVehicleActivitySummaries.execute(accountIdentifier: accountIdentifier)) ?? [:]
     }
 
     /// 要求された再読込として、活動の集計を読み直し、操作待ちの時だけ車両一覧も読み直します。
     ///
-    /// 責務: 段階に関わらず車両別の活動の集計を読み直し、進行中の識別・登録・編集・接続待ちの状態を保持したまま、
-    /// 操作待ち時だけ車両カタログ再読込を開始します。
-    private func refresh() async {
-        guard let accountIdentifier else { return }
-        loadActivitySummaries(for: accountIdentifier)
+    /// 責務: 段階に関わらず車両別の活動の集計を読み直し、進行中の状態を保持したまま操作待ち時だけ車両カタログ再読込を開始します。
+    private func refresh(expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+        loadActivitySummaries(for: expectedAccount)
         guard state.phase == .idle else { return }
-        await loadVehicles()
+        await loadVehicles(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
     }
 
     /// OBD識別結果を登録済み接続または登録確認へ反映します。
     ///
-    /// 責務: 1回のHOME接続要求を車両識別子の照合結果に応じた状態へ進めます。
-    /// 未登録なら登録確認へ進めると同時に、車両なしの接続開始を通知します。
-    /// - Parameter endpoint: 接続するOBDアダプターの物理終端。
-    private func identifyVehicle(using endpoint: OBDConnectionEndpoint) async {
-        guard accountIdentifier != nil, state.phase != .identifying else { return }
+    /// 責務: 1回のHOME接続要求を車両識別子の照合結果に応じた状態へ進めます。未登録なら登録確認へ進めると同時に、車両なしの接続開始を通知します。
+    private func identifyVehicle(using endpoint: OBDConnectionEndpoint, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration), state.phase != .identifying else { return }
         connectionIdentificationWillBegin()
         defer { connectionIdentificationDidEnd() }
         state.connectionEndpoint = endpoint
@@ -241,8 +335,10 @@ final class VehicleManagementModel {
         state.identificationFailureStage = nil
         do {
             let result = try await identifyForConnection.execute(endpoint: endpoint, vehicles: state.vehicles)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             applyIdentificationResult(result, endpoint: endpoint)
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             let failure = VehicleIdentificationFailure(error: error)
             state.phase = .failed
             state.identificationFailureStage = failure.stage
@@ -253,13 +349,7 @@ final class VehicleManagementModel {
     /// 成功した車両識別の照合結果を接続待ちまたは登録確認へ反映します。
     ///
     /// 責務: 1件の照合結果を、登録済みなら接続対象の確定と通知へ、未登録なら登録確認と車両なし接続の通知へ変換します。
-    /// - Parameters:
-    ///   - result: 識別ユースケースが返した照合結果。
-    ///   - endpoint: 識別に使ったOBDアダプターの物理終端。
-    private func applyIdentificationResult(
-        _ result: IdentifyVehicleForConnectionUseCase.Outcome,
-        endpoint: OBDConnectionEndpoint
-    ) {
+    private func applyIdentificationResult(_ result: IdentifyVehicleForConnectionUseCase.Outcome, endpoint: OBDConnectionEndpoint) {
         switch result {
         case let .registered(vehicle, snapshot):
             state.connectionVehicle = vehicle
@@ -276,81 +366,107 @@ final class VehicleManagementModel {
     /// 選択画像を現在の編集プロフィールへ反映します。
     ///
     /// 責務: 1件のファイル選択結果を編集中車両の写真データへ変換します。
-    /// - Parameter url: Platformが選択した画像URL。
-    private func importPhoto(at url: URL) async {
-        guard var vehicle = state.editingVehicle else { return }
+    private func importPhoto(at url: URL, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration), var vehicle = state.editingVehicle else { return }
         do {
-            vehicle.photoData = try await photoImporter.importPhoto(at: url)
+            let photoData = try await photoImporter.importPhoto(at: url)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            vehicle.photoData = photoData
             state.editingVehicle = vehicle
             state.failureKey = nil
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.failureKey = "garage.error.photo"
         }
     }
 
     /// 1件のプロフィールを現在アカウントへ保存します。
     ///
-    /// 責務: 編集済み車両1件を保存し最新一覧へ置き換えます。接続時の識別から登録した場合は、
-    /// 車両なしで始めた接続へ登録した車両を通知します(新しい接続は始めません)。
-    /// - Parameter vehicle: 保存する編集済みプロフィール。
-    private func save(_ vehicle: VehicleProfile) async {
-        guard let accountIdentifier else { return }
+    /// 責務: 編集済み車両1件を保存し最新一覧へ置き換えます。接続時の識別から登録した場合は、登録車両を現在接続へ通知します。
+    private func save(_ vehicle: VehicleProfile, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         let isRegistration = state.phase == .registering
         let connectionIdentification = isRegistration ? state.pendingIdentification : nil
         var saved = vehicle
         saved.updatedAt = Date()
         do {
-            try await repository.saveVehicle(saved, for: accountIdentifier)
-            // 新規登録の通知先が throw しても保存は成功のまま扱い、紐付け失敗の文言だけを出す。
-            let didNotifyRegistration = !isRegistration || (try? vehicleDidRegister(saved, accountIdentifier)) != nil
-            if let index = state.vehicles.firstIndex(where: { $0.id == saved.id }) {
-                state.vehicles[index] = saved
-            } else {
-                state.vehicles.append(saved)
-            }
-            state.vehicles.sort { $0.updatedAt > $1.updatedAt }
-            state.editingVehicle = nil
-            state.pendingIdentification = nil
-            if connectionIdentification != nil {
-                state.connectionVehicle = saved
-                unregisteredConnectionVehicleDidRegister(saved)
-            }
-            loadActivitySummaries(for: accountIdentifier)
-            state.phase = .idle
-            state.failureKey = didNotifyRegistration ? nil : "garage.error.session_assignment"
+            try await repository.saveVehicle(saved, for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            applySavedVehicle(
+                saved,
+                expectedAccount: expectedAccount,
+                isRegistration: isRegistration,
+                connectionIdentification: connectionIdentification
+            )
+        } catch is CancellationError {
+            return
         } catch {
-            state.vehicles = (try? await repository.loadVehicles(for: accountIdentifier)) ?? state.vehicles
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            let reloaded = try? await repository.loadVehicles(for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            state.vehicles = reloaded ?? state.vehicles
             state.phase = .failed
             state.failureKey = "garage.error.save"
         }
     }
 
+    /// 保存に成功した車両プロフィールを状態と関連通知へ反映します。
+    ///
+    /// 責務: 一覧更新・編集状態終了・新規登録通知の結果に応じたエラーキー設定を行います。
+    private func applySavedVehicle(
+        _ saved: VehicleProfile,
+        expectedAccount: String,
+        isRegistration: Bool,
+        connectionIdentification: VehicleIdentificationSnapshot?
+    ) {
+        // 新規登録の通知先が throw しても保存は成功のまま扱い、紐付け失敗の文言だけを出す。
+        let didNotifyRegistration = !isRegistration || (try? vehicleDidRegister(saved, expectedAccount)) != nil
+        if let index = state.vehicles.firstIndex(where: { $0.id == saved.id }) {
+            state.vehicles[index] = saved
+        } else {
+            state.vehicles.append(saved)
+        }
+        state.vehicles.sort { $0.updatedAt > $1.updatedAt }
+        state.editingVehicle = nil
+        state.pendingIdentification = nil
+        if connectionIdentification != nil {
+            state.connectionVehicle = saved
+            unregisteredConnectionVehicleDidRegister(saved)
+        }
+        loadActivitySummaries(for: expectedAccount)
+        state.phase = .idle
+        state.failureKey = didNotifyRegistration ? nil : "garage.error.session_assignment"
+    }
+
     /// 指定車両と関連セッションを現在アカウントから削除します。
     ///
     /// 責務: 指定IDの車両1件と全関連セッションを削除して表示一覧へ成功結果を反映します。
-    /// - Parameter id: 削除対象のアプリ内車両ID。
-    private func delete(_ id: VehicleID) async {
-        guard let accountIdentifier else { return }
+    private func delete(_ id: VehicleID, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         guard let deleteVehicleWithSessions else {
             state.phase = .failed
             state.failureKey = "garage.error.delete"
             return
         }
         do {
-            try await deleteVehicleWithSessions.execute(
-                vehicleID: id,
-                accountIdentifier: accountIdentifier
-            )
+            try await deleteVehicleWithSessions.execute(vehicleID: id, accountIdentifier: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.vehicles.removeAll { $0.id == id }
             state.activityByVehicleID[id] = nil
             state.editingVehicle = nil
             state.phase = .idle
             state.failureKey = nil
             vehicleSessionsDidDelete()
+        } catch is CancellationError {
+            return
         } catch DeleteVehicleWithSessionsUseCase.Error.activeSession {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "garage.error.delete_active_session"
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "garage.error.delete"
         }

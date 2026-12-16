@@ -38,7 +38,11 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             connectionSessionStorage: sessions,
             vehicleDataEraser: vehicles,
             vehiclePIDCapabilityEraser: capabilities,
-            maintenanceRecordRepository: maintenance
+            maintenanceRecordRepository: maintenance,
+            automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
+            automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
+            routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
         )
 
         try await eraser.eraseAllData(for: "account")
@@ -69,9 +73,13 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             ),
             defaultAdapterStore: UserDefaultsDefaultAdapterPreferenceStore(defaults: defaults),
             connectionSessionStorage: AccountConnectionSessionErasureRepositoryFake(),
-            vehicleDataEraser: AccountVehicleDataErasurePortFake(),
+            vehicleDataEraser: AccountVehicleDataErasurePortFake(localIDs: []),
             vehiclePIDCapabilityEraser: capabilities,
-            maintenanceRecordRepository: AccountMaintenanceRecordRepositoryFake()
+            maintenanceRecordRepository: AccountMaintenanceRecordRepositoryFake(),
+            automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
+            automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
+            routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
         )
         let known = [VehicleID(), VehicleID()]
 
@@ -119,6 +127,17 @@ private actor AccountMaintenanceRecordRepositoryFake: MaintenanceRecordRepositor
 private final class AccountConnectionSessionErasureRepositoryFake: AccountConnectionSessionErasureRepository {
     /// 削除されたアカウント識別子です。
     private(set) var deletedAccountIdentifiers: [String] = []
+    /// 接続セッションが参照している固定車両IDです。
+    var storedVehicleIDs: [VehicleID] = []
+
+    /// 指定アカウントの接続履歴が参照する車両IDを返します。
+    ///
+    /// 責務: テスト用に設定された接続履歴由来の車両ID一覧を返します。
+    /// - Parameter accountIdentifier: 収集対象のアカウント識別子。
+    /// - Returns: 設定済みの車両ID一覧。
+    func vehicleIDs(for accountIdentifier: String) throws -> [VehicleID] {
+        storedVehicleIDs
+    }
 
     /// 削除対象アカウントを記録します。
     ///
@@ -135,7 +154,15 @@ private final class AccountVehicleDataErasurePortFake: AccountVehicleDataErasure
     /// 端末キャッシュを削除されたアカウント識別子です。
     private(set) var removedLocalCacheIdentifiers: [String] = []
     /// 端末キャッシュに存在する固定車両IDです。
-    let localIDs = [VehicleID(), VehicleID()]
+    let localIDs: [VehicleID]
+
+    /// 端末キャッシュに存在する車両IDを指定して生成します。
+    ///
+    /// 責務: テストケースごとにキャッシュ有無を切り替えられるよう固定車両IDを初期化します。
+    /// - Parameter localIDs: 端末キャッシュに存在する車両ID一覧。
+    init(localIDs: [VehicleID] = [VehicleID(), VehicleID()]) {
+        self.localIDs = localIDs
+    }
 
     /// このテストではCloudKit車両削除を使用しません。
     ///

@@ -78,4 +78,21 @@ final class UserDefaultsRouteRecordingPreferenceStoreTests: XCTestCase {
         XCTAssertNil(defaults.object(forKey: "test.second"))
         XCTAssertNil(defaults.object(forKey: "logging.routeRecordingEnabled"))
     }
+
+    /// `remove()` により保存値が削除され別キーへ影響せずオフへ戻ることを検証します。
+    ///
+    /// 責務: `remove()` 後に該当キーのみ削除され `load()` が `false` へ戻ることを確認します。
+    func testRemoveClearsOnlyTargetKey() throws {
+        let defaults = try makeSuite()
+        let first = UserDefaultsRouteRecordingPreferenceStore(defaults: defaults, key: "test.first")
+        let second = UserDefaultsRouteRecordingPreferenceStore(defaults: defaults, key: "test.second")
+        first.save(true)
+        second.save(true)
+
+        first.remove()
+
+        XCTAssertFalse(first.load())
+        XCTAssertNil(defaults.object(forKey: "test.first"))
+        XCTAssertTrue(second.load())
+    }
 }

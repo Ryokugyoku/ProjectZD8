@@ -12,4 +12,9 @@ protocol AutomaticRecordingPreferencePort: AnyObject {
     /// 責務: 1件の自動記録設定を端末ローカルへ置き換えて保存します。
     /// - Parameter isEnabled: 自動記録を有効にする場合は `true`。
     func save(_ isEnabled: Bool)
+
+    /// 保存済みの自動記録設定を削除します。
+    ///
+    /// 責務: 端末ローカルの自動記録設定を未保存状態へ戻します。
+    func remove()
 }
