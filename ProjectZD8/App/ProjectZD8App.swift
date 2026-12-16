@@ -51,6 +51,9 @@ struct ProjectZD8App: App {
     /// 現在のセッション・位置情報の許可・前面かどうかを走行ルート記録へ伝える型です。
     private let sessionLocationRecording: SessionLocationRecordingDriver
 
+    /// 認証状態と前面復帰に応じて各機能へアカウントスコープを配布・解除・再同期する型です。
+    private let accountScopeDriver: AccountScopeDriver
+
     #if os(iOS)
     /// iOS設定画面へ注入するプレゼンテーションモデルです。
     @State private var iOSSettingsModel: IOSSettingsPresentationModel
@@ -82,23 +85,21 @@ struct ProjectZD8App: App {
     /// プラットフォーム固有の依存関係を組み立ててアプリを生成します。
     ///
     /// 責務: 現在のプラットフォーム用Compositionからアプリケーションルート依存関係を構築します。
-    /// 画面の表示を待たずに走行ルート記録の観測を、iOSでは常駐リンク監視も始めます。
+    /// 画面の表示を待たずにアカウントスコープ管理・走行ルート記録の観測を、iOSでは常駐リンク監視も始めます。
     init() {
         #if os(iOS)
         let root = IOSApplicationRoot.make()
         let models = root.models
+        let settingsModel = IOSApplicationComposition.makeSettingsPresentationModel()
         #elseif os(macOS)
         let models = ApplicationRootAssembly.makeModels(MacOSApplicationComposition.self)
+        let settingsModel = MacOSApplicationComposition.makeSettingsPresentationModel()
         #endif
+        let vehicleOffDelay = ApplicationRootAssembly.makeVehicleOffDetectionDelayModel()
         models.connectAccountDeletionDrain()
         _authenticationModel = State(initialValue: models.authentication)
-        _vehicleOffDelayModel = State(initialValue: ApplicationRootAssembly.makeVehicleOffDetectionDelayModel())
+        _vehicleOffDelayModel = State(initialValue: vehicleOffDelay)
         _accountSettingsModel = State(initialValue: models.accountSettings)
-        #if os(iOS)
-        _iOSSettingsModel = State(initialValue: IOSApplicationComposition.makeSettingsPresentationModel())
-        #elseif os(macOS)
-        _macOSSettingsModel = State(initialValue: MacOSApplicationComposition.makeSettingsPresentationModel())
-        #endif
         _vehicleManagementModel = State(initialValue: models.vehicleManagement)
         _maintenanceModel = State(initialValue: models.maintenance)
         _liveTelemetryModel = State(initialValue: models.liveTelemetry)
@@ -111,15 +112,28 @@ struct ProjectZD8App: App {
         _sessionRoadRegulationReviewModel = State(initialValue: models.sessionRoadRegulationReview)
         startVehicleConnection = ApplicationRootAssembly.makeStartVehicleConnection(vehicleManagement: models.vehicleManagement)
         sessionLocationRecording = models.sessionLocationRecording
-        models.sessionLocationRecording.launch()
         #if os(iOS)
+        _iOSSettingsModel = State(initialValue: settingsModel)
         _automaticRecordingModel = State(initialValue: root.automaticRecording)
         _routeRecordingSettingsModel = State(initialValue: root.routeRecordingSettings)
         _unassignedVINWarningModel = State(initialValue: root.unassignedVINWarning)
         _vehicleUnknownSessionModel = State(initialValue: root.vehicleUnknownSessions)
         adapterLinkSupervision = root.adapterLinkSupervision
-        root.adapterLinkSupervision.launch()
         sessionActivity = root.sessionActivity
+        let scopeDriver = root.makeAccountScopeDriver(vehicleOffDelay: vehicleOffDelay, settingsModel: settingsModel)
+        #elseif os(macOS)
+        _macOSSettingsModel = State(initialValue: settingsModel)
+        let targets = models.makeAccountScopeTargets(
+            vehicleOffDelay: vehicleOffDelay,
+            resetPlatformSettings: { settingsModel.resetForSignOut() }
+        )
+        let scopeDriver = AccountScopeDriver(authentication: models.authentication, targets: targets)
+        #endif
+        accountScopeDriver = scopeDriver
+        models.sessionLocationRecording.launch()
+        scopeDriver.launch()
+        #if os(iOS)
+        root.adapterLinkSupervision.launch()
         root.sessionActivity.launch()
         #endif
     }
@@ -133,8 +147,7 @@ struct ProjectZD8App: App {
 #if os(iOS)
                 if authenticationModel.state.phase.showsAuthenticatedShell {
                     iOSAuthenticatedShell
-                    .transition(.opacity)
-                    .onAppear(perform: activateAuthenticatedSettingsScope)
+                        .transition(.opacity)
                 } else {
                     IOSLoginView(
                         state: authenticationModel.state,
@@ -145,8 +158,7 @@ struct ProjectZD8App: App {
 #elseif os(macOS)
                 if authenticationModel.state.phase.showsAuthenticatedShell {
                     macOSAuthenticatedShell
-                    .transition(.opacity)
-                    .onAppear(perform: activateAuthenticatedSettingsScope)
+                        .transition(.opacity)
                 } else {
                     MacOSLoginView(
                         state: authenticationModel.state,
@@ -155,9 +167,6 @@ struct ProjectZD8App: App {
                     .transition(.opacity)
                 }
 #endif
-            }
-            .onChange(of: authenticationModel.state.phase) { previous, phase in
-                handleAuthenticationPhaseChange(phase, previous: previous)
             }
             .onChange(of: scenePhase) { _, phase in
                 handleScenePhaseChange(phase)
@@ -236,10 +245,10 @@ struct ProjectZD8App: App {
 
     /// バックグラウンド移行時に保存待ちの取得記録を保存させ、操作可能へ戻ったとき取得の一時停止へ復帰の機会を伝え、
     /// 認証へ前面復帰(確認できなかったサインインの再確認)を、iOSでは常駐リンク監視へ前面復帰・背面移行を、
-    /// 記録中のLive Activityへ前面復帰を、走行ルート記録へ前面復帰・背面移行を伝え、認証済みセッション概要と整備記録を再同期します。
+    /// 記録中のLive Activityへ前面復帰を、走行ルート記録へ前面復帰・背面移行を伝え、アカウントスコープの再同期を依頼します。
     ///
     /// 責務: 1件のScene段階変更を取得記録のflush要求・取得ループの起床通知・前面復帰の通知、
-    /// または認証済み接続履歴と整備記録の更新要求へ変換します。
+    /// および `AccountScopeDriver` 経由の認証済みデータ再同期要求へ変換します。
     /// - Parameter phase: 現在のScene段階。
     private func handleScenePhaseChange(_ phase: ScenePhase) {
         if phase == .background {
@@ -257,9 +266,7 @@ struct ProjectZD8App: App {
         adapterLinkSupervision.appDidBecomeActive()
         sessionActivity.appDidBecomeActive()
         #endif
-        guard authenticationModel.state.phase == .signedIn else { return }
-        connectionHistoryModel.send(.refreshRequested)
-        maintenanceModel.send(.refreshRequested)
+        accountScopeDriver.appDidBecomeActive()
     }
 
     /// 車両ごとの最新の走行距離を整備へ渡します。
@@ -268,131 +275,5 @@ struct ProjectZD8App: App {
     private func sendOdometerReadingsToMaintenance() {
         let readings = vehicleManagementModel.state.activityByVehicleID.compactMapValues(\.latestOdometerKilometers)
         maintenanceModel.send(.odometerReadingsChanged(readings))
-    }
-
-    /// 認証済みAppleユーザーを設定、車両、整備、接続履歴の保存スコープへ反映します。
-    ///
-    /// 責務: 現在の認証セッション識別子を各アカウントスコープ付き機能へ通知します。
-    private func activateAuthenticatedSettingsScope() {
-        let userIdentifier = authenticationModel.state.session?.userIdentifier
-        accountSettingsModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        connectionSessionLifecycleModel.send(
-            .automaticUploadChanged(accountSettingsModel.settings.automaticSessionUploadEnabled)
-        )
-        vehicleManagementModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        maintenanceModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        maintenanceModel.send(
-            .vehiclesChanged(vehicleManagementModel.state.vehicles)
-        )
-        sendOdometerReadingsToMaintenance()
-        connectionSessionLifecycleModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        connectionHistoryModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        connectionHistoryModel.send(
-            .automaticUploadChanged(accountSettingsModel.settings.automaticSessionUploadEnabled)
-        )
-        sessionLogAnalysisModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        drivingRouteDetailModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        routeAnalysisModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        sessionRoadRegulationReviewModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        #if os(iOS)
-        automaticRecordingModel.send(.signInStateChanged(isSignedIn: authenticationModel.state.phase == .signedIn))
-        unassignedVINWarningModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        vehicleUnknownSessionModel.send(
-            .accountIdentifierChanged(userIdentifier)
-        )
-        #endif
-    }
-
-    /// 認証段階の変化に応じて、各機能のアカウントスコープと端末内表示状態を切り替えます。
-    ///
-    /// 責務: 認証段階の変化をアカウントスコープの解除・復元とプラットフォーム設定状態の再生成へ反映します。
-    /// 進行中の取得は `AuthenticationAcquisitionEndPolicy` が決めた理由(サインアウトとアカウント削除の開始なら `accountSignedOut`)で終えます。
-    /// アカウント削除の開始(`deletingAccount`)や遠隔失効の開始(`revokingSession`)では各機能のスコープを外して
-    /// 同期・保存・自動アップロード・自動記録を止め、削除が失敗して認証済みへ戻ったときはスコープを復元します。
-    /// - Parameters:
-    ///   - phase: Authenticationが確定した新しい認証段階。
-    ///   - previous: 変化前の認証段階。
-    private func handleAuthenticationPhaseChange(_ phase: AuthenticationPhase, previous: AuthenticationPhase) {
-        if let reason = AuthenticationAcquisitionEndPolicy().endReason(forChangeTo: phase) {
-            liveTelemetryModel.send(.endRequested(reason))
-        }
-        switch phase {
-        case .signedIn:
-            if previous == .deletingAccount { activateAuthenticatedSettingsScope() }
-            #if os(iOS)
-            automaticRecordingModel.send(.signInStateChanged(isSignedIn: true))
-            #endif
-        case .deletingAccount, .revokingSession:
-            detachAccountScope()
-        case .signedOut:
-            detachAccountScope()
-            resetPlatformSettingsModel()
-            reloadDeviceLocalPreferences()
-        case .checkingSession, .signingIn:
-            break
-        }
-    }
-
-    /// 全機能のアカウントスコープを外します。
-    ///
-    /// 責務: 同期・保存・自動アップロード・自動記録が現在のアカウントへ作用しない状態にします。
-    private func detachAccountScope() {
-        connectionSessionLifecycleModel.send(.accountIdentifierChanged(nil))
-        connectionHistoryModel.send(.accountIdentifierChanged(nil))
-        sessionLogAnalysisModel.send(.accountIdentifierChanged(nil))
-        drivingRouteDetailModel.send(.accountIdentifierChanged(nil))
-        routeAnalysisModel.send(.accountIdentifierChanged(nil))
-        sessionRoadRegulationReviewModel.send(.accountIdentifierChanged(nil))
-        accountSettingsModel.send(.accountIdentifierChanged(nil))
-        vehicleManagementModel.send(.accountIdentifierChanged(nil))
-        maintenanceModel.send(.accountIdentifierChanged(nil))
-        #if os(iOS)
-        automaticRecordingModel.send(.signInStateChanged(isSignedIn: false))
-        unassignedVINWarningModel.send(.accountIdentifierChanged(nil))
-        vehicleUnknownSessionModel.send(.accountIdentifierChanged(nil))
-        #endif
-    }
-
-    /// ログアウトで端末内の設定画面状態を初期化します。
-    ///
-    /// 責務: プラットフォーム別の設定プレゼンテーションモデルを作り直します。
-    private func resetPlatformSettingsModel() {
-        #if os(iOS)
-        iOSSettingsModel = IOSApplicationComposition.makeSettingsPresentationModel()
-        #elseif os(macOS)
-        macOSSettingsModel = MacOSApplicationComposition.makeSettingsPresentationModel()
-        #endif
-    }
-
-    /// サインアウト時に端末ローカル設定モデルのメモリ状態を永続ストアから読み直します。
-    ///
-    /// 責務: アカウント削除や遠隔失効で `UserDefaults` が消去された直後に、端末ローカル設定モデルと依存ユースケースの
-    /// メモリ状態を最新の永続値(消去後は既定値)へ再同期します。
-    private func reloadDeviceLocalPreferences() {
-        vehicleOffDelayModel.send(.reloadPreference)
-        #if os(iOS)
-        automaticRecordingModel.send(.reloadPreference)
-        routeRecordingSettingsModel.send(.reloadPreference)
-        #endif
     }
 }

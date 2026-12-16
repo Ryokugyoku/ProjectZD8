@@ -36,23 +36,21 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
     ///
     /// 責務: ホームの配置を切り替え、部品の操作をホームの操作へ変換します。
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: IOSHomeMetrics.sectionSpacing) {
-                    switch state.screen.layout {
-                    case .adapterSetup:
-                        adapterSetupContent
-                    case .connectedSession:
-                        connectedSessionContent
-                    }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: IOSHomeMetrics.sectionSpacing) {
+                switch state.screen.layout {
+                case .adapterSetup:
+                    adapterSetupContent
+                case .connectedSession:
+                    connectedSessionContent
                 }
-                .padding(.horizontal, horizontalPadding)
-                .padding(.top, IOSHomeMetrics.topPadding)
-                .padding(.bottom, IOSHomeMetrics.bottomPadding)
             }
-            .scrollIndicators(.hidden)
-            .toolbar(.hidden, for: .navigationBar)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.top, IOSHomeMetrics.topPadding)
+            .padding(.bottom, IOSHomeMetrics.bottomPadding)
         }
+        .scrollIndicators(.hidden)
+        .toolbar(.hidden, for: .navigationBar)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-home-screen")
     }

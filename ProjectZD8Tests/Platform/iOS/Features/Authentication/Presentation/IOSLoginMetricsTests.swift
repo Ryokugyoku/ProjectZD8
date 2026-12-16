@@ -95,5 +95,125 @@ final class IOSLoginMetricsTests: XCTestCase {
         XCTAssertFalse(metrics.docksAuthenticationPanel)
         XCTAssertEqual(metrics.capabilityColumnCount, 1)
     }
+
+    /// 水平余白の幅・高さ境界（359/360、699/700、499/500）が仕様どおり解決されることを検証します。
+    ///
+    /// 責務: 狭い端末・標準端末・大画面端末の左右余白が境界値で正確に切り替わることを確認します。
+    func testHorizontalPaddingBoundaries() {
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 359, height: 700), usesAccessibilityText: false).horizontalPadding,
+            18
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 360, height: 700), usesAccessibilityText: false).horizontalPadding,
+            24
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 699, height: 500), usesAccessibilityText: false).horizontalPadding,
+            24
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 700, height: 499), usesAccessibilityText: false).horizontalPadding,
+            24
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 700, height: 500), usesAccessibilityText: false).horizontalPadding,
+            40
+        )
+    }
+
+    /// 二列構成の採用判定が幅560pt境界と縦横比（width >= height * 0.9）に従うことを検証します。
+    ///
+    /// 責務: 幅不足や縦長比率のときに一列へフォールバックし、境界上で二列へ切り替わることを確認します。
+    func testSplitLayoutWidthAndAspectBoundaries() {
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 559, height: 400), usesAccessibilityText: false).layout,
+            .singleColumn
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 560, height: 400), usesAccessibilityText: false).layout,
+            .split
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 560, height: 622), usesAccessibilityText: false).layout,
+            .split
+        )
+        XCTAssertEqual(
+            IOSLoginMetrics.resolve(size: CGSize(width: 560, height: 623), usesAccessibilityText: false).layout,
+            .singleColumn
+        )
+    }
+
+    /// 拡大文字利用時は幅900pt未満で一列、900pt以上で二列かつ1列特性表示になることを検証します。
+    ///
+    /// 責務: アクセシビリティ文字サイズの899/900pt境界が正しく適用されることを確認します。
+    func testSplitLayoutAccessibilityWidthThreshold() {
+        let narrowA11y = IOSLoginMetrics.resolve(
+            size: CGSize(width: 899, height: 600),
+            usesAccessibilityText: true
+        )
+        XCTAssertEqual(narrowA11y.layout, .singleColumn)
+        XCTAssertEqual(narrowA11y.capabilityColumnCount, 1)
+        XCTAssertTrue(narrowA11y.usesCompactHeight)
+
+        let wideA11y = IOSLoginMetrics.resolve(
+            size: CGSize(width: 900, height: 600),
+            usesAccessibilityText: true
+        )
+        XCTAssertEqual(wideA11y.layout, .split)
+        XCTAssertEqual(wideA11y.capabilityColumnCount, 1)
+        XCTAssertFalse(wideA11y.usesDisplayTitle)
+        XCTAssertTrue(wideA11y.usesCompactHeight)
+    }
+
+    /// 二列構成時の列間隔・大型タイトル・コンパクト高さの境界（幅999/1000、高さ699/700）を検証します。
+    ///
+    /// 責務: `makeSplitMetrics` 内の全閾値が期待通りの寸法値を返すことを確認します。
+    func testSplitMetricsColumnSpacingTitleAndHeightBoundaries() {
+        let width999 = IOSLoginMetrics.resolve(
+            size: CGSize(width: 999, height: 699),
+            usesAccessibilityText: false
+        )
+        XCTAssertEqual(width999.layout, .split)
+        XCTAssertEqual(width999.columnSpacing, 28)
+        XCTAssertFalse(width999.usesDisplayTitle)
+        XCTAssertTrue(width999.usesCompactHeight)
+        XCTAssertEqual(width999.sectionSpacing, 16)
+
+        let width1000 = IOSLoginMetrics.resolve(
+            size: CGSize(width: 1000, height: 700),
+            usesAccessibilityText: false
+        )
+        XCTAssertEqual(width1000.layout, .split)
+        XCTAssertEqual(width1000.columnSpacing, 64)
+        XCTAssertTrue(width1000.usesDisplayTitle)
+        XCTAssertFalse(width1000.usesCompactHeight)
+        XCTAssertEqual(width1000.sectionSpacing, 26)
+        XCTAssertEqual(width1000.capabilityColumnCount, 3)
+    }
+
+    /// 一列構成時の下部固定（幅599/600）および高さ境界（699/700）を検証します。
+    ///
+    /// 責務: `makeSingleColumnMetrics` のドッキング条件とセクション間隔が境界値で切り替わることを確認します。
+    func testSingleColumnDockingAndHeightBoundaries() {
+        let docked = IOSLoginMetrics.resolve(
+            size: CGSize(width: 599, height: 699),
+            usesAccessibilityText: false
+        )
+        XCTAssertEqual(docked.layout, .singleColumn)
+        XCTAssertTrue(docked.docksAuthenticationPanel)
+        XCTAssertTrue(docked.usesCompactHeight)
+        XCTAssertEqual(docked.sectionSpacing, 18)
+
+        let undocked = IOSLoginMetrics.resolve(
+            size: CGSize(width: 600, height: 700),
+            usesAccessibilityText: false
+        )
+        XCTAssertEqual(undocked.layout, .singleColumn)
+        XCTAssertFalse(undocked.docksAuthenticationPanel)
+        XCTAssertFalse(undocked.usesCompactHeight)
+        XCTAssertEqual(undocked.sectionSpacing, 26)
+        XCTAssertFalse(undocked.usesDisplayTitle)
+    }
 }
 #endif

@@ -46,6 +46,19 @@ final class AccountSettingsModel {
         case let .automaticSessionUploadChanged(isEnabled):
             settings.automaticSessionUploadEnabled = isEnabled
             saveIfAccountIsActive()
+        case .refreshRequested:
+            refreshIfAccountIsActive()
+        }
+    }
+
+    /// 認証済みアカウントが存在する場合だけ設定を再読込し、変化があれば表示状態へ反映します。
+    ///
+    /// 責務: 前面復帰時にiCloud同期とローカル保存をLWWマージで再読込し、不要な通知を抑えつつ最新値を反映します。
+    private func refreshIfAccountIsActive() {
+        guard let accountIdentifier, !accountIdentifier.isEmpty else { return }
+        let reloaded = useCase.load(for: accountIdentifier)
+        if reloaded != settings {
+            settings = reloaded
         }
     }
 

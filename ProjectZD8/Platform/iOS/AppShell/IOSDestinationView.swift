@@ -117,27 +117,23 @@ struct IOSDestinationView: View {
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
-    /// 選択された遷移先に対応するiOS画面を提供します。
+    /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
-    /// 責務: 現在の遷移先をiOS専用のFeature画面へ振り分けます。
-    @ViewBuilder
+    /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、iOS専用のFeature画面へ振り分けます。
     var body: some View {
+        NavigationStack {
+            destinationContent
+        }
+    }
+
+    /// 現在の遷移先に対応するルートコンテンツです。
+    @ViewBuilder
+    private var destinationContent: some View {
         switch destination {
         case .home:
             homeContent
         case .history:
-            IOSConnectionHistoryView(
-                state: connectionHistoryState,
-                send: sendConnectionHistoryAction,
-                analysisState: sessionLogAnalysisState,
-                sendAnalysis: sendSessionLogAnalysisAction,
-                drivingRouteState: drivingRouteDetailState,
-                sendDrivingRoute: sendDrivingRouteDetailAction,
-                routeAnalysisState: routeAnalysisState,
-                sendRouteAnalysis: sendRouteAnalysisAction,
-                roadRegulationReviewState: sessionRoadRegulationReviewState,
-                sendRoadRegulationReview: sendSessionRoadRegulationReviewAction
-            )
+            historyContent
         case .maintenance:
             IOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)
         case .garage:
@@ -146,6 +142,22 @@ struct IOSDestinationView: View {
         case .settings:
             settingsContent
         }
+    }
+
+    /// 接続履歴の遷移先の画面です。
+    private var historyContent: some View {
+        IOSConnectionHistoryView(
+            state: connectionHistoryState,
+            send: sendConnectionHistoryAction,
+            analysisState: sessionLogAnalysisState,
+            sendAnalysis: sendSessionLogAnalysisAction,
+            drivingRouteState: drivingRouteDetailState,
+            sendDrivingRoute: sendDrivingRouteDetailAction,
+            routeAnalysisState: routeAnalysisState,
+            sendRouteAnalysis: sendRouteAnalysisAction,
+            roadRegulationReviewState: sessionRoadRegulationReviewState,
+            sendRoadRegulationReview: sendSessionRoadRegulationReviewAction
+        )
     }
 
     /// ホームの遷移先の画面です。車両の識別・登録の最中は登録画面を、それ以外はリアルタイム表示を差し込んだホームを出します。
@@ -197,22 +209,26 @@ struct IOSDestinationView: View {
     /// 識別・登録・編集の最中は表示しません。
     @ViewBuilder
     private var unassignedVINWarningInset: some View {
-        VStack(spacing: 0) {
-            if IOSUnassignedObservedVINWarningVisibility.isVisible(
-                warning: unassignedVINWarning,
-                vehiclePhase: vehicleManagementState.phase
-            ) {
-                IOSUnassignedObservedVINWarningCard(warning: unassignedVINWarning, send: sendUnassignedVINWarningAction)
-                    .padding(.horizontal, IOSUnassignedObservedVINWarningMetrics.horizontalInset)
-                    .padding(.top, IOSUnassignedObservedVINWarningMetrics.topInset)
-            }
-            if IOSVehicleUnknownSessionWarningVisibility.isVisible(
-                warning: vehicleUnknownSessionWarning,
-                vehiclePhase: vehicleManagementState.phase
-            ) {
-                IOSVehicleUnknownSessionWarningCard(warning: vehicleUnknownSessionWarning, send: sendVehicleUnknownSessionWarningAction)
-                    .padding(.horizontal, IOSVehicleUnknownSessionMetrics.horizontalInset)
-                    .padding(.top, IOSVehicleUnknownSessionMetrics.topInset)
+        let showsVINWarning = IOSUnassignedObservedVINWarningVisibility.isVisible(
+            warning: unassignedVINWarning,
+            vehiclePhase: vehicleManagementState.phase
+        )
+        let showsUnknownSessionWarning = IOSVehicleUnknownSessionWarningVisibility.isVisible(
+            warning: vehicleUnknownSessionWarning,
+            vehiclePhase: vehicleManagementState.phase
+        )
+        if showsVINWarning || showsUnknownSessionWarning {
+            VStack(spacing: 0) {
+                if showsVINWarning {
+                    IOSUnassignedObservedVINWarningCard(warning: unassignedVINWarning, send: sendUnassignedVINWarningAction)
+                        .padding(.horizontal, IOSUnassignedObservedVINWarningMetrics.horizontalInset)
+                        .padding(.top, IOSUnassignedObservedVINWarningMetrics.topInset)
+                }
+                if showsUnknownSessionWarning {
+                    IOSVehicleUnknownSessionWarningCard(warning: vehicleUnknownSessionWarning, send: sendVehicleUnknownSessionWarningAction)
+                        .padding(.horizontal, IOSVehicleUnknownSessionMetrics.horizontalInset)
+                        .padding(.top, IOSVehicleUnknownSessionMetrics.topInset)
+                }
             }
         }
     }

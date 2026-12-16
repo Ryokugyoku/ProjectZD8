@@ -81,8 +81,7 @@ struct IOSApplicationRoot {
             ),
             adapterLinkSupervision: makeSupervisionDriver(
                 coordinator: coordinator,
-                authentication: authentication,
-                lifecycle: foundation.lifecycle
+                authentication: authentication
             ),
             sessionActivity: IOSRecordingSessionActivityDriver.make(
                 liveTelemetry: liveTelemetry,
@@ -105,18 +104,49 @@ struct IOSApplicationRoot {
         RecordingSessionStopIntentHandlerRegistry.register { stop.execute() }
     }
 
+    /// iOS固有の自動記録・警告・ルート設定を含めたアカウントスコープ制御ドライバーを組み立てます。
+    ///
+    /// 責務: 共通モデルとiOS固有モデル群へのアカウント配布・解除・リセットを1本の `AccountScopeDriver` へ統合します。
+    /// - Parameters:
+    ///   - vehicleOffDelay: エンジン停止判定時間モデル。
+    ///   - settingsModel: iOS設定プレゼンテーションモデル。
+    /// - Returns: `launch()` 未呼出しのアカウントスコープドライバー。
+    func makeAccountScopeDriver(
+        vehicleOffDelay: VehicleOffDetectionDelayModel,
+        settingsModel: IOSSettingsPresentationModel
+    ) -> AccountScopeDriver {
+        let targets = models.makeAccountScopeTargets(
+            vehicleOffDelay: vehicleOffDelay,
+            resetPlatformSettings: { settingsModel.resetForSignOut() },
+            platformActivate: { userIdentifier in
+                automaticRecording.send(.signInStateChanged(isSignedIn: true))
+                unassignedVINWarning.send(.accountIdentifierChanged(userIdentifier))
+                vehicleUnknownSessions.send(.accountIdentifierChanged(userIdentifier))
+            },
+            platformDetach: {
+                automaticRecording.send(.signInStateChanged(isSignedIn: false))
+                unassignedVINWarning.send(.accountIdentifierChanged(nil))
+                vehicleUnknownSessions.send(.accountIdentifierChanged(nil))
+            },
+            platformReloadPreferences: {
+                automaticRecording.send(.reloadPreference)
+                routeRecordingSettings.send(.reloadPreference)
+            }
+        )
+        return AccountScopeDriver(authentication: models.authentication, targets: targets)
+    }
+
     /// 通知応答を有効にした常駐リンク監視と、アプリ側の事実をそこへ伝える型を生成します。
     ///
-    /// 責務: 車両検知通知の応答処理を有効にし、常駐リンク監視を認証状態と接続セッションのアカウントへ結び付けます。
+    /// 責務: 車両検知通知の応答処理を有効にし、常駐リンク監視を認証状態へ結び付けます。
+    /// アカウント識別子の接続セッション側への通知は `AccountScopeDriver` に一本化しています。
     /// - Parameters:
     ///   - coordinator: 記録の開始・停止を受け取る調停役。
     ///   - authentication: 認証状態の持ち主。
-    ///   - lifecycle: サインイン中アカウントの識別子を受け取る接続セッションのモデル。
     /// - Returns: 未開始の常駐リンク監視を持つ型。
     private static func makeSupervisionDriver(
         coordinator: VehicleRecordingCoordinator,
-        authentication: AuthenticationSessionModel,
-        lifecycle: ConnectionSessionLifecycleModel
+        authentication: AuthenticationSessionModel
     ) -> IOSAdapterLinkSupervisionDriver {
         let notifier = IOSVehicleDetectionNotifier()
         notifier.activateResponseHandling()
@@ -127,8 +157,7 @@ struct IOSApplicationRoot {
         )
         return IOSAdapterLinkSupervisionDriver(
             supervision: supervision,
-            authentication: authentication,
-            accountIdentifierDidChange: { lifecycle.send(.accountIdentifierChanged($0)) }
+            authentication: authentication
         )
     }
 

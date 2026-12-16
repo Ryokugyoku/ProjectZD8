@@ -98,9 +98,15 @@ struct MacOSDestinationView: View {
 
     /// 選択された遷移先に対応するmacOS画面を提供します。
     ///
-    /// 責務: 現在の遷移先をmacOS専用のFeature画面へ振り分けます。
-    @ViewBuilder
+    /// 責務: 現在の遷移先をmacOS専用のFeature画面へ振り分け、選択中のロケールを伝播します。
     var body: some View {
+        destinationContent
+            .environment(\.locale, Locale(identifier: accountSettings.language.localeIdentifier))
+    }
+
+    /// 遷移先ごとのmacOS Feature画面を切り替えて構築します。
+    @ViewBuilder
+    private var destinationContent: some View {
         switch destination {
         case .home:
             homeContent
@@ -156,8 +162,7 @@ struct MacOSDestinationView: View {
             accountDeletionFailure: accountDeletionFailure,
             sendAuthenticationAction: sendAuthenticationAction,
             roadRegulationState: roadRegulationSettingsState,
-            sendRoadRegulationAction: sendRoadRegulationSettingsAction,
-            metrics: metrics
+            sendRoadRegulationAction: sendRoadRegulationSettingsAction
         )
     }
 }

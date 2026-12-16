@@ -3,6 +3,9 @@ import SwiftUI
 
 /// iPhoneで指定スロットへ割り当てるBluetooth Low Energy候補を表示します。
 struct IOSAdapterSelectionView: View {
+    /// 現在の設定ロケール環境です。
+    @Environment(\.locale) private var locale
+
     /// Bluetooth候補を割り当てるアダプタースロットです。
     let slot: AdapterConnectionRole
 
@@ -53,6 +56,7 @@ struct IOSAdapterSelectionView: View {
                     hasAssignmentConflict: state.hasAdapterAssignmentConflict,
                     send: send
                 )
+                .environment(\.locale, locale)
             }
         }
         .accessibilityIdentifier("ios-adapter-selection-\(slot.rawValue)")
