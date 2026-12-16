@@ -162,12 +162,11 @@ struct IOSAppShellView: View {
 
     /// 言語と外観を適用する前のiOSシェル本体です。
     private var content: some View {
-        ZStack {
+        IOSAppShellTabBar(selection: $selectedDestination) { destination in
+            destinationContent(for: destination)
+        }
+        .background {
             IOSAppShellBackground()
-
-            IOSAppShellTabBar(selection: $selectedDestination) { destination in
-                destinationContent(for: destination)
-            }
         }
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .accessibilityElement(children: .contain)

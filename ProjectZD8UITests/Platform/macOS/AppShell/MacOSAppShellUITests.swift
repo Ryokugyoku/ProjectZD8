@@ -120,7 +120,7 @@ final class MacOSAppShellUITests: XCTestCase {
 
     /// 設定画面が要求された設定カテゴリとアダプター選択導線を公開することを検証します。
     ///
-    /// 責務: macOS設定画面にアダプター設定と将来のストレージ設定が表示されることを確認します。
+    /// 責務: macOS設定画面に言語設定とアダプター設定が表示されることを確認します。
     @MainActor
     func testSettingsShowsRequestedConfigurationCategories() {
         let application = XCUIApplication.authenticatedProjectZD8()
@@ -133,7 +133,6 @@ final class MacOSAppShellUITests: XCTestCase {
         XCTAssertTrue(application.descendants(matching: .any)["macos-settings-language"].waitForExistence(timeout: 2))
         XCTAssertTrue(application.descendants(matching: .any)["macos-settings-adapter-primary"].exists)
         XCTAssertTrue(application.descendants(matching: .any)["macos-settings-adapter-secondary"].exists)
-        XCTAssertTrue(application.descendants(matching: .any)["macos-settings-storage-coming-soon"].exists)
     }
 
     /// プライマリーアダプターの選択操作から接続方式別の候補画面へ進めることを検証します。

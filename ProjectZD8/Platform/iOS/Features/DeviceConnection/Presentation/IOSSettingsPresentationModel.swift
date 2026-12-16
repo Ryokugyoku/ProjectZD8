@@ -50,33 +50,55 @@ final class IOSSettingsPresentationModel {
             state.inspectedAdapter = adapter
             state.hasAdapterAssignmentConflict = false
         case .inspectedAdapterConfirmed:
-            guard let adapter = state.inspectedAdapter,
-                  let slot = state.presentedAdapterSlot else { return }
-            guard AdapterAssignmentPolicy.conflictingRole(
-                for: adapter,
-                assigningTo: slot,
-                assignments: state.selectedAdapters
-            ) == nil else {
-                state.hasAdapterAssignmentConflict = true
-                return
-            }
-            state.selectedAdapters[slot] = adapter
-            if slot == .primary {
-                state.defaultAdapterPreference = defaultAdapterPreference.save(adapter: adapter)
-            }
-            closeAdapterSelection()
-        case .inspectedAdapterDeclined:
+            confirmInspectedAdapter()
+        case .inspectedAdapterDeclined, .adapterSelectionCancelled:
             closeAdapterSelection()
         case .adapterDetailsDismissed:
             state.inspectedAdapter = nil
-        case .adapterSelectionCancelled:
-            closeAdapterSelection()
         case .adapterAttentionRequested:
             state.adapterAttentionSequence &+= 1
         case let .adapterAttentionConsumed(sequence):
-            guard sequence == state.adapterAttentionSequence else { return }
-            state.consumedAdapterAttentionSequence = sequence
+            consumeAdapterAttention(sequence)
         }
+    }
+
+    /// サインアウト時に進行中の探索を停止し、表示状態を初期値へ戻して既定アダプター設定を再読込します。
+    ///
+    /// 責務: アカウント削除や遠隔失効で端末ローカル設定が消去された後に、同インスタンス上で設定画面の表示状態を初期化します。
+    func resetForSignOut() {
+        latestDiscovery.cancel()
+        state = IOSSettingsState()
+        restoreDefaultAdapter()
+    }
+
+    /// 詳細確認中のBluetooth候補を現在のスロットへ確定し、プライマリーなら既定設定として保存します。
+    ///
+    /// 責務: 役割重複の検証後にアダプター割当を確定し、選択シートを閉じます。
+    private func confirmInspectedAdapter() {
+        guard let adapter = state.inspectedAdapter,
+              let slot = state.presentedAdapterSlot else { return }
+        guard AdapterAssignmentPolicy.conflictingRole(
+            for: adapter,
+            assigningTo: slot,
+            assignments: state.selectedAdapters
+        ) == nil else {
+            state.hasAdapterAssignmentConflict = true
+            return
+        }
+        state.selectedAdapters[slot] = adapter
+        if slot == .primary {
+            state.defaultAdapterPreference = defaultAdapterPreference.save(adapter: adapter)
+        }
+        closeAdapterSelection()
+    }
+
+    /// 未消費の注目要求番号が現在の要求と一致する場合に限り消費済みとして記録します。
+    ///
+    /// 責務: 一致した注目要求番号だけを消費済みへ進め、重複アニメーションを抑止します。
+    /// - Parameter sequence: 画面が処理完了した注目要求番号。
+    private func consumeAdapterAttention(_ sequence: UInt) {
+        guard sequence == state.adapterAttentionSequence else { return }
+        state.consumedAdapterAttentionSequence = sequence
     }
 
     /// 保存済みデフォルト設定を読み込み、Bluetooth候補の自動探索を開始します。

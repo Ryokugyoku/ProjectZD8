@@ -5,8 +5,10 @@ import SwiftUI
 struct IOSSettingsAutomaticRecordingChoiceRow: View {
     /// 行が表す選択肢です。
     let choice: AutomaticRecordingChoice
+
     /// 保存済みの選択と一致するかどうかです。
     let isSelected: Bool
+
     /// 行が選ばれたことを通知するクロージャです。
     let select: () -> Void
 
@@ -15,43 +17,47 @@ struct IOSSettingsAutomaticRecordingChoiceRow: View {
     /// 責務: 1件の選択肢を、色以外の手掛かりでも選択状態が分かる操作として描画します。
     var body: some View {
         Button(action: select) {
-            HStack(spacing: IOSSettingsMetrics.choiceRowSpacing) {
+            HStack(spacing: DesignSpacingTokens.md) {
                 Image(systemName: choice.systemImageName)
-                    .font(.system(size: IOSSettingsMetrics.choiceRowIconFontSize, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                    .frame(width: IOSSettingsMetrics.cardIconSize, height: IOSSettingsMetrics.cardIconSize)
+                    .font(DesignTypographyTokens.callout.weight(.semibold))
+                    .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
+                    .frame(width: IOSSettingsMetrics.iconBadgeSize, height: IOSSettingsMetrics.iconBadgeSize)
                     .background(
-                        isSelected
-                            ? Color.accentColor.opacity(IOSSettingsMetrics.choiceRowSelectedIconFillOpacity)
-                            : Color.primary.opacity(IOSSettingsMetrics.choiceRowUnselectedIconFillOpacity),
+                        isSelected ? DesignColorTokens.accentCyan.opacity(0.14) : DesignColorTokens.backgroundSecondary,
                         in: Circle()
                     )
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: IOSSettingsMetrics.choiceRowTextSpacing) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                     Text(LocalizedStringKey(choice.titleKey))
-                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text(LocalizedStringKey(choice.descriptionKey))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer(minLength: IOSSettingsMetrics.choiceRowSpacerMinLength)
+                Spacer(minLength: DesignSpacingTokens.xs)
 
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .font(DesignTypographyTokens.sectionTitle)
+                    .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(IOSSettingsMetrics.choiceRowPadding)
-            .frame(maxWidth: .infinity, minHeight: IOSSettingsMetrics.choiceRowMinHeight, alignment: .leading)
+            .padding(DesignSpacingTokens.md)
+            .frame(maxWidth: .infinity, minHeight: IOSSettingsMetrics.rowMinHeight, alignment: .leading)
             .background(
-                isSelected
-                    ? Color.accentColor.opacity(IOSSettingsMetrics.choiceRowSelectedFillOpacity)
-                    : Color.primary.opacity(IOSSettingsMetrics.choiceRowUnselectedFillOpacity),
-                in: RoundedRectangle(cornerRadius: IOSSettingsMetrics.choiceRowCornerRadius, style: .continuous)
+                isSelected ? DesignColorTokens.accentCyan.opacity(0.1) : DesignColorTokens.backgroundSecondary,
+                in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
             )
+            .overlay {
+                DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                    .stroke(
+                        isSelected ? DesignColorTokens.accentCyan.opacity(0.45) : DesignColorTokens.separatorSubtle,
+                        lineWidth: 1
+                    )
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

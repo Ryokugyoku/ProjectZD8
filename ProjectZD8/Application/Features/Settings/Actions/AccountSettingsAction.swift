@@ -11,4 +11,7 @@ enum AccountSettingsAction: Equatable {
 
     /// セッション終了時のiCloud自動送信設定変更を通知します。
     case automaticSessionUploadChanged(Bool)
+
+    /// 前面復帰などに伴うアカウント設定の再読込要求を通知します。
+    case refreshRequested
 }

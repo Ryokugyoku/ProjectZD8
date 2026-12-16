@@ -53,40 +53,99 @@ struct IOSLoginMetrics: Equatable {
     ///   - usesAccessibilityText: アクセシビリティ文字サイズを使用しているかどうか。
     /// - Returns: iPhoneとiPadで使用するレスポンシブ表示寸法。
     static func resolve(size: CGSize, usesAccessibilityText: Bool) -> IOSLoginMetrics {
-        let compactHeight = size.height < 700 || usesAccessibilityText
-        let isLandscapeLike = size.width >= size.height * 0.9
-        let usesSplit = size.width >= 560
-            && isLandscapeLike
-            && !(usesAccessibilityText && size.width < 900)
-        let horizontalPadding: CGFloat = if size.width < 360 {
-            18
-        } else if size.width >= 700 && size.height >= 500 {
-            40
-        } else {
-            24
-        }
-        let capabilityColumns = usesAccessibilityText ? 1 : 3
-
-        if usesSplit {
-            let panelWidth = clamp(size.width * 0.38, lower: 320, upper: 440)
-            let columnSpacing: CGFloat = size.width >= 1000 ? 64 : 28
-            let showcaseWidth = max(size.width - (horizontalPadding * 2) - panelWidth - columnSpacing, 220)
-            return IOSLoginMetrics(
-                layout: .split,
-                docksAuthenticationPanel: false,
+        let horizontalPadding = resolveHorizontalPadding(for: size)
+        if shouldUseSplitLayout(size: size, usesAccessibilityText: usesAccessibilityText) {
+            return makeSplitMetrics(
+                size: size,
                 horizontalPadding: horizontalPadding,
-                contentMaxWidth: min(showcaseWidth, 620),
-                panelWidth: panelWidth,
-                columnSpacing: columnSpacing,
-                heroDiameter: clamp(min(showcaseWidth * 0.55, size.height * 0.4), lower: 112, upper: 300),
-                sectionSpacing: compactHeight ? 16 : 26,
-                capabilityColumnCount: capabilityColumns,
-                usesDisplayTitle: size.width >= 1000 && !usesAccessibilityText,
-                usesCompactHeight: compactHeight
+                usesAccessibilityText: usesAccessibilityText
             )
         }
+        return makeSingleColumnMetrics(
+            size: size,
+            horizontalPadding: horizontalPadding,
+            usesAccessibilityText: usesAccessibilityText
+        )
+    }
 
+    /// 現在の表示領域で左右二列構成を採用すべきか判定します。
+    ///
+    /// 責務: 横向きかつ十分な幅があり、拡大文字時に窮屈にならない場合だけ二列構成を許可します。
+    /// - Parameters:
+    ///   - size: Safe Area内で利用可能な表示領域。
+    ///   - usesAccessibilityText: アクセシビリティ文字サイズを使用しているかどうか。
+    /// - Returns: 二列構成を使用する場合は `true`。
+    private static func shouldUseSplitLayout(size: CGSize, usesAccessibilityText: Bool) -> Bool {
+        let isLandscapeLike = size.width >= size.height * 0.9
+        guard size.width >= 560, isLandscapeLike else {
+            return false
+        }
+        return !(usesAccessibilityText && size.width < 900)
+    }
+
+    /// 画面幅と高さに応じて左右余白を解決します。
+    ///
+    /// 責務: 極小端末からiPadまで操作領域が狭くならない左右余白を返します。
+    /// - Parameter size: Safe Area内で利用可能な表示領域。
+    /// - Returns: 左右に適用する余白幅（pt）。
+    private static func resolveHorizontalPadding(for size: CGSize) -> CGFloat {
+        if size.width < 360 {
+            return 18
+        }
+        if size.width >= 700 && size.height >= 500 {
+            return 40
+        }
+        return 24
+    }
+
+    /// 二列構成向けの表示寸法を生成します。
+    ///
+    /// 責務: 横向き画面でブランド紹介列と認証操作列の比率を保った寸法を組み立てます。
+    /// - Parameters:
+    ///   - size: Safe Area内で利用可能な表示領域。
+    ///   - horizontalPadding: 解決済みの左右余白。
+    ///   - usesAccessibilityText: アクセシビリティ文字サイズを使用しているかどうか。
+    /// - Returns: 二列構成用の `IOSLoginMetrics`。
+    private static func makeSplitMetrics(
+        size: CGSize,
+        horizontalPadding: CGFloat,
+        usesAccessibilityText: Bool
+    ) -> IOSLoginMetrics {
+        let compactHeight = size.height < 700 || usesAccessibilityText
+        let panelWidth = clamp(size.width * 0.38, lower: 320, upper: 440)
+        let columnSpacing: CGFloat = size.width >= 1000 ? 64 : 28
+        let showcaseWidth = max(size.width - (horizontalPadding * 2) - panelWidth - columnSpacing, 220)
+        return IOSLoginMetrics(
+            layout: .split,
+            docksAuthenticationPanel: false,
+            horizontalPadding: horizontalPadding,
+            contentMaxWidth: min(showcaseWidth, 620),
+            panelWidth: panelWidth,
+            columnSpacing: columnSpacing,
+            heroDiameter: clamp(min(showcaseWidth * 0.55, size.height * 0.4), lower: 112, upper: 300),
+            sectionSpacing: compactHeight ? 16 : 26,
+            capabilityColumnCount: usesAccessibilityText ? 1 : 3,
+            usesDisplayTitle: size.width >= 1000 && !usesAccessibilityText,
+            usesCompactHeight: compactHeight
+        )
+    }
+
+    /// 一列構成向けの表示寸法を生成します。
+    ///
+    /// 責務: 縦向き画面や狭い画面で下部固定有無と余白を含む一列寸法を組み立てます。
+    /// - Parameters:
+    ///   - size: Safe Area内で利用可能な表示領域。
+    ///   - horizontalPadding: 解決済みの左右余白。
+    ///   - usesAccessibilityText: アクセシビリティ文字サイズを使用しているかどうか。
+    /// - Returns: 一列構成用の `IOSLoginMetrics`。
+    private static func makeSingleColumnMetrics(
+        size: CGSize,
+        horizontalPadding: CGFloat,
+        usesAccessibilityText: Bool
+    ) -> IOSLoginMetrics {
+        let compactHeight = size.height < 700 || usesAccessibilityText
         let contentWidth = min(max(size.width - (horizontalPadding * 2), 280), 560)
+        let heroHeightFactor: CGFloat = compactHeight ? 0.24 : 0.3
         return IOSLoginMetrics(
             layout: .singleColumn,
             docksAuthenticationPanel: !usesAccessibilityText && size.width < 600,
@@ -94,13 +153,9 @@ struct IOSLoginMetrics: Equatable {
             contentMaxWidth: contentWidth,
             panelWidth: contentWidth,
             columnSpacing: 0,
-            heroDiameter: clamp(
-                min(contentWidth * 0.62, size.height * (compactHeight ? 0.24 : 0.3)),
-                lower: 112,
-                upper: 280
-            ),
+            heroDiameter: clamp(min(contentWidth * 0.62, size.height * heroHeightFactor), lower: 112, upper: 280),
             sectionSpacing: compactHeight ? 18 : 26,
-            capabilityColumnCount: capabilityColumns,
+            capabilityColumnCount: usesAccessibilityText ? 1 : 3,
             usesDisplayTitle: false,
             usesCompactHeight: compactHeight
         )

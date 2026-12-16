@@ -3,6 +3,9 @@ import SwiftUI
 
 /// macOSで指定された接続役割の利用可能な接続済みアダプター候補を接続方式別に表示します。
 struct MacOSAdapterSelectionView: View {
+    /// 現在の設定ロケール環境です。
+    @Environment(\.locale) private var locale
+
     /// この候補選択画面が設定するアダプターの接続役割です。
     let slot: AdapterConnectionRole
 
@@ -44,6 +47,7 @@ struct MacOSAdapterSelectionView: View {
                     send: send,
                     metrics: metrics
                 )
+                .environment(\.locale, locale)
             }
         }
         .accessibilityIdentifier("macos-\(slot.rawValue)-adapter-selection")

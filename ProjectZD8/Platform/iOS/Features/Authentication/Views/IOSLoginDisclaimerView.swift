@@ -15,7 +15,7 @@ struct IOSLoginDisclaimerView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
                     disclaimerHeader
                     disclaimerSection(
                         symbol: "steeringwheel",
@@ -38,15 +38,15 @@ struct IOSLoginDisclaimerView: View {
                         bodyKey: "auth.disclaimer.safety.body"
                     )
                     Text("auth.disclaimer.legal_note")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                     acceptButton
                 }
-                .padding(24)
+                .padding(DesignSpacingTokens.xl)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(uiColor: .secondarySystemBackground))
+            .background(DesignColorTokens.backgroundGrouped)
             .navigationTitle(Text("auth.disclaimer.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,15 +62,16 @@ struct IOSLoginDisclaimerView: View {
 
     /// 免責事項の目的を示すヘッダーです。
     private var disclaimerHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             Image(systemName: "doc.text.magnifyingglass")
                 .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             Text("auth.disclaimer.introduction")
-                .font(.title3.weight(.semibold))
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Text("auth.disclaimer.instruction")
-                .font(.body)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 
@@ -78,11 +79,12 @@ struct IOSLoginDisclaimerView: View {
     private var acceptButton: some View {
         Button(action: accept) {
             Label("auth.disclaimer.accept", systemImage: "apple.logo")
-                .font(.headline)
+                .font(DesignTypographyTokens.cardTitle)
                 .frame(maxWidth: .infinity, minHeight: 52)
         }
         .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .tint(DesignColorTokens.accentCyan)
+        .buttonBorderShape(.roundedRectangle(radius: DesignRadiusTokens.md))
         .accessibilityIdentifier("ios-auth-disclaimer-accept")
     }
 
@@ -99,19 +101,23 @@ struct IOSLoginDisclaimerView: View {
         titleKey: LocalizedStringKey,
         bodyKey: LocalizedStringKey
     ) -> some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(DesignColorTokens.accentCyan)
                 .frame(width: 36, height: 36)
-                .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .background(
+                    DesignColorTokens.accentCyan.opacity(0.12),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.button)
+                )
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 Text(titleKey)
-                    .font(.headline)
+                    .font(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Text(bodyKey)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -3,6 +3,9 @@ import SwiftUI
 
 /// macOSでアカウント削除の警告、削除事項、実行状態を表示します。
 struct MacOSAccountDeletionFlowView: View {
+    /// 親画面から引き継いだ現在のロケールです。
+    @Environment(\.locale) private var locale
+
     /// Applicationが提供するアカウント削除の現在段階です。
     let phase: AccountDeletionPhase
 
@@ -34,6 +37,7 @@ struct MacOSAccountDeletionFlowView: View {
             }
             .sheet(isPresented: reviewBinding) {
                 reviewSheet
+                    .environment(\.locale, locale)
             }
     }
 
@@ -60,75 +64,97 @@ struct MacOSAccountDeletionFlowView: View {
     /// 削除対象事項と最終削除操作をMac向けパネルとして表示します。
     private var reviewSheet: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 15) {
-                Image(systemName: "person.crop.circle.badge.xmark")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .frame(width: 48, height: 48)
-                    .background(.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 13))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("account.delete.review.title")
-                        .font(.title2.bold())
-                        .accessibilityIdentifier("macos-account-delete-review")
-                    Text("account.delete.review.message")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(24)
-
+            reviewHeader
             Divider()
-
-            VStack(spacing: 12) {
-                deletionItem(symbol: "car.fill", key: "account.delete.item.driving_data")
-                deletionItem(symbol: "car.2.fill", key: "account.delete.item.vehicles")
-                deletionItem(symbol: "icloud.slash", key: "account.delete.item.shared_settings")
-                deletionItem(symbol: "cable.connector.slash", key: "account.delete.item.adapter")
-                deletionItem(symbol: "key.slash", key: "account.delete.item.credential")
-
-                if let failure {
-                    Label(LocalizedStringKey(AccountDeletionFailureMessage.key(for: failure)), systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.red)
-                        .padding(13)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
-                }
-            }
-            .padding(24)
-
+            reviewItemsSection
             Divider()
-
-            HStack(spacing: 12) {
-                Button("account.delete.cancel") {
-                    send(.accountDeletionCancelled)
-                }
-                .keyboardShortcut(.cancelAction)
-                .disabled(phase == .deleting)
-                Spacer()
-                Button(role: .destructive) {
-                    send(.accountDeletionConfirmed)
-                } label: {
-                    HStack(spacing: 8) {
-                        if phase == .deleting {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-                        Text(phase == .failed ? "account.delete.retry" : "account.delete.confirm")
-                    }
-                    .frame(minWidth: 150)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                .disabled(phase == .deleting)
-                .accessibilityIdentifier("macos-account-delete-confirm")
-            }
-            .padding(20)
+            reviewFooter
         }
+        .background(DesignColorTokens.backgroundPrimary)
         .frame(minWidth: 520, idealWidth: 600)
         .interactiveDismissDisabled(phase == .deleting)
+    }
+
+    /// 確認シート上部の警告アイコンと見出し領域です。
+    private var reviewHeader: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Image(systemName: "person.crop.circle.badge.xmark")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(DesignColorTokens.destructiveRed)
+                .frame(width: 48, height: 48)
+                .background(
+                    DesignColorTokens.destructiveRed.opacity(0.09),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                Text("account.delete.review.title")
+                    .font(.title2.bold())
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                    .accessibilityIdentifier("macos-account-delete-review")
+                Text("account.delete.review.message")
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(DesignSpacingTokens.xl)
+    }
+
+    /// 削除対象項目と失敗メッセージの一覧領域です。
+    private var reviewItemsSection: some View {
+        VStack(spacing: DesignSpacingTokens.md) {
+            deletionItem(symbol: "car.fill", key: "account.delete.item.driving_data")
+            deletionItem(symbol: "car.2.fill", key: "account.delete.item.vehicles")
+            deletionItem(symbol: "icloud.slash", key: "account.delete.item.shared_settings")
+            deletionItem(symbol: "cable.connector.slash", key: "account.delete.item.adapter")
+            deletionItem(symbol: "key.slash", key: "account.delete.item.credential")
+
+            if let failure {
+                Label(
+                    LocalizedStringKey(AccountDeletionFailureMessage.key(for: failure)),
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(DesignTypographyTokens.footnote.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.destructiveRed)
+                .padding(DesignSpacingTokens.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    DesignColorTokens.destructiveRed.opacity(0.09),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                )
+            }
+        }
+        .padding(DesignSpacingTokens.xl)
+    }
+
+    /// キャンセルと最終削除ボタンを配置する下部フッターです。
+    private var reviewFooter: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Button("account.delete.cancel") {
+                send(.accountDeletionCancelled)
+            }
+            .keyboardShortcut(.cancelAction)
+            .disabled(phase == .deleting)
+            Spacer()
+            Button(role: .destructive) {
+                send(.accountDeletionConfirmed)
+            } label: {
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    if phase == .deleting {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Text(phase == .failed ? "account.delete.retry" : "account.delete.confirm")
+                }
+                .frame(minWidth: 150)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(DesignColorTokens.destructiveRed)
+            .disabled(phase == .deleting)
+            .accessibilityIdentifier("macos-account-delete-confirm")
+        }
+        .padding(DesignSpacingTokens.lg)
     }
 
     /// 1件の削除対象をアイコン付きの説明行として描画します。
@@ -142,20 +168,24 @@ struct MacOSAccountDeletionFlowView: View {
         symbol: String,
         key: LocalizedStringKey
     ) -> some View {
-        HStack(alignment: .top, spacing: 13) {
+        HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(DesignColorTokens.destructiveRed)
                 .frame(width: 34, height: 34)
-                .background(.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 9))
+                .background(
+                    DesignColorTokens.destructiveRed.opacity(0.09),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.standard)
+                )
                 .accessibilityHidden(true)
             Text(key)
-                .font(.subheadline)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(13)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 13))
+        .padding(DesignSpacingTokens.md)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
     }
 }
 #endif

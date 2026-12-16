@@ -30,3 +30,96 @@ struct ApplicationRootModels {
     /// 解析画面の交通規制の照合のモデルです。
     let sessionRoadRegulationReview: SessionRoadRegulationReviewModel
 }
+
+extension ApplicationRootModels {
+    /// 共通モデル一式とプラットフォーム固有処理を結ぶアカウントスコープ操作ターゲット束を生成します。
+    ///
+    /// 責務: `AccountSettings` 復元と `automaticUpload` 反映を `ConnectionSessionLifecycleModel` 起動より先に済ませ、
+    /// 前面復帰時の再同期・サインアウト時の初期化を含む一括制御ターゲットを組み立てます。
+    /// - Parameters:
+    ///   - vehicleOffDelay: 端末ローカルのエンジン停止判定時間モデル。
+    ///   - resetPlatformSettings: プラットフォーム設定プレゼンテーション状態のサインアウト初期化処理。
+    ///   - platformActivate: プラットフォーム固有モデルのアカウント有効化処理。
+    ///   - platformDetach: プラットフォーム固有モデルのアカウント解除処理。
+    ///   - platformReloadPreferences: プラットフォーム固有の端末ローカル設定再読込処理。
+    /// - Returns: `AccountScopeDriver` へ渡すプラットフォーム非依存のターゲット束。
+    func makeAccountScopeTargets(
+        vehicleOffDelay: VehicleOffDetectionDelayModel,
+        resetPlatformSettings: @escaping @MainActor () -> Void,
+        platformActivate: @escaping @MainActor (String) -> Void = { _ in },
+        platformDetach: @escaping @MainActor () -> Void = {},
+        platformReloadPreferences: @escaping @MainActor () -> Void = {}
+    ) -> AccountScopeDriver.Targets {
+        AccountScopeDriver.Targets(
+            endLiveTelemetry: { reason in
+                liveTelemetry.send(.endRequested(reason))
+            },
+            activateAccount: { userIdentifier in
+                activateCommonAccountScope(userIdentifier)
+                platformActivate(userIdentifier)
+            },
+            detachAccount: {
+                detachCommonAccountScope()
+                platformDetach()
+            },
+            resetLocalStateOnSignOut: {
+                resetPlatformSettings()
+                vehicleOffDelay.send(.reloadPreference)
+                platformReloadPreferences()
+            },
+            refreshActiveAccount: {
+                refreshCommonActiveAccount()
+            }
+        )
+    }
+
+    /// 共通9モデルへサインイン済みアカウントのスコープと自動送信設定を正しい依存順で配布します。
+    ///
+    /// 責務: 設定・車両・整備・履歴のスコープと自動アップロード設定を先に確定させてから接続セッション回復を実行します。
+    /// - Parameter userIdentifier: サインイン済みAppleユーザー識別子。
+    private func activateCommonAccountScope(_ userIdentifier: String) {
+        accountSettings.send(.accountIdentifierChanged(userIdentifier))
+        let automaticUpload = accountSettings.settings.automaticSessionUploadEnabled
+        vehicleManagement.send(.accountIdentifierChanged(userIdentifier))
+        maintenance.send(.accountIdentifierChanged(userIdentifier))
+        maintenance.send(.vehiclesChanged(vehicleManagement.state.vehicles))
+        let readings = vehicleManagement.state.activityByVehicleID.compactMapValues(\.latestOdometerKilometers)
+        maintenance.send(.odometerReadingsChanged(readings))
+        connectionHistory.send(.accountIdentifierChanged(userIdentifier))
+        connectionHistory.send(.automaticUploadChanged(automaticUpload))
+        connectionSessionLifecycle.send(.automaticUploadChanged(automaticUpload))
+        connectionSessionLifecycle.send(.accountIdentifierChanged(userIdentifier))
+        sessionLogAnalysis.send(.accountIdentifierChanged(userIdentifier))
+        drivingRouteDetail.send(.accountIdentifierChanged(userIdentifier))
+        routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
+        sessionRoadRegulationReview.send(.accountIdentifierChanged(userIdentifier))
+    }
+
+    /// 共通9モデルからアカウントスコープを解除して同期・保存・自動送信を停止します。
+    ///
+    /// 責務: 進行中セッション管理を先頭に、全アカウントスコープ付きモデルの識別子を `nil` へ戻します。
+    private func detachCommonAccountScope() {
+        connectionSessionLifecycle.send(.accountIdentifierChanged(nil))
+        connectionHistory.send(.accountIdentifierChanged(nil))
+        sessionLogAnalysis.send(.accountIdentifierChanged(nil))
+        drivingRouteDetail.send(.accountIdentifierChanged(nil))
+        routeAnalysis.send(.accountIdentifierChanged(nil))
+        sessionRoadRegulationReview.send(.accountIdentifierChanged(nil))
+        accountSettings.send(.accountIdentifierChanged(nil))
+        vehicleManagement.send(.accountIdentifierChanged(nil))
+        maintenance.send(.accountIdentifierChanged(nil))
+    }
+
+    /// 前面復帰時にアクティブアカウントの設定・自動送信設定・履歴・整備・車両を再同期します。
+    ///
+    /// 責務: `accountSettings` 再読込直後に `automaticSessionUploadEnabled` を同期伝播した上で履歴・整備・車両を更新します。
+    private func refreshCommonActiveAccount() {
+        accountSettings.send(.refreshRequested)
+        let automaticUpload = accountSettings.settings.automaticSessionUploadEnabled
+        connectionSessionLifecycle.send(.automaticUploadChanged(automaticUpload))
+        connectionHistory.send(.automaticUploadChanged(automaticUpload))
+        connectionHistory.send(.refreshRequested)
+        maintenance.send(.refreshRequested)
+        vehicleManagement.send(.refreshRequested)
+    }
+}

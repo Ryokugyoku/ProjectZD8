@@ -5,37 +5,43 @@ import SwiftUI
 struct IOSSettingsAdapterRow: View {
     /// 行が表すアダプタースロットです。
     let slot: AdapterConnectionRole
-    /// スロットの説明(選択済みの名前、または未選択の文言キー)です。
+
+    /// スロットの説明（選択済みの名前、または未選択の文言キー）です。
     let description: AdapterSlotSettingsDescription
+
     /// 行が押されたことを通知するクロージャです。
     let select: () -> Void
 
     /// 実接続を装わず選択導線を提供するアダプター行を提供します。
     ///
-    /// 責務: 1件のアダプタースロットを役割と選択導線を持つ行として描画します。
+    /// 責務: 1件のアダプタースロットを役割と選択導線を持つ `.insetGrouped` 行として描画します。
     var body: some View {
         Button(action: select) {
-            HStack(spacing: IOSSettingsMetrics.choiceRowSpacing) {
-                icon
-                VStack(alignment: .leading, spacing: IOSSettingsMetrics.adapterRowTextSpacing) {
+            HStack(spacing: DesignSpacingTokens.md) {
+                IOSSettingsIconBadge(
+                    systemImage: slot.systemImage,
+                    backgroundColor: isPrimary ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary
+                )
+
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                     titleLine
                     descriptionText
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
 
-                Spacer(minLength: IOSSettingsMetrics.adapterRowSpacerMinLength)
+                Spacer(minLength: DesignSpacingTokens.xs)
 
                 Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(.tertiary)
+                    .font(DesignTypographyTokens.caption.weight(.bold))
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+                    .accessibilityHidden(true)
             }
-            .padding(IOSSettingsMetrics.choiceRowPadding)
-            .frame(maxWidth: .infinity, minHeight: IOSSettingsMetrics.choiceRowMinHeight, alignment: .leading)
-            .background(
-                Color.primary.opacity(IOSSettingsMetrics.adapterRowFillOpacity),
-                in: RoundedRectangle(cornerRadius: IOSSettingsMetrics.choiceRowCornerRadius, style: .continuous)
-            )
+            .padding(.horizontal, DesignSpacingTokens.lg)
+            .padding(.vertical, DesignSpacingTokens.md)
+            .frame(maxWidth: .infinity, minHeight: IOSSettingsMetrics.rowMinHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -46,32 +52,22 @@ struct IOSSettingsAdapterRow: View {
     /// プライマリーかどうかです。強調色の切り替えに使います。
     private var isPrimary: Bool { slot == .primary }
 
-    /// スロットの役割を表すアイコンです。
-    private var icon: some View {
-        Image(systemName: slot.systemImage)
-            .font(.system(size: IOSSettingsMetrics.adapterRowIconFontSize, weight: .semibold))
-            .foregroundStyle(isPrimary ? Color.accentColor : Color.secondary)
-            .frame(width: IOSSettingsMetrics.cardIconSize, height: IOSSettingsMetrics.cardIconSize)
-            .background(
-                isPrimary
-                    ? Color.accentColor.opacity(IOSSettingsMetrics.adapterRowPrimaryIconFillOpacity)
-                    : Color.primary.opacity(IOSSettingsMetrics.adapterRowSecondaryFillOpacity),
-                in: Circle()
-            )
-    }
-
     /// スロット名と役割バッジの行です。
     private var titleLine: some View {
-        HStack(spacing: IOSSettingsMetrics.adapterRowTitleSpacing) {
+        HStack(spacing: DesignSpacingTokens.sm) {
             Text(slot.title)
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
 
             Text(slot.badge)
-                .font(.system(size: IOSSettingsMetrics.adapterBadgeFontSize, weight: .bold, design: .rounded))
-                .foregroundStyle(isPrimary ? Color.accentColor : Color.secondary)
-                .padding(.horizontal, IOSSettingsMetrics.adapterBadgeHorizontalPadding)
-                .padding(.vertical, IOSSettingsMetrics.adapterBadgeVerticalPadding)
-                .background(Color.primary.opacity(IOSSettingsMetrics.adapterRowSecondaryFillOpacity), in: Capsule())
+                .font(.system(size: IOSSettingsMetrics.adapterBadgeFontSize, weight: .bold))
+                .foregroundStyle(isPrimary ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
+                .padding(.horizontal, DesignSpacingTokens.sm)
+                .padding(.vertical, 2)
+                .background(
+                    isPrimary ? DesignColorTokens.accentCyan.opacity(0.14) : DesignColorTokens.backgroundSecondary,
+                    in: Capsule()
+                )
         }
     }
 

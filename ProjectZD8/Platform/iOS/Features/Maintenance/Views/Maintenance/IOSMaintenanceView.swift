@@ -16,16 +16,14 @@ struct IOSMaintenanceView: View {
     ///
     /// 責務: 一覧の配置と、シート・全画面表示の接続だけを行います。
     var body: some View {
-        NavigationStack {
-            list
-                .navigationTitle("sidebar.maintenance")
-                .toolbar { syncToolbar }
-                .safeAreaInset(edge: .bottom) { createButton }
-                .sheet(isPresented: $showsEntry, onDismiss: sendPendingRequest) { entrySheet }
-                .sheet(isPresented: historyPresented) { historySheet }
-                .fullScreenCover(isPresented: draftPresented) { editor }
-        }
-        .accessibilityIdentifier("ios-maintenance")
+        list
+            .navigationTitle("sidebar.maintenance")
+            .toolbar { syncToolbar }
+            .safeAreaInset(edge: .bottom) { createButton }
+            .sheet(isPresented: $showsEntry, onDismiss: sendPendingRequest) { entrySheet }
+            .sheet(isPresented: historyPresented) { historySheet }
+            .fullScreenCover(isPresented: draftPresented) { editor }
+            .accessibilityIdentifier("ios-maintenance")
     }
 
     /// 車両選択・状況・絞り込み・記録カードを縦に並べる一覧です。

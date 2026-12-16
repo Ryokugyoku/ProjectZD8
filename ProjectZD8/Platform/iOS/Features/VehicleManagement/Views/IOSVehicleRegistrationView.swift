@@ -13,76 +13,74 @@ struct IOSVehicleRegistrationView: View {
     ///
     /// 責務: OBD識別状態を待機、確認、入力、失敗のいずれかへ描画します。
     var body: some View {
-        NavigationStack {
-            Group {
-                switch state.phase {
-                case .identifying, .loading:
-                    VStack(spacing: 22) {
-                        ZStack {
-                            Circle().fill(Color.accentColor.opacity(0.10)).frame(width: 126, height: 126)
-                            Circle().stroke(Color.accentColor.opacity(0.20), lineWidth: 1).frame(width: 96, height: 96)
-                            Image(systemName: "car.side.fill")
-                                .font(.system(size: 42, weight: .semibold))
-                                .foregroundStyle(.tint)
-                            ProgressView().controlSize(.large).offset(y: 70)
-                        }
-                        VStack(spacing: 7) {
-                            Text("garage.connection.in_progress")
-                                .font(.system(.title2, design: .rounded, weight: .bold))
-                            Text("garage.identification.loading_hint")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                        }
+        Group {
+            switch state.phase {
+            case .identifying, .loading:
+                VStack(spacing: 22) {
+                    ZStack {
+                        Circle().fill(Color.accentColor.opacity(0.10)).frame(width: 126, height: 126)
+                        Circle().stroke(Color.accentColor.opacity(0.20), lineWidth: 1).frame(width: 96, height: 96)
+                        Image(systemName: "car.side.fill")
+                            .font(.system(size: 42, weight: .semibold))
+                            .foregroundStyle(.tint)
+                        ProgressView().controlSize(.large).offset(y: 70)
                     }
-                    .padding(28)
-                    .frame(maxWidth: .infinity, minHeight: 340)
-                    .background(
-                        LinearGradient(
-                            colors: [.accentColor.opacity(0.11), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        in: RoundedRectangle(cornerRadius: 22)
-                    )
-                    .padding(.horizontal)
-                case .confirmingIdentification:
-                    if let snapshot = state.pendingIdentification { confirmation(snapshot) }
-                case .registering, .editing:
-                    if let vehicle = state.editingVehicle {
-                        IOSVehicleEditorView(vehicle: vehicle, send: send)
-                    }
-                case .failed:
-                    VStack(spacing: 16) {
-                        Label("garage.error.title", systemImage: "exclamationmark.triangle.fill")
-                            .font(.headline)
-                            .foregroundStyle(.orange)
-                        Text(LocalizedStringKey(state.failureKey ?? "garage.error.obd_unavailable"))
+                    VStack(spacing: 7) {
+                        Text("garage.connection.in_progress")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                        Text("garage.identification.loading_hint")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                        if let stage = state.identificationFailureStage {
-                            HStack(spacing: 5) {
-                                Text("garage.identification.failure_stage")
-                                Text(stage.diagnosticCode)
-                            }
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("ios-vehicle-identification-failure-stage")
-                        }
-                        HStack(spacing: 12) {
-                            Button("garage.retry") { send(.identificationRetryRequested) }
-                                .buttonStyle(.borderedProminent)
-                            Button("garage.cancel") { send(.registrationCancelled) }
-                                .buttonStyle(.bordered)
-                        }
                     }
-                case .idle, .readyToConnect:
-                    EmptyView()
                 }
+                .padding(28)
+                .frame(maxWidth: .infinity, minHeight: 340)
+                .background(
+                    LinearGradient(
+                        colors: [.accentColor.opacity(0.11), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    in: RoundedRectangle(cornerRadius: 22)
+                )
+                .padding(.horizontal)
+            case .confirmingIdentification:
+                if let snapshot = state.pendingIdentification { confirmation(snapshot) }
+            case .registering, .editing:
+                if let vehicle = state.editingVehicle {
+                    IOSVehicleEditorView(vehicle: vehicle, send: send)
+                }
+            case .failed:
+                VStack(spacing: 16) {
+                    Label("garage.error.title", systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+                    Text(LocalizedStringKey(state.failureKey ?? "garage.error.obd_unavailable"))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                    if let stage = state.identificationFailureStage {
+                        HStack(spacing: 5) {
+                            Text("garage.identification.failure_stage")
+                            Text(stage.diagnosticCode)
+                        }
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("ios-vehicle-identification-failure-stage")
+                    }
+                    HStack(spacing: 12) {
+                        Button("garage.retry") { send(.identificationRetryRequested) }
+                            .buttonStyle(.borderedProminent)
+                        Button("garage.cancel") { send(.registrationCancelled) }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            case .idle, .readyToConnect:
+                EmptyView()
             }
-            .navigationTitle("garage.registration.navigation")
-            .navigationBarTitleDisplayMode(.inline)
         }
+        .navigationTitle("garage.registration.navigation")
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("ios-vehicle-registration")
     }
 

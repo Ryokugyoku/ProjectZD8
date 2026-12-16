@@ -13,27 +13,21 @@ final class IOSAdapterLinkSupervisionDriver {
     /// 認証状態の持ち主です。
     private let authentication: AuthenticationSessionModel
 
-    /// サインイン中アカウントの識別子(サインアウトでは `nil`)を記録側へ伝える処理です。
-    private let accountIdentifierDidChange: @MainActor (String?) -> Void
-
-    /// 認証状態から監視と記録側へ伝える指示を決める純粋型です。同じ段階・同じ識別子の再通知を省きます。
+    /// 認証状態から監視へ伝える指示を決める純粋型です。同じ段階・同じ識別子の再通知を省きます。
     private var authenticationRelay = AdapterLinkSupervisionAuthenticationRelay()
 
     /// 常駐リンク監視と認証状態の持ち主を固定して生成します。
     ///
-    /// 責務: 事実の送り先と観測元を結び付けます。観測は `launch()` で始めます。
+    /// 責務: 監視の送り先と観測元を結び付けます。アカウントスコープ配布は `AccountScopeDriver` が担い、この型は常駐リンク監視専用です。
     /// - Parameters:
     ///   - supervision: 常駐リンク監視。
     ///   - authentication: 認証状態の持ち主。
-    ///   - accountIdentifierDidChange: サインイン中アカウントの識別子を記録側へ伝える処理。
     init(
         supervision: AdapterLinkSupervisionUseCase,
-        authentication: AuthenticationSessionModel,
-        accountIdentifierDidChange: @escaping @MainActor (String?) -> Void
+        authentication: AuthenticationSessionModel
     ) {
         self.supervision = supervision
         self.authentication = authentication
-        self.accountIdentifierDidChange = accountIdentifierDidChange
     }
 
     /// アプリ起動時に監視を始めます。画面の表示を待たない場所(App の生成時)で1回だけ呼びます。
@@ -82,16 +76,13 @@ final class IOSAdapterLinkSupervisionDriver {
         }
     }
 
-    /// 現在の認証状態を監視と記録側へ伝えます。
+    /// 現在の認証状態を常駐リンク監視へ伝えます。
     ///
-    /// 責務: 認証状態を `AdapterLinkSupervisionAuthenticationRelay` へ渡し、返った指示(識別子の変化・サインイン有無・
-    /// 既定アダプター設定の読み直し)だけを記録側と監視へ写します。
+    /// 責務: 認証状態を `AdapterLinkSupervisionAuthenticationRelay` へ渡し、返った指示(サインイン有無・
+    /// 既定アダプター設定の読み直し)だけを監視へ写します。
     private func applyAuthenticationState() {
         let state = authentication.state
         let instruction = authenticationRelay.apply(phase: state.phase, userIdentifier: state.session?.userIdentifier)
-        if let change = instruction.accountIdentifierChange {
-            accountIdentifierDidChange(change.accountIdentifier)
-        }
         if let isSignedIn = instruction.isSignedIn {
             supervision.authenticationDidChange(isSignedIn: isSignedIn)
         }

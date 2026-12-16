@@ -70,6 +70,129 @@ final class AccountSettingsModelTests: XCTestCase {
         XCTAssertEqual(model.settings, AccountSettings(language: .english, appearance: .dark))
     }
 
+    /// 前面復帰の再読込要求で外部変更された最新設定を反映することを検証します。
+    ///
+    /// 責務: サインイン済みアカウントに対する `.refreshRequested` が `load` を再実行して最新値へ更新することを確認します。
+    func testRefreshRequestedReloadsUpdatedSettingsWhenSignedIn() {
+        let store = AccountSettingsStorePortFake()
+        store.savedSettings["user-a"] = AccountSettings(
+            language: .japanese,
+            appearance: .system,
+            automaticSessionUploadEnabled: false
+        )
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+        XCTAssertEqual(store.loadCount, 1)
+
+        store.savedSettings["user-a"] = AccountSettings(
+            language: .english,
+            appearance: .dark,
+            automaticSessionUploadEnabled: true
+        )
+        model.send(.refreshRequested)
+
+        XCTAssertEqual(store.loadCount, 2)
+        XCTAssertEqual(
+            model.settings,
+            AccountSettings(
+                language: .english,
+                appearance: .dark,
+                automaticSessionUploadEnabled: true
+            )
+        )
+    }
+
+    /// 前面復帰の再読込で設定値が変化しない場合は冪等であり、不要な変更通知を発火しないことを検証します。
+    ///
+    /// 責務: `reloaded == settings` の場合に `settings` の観測通知が再送されないことを確認します。
+    func testRefreshRequestedIsIdempotentWithoutObservationChangeWhenUnchanged() {
+        let store = AccountSettingsStorePortFake()
+        store.savedSettings["user-a"] = AccountSettings(
+            language: .spanish,
+            appearance: .light,
+            automaticSessionUploadEnabled: true
+        )
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+
+        var observedChangeCount = 0
+        withObservationTracking {
+            _ = model.settings
+        } onChange: {
+            observedChangeCount += 1
+        }
+
+        model.send(.refreshRequested)
+
+        XCTAssertEqual(store.loadCount, 2)
+        XCTAssertEqual(observedChangeCount, 0)
+        XCTAssertEqual(
+            model.settings,
+            AccountSettings(
+                language: .spanish,
+                appearance: .light,
+                automaticSessionUploadEnabled: true
+            )
+        )
+    }
+
+    /// 前面復帰の再読込で保存先から設定が消えていた場合に既定値へ戻ることを検証します。
+    ///
+    /// 責務: `store.load` が `nil` を返した際に `AccountSettings()` が現在値と異なれば既定設定へ更新することを確認します。
+    func testRefreshRequestedFallsBackToDefaultWhenStoreEntryRemoved() {
+        let store = AccountSettingsStorePortFake()
+        store.savedSettings["user-a"] = AccountSettings(language: .english, appearance: .dark)
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+
+        store.savedSettings["user-a"] = nil
+        model.send(.refreshRequested)
+
+        XCTAssertEqual(store.loadCount, 2)
+        XCTAssertEqual(model.settings, AccountSettings())
+    }
+
+    /// 未サインイン・サインアウト後・空識別子の各状態では `.refreshRequested` が何もしないことを検証します。
+    ///
+    /// 責務: アカウント未設定境界で `store.load` が呼ばれず表示状態も変わらないことを確認します。
+    func testRefreshRequestedDoesNothingWhenSignedOutOrEmptyIdentifier() {
+        let store = AccountSettingsStorePortFake()
+        store.savedSettings["user-a"] = AccountSettings(language: .english, appearance: .dark)
+        let model = makeModel(store: store)
+
+        model.send(.refreshRequested)
+        XCTAssertEqual(store.loadCount, 0)
+        XCTAssertEqual(model.settings, AccountSettings())
+
+        model.send(.accountIdentifierChanged("user-a"))
+        XCTAssertEqual(store.loadCount, 1)
+
+        model.send(.accountIdentifierChanged(nil))
+        model.send(.refreshRequested)
+        XCTAssertEqual(store.loadCount, 1)
+        XCTAssertEqual(model.settings, AccountSettings())
+
+        model.send(.accountIdentifierChanged(""))
+        model.send(.refreshRequested)
+        XCTAssertEqual(store.loadCount, 1)
+        XCTAssertEqual(model.settings, AccountSettings())
+    }
+
+    /// 未サインイン状態で表示・アップロード設定を変更しても永続化されないことを検証します。
+    ///
+    /// 責務: アカウント未確定時に `saveIfAccountIsActive` が保存境界を呼ばないことを確認します。
+    func testSelectionChangesWhenSignedOutDoNotPersist() {
+        let store = AccountSettingsStorePortFake()
+        let model = makeModel(store: store)
+
+        model.send(.languageSelected(.english))
+        model.send(.appearanceSelected(.dark))
+        model.send(.automaticSessionUploadChanged(true))
+
+        XCTAssertEqual(store.saveCount, 0)
+        XCTAssertTrue(store.savedSettings.isEmpty)
+    }
+
     /// テスト対象モデルを指定保存境界で生成します。
     ///
     /// 責務: 1件の設定モデルテスト用依存関係を構築します。
@@ -89,6 +212,9 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
     /// アカウント識別子ごとに保持するテスト設定です。
     var savedSettings: [String: AccountSettings] = [:]
 
+    /// 読込要求を受け取った回数です。
+    private(set) var loadCount = 0
+
     /// 保存要求を受け取った回数です。
     private(set) var saveCount = 0
 
@@ -107,7 +233,8 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
     /// - Parameter accountIdentifier: 読込対象のアカウント識別子。
     /// - Returns: Fakeに保存されている設定。
     func load(for accountIdentifier: String) -> AccountSettings? {
-        savedSettings[accountIdentifier]
+        loadCount += 1
+        return savedSettings[accountIdentifier]
     }
 
     /// 指定アカウントへテスト設定を保存します。

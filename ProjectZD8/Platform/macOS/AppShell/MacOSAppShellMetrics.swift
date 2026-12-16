@@ -2,6 +2,8 @@
 import CoreGraphics
 
 /// 利用可能なウインドウサイズからmacOS AppShellの表示寸法を提供します。
+///
+/// Phase 1 で `MacOSSidebarView` から段階的に参照を撤廃しており、Phase 3〜7 の各画面刷新完了後に廃止予定です。
 struct MacOSAppShellMetrics: Equatable {
     /// タイポグラフィ、シンボル、余白、コントロールへ一貫して適用する倍率です。
     let scale: CGFloat

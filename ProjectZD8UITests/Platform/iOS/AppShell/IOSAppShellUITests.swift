@@ -309,9 +309,7 @@ final class IOSAppShellUITests: XCTestCase {
             labels: ["設定", "Settings", "Ajustes"]
         ))
 
-        let primaryAdapter = application.buttons.matching(
-            identifier: "ios-settings-adapter-card"
-        ).element(boundBy: 0)
+        let primaryAdapter = application.buttons["ios-settings-adapter-primary"]
         XCTAssertTrue(primaryAdapter.waitForExistence(timeout: 2))
         primaryAdapter.tap()
         application.tap()
@@ -325,9 +323,7 @@ final class IOSAppShellUITests: XCTestCase {
         cancelButton.tap()
         XCTAssertFalse(application.descendants(matching: .any)["ios-adapter-selection-primary"].waitForExistence(timeout: 1))
 
-        let secondaryAdapter = application.buttons.matching(
-            identifier: "ios-settings-adapter-card"
-        ).element(boundBy: 1)
+        let secondaryAdapter = application.buttons["ios-settings-adapter-secondary"]
         XCTAssertTrue(secondaryAdapter.waitForExistence(timeout: 2))
         secondaryAdapter.tap()
 
@@ -361,9 +357,7 @@ final class IOSAppShellUITests: XCTestCase {
             identifier: "ios-tab-settings",
             labels: ["設定", "Settings", "Ajustes"]
         ))
-        let primaryAdapter = application.buttons.matching(
-            identifier: "ios-settings-adapter-card"
-        ).firstMatch
+        let primaryAdapter = application.buttons["ios-settings-adapter-primary"]
         XCTAssertTrue(primaryAdapter.waitForExistence(timeout: 5))
         primaryAdapter.tap()
         application.tap()

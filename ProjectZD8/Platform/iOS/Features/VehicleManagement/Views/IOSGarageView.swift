@@ -17,58 +17,54 @@ struct IOSGarageView: View {
     var body: some View {
         if let vehicle = state.editingVehicle,
            state.phase == .registering || state.phase == .editing {
-            NavigationStack {
-                IOSVehicleEditorView(vehicle: vehicle, send: send)
-            }
+            IOSVehicleEditorView(vehicle: vehicle, send: send)
         } else {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        titleSection
-                        statusSection
-                        fleetSummary
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    titleSection
+                    statusSection
+                    fleetSummary
 
-                        if state.vehicles.isEmpty, state.phase == .loading {
-                            ProgressView("garage.status.loading")
-                                .controlSize(.large)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 24)
-                                .padding(.horizontal, 18)
-                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        } else if state.vehicles.isEmpty {
-                            ContentUnavailableView("garage.empty.title", systemImage: "car.side")
-                                .frame(maxWidth: .infinity, minHeight: 220)
-                                .padding(.vertical, 18)
-                                .background(
-                                    LinearGradient(
-                                        colors: [Color.accentColor.opacity(0.08), Color.black.opacity(0.03)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                )
-                        } else {
-                            LazyVStack(spacing: 14) {
-                                ForEach(state.vehicles) { vehicle in
-                                    vehicleCard(vehicle)
-                                }
+                    if state.vehicles.isEmpty, state.phase == .loading {
+                        ProgressView("garage.status.loading")
+                            .controlSize(.large)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 24)
+                            .padding(.horizontal, 18)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    } else if state.vehicles.isEmpty {
+                        ContentUnavailableView("garage.empty.title", systemImage: "car.side")
+                            .frame(maxWidth: .infinity, minHeight: 220)
+                            .padding(.vertical, 18)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color.accentColor.opacity(0.08), Color.black.opacity(0.03)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            )
+                    } else {
+                        LazyVStack(spacing: 14) {
+                            ForEach(state.vehicles) { vehicle in
+                                vehicleCard(vehicle)
                             }
                         }
                     }
-                    .padding(20)
                 }
-                .scrollIndicators(.hidden)
-                .navigationTitle("garage.title")
-                .navigationBarTitleDisplayMode(.large)
-                .background {
-                    LinearGradient(
-                        colors: [Color.primary.opacity(0.05), .clear],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    ).ignoresSafeArea()
-                }
-                .accessibilityIdentifier("ios-garage-screen")
+                .padding(20)
             }
+            .scrollIndicators(.hidden)
+            .navigationTitle("garage.title")
+            .navigationBarTitleDisplayMode(.large)
+            .background {
+                LinearGradient(
+                    colors: [Color.primary.opacity(0.05), .clear],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ).ignoresSafeArea()
+            }
+            .accessibilityIdentifier("ios-garage-screen")
             .sheet(isPresented: Binding(
                 get: { state.pidSettingsVehicleID != nil },
                 set: { if !$0 { send(.pidSettingsClosed) } }

@@ -45,44 +45,74 @@ final class MacOSSettingsPresentationModel {
             state.presentedAdapterSlot = slot
             startDiscovery()
         case let .adapterTransportModeSelected(mode):
-            guard state.adapterTransportMode != mode else { return }
-            state.adapterTransportMode = mode
-            startDiscovery()
+            selectTransportMode(mode)
         case .adapterRefreshRequested:
             startDiscovery()
         case let .adapterCandidateSelected(adapter):
             state.inspectedAdapter = adapter
             state.hasAdapterAssignmentConflict = false
         case .inspectedAdapterConfirmed:
-            guard
-                let slot = state.presentedAdapterSlot,
-                let adapter = state.inspectedAdapter
-            else { return }
-            guard AdapterAssignmentPolicy.conflictingRole(
-                for: adapter,
-                assigningTo: slot,
-                assignments: state.selectedAdapters
-            ) == nil else {
-                state.hasAdapterAssignmentConflict = true
-                return
-            }
-            state.selectedAdapters[slot] = adapter
-            if slot == .primary {
-                state.defaultAdapterPreference = defaultAdapterPreference.save(adapter: adapter)
-            }
-            closeAdapterSelection()
-        case .inspectedAdapterDeclined:
+            confirmInspectedAdapter()
+        case .inspectedAdapterDeclined, .adapterSelectionCancelled:
             closeAdapterSelection()
         case .adapterDetailsDismissed:
             state.inspectedAdapter = nil
-        case .adapterSelectionCancelled:
-            closeAdapterSelection()
         case .adapterAttentionRequested:
             state.adapterAttentionSequence &+= 1
         case let .adapterAttentionConsumed(sequence):
-            guard sequence == state.adapterAttentionSequence else { return }
-            state.consumedAdapterAttentionSequence = sequence
+            consumeAdapterAttention(sequence)
         }
+    }
+
+    /// サインアウト時に進行中の探索を停止し、表示状態を初期値へ戻して既定アダプター設定を再読込します。
+    ///
+    /// 責務: アカウント削除や遠隔失効で端末ローカル設定が消去された後に、同インスタンス上で設定画面の表示状態を初期化します。
+    func resetForSignOut() {
+        latestDiscovery.cancel()
+        state = MacOSSettingsState()
+        restoreDefaultAdapter()
+    }
+
+    /// 選択された接続方式が異なる場合だけ更新してアダプター探索を再開します。
+    ///
+    /// 責務: 同一接続方式の再選択による不要な再探索を抑止しつつ方式切替を反映します。
+    /// - Parameter mode: 新しく選択された接続方式。
+    private func selectTransportMode(_ mode: AdapterTransportMode) {
+        guard state.adapterTransportMode != mode else { return }
+        state.adapterTransportMode = mode
+        startDiscovery()
+    }
+
+    /// 詳細確認中のアダプター候補を現在のスロットへ確定し、プライマリーなら既定設定として保存します。
+    ///
+    /// 責務: 役割重複の検証後にアダプター割当を確定し、選択モーダルを閉じます。
+    private func confirmInspectedAdapter() {
+        guard
+            let slot = state.presentedAdapterSlot,
+            let adapter = state.inspectedAdapter
+        else { return }
+        guard AdapterAssignmentPolicy.conflictingRole(
+            for: adapter,
+            assigningTo: slot,
+            assignments: state.selectedAdapters
+        ) == nil else {
+            state.hasAdapterAssignmentConflict = true
+            return
+        }
+        state.selectedAdapters[slot] = adapter
+        if slot == .primary {
+            state.defaultAdapterPreference = defaultAdapterPreference.save(adapter: adapter)
+        }
+        closeAdapterSelection()
+    }
+
+    /// 未消費の注目要求番号が現在の要求と一致する場合に限り消費済みとして記録します。
+    ///
+    /// 責務: 一致した注目要求番号だけを消費済みへ進め、重複アニメーションを抑止します。
+    /// - Parameter sequence: 画面が処理完了した注目要求番号。
+    private func consumeAdapterAttention(_ sequence: UInt) {
+        guard sequence == state.adapterAttentionSequence else { return }
+        state.consumedAdapterAttentionSequence = sequence
     }
 
     /// 保存済みデフォルト設定を読み込み、対応する接続方式で候補探索を開始します。

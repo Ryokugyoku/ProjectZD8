@@ -34,21 +34,19 @@ struct IOSConnectionHistoryView: View {
     ///
     /// 責務: 接続履歴の部品配置、画面遷移、alert をルート画面へ接続します。
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                content
-                    .padding(.horizontal, 20)
-                    .padding(.top, 18)
-                    .padding(.bottom, 30)
-            }
-            .scrollIndicators(.hidden)
-            .navigationDestination(for: ConnectionHistoryVehicleGroupID.self) { id in
-                IOSConnectionHistoryVehicleSessionsView(groupID: id, state: state, send: send)
-            }
-            .navigationDestination(for: ConnectionSessionID.self, destination: sessionDetail)
-            .refreshable { send(.refreshRequested) }
-            .accessibilityIdentifier("ios-connection-history")
+        ScrollView {
+            content
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 30)
         }
+        .scrollIndicators(.hidden)
+        .navigationDestination(for: ConnectionHistoryVehicleGroupID.self) { id in
+            IOSConnectionHistoryVehicleSessionsView(groupID: id, state: state, send: send)
+        }
+        .navigationDestination(for: ConnectionSessionID.self, destination: sessionDetail)
+        .refreshable { send(.refreshRequested) }
+        .accessibilityIdentifier("ios-connection-history")
         .actionAlerts(
             ConnectionHistoryAlertKind.allCases.map { alertFactory.alert($0, in: state) },
             send: send,

@@ -6,6 +6,9 @@ struct MacOSAppShellView: View {
     /// macOSシェルが現在表示している遷移先です。
     @State private var selectedDestination: MacOSSidebarDestination = .home
 
+    /// NavigationSplitViewのサイドバー表示状態です。
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
     /// HOMEから開始した車両識別の遷移判断を待っているかを示します。
     @State private var awaitsVehicleConnectionOutcome = false
 
@@ -141,55 +144,20 @@ struct MacOSAppShellView: View {
 
     /// 言語と外観を適用する前のmacOSシェル本体です。
     private var content: some View {
-        GeometryReader { proxy in
-            let metrics = MacOSAppShellMetrics.resolve(for: proxy.size)
-
-            HStack(spacing: 0) {
-                MacOSSidebarView(
-                    selection: $selectedDestination,
-                    metrics: metrics,
-                    interruptedHistoryCount: connectionHistoryModel.state.interruptedCount
-                )
-
-                Rectangle()
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(width: 1)
-
-                MacOSDestinationView(
-                    destination: selectedDestination,
-                    metrics: metrics,
-                    settingsState: settingsModel.state,
-                    accountSettings: accountSettingsModel.settings,
-                    vehicleManagementState: vehicleManagementModel.state,
-                    maintenanceState: maintenanceModel.state,
-                    liveTelemetryState: liveTelemetryModel.state,
-                    activeConnectionSession: connectionSessionLifecycleModel.activeSession,
-                    connectionHistoryState: connectionHistoryModel.state,
-                    sessionLogAnalysisState: sessionLogAnalysisModel.state,
-                    drivingRouteDetailState: drivingRouteDetailModel.state,
-                    routeAnalysisState: routeAnalysisModel.state,
-                    roadRegulationSettingsState: roadRegulationSettingsModel.state,
-                    sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
-                    sendHomeAction: handleHomeAction,
-                    sendSettingsAction: settingsModel.send,
-                    sendAccountSettingsAction: accountSettingsModel.send,
-                    sendVehicleManagementAction: vehicleManagementModel.send,
-                    sendMaintenanceAction: maintenanceModel.send,
-                    sendLiveTelemetryAction: liveTelemetryModel.send,
-                    sendConnectionHistoryAction: connectionHistoryModel.send,
-                    sendSessionLogAnalysisAction: sessionLogAnalysisModel.send,
-                    sendDrivingRouteDetailAction: drivingRouteDetailModel.send,
-                    sendRouteAnalysisAction: routeAnalysisModel.send,
-                    sendRoadRegulationSettingsAction: roadRegulationSettingsModel.send,
-                    sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
-                    accountDeletionPhase: accountDeletionPhase,
-                    accountDeletionFailure: accountDeletionFailure,
-                    vehicleOffSection: vehicleOffDelayModel.section,
-                    sendVehicleOffAction: vehicleOffDelayModel.send,
-                    sendAuthenticationAction: sendAuthenticationAction
-                )
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            MacOSSidebarView(
+                selection: $selectedDestination,
+                interruptedHistoryCount: connectionHistoryModel.state.interruptedCount
+            )
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        } detail: {
+            GeometryReader { proxy in
+                detailContent(metrics: MacOSAppShellMetrics.resolve(for: proxy.size))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background {
+            keyboardShortcutTriggers
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-app-shell")
@@ -198,6 +166,66 @@ struct MacOSAppShellView: View {
         .onChange(of: vehicleManagementModel.state.phase) { _, phase in
             handleVehicleManagementPhase(phase)
         }
+    }
+
+    /// 選択中の遷移先に対応する詳細ペインを生成します。
+    ///
+    /// 責務: 未改修Featureとの互換用表示寸法を添えて遷移先ビューを構築します。
+    /// - Parameter metrics: 詳細ペインの寸法から解決した互換表示寸法。
+    /// - Returns: 現在の遷移先を表示する詳細ビュー。
+    private func detailContent(metrics: MacOSAppShellMetrics) -> some View {
+        MacOSDestinationView(
+            destination: selectedDestination,
+            metrics: metrics,
+            settingsState: settingsModel.state,
+            accountSettings: accountSettingsModel.settings,
+            vehicleManagementState: vehicleManagementModel.state,
+            maintenanceState: maintenanceModel.state,
+            liveTelemetryState: liveTelemetryModel.state,
+            activeConnectionSession: connectionSessionLifecycleModel.activeSession,
+            connectionHistoryState: connectionHistoryModel.state,
+            sessionLogAnalysisState: sessionLogAnalysisModel.state,
+            drivingRouteDetailState: drivingRouteDetailModel.state,
+            routeAnalysisState: routeAnalysisModel.state,
+            roadRegulationSettingsState: roadRegulationSettingsModel.state,
+            sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
+            sendHomeAction: handleHomeAction,
+            sendSettingsAction: settingsModel.send,
+            sendAccountSettingsAction: accountSettingsModel.send,
+            sendVehicleManagementAction: vehicleManagementModel.send,
+            sendMaintenanceAction: maintenanceModel.send,
+            sendLiveTelemetryAction: liveTelemetryModel.send,
+            sendConnectionHistoryAction: connectionHistoryModel.send,
+            sendSessionLogAnalysisAction: sessionLogAnalysisModel.send,
+            sendDrivingRouteDetailAction: drivingRouteDetailModel.send,
+            sendRouteAnalysisAction: routeAnalysisModel.send,
+            sendRoadRegulationSettingsAction: roadRegulationSettingsModel.send,
+            sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
+            accountDeletionPhase: accountDeletionPhase,
+            accountDeletionFailure: accountDeletionFailure,
+            vehicleOffSection: vehicleOffDelayModel.section,
+            sendVehicleOffAction: vehicleOffDelayModel.send,
+            sendAuthenticationAction: sendAuthenticationAction
+        )
+    }
+
+    /// ⌘1〜⌘5の遷移ショートカットをウインドウレベルで受け付ける隠しボタン群です。
+    private var keyboardShortcutTriggers: some View {
+        HStack(spacing: 0) {
+            ForEach(MacOSSidebarDestination.allCases) { destination in
+                Button {
+                    selectedDestination = destination
+                } label: {
+                    EmptyView()
+                }
+                .keyboardShortcut(destination.shortcut, modifiers: .command)
+            }
+        }
+        .frame(width: 0, height: 0)
+        .clipped()
+        .opacity(0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     /// HOMEから受け取った1件の操作をmacOSナビゲーションへ反映します。

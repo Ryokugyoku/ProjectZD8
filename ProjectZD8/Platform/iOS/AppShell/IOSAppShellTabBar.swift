@@ -23,20 +23,20 @@ struct IOSAppShellTabBar<DestinationContent: View>: View {
         self.destinationContent = destinationContent
     }
 
-    /// 5件の遷移先をSafe Area対応のシステムタブとして提供します。
+    /// 5件の遷移先をOS 26標準のフローティングLiquid Glassタブバーとして提供します。
     ///
-    /// 責務: iOS標準タブの配置規則でコンテンツとナビゲーションの占有領域を分離します。
+    /// 責務: OS 26の `Tab` APIでコンテンツと操作層（Control Layer）のナビゲーション領域を分離します。
     var body: some View {
         TabView(selection: $selection) {
             ForEach(IOSAppShellDestination.allCases) { destination in
-                destinationContent(destination)
-                    .tabItem {
-                        Label(destination.compactTitle, systemImage: destination.systemImage)
-                            .accessibilityIdentifier("ios-tab-\(destination.rawValue)")
-                    }
-                    .tag(destination)
+                Tab(destination.compactTitle, systemImage: destination.systemImage, value: destination) {
+                    destinationContent(destination)
+                }
+                .accessibilityIdentifier("ios-tab-\(destination.rawValue)")
             }
         }
+        .tabViewStyle(.tabBarOnly)
+        .tint(DesignColorTokens.accentCyan)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-tab-bar")
     }

@@ -216,31 +216,9 @@
         "cyclomatic": 24
       }
     },
-    "ProjectZD8/Platform/iOS/Features/Authentication/Presentation/IOSLoginMetrics.swift": {
-      "resolve#0": {
-        "cognitive": 17,
-        "cyclomatic": 16
-      }
-    },
-    "ProjectZD8/Platform/iOS/Features/DeviceConnection/Presentation/IOSSettingsPresentationModel.swift": {
-      "send#0": {
-        "cyclomatic": 15
-      }
-    },
     "ProjectZD8/Platform/iOS/Features/VehicleManagement/Views/IOSGarageView.swift": {
       "vehicleCard#0": {
         "function_length": 99
-      }
-    },
-    "ProjectZD8/Platform/macOS/AppShell/MacOSSidebarView.swift": {
-      "destinationButton#0": {
-        "cognitive": 17,
-        "cyclomatic": 19
-      }
-    },
-    "ProjectZD8/Platform/macOS/Features/DeviceConnection/Presentation/MacOSSettingsPresentationModel.swift": {
-      "send#0": {
-        "cyclomatic": 17
       }
     },
     "ProjectZD8/Platform/macOS/Features/VehicleManagement/Views/MacOSGarageView.swift": {
