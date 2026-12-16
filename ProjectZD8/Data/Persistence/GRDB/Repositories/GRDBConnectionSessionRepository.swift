@@ -13,7 +13,7 @@ final class GRDBConnectionSessionRepository:
     ConnectionSessionErasureRepository,
     AccountConnectionSessionErasureRepository {
     /// SQLiteの直列化された読書き境界です。
-    private let databaseQueue: DatabaseQueue
+    let databaseQueue: DatabaseQueue
     /// GRDB詳細を内向き診断へ保持するloggerです。
     private let logger = Logger(subsystem: DiagnosticsLogSubsystem.identifier, category: "ConnectionSessionPersistence")
 

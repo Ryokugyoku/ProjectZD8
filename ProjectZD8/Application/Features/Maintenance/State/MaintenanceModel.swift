@@ -19,6 +19,14 @@ final class MaintenanceModel {
     @ObservationIgnored private let calendar: Calendar
     /// 現在の整備記録を所有するAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
+    /// アカウント切替ごとに更新し、古い世代の非同期結果を破棄するための世代番号です。
+    @ObservationIgnored private var accountGeneration: UInt = 0
+    /// ローカル読込・CloudKit同期を実行中のタスクです。
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    /// 整備記録の保存・削除を実行中のタスクです。
+    @ObservationIgnored private var mutationTask: Task<Void, Never>?
+    /// 選択写真の取込を実行中のタスクです。
+    @ObservationIgnored private var photoImportTask: Task<Void, Never>?
 
     /// 状態と整備保存・同期境界を注入してモデルを生成します。
     ///
@@ -51,6 +59,13 @@ final class MaintenanceModel {
         refreshDueStatuses()
     }
 
+    /// 実行中の整備関連タスクをすべて破棄します。
+    deinit {
+        syncTask?.cancel()
+        mutationTask?.cancel()
+        photoImportTask?.cancel()
+    }
+
     /// 1件の型付き操作を整備状態と副作用へ反映します。
     ///
     /// 責務: 保存・同期・写真などの副作用を起こす操作だけを扱い、残りは状態遷移へ渡します。
@@ -59,12 +74,17 @@ final class MaintenanceModel {
         switch action {
         case let .accountIdentifierChanged(identifier): activateAccount(identifier)
         case let .vehiclesChanged(vehicles): MaintenanceListTransitions.updateVehicles(vehicles, in: &state)
-        case let .photoSelected(url): Task { await importPhoto(at: url) }
+        case let .photoSelected(url): startPhotoImport(at: url)
         case let .photoDataAdded(data): appendPhoto(data)
-        case .saveRequested: Task { await saveDraft() }
-        case .refreshRequested: Task { await synchronizeRecords() }
+        case .saveRequested: startSaveDraft()
+        case .refreshRequested: startSynchronize()
         case .confirmationAccepted: acceptConfirmation()
-        default: applyTransition(action)
+        default:
+            applyTransition(action)
+            if state.draft == nil {
+                photoImportTask?.cancel()
+                photoImportTask = nil
+            }
         }
         refreshDueStatuses()
     }
@@ -104,17 +124,42 @@ final class MaintenanceModel {
 
     /// 認証アカウント変更時に状態を初期化してローカル読込と同期を開始します。
     ///
-    /// 責務: 1件の認証識別子変更を整備スコープの解除または読込開始へ変換します。
-    /// - Parameter identifier: 新しいAppleアカウント識別子。
+    /// 責務: 認証識別子の変化時のみ全タスク破棄・世代更新・全整備状態のリセットを行い、有効アカウントなら読込を開始します。
+    /// - Parameter identifier: 新しいAppleアカウント識別子（空文字はサインアウト相当として扱います）。
     private func activateAccount(_ identifier: String?) {
-        guard identifier != accountIdentifier else { return }
-        accountIdentifier = identifier
-        var reset = MaintenanceState(vehicles: state.vehicles, selectedVehicleID: state.vehicles.first?.id)
+        let normalized = identifier?.isEmpty == true ? nil : identifier
+        guard normalized != accountIdentifier else { return }
+        cancelAllTasks()
+        accountIdentifier = normalized
+        accountGeneration &+= 1
+        var reset = MaintenanceState()
         reset.catalog = state.catalog
-        reset.odometerReadings = state.odometerReadings
         state = reset
-        guard identifier?.isEmpty == false else { return }
-        Task { await loadLocalThenSynchronize() }
+        refreshDueStatuses()
+        guard let normalized else { return }
+        let expectedGeneration = accountGeneration
+        syncTask = Task { [weak self] in
+            await self?.loadLocalThenSynchronize(expectedAccount: normalized, expectedGeneration: expectedGeneration)
+        }
+    }
+
+    /// 進行中のすべての整備関連非同期タスクをキャンセルして解放します。
+    ///
+    /// 責務: アカウント切替やサインアウト時に残存するタスク参照を一括で停止します。
+    private func cancelAllTasks() {
+        syncTask?.cancel()
+        syncTask = nil
+        mutationTask?.cancel()
+        mutationTask = nil
+        photoImportTask?.cancel()
+        photoImportTask = nil
+    }
+
+    /// 現在のアカウント識別子と世代番号が開始時点と一致し、未キャンセルであるかを返します。
+    ///
+    /// 責務: 非同期処理の前後でアカウント切替やタスク取消が発生していないかを判定します。
+    private func isCurrentAccount(_ expectedAccount: String, generation expectedGeneration: UInt) -> Bool {
+        !Task.isCancelled && accountGeneration == expectedGeneration && accountIdentifier == expectedAccount
     }
 
     /// 確認待ちの操作を実行します。
@@ -122,21 +167,70 @@ final class MaintenanceModel {
     /// 責務: 承認された取り消しは入力を破棄し、削除は削除墓石の保存へ進めます。
     private func acceptConfirmation() {
         switch MaintenanceConfirmationTransitions.takeAccepted(from: &state) {
-        case .discardChanges: MaintenanceDraftTransitions.finishEditing(in: &state)
-        case let .delete(id): Task { await deleteRecord(id: id) }
+        case .discardChanges:
+            photoImportTask?.cancel()
+            photoImportTask = nil
+            MaintenanceDraftTransitions.finishEditing(in: &state)
+        case let .delete(id):
+            guard let expectedAccount = accountIdentifier else { return }
+            let expectedGeneration = accountGeneration
+            mutationTask?.cancel()
+            mutationTask = Task { [weak self] in
+                await self?.deleteRecord(id: id, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+            }
         case nil: break
+        }
+    }
+
+    /// 選択写真URLの読込タスクを世代捕捉付きで開始します。
+    ///
+    /// 責務: 既存の写真取込をキャンセルし、現在のアカウント世代に紐づく取込タスクを起動します。
+    private func startPhotoImport(at url: URL) {
+        guard state.draft != nil, let expectedAccount = accountIdentifier else { return }
+        let expectedGeneration = accountGeneration
+        photoImportTask?.cancel()
+        photoImportTask = Task { [weak self] in
+            await self?.importPhoto(at: url, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        }
+    }
+
+    /// 編集入力の保存タスクを世代捕捉付きで開始します。
+    ///
+    /// 責務: 既存の保存・削除タスクをキャンセルし、現在のアカウント世代に紐づく保存タスクを起動します。
+    private func startSaveDraft() {
+        guard let expectedAccount = accountIdentifier else { return }
+        let expectedGeneration = accountGeneration
+        mutationTask?.cancel()
+        mutationTask = Task { [weak self] in
+            await self?.saveDraft(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        }
+    }
+
+    /// ローカルとCloudKitの同期タスクを世代捕捉付きで開始します。
+    ///
+    /// 責務: 既存の同期タスクをキャンセルし、現在のアカウント世代に紐づく同期タスクを起動します。
+    private func startSynchronize() {
+        guard let expectedAccount = accountIdentifier else { return }
+        let expectedGeneration = accountGeneration
+        syncTask?.cancel()
+        syncTask = Task { [weak self] in
+            await self?.synchronizeRecords(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
         }
     }
 
     /// 選択写真を現在の編集入力へ追加します。
     ///
     /// 責務: 1件の選択URLを読み込み追跡可能な写真エビデンスへ変換します。
-    /// - Parameter url: Platformのファイル選択で得たURL。
-    private func importPhoto(at url: URL) async {
-        guard state.draft != nil else { return }
+    private func importPhoto(at url: URL, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration), state.draft != nil else { return }
         do {
-            appendPhoto(try await photoImporter.importPhoto(at: url))
+            let data = try await photoImporter.importPhoto(at: url)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            appendPhoto(data)
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.failureKey = "maintenance.error.photo"
         }
     }
@@ -158,18 +252,27 @@ final class MaintenanceModel {
     /// 現在の編集入力を入力チェックのうえ車両別Domain記録として保存します。
     ///
     /// 責務: 問題があれば保存せず `draftIssues` に示し、なければローカル保存してCloudKit同期へ進めます。
-    private func saveDraft() async {
-        guard let draft = state.draft else { return }
+    private func saveDraft(expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration),
+              let draft = state.draft else { return }
         let issues = MaintenanceDraftValidator.issues(for: draft)
         state.draftIssues = issues
-        guard issues.isEmpty, let accountIdentifier else { return }
+        guard issues.isEmpty else { return }
         state.phase = .saving
         let record = draft.makeRecord(updatedAt: now())
         do {
-            try await repository.save(record, for: accountIdentifier)
+            try await repository.save(record, for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            photoImportTask?.cancel()
+            photoImportTask = nil
             MaintenanceDraftTransitions.finishEditing(in: &state)
-            await synchronizeRecords()
+            syncTask?.cancel()
+            syncTask = nil
+            await synchronizeRecords(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "maintenance.error.save"
         }
@@ -178,18 +281,25 @@ final class MaintenanceModel {
     /// 指定記録を削除墓石へ変換して全端末へ同期します。
     ///
     /// 責務: 1件の整備記録へ削除日時を設定しローカル保存後に同期します。
-    /// - Parameter id: 削除する整備記録ID。
-    private func deleteRecord(id: MaintenanceRecordID) async {
-        guard let accountIdentifier,
+    private func deleteRecord(id: MaintenanceRecordID, expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration),
               var record = state.records.first(where: { $0.id == id }) else { return }
         let timestamp = now()
         record.deletedAt = timestamp
         record.updatedAt = timestamp
         do {
-            try await repository.save(record, for: accountIdentifier)
+            try await repository.save(record, for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            photoImportTask?.cancel()
+            photoImportTask = nil
             MaintenanceDraftTransitions.finishEditing(in: &state)
-            await synchronizeRecords()
+            syncTask?.cancel()
+            syncTask = nil
+            await synchronizeRecords(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "maintenance.error.delete"
         }
@@ -198,34 +308,46 @@ final class MaintenanceModel {
     /// ローカル記録を先に表示してからCloudKit双方向同期を実行します。
     ///
     /// 責務: 1件のアカウントについてオフライン表示を確保した後に遠隔同期します。
-    private func loadLocalThenSynchronize() async {
-        guard let accountIdentifier else { return }
+    private func loadLocalThenSynchronize(expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         state.phase = .syncing
         do {
-            state.records = Self.visible(try await repository.records(for: accountIdentifier))
+            let localRecords = try await repository.records(for: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            state.records = Self.visible(localRecords)
             refreshDueStatuses()
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
             state.phase = .failed
             state.failureKey = "maintenance.error.load"
             return
         }
-        await synchronizeRecords()
+        await synchronizeRecords(expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
     }
 
     /// 現在アカウントのローカル記録とCloudKit記録を同期します。
     ///
     /// 責務: 1件のアカウントに対する同期結果を一覧と同期状態へ反映します。
-    private func synchronizeRecords() async {
-        guard let accountIdentifier else { return }
+    private func synchronizeRecords(expectedAccount: String, expectedGeneration: UInt) async {
+        guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         state.phase = .syncing
         do {
-            state.records = try await synchronize.execute(accountIdentifier: accountIdentifier)
+            let synchronized = try await synchronize.execute(accountIdentifier: expectedAccount)
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            state.records = synchronized
             refreshDueStatuses()
             state.lastSynchronizedAt = now()
             state.phase = .idle
             state.failureKey = nil
+        } catch is CancellationError {
+            return
         } catch {
-            state.records = Self.visible((try? await repository.records(for: accountIdentifier)) ?? [])
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            let fallback = (try? await repository.records(for: expectedAccount)) ?? []
+            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
+            state.records = Self.visible(fallback)
             refreshDueStatuses()
             state.phase = .failed
             state.failureKey = "maintenance.error.sync"

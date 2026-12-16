@@ -28,4 +28,11 @@ final class AuthenticationAcquisitionEndPolicyTests: XCTestCase {
     func testDeletingAccountEndsWithAccountSignedOut() {
         XCTAssertEqual(AuthenticationAcquisitionEndPolicy().endReason(forChangeTo: .deletingAccount), .accountSignedOut)
     }
+
+    /// 遠隔失効の開始(`.revokingSession`)では、`accountSignedOut` で取得を終わらせます。
+    ///
+    /// 責務: 遠隔失効中の段階が、サインアウトと同じ終了理由になることを確認します。
+    func testRevokingSessionEndsWithAccountSignedOut() {
+        XCTAssertEqual(AuthenticationAcquisitionEndPolicy().endReason(forChangeTo: .revokingSession), .accountSignedOut)
+    }
 }

@@ -206,6 +206,7 @@ final class PrepareConnectionSessionRawLogUseCaseTests: XCTestCase {
             )
         )
 
+        model.send(.accountIdentifierChanged("account"))
         model.send(.sessionSelected(session))
 
         XCTAssertEqual(model.state.phase, .awaitingDownloadConfirmation)
@@ -252,6 +253,7 @@ final class PrepareConnectionSessionRawLogUseCaseTests: XCTestCase {
                 transferRepository: cloud
             )
         )
+        model.send(.accountIdentifierChanged("account"))
         model.send(.sessionSelected(session))
 
         model.send(.downloadConfirmed)

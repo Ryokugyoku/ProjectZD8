@@ -31,4 +31,9 @@ final class AutomaticRecordingPreferenceSaveIgnoringStub: AutomaticRecordingPref
     func save(_ isEnabled: Bool) {
         requestedValues.append(isEnabled)
     }
+
+    /// 削除要求を無視します。
+    ///
+    /// 責務: 固定の保存値を返すテスト用スタブとしてプロトコル契約を満たします。
+    func remove() {}
 }

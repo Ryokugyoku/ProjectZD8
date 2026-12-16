@@ -84,4 +84,13 @@ final class AuthenticationSessionRecheckPolicyTests: XCTestCase {
             XCTAssertFalse(policy.shouldRecheck(phase: .deletingAccount, isSessionCheckUnresolved: unresolved), "\(unresolved)")
         }
     }
+
+    /// 遠隔失効処理中(`.revokingSession`)は、未解決の有無にかかわらず再確認しません。
+    ///
+    /// 責務: 遠隔失効処理中の段階で、未解決が true でも false でも再確認しないことを確認します。
+    func testShouldNotRecheckWhileRevokingSession() {
+        for unresolved in [false, true] {
+            XCTAssertFalse(policy.shouldRecheck(phase: .revokingSession, isSessionCheckUnresolved: unresolved), "\(unresolved)")
+        }
+    }
 }

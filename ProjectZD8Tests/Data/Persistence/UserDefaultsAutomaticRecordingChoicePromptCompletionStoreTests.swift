@@ -67,4 +67,21 @@ final class UserDefaultsAutomaticRecordingChoicePromptCompletionStoreTests: XCTe
         XCTAssertEqual(other.persistentDomain(forName: try XCTUnwrap(suiteNames.last))?.isEmpty ?? true, true)
         XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool, standardBefore)
     }
+
+    /// `remove()` により表示済みフラグが削除され未表示へ戻ることを検証します。
+    ///
+    /// 責務: `remove()` 後に `UserDefaults` キーと `isCompleted()` が初期状態へ戻ることを確認します。
+    func testRemoveClearsCompletedFlag() throws {
+        let key = "deviceConnection.automaticRecordingChoicePromptCompleted"
+        let defaults = try makeSuite()
+        let store = UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults)
+        store.markCompleted()
+        XCTAssertTrue(store.isCompleted())
+
+        store.remove()
+
+        XCTAssertFalse(store.isCompleted())
+        XCTAssertNil(defaults.object(forKey: key))
+        XCTAssertFalse(UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults).isCompleted())
+    }
 }

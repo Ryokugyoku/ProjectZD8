@@ -37,4 +37,11 @@ final class UserDefaultsRouteRecordingPreferenceStore: RouteRecordingPreferenceP
     func save(_ isEnabled: Bool) {
         defaults.set(isEnabled, forKey: key)
     }
+
+    /// 保存済みの走行ルート記録設定を削除します。
+    ///
+    /// 責務: 端末ローカルの走行ルート記録設定キーを存在しない状態へします。
+    func remove() {
+        defaults.removeObject(forKey: key)
+    }
 }

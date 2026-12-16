@@ -304,6 +304,8 @@ struct MacOSLoginView: View {
                     progressIndicator("auth.checking")
                 case .signingIn:
                     progressIndicator("auth.signing_in")
+                case .revokingSession:
+                    progressIndicator("auth.signing_out")
                 case .signedOut:
                     signInButton
                 case .signedIn, .deletingAccount:

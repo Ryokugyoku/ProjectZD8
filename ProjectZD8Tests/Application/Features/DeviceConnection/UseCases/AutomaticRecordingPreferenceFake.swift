@@ -12,6 +12,9 @@ final class AutomaticRecordingPreferenceFake: AutomaticRecordingPreferencePort {
     /// 保存された値です(保存順)。
     private(set) var savedValues: [Bool] = []
 
+    /// 削除回数です。
+    private(set) var removeCount = 0
+
     /// 初期値を指定して生成します。
     ///
     /// 責務: テスト開始時の自動記録設定を固定します。
@@ -36,5 +39,13 @@ final class AutomaticRecordingPreferenceFake: AutomaticRecordingPreferencePort {
     func save(_ isEnabled: Bool) {
         savedValues.append(isEnabled)
         self.isEnabled = isEnabled
+    }
+
+    /// 保存値を削除して既定値(オフ)へ戻します。
+    ///
+    /// 責務: 削除回数を数え、現在の値を `false` に戻します。
+    func remove() {
+        removeCount += 1
+        isEnabled = false
     }
 }

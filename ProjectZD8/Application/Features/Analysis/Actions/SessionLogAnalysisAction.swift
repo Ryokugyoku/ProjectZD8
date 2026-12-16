@@ -2,6 +2,8 @@ import Foundation
 
 /// セッションRawログ解析の読込範囲をAnalysisへ通知します。
 enum SessionLogAnalysisAction: Equatable {
+    /// 認証済みアカウントへ解析スコープを切り替えます。
+    case accountIdentifierChanged(String?)
     /// 指定セッションの保存済みRawログ解析を要求します。
     case sessionSelected(ConnectionSession)
     /// 確認済みのiCloud Rawログ取得と解析を要求します。

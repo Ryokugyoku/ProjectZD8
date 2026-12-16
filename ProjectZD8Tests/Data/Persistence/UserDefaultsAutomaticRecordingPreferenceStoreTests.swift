@@ -70,4 +70,21 @@ final class UserDefaultsAutomaticRecordingPreferenceStoreTests: XCTestCase {
         XCTAssertNil(other.object(forKey: key))
         XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool, standardBefore)
     }
+
+    /// `remove()` により保存値が削除され未設定のオフ状態へ戻ることを検証します。
+    ///
+    /// 責務: `remove()` 後に `UserDefaults` キーと `load()` が初期状態へ戻ることを確認します。
+    func testRemoveClearsSavedValue() throws {
+        let key = "deviceConnection.automaticRecordingEnabled"
+        let defaults = try makeSuite()
+        let store = UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults)
+        store.save(true)
+        XCTAssertTrue(store.load())
+
+        store.remove()
+
+        XCTAssertFalse(store.load())
+        XCTAssertNil(defaults.object(forKey: key))
+        XCTAssertFalse(UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults).load())
+    }
 }

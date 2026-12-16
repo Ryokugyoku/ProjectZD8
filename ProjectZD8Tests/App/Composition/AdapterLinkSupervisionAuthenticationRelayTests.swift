@@ -115,4 +115,23 @@ final class AdapterLinkSupervisionAuthenticationRelayTests: XCTestCase {
             instruction(account: Change(accountIdentifier: "u1"), signedIn: true)
         )
     }
+
+    /// 遠隔失効中は識別子を nil にし、サインインなしを伝え、既定アダプター設定の再読込はまだ出しません。
+    ///
+    /// 責務: サインイン済み → 遠隔失効中 → サインアウトの遷移で、識別子クリア・再読込タイミング・重複抑止を確認します。
+    func testRevokingSessionClearsIdentifierAndDefersReloadUntilSignedOut() {
+        var relay = AdapterLinkSupervisionAuthenticationRelay()
+        _ = relay.apply(phase: .signedIn, userIdentifier: "u1")
+
+        let revoking = relay.apply(phase: .revokingSession, userIdentifier: "u1")
+        XCTAssertEqual(revoking, instruction(account: Change(accountIdentifier: nil), signedIn: false, reloads: false))
+        XCTAssertNil(relay.lastAccountIdentifier)
+        XCTAssertEqual(relay.lastPhase, .revokingSession)
+
+        XCTAssertEqual(relay.apply(phase: .revokingSession, userIdentifier: nil), instruction())
+        XCTAssertEqual(
+            relay.apply(phase: .signedOut, userIdentifier: nil),
+            instruction(account: nil, signedIn: false, reloads: true)
+        )
+    }
 }

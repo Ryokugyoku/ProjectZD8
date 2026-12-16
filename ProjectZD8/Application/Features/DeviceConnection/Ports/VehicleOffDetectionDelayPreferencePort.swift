@@ -13,4 +13,9 @@ nonisolated protocol VehicleOffDetectionDelayPreferencePort: Sendable {
     /// 責務: 1件の時間を端末ローカルへ置き換えて保存します。
     /// - Parameter delay: 保存する時間。
     func save(_ delay: VehicleOffDetectionDelay)
+
+    /// 保存済みの時間を削除します。
+    ///
+    /// 責務: 端末ローカルの設定を未保存状態へ戻します。
+    func remove()
 }

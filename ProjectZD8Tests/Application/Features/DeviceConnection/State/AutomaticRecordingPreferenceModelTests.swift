@@ -100,4 +100,21 @@ final class AutomaticRecordingPreferenceModelTests: XCTestCase {
         XCTAssertTrue(preference.savedValues.isEmpty)
         XCTAssertEqual(completion.markCount, 0)
     }
+
+    /// 保存先が外部で削除された後に `.reloadPreference` を送るとメモリ上の自動記録設定と表示済みフラグが初期値へ戻ることを検証します。
+    ///
+    /// 責務: `remove()` 後の再読込で `isAutomaticRecordingEnabled` と `isChoicePromptCompleted` が `false` に同期されることを確認します。
+    func testReloadPreferenceReflectsRemovedStoreValues() {
+        let model = makeModel(isEnabled: true, isCompleted: true)
+        XCTAssertTrue(model.state.isAutomaticRecordingEnabled)
+        XCTAssertTrue(model.state.isChoicePromptCompleted)
+
+        preference.remove()
+        completion.remove()
+        model.send(.reloadPreference)
+
+        XCTAssertFalse(model.state.isAutomaticRecordingEnabled)
+        XCTAssertEqual(model.state.settingsSection.selectedChoice, .startFromNotification)
+        XCTAssertFalse(model.state.isChoicePromptCompleted)
+    }
 }

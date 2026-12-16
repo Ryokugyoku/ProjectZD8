@@ -41,6 +41,8 @@ final class LiveTelemetryModel {
     @ObservationIgnored var acquisitionDidStart: (@MainActor () -> Void)?
     /// 現在の取得セッションで受信した応答の件数です。表示状態へは観測値の反映時にまとめて写します。
     @ObservationIgnored private var receivedResponseCount = 0
+    /// 現在の停止完了時、または非アクティブ時の停止で前アカウントの取得メモリ状態を消去するかどうかです。
+    @ObservationIgnored private var pendingAccountSignOutMemoryClear = false
 
     /// 初期状態、取得対象の確定、取得ループ、通知先を固定します。
     ///
@@ -122,6 +124,7 @@ final class LiveTelemetryModel {
         previousTask?.cancel()
         generation &+= 1
         let generation = generation
+        pendingAccountSignOutMemoryClear = false
         state.endpoint = endpoint
         state.vehicle = vehicle
         state.adapterProbeEvidence = adapterProbeEvidence
@@ -153,10 +156,18 @@ final class LiveTelemetryModel {
     /// 先に受け付けた停止の終わりを待っている間(その後に新しい取得が始まっていない間)に届いた停止は受け付けません
     /// (取得記録と終了通知の理由を先の停止の理由で揃え、終了通知を1回にするため)。取得が動いていない時と、取得ループを始めずに終えた
     /// 世代(準備の失敗の後など)では理由を結び付けません。
+    /// `.accountSignedOut` の場合は、取得が非アクティブでも既存停止待ち中でも記録失敗時でも取得メモリ状態を確実に消去します。
     /// - Parameter reason: 停止の理由。取得記録と終了通知の両方へ同じ値を渡します。
     private func stop(reason: ConnectionSessionEndReason) {
+        if reason == .accountSignedOut {
+            pendingAccountSignOutMemoryClear = true
+        }
         guard pendingStopGeneration != generation else { return }
         let shouldNotifySessionEnd = acquisitionTask != nil || state.isConnectionActive
+        guard shouldNotifySessionEnd else {
+            clearAccountMemoryStateIfPending()
+            return
+        }
         let previousTask = acquisitionTask
         if previousTask != nil, preparationEndedGeneration != generation {
             acquisitionLoop.registerStopReason(reason, forGeneration: generation)
@@ -181,7 +192,7 @@ final class LiveTelemetryModel {
 
     /// 停止の完了を表示状態へ反映します。
     ///
-    /// 責務: 停止時の記録失敗を成功扱いせず、待機状態と終了通知へ変換します。
+    /// 責務: 停止時の記録失敗を成功扱いせず、待機状態と終了通知へ変換し、サインアウト時は取得メモリ状態を消去します。
     /// 終了通知の理由と時刻は、取得ループが取得記録へ渡したものと同じ規則(`sessionEndReason(stoppedFor:)`)で決めます。
     /// - Parameters:
     ///   - termination: 取得ループの終了理由。動いていなかった場合は `nil`。
@@ -199,11 +210,41 @@ final class LiveTelemetryModel {
             state.phase = .failed
             state.failureKey = "telemetry.error.read_failed"
             sessionDidEnd(.acquisitionFailed, nil)
+            clearAccountMemoryStateIfPending()
             return
         }
         state.phase = .idle
-        guard notifiesSessionEnd else { return }
-        sessionDidEnd(termination?.sessionEndReason(stoppedFor: stopReason) ?? stopReason, termination?.sessionEndedAt)
+        if notifiesSessionEnd {
+            sessionDidEnd(termination?.sessionEndReason(stoppedFor: stopReason) ?? stopReason, termination?.sessionEndedAt)
+        }
+        clearAccountMemoryStateIfPending()
+    }
+
+    /// サインアウトまたはアカウント削除による停止が保留されていれば、取得メモリ状態を消去します。
+    ///
+    /// 責務: すべての停止出口(非アクティブ時・停止競合時・記録失敗時・通常停止時)から共通でメモリ消去を確定します。
+    private func clearAccountMemoryStateIfPending() {
+        guard pendingAccountSignOutMemoryClear else { return }
+        pendingAccountSignOutMemoryClear = false
+        clearAccountMemoryState()
+    }
+
+    /// 前アカウントに紐づく表示状態と取得キャッシュをすべて初期値へ消去します。
+    ///
+    /// 責務: 終端・車両・アダプター判定・観測サンプル・失敗表示・間引き状態を完全に消去し、待機状態へ戻します。
+    private func clearAccountMemoryState() {
+        state.phase = .idle
+        state.endpoint = nil
+        state.vehicle = nil
+        state.adapterProbeEvidence = nil
+        state.samples = []
+        state.supportedPIDCount = 0
+        state.receivedResponseCount = 0
+        state.failureKey = nil
+        state.pauseStatus = nil
+        receivedResponseCount = 0
+        supportedDefinitions = []
+        refreshThrottle = LiveTelemetryDisplayRefreshThrottle()
     }
 
     /// 取得対象を確定して取得ループを始め、その出来事を購読します。
@@ -365,6 +406,7 @@ final class LiveTelemetryModel {
     /// 責務: 1件の準備エラーをスリープ抑止解除済みの失敗状態とLogging通知へ変換します。
     /// - Parameter error: 取得対象の確定で送出されたエラー。
     private func handlePreparationFailure(_ error: Error) {
+        acquisitionTask = nil
         systemSleepInhibitor?.setVehicleConnectionActive(false)
         switch error {
         case OBDPIDTelemetryError.definitionCatalogUnavailable:
@@ -376,12 +418,10 @@ final class LiveTelemetryModel {
             state.failureKey = "telemetry.error.unavailable"
             sessionDidEnd(.acquisitionFailed, nil)
         case OBDPIDTelemetryError.noVehicleResponse:
-            acquisitionTask = nil
             state.phase = .idle
             state.failureKey = "telemetry.disconnected.no_response"
             sessionDidEnd(.vehicleNoResponse, nil)
         case OBDPIDTelemetryError.connectionLost:
-            acquisitionTask = nil
             state.phase = .idle
             state.failureKey = "telemetry.disconnected.connection_lost"
             sessionDidEnd(.connectionLost, nil)

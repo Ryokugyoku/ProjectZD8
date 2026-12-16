@@ -63,4 +63,13 @@ final class UnavailableConnectionSessionRepositoryTests: XCTestCase {
             }
         }
     }
+
+    /// 車両ID一覧の収集は空配列ではなく `unavailable` で失敗します。
+    ///
+    /// 責務: DB準備不可時の `vehicleIDs(for:)` が利用不能エラーを投げることを確認します。
+    func testVehicleIDsThrowsUnavailable() {
+        assertThrowsError(ConnectionSessionRepositoryError.unavailable) {
+            _ = try UnavailableConnectionSessionRepository().vehicleIDs(for: "account")
+        }
+    }
 }

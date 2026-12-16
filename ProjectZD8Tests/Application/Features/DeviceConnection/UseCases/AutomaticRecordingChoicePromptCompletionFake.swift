@@ -7,6 +7,8 @@ final class AutomaticRecordingChoicePromptCompletionFake: AutomaticRecordingChoi
     private(set) var isCompletedValue: Bool
     /// `markCompleted()` が呼ばれた回数です。
     private(set) var markCount = 0
+    /// `remove()` が呼ばれた回数です。
+    private(set) var removeCount = 0
 
     /// 初期値を指定して生成します。
     ///
@@ -30,5 +32,13 @@ final class AutomaticRecordingChoicePromptCompletionFake: AutomaticRecordingChoi
     func markCompleted() {
         markCount += 1
         isCompletedValue = true
+    }
+
+    /// 保存済みの表示済みフラグを削除します。
+    ///
+    /// 責務: 削除回数を数え、フラグを `false` に戻します。
+    func remove() {
+        removeCount += 1
+        isCompletedValue = false
     }
 }

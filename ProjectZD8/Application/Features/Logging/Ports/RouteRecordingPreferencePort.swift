@@ -12,4 +12,9 @@ protocol RouteRecordingPreferencePort: AnyObject {
     /// 責務: 1件の軌跡記録設定を端末ローカルへ置き換えて保存します。
     /// - Parameter isEnabled: 記録を有効にする場合は `true`。
     func save(_ isEnabled: Bool)
+
+    /// 保存済みの軌跡記録設定を削除します。
+    ///
+    /// 責務: 端末ローカルの軌跡記録設定を未保存状態へ戻します。
+    func remove()
 }

@@ -11,6 +11,8 @@ nonisolated final class VehicleOffDetectionDelayPreferencePortFake: VehicleOffDe
     private var savedValues: [VehicleOffDetectionDelay] = []
     /// ロックで保護した読み出しの回数です。
     private var storedLoadCount = 0
+    /// ロックで保護した削除の回数です。
+    private var storedRemoveCount = 0
 
     /// 指定の保存値で生成します。
     ///
@@ -28,6 +30,11 @@ nonisolated final class VehicleOffDetectionDelayPreferencePortFake: VehicleOffDe
     /// 読み出しの回数です。
     var loadCount: Int {
         lock.withLock { storedLoadCount }
+    }
+
+    /// 削除の回数です。
+    var removeCount: Int {
+        lock.withLock { storedRemoveCount }
     }
 
     /// 現在の保存値を返します。
@@ -49,6 +56,16 @@ nonisolated final class VehicleOffDetectionDelayPreferencePortFake: VehicleOffDe
         lock.withLock {
             stored = delay
             savedValues.append(delay)
+        }
+    }
+
+    /// 保存値を削除して既定値へ戻します。
+    ///
+    /// 責務: 削除回数を数え、保存値を既定の30秒へ戻します。
+    func remove() {
+        lock.withLock {
+            storedRemoveCount += 1
+            stored = .standard
         }
     }
 }

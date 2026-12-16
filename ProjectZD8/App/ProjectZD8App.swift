@@ -274,47 +274,51 @@ struct ProjectZD8App: App {
     ///
     /// 責務: 現在の認証セッション識別子を各アカウントスコープ付き機能へ通知します。
     private func activateAuthenticatedSettingsScope() {
+        let userIdentifier = authenticationModel.state.session?.userIdentifier
         accountSettingsModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         connectionSessionLifecycleModel.send(
             .automaticUploadChanged(accountSettingsModel.settings.automaticSessionUploadEnabled)
         )
         vehicleManagementModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
+        )
+        maintenanceModel.send(
+            .accountIdentifierChanged(userIdentifier)
         )
         maintenanceModel.send(
             .vehiclesChanged(vehicleManagementModel.state.vehicles)
         )
         sendOdometerReadingsToMaintenance()
-        maintenanceModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
-        )
         connectionSessionLifecycleModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         connectionHistoryModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         connectionHistoryModel.send(
             .automaticUploadChanged(accountSettingsModel.settings.automaticSessionUploadEnabled)
         )
+        sessionLogAnalysisModel.send(
+            .accountIdentifierChanged(userIdentifier)
+        )
         drivingRouteDetailModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         routeAnalysisModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         sessionRoadRegulationReviewModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         #if os(iOS)
         automaticRecordingModel.send(.signInStateChanged(isSignedIn: authenticationModel.state.phase == .signedIn))
         unassignedVINWarningModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         vehicleUnknownSessionModel.send(
-            .accountIdentifierChanged(authenticationModel.state.session?.userIdentifier)
+            .accountIdentifierChanged(userIdentifier)
         )
         #endif
     }
@@ -323,8 +327,8 @@ struct ProjectZD8App: App {
     ///
     /// 責務: 認証段階の変化をアカウントスコープの解除・復元とプラットフォーム設定状態の再生成へ反映します。
     /// 進行中の取得は `AuthenticationAcquisitionEndPolicy` が決めた理由(サインアウトとアカウント削除の開始なら `accountSignedOut`)で終えます。
-    /// アカウント削除の開始(`deletingAccount`)では各機能のスコープを外して同期・保存・自動アップロード・自動記録を止め、
-    /// 削除が失敗して認証済みへ戻ったときはスコープを復元します。
+    /// アカウント削除の開始(`deletingAccount`)や遠隔失効の開始(`revokingSession`)では各機能のスコープを外して
+    /// 同期・保存・自動アップロード・自動記録を止め、削除が失敗して認証済みへ戻ったときはスコープを復元します。
     /// - Parameters:
     ///   - phase: Authenticationが確定した新しい認証段階。
     ///   - previous: 変化前の認証段階。
@@ -338,11 +342,12 @@ struct ProjectZD8App: App {
             #if os(iOS)
             automaticRecordingModel.send(.signInStateChanged(isSignedIn: true))
             #endif
-        case .deletingAccount:
+        case .deletingAccount, .revokingSession:
             detachAccountScope()
         case .signedOut:
             detachAccountScope()
             resetPlatformSettingsModel()
+            reloadDeviceLocalPreferences()
         case .checkingSession, .signingIn:
             break
         }
@@ -354,6 +359,7 @@ struct ProjectZD8App: App {
     private func detachAccountScope() {
         connectionSessionLifecycleModel.send(.accountIdentifierChanged(nil))
         connectionHistoryModel.send(.accountIdentifierChanged(nil))
+        sessionLogAnalysisModel.send(.accountIdentifierChanged(nil))
         drivingRouteDetailModel.send(.accountIdentifierChanged(nil))
         routeAnalysisModel.send(.accountIdentifierChanged(nil))
         sessionRoadRegulationReviewModel.send(.accountIdentifierChanged(nil))
@@ -375,6 +381,18 @@ struct ProjectZD8App: App {
         iOSSettingsModel = IOSApplicationComposition.makeSettingsPresentationModel()
         #elseif os(macOS)
         macOSSettingsModel = MacOSApplicationComposition.makeSettingsPresentationModel()
+        #endif
+    }
+
+    /// サインアウト時に端末ローカル設定モデルのメモリ状態を永続ストアから読み直します。
+    ///
+    /// 責務: アカウント削除や遠隔失効で `UserDefaults` が消去された直後に、端末ローカル設定モデルと依存ユースケースの
+    /// メモリ状態を最新の永続値(消去後は既定値)へ再同期します。
+    private func reloadDeviceLocalPreferences() {
+        vehicleOffDelayModel.send(.reloadPreference)
+        #if os(iOS)
+        automaticRecordingModel.send(.reloadPreference)
+        routeRecordingSettingsModel.send(.reloadPreference)
         #endif
     }
 }

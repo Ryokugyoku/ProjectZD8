@@ -48,6 +48,8 @@ final class AutomaticRecordingPreferenceModel {
             save(choice)
             promptCompletion.markCompleted()
             state.isChoicePromptCompleted = promptCompletion.isCompleted()
+        case .reloadPreference:
+            reloadPreference()
         }
     }
 
@@ -58,5 +60,13 @@ final class AutomaticRecordingPreferenceModel {
     private func save(_ choice: AutomaticRecordingChoice) {
         preference.save(choice.isAutomaticRecordingEnabled)
         state.isAutomaticRecordingEnabled = preference.load()
+    }
+
+    /// 端末ローカル保存先から自動記録設定と表示済みフラグを読み直して状態へ反映します。
+    ///
+    /// 責務: アカウント消去などで外部から初期化された後の保存値をメモリ状態へ同期します。
+    private func reloadPreference() {
+        state.isAutomaticRecordingEnabled = preference.load()
+        state.isChoicePromptCompleted = promptCompletion.isCompleted()
     }
 }
