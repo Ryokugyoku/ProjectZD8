@@ -39,6 +39,33 @@ final class VehicleProfileCodableTests: XCTestCase {
         XCTAssertEqual(decoded.displayIdentifier, "ZD81234567")
     }
 
+    /// `deletedAt` を持たない旧 JSON からの復号互換性と、削除墓石付きプロフィールの往復保持を検証します。
+    ///
+    /// 責務: `deletedAt` フィールド欠落時の `nil` 復号および削除日時の Codable 往復を確認します。
+    func testDecodesLegacyJSONWithoutDeletedAtAndRoundTripsTombstone() throws {
+        let legacyProfile = try makeProfile(obdIdentifier: nil)
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(legacyProfile)) as? [String: Any]
+        )
+        object.removeValue(forKey: "deletedAt")
+
+        let decodedLegacy = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONSerialization.data(withJSONObject: object)
+        )
+        XCTAssertNil(decodedLegacy.deletedAt)
+        XCTAssertEqual(decodedLegacy, legacyProfile)
+
+        var tombstone = try makeProfile(obdIdentifier: nil)
+        tombstone.deletedAt = Date(timeIntervalSince1970: 555)
+        let decodedTombstone = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONEncoder().encode(tombstone)
+        )
+        XCTAssertEqual(decodedTombstone, tombstone)
+        XCTAssertEqual(decodedTombstone.deletedAt, Date(timeIntervalSince1970: 555))
+    }
+
     /// 固定値の車両プロフィールを生成します。
     ///
     /// 責務: 保存形式テストで比較する1台分の再現可能なプロフィールを生成します。

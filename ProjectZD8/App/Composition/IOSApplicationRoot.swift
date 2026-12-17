@@ -40,19 +40,27 @@ struct IOSApplicationRoot {
         )
         let authentication = IOSApplicationComposition.makeAuthenticationSessionModel(
             database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
             connectionSessionStorage: foundation.storage.sessions
         )
+        let maintenance = IOSApplicationComposition.makeMaintenanceModel(database: foundation.database)
         weak var weakVehicleManagement: VehicleManagementModel?
         let coordinator = IOSAdapterLinkComposition.makeRecordingCoordinator(
+            vehicleRepository: foundation.vehicleRepository,
             lifecycle: foundation.lifecycle,
             authentication: authentication,
             vehicleManagement: { weakVehicleManagement }
         )
-        let liveTelemetry = makeLiveTelemetryModel(foundation: foundation, coordinator: coordinator)
+        let liveTelemetry = makeLiveTelemetryModel(
+            foundation: foundation,
+            coordinator: coordinator,
+            vehicleManagement: { weakVehicleManagement }
+        )
         let vehicleManagement = makeVehicleManagementModel(
             foundation: foundation,
             coordinator: coordinator,
-            liveTelemetry: liveTelemetry
+            liveTelemetry: liveTelemetry,
+            maintenance: maintenance
         )
         weakVehicleManagement = vehicleManagement
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
@@ -66,7 +74,7 @@ struct IOSApplicationRoot {
             authentication: authentication,
             accountSettings: IOSApplicationComposition.makeAccountSettingsModel(),
             vehicleManagement: vehicleManagement,
-            maintenance: IOSApplicationComposition.makeMaintenanceModel(database: foundation.database),
+            maintenance: maintenance,
             liveTelemetry: liveTelemetry,
             connectionSessionLifecycle: foundation.lifecycle,
             connectionHistory: foundation.history,
@@ -183,7 +191,8 @@ struct IOSApplicationRoot {
     /// - Returns: 手動接続と常駐リンクの両方から取得を始められるモデル。
     private static func makeLiveTelemetryModel(
         foundation: ApplicationRootFoundation,
-        coordinator: VehicleRecordingCoordinator
+        coordinator: VehicleRecordingCoordinator,
+        vehicleManagement: @escaping @MainActor () -> VehicleManagementModel?
     ) -> LiveTelemetryModel {
         let lifecycle = foundation.lifecycle
         let model = IOSApplicationComposition.makeLiveTelemetryModel(
@@ -197,10 +206,19 @@ struct IOSApplicationRoot {
             },
             distanceDidChange: { lifecycle.send(.distanceObserved($0)) }
         )
+        model.sessionWillRestartForVehicleUpdate = { vehicleContext, endedAt in
+            VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
+                vehicleContext,
+                endedAt: endedAt,
+                lifecycle: lifecycle,
+                vehicleManagement: vehicleManagement
+            )
+        }
         IOSAdapterLinkComposition.connectTelemetry(
             of: coordinator,
             to: model,
-            residentLink: IOSApplicationComposition.residentLink
+            residentLink: IOSApplicationComposition.residentLink,
+            vehicleManagement: vehicleManagement
         )
         return model
     }
@@ -213,11 +231,13 @@ struct IOSApplicationRoot {
     ///   - foundation: 共通の土台。
     ///   - coordinator: 記録の調停役。
     ///   - liveTelemetry: 途中登録された車両を反映するPID継続取得のモデル。
+    ///   - maintenance: 車両削除時の整備記録カスケード削除後に再読込する整備モデル。
     /// - Returns: 車両管理のモデル。
     private static func makeVehicleManagementModel(
         foundation: ApplicationRootFoundation,
         coordinator: VehicleRecordingCoordinator,
-        liveTelemetry: LiveTelemetryModel
+        liveTelemetry: LiveTelemetryModel,
+        maintenance: MaintenanceModel
     ) -> VehicleManagementModel {
         let history = foundation.history
         let lifecycle = foundation.lifecycle
@@ -227,11 +247,13 @@ struct IOSApplicationRoot {
         )
         return IOSApplicationComposition.makeVehicleManagementModel(
             database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
             connectionSessionRepository: foundation.storage.sessions,
             performSynchronizedHistoryOperation: {
                 try await foundation.logHistorySynchronizationCoordinator.perform($0)
             },
             vehicleSessionsDidDelete: { history.send(.refreshRequested) },
+            vehicleMaintenanceDidDelete: { maintenance.send(.refreshRequested) },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 coordinator.startManualRecording(
                     .manualConnection(vehicle: vehicle, endpoint: endpoint, identification: identification)
@@ -244,6 +266,13 @@ struct IOSApplicationRoot {
             },
             unregisteredConnectionVehicleDidRegister: { vehicle in
                 VehicleConnectionStartWiring.applyUnregisteredConnectionVehicleRegistration(
+                    vehicle,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry
+                )
+            },
+            registeredVehicleDidUpdate: { vehicle in
+                VehicleConnectionStartWiring.applyRegisteredVehicleUpdate(
                     vehicle,
                     lifecycle: lifecycle,
                     liveTelemetry: liveTelemetry

@@ -175,13 +175,13 @@ private final class AccountVehicleDataErasurePortFake: AccountVehicleDataErasure
     /// 責務: 車両別PID設定削除へテスト用車両ID群を供給します。
     /// - Parameter accountIdentifier: 使用しないアカウント識別子。
     /// - Returns: 初期化済みの固定車両ID群。
-    func localVehicleIDs(for accountIdentifier: String) -> [VehicleID] { localIDs }
+    func localVehicleIDs(for accountIdentifier: String) async throws -> [VehicleID] { localIDs }
 
     /// 端末キャッシュ削除対象を記録します。
     ///
     /// 責務: 1件の車両キャッシュ削除要求を検査可能な履歴へ追加します。
     /// - Parameter accountIdentifier: 削除対象アカウント識別子。
-    func removeLocalVehicleCache(for accountIdentifier: String) {
+    func removeLocalVehicleCache(for accountIdentifier: String) async throws {
         removedLocalCacheIdentifiers.append(accountIdentifier)
     }
 }

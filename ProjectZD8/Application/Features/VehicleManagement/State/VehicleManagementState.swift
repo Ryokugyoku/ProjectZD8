@@ -8,9 +8,9 @@ struct VehicleManagementState: Equatable {
         case idle
         /// 同期先から一覧を読み込んでいます。
         case loading
-        /// OBDから識別情報を取得しています。
+        /// OBD から識別情報を取得しています。
         case identifying
-        /// 未登録VINと全取得情報の確認を待っています。
+        /// 未登録 VIN と全取得情報の確認を待っています。
         case confirmingIdentification
         /// 新規車両の入力を待っています。
         case registering
@@ -18,39 +18,119 @@ struct VehicleManagementState: Equatable {
         case editing
         /// 登録済み車両へ接続を引き渡せる状態です。
         case readyToConnect
-        /// OBD識別が未提供または処理に失敗しました。
+        /// OBD 識別が未提供または処理に失敗しました。
         case failed
+    }
+
+    /// 新規登録が開始された導線種別です。
+    enum RegistrationOrigin: Equatable, Sendable {
+        /// HOME 接続時の OBD 識別確認から開始しました。
+        case connectionIdentification
+        /// 未登録ログの観測 VIN 警告から開始しました。
+        case observedVIN
+        /// Garage 画面の「車両を追加」から手動で開始しました。
+        case garageManual
+        /// 未登録接続中の途中登録導線から開始しました。
+        case unregisteredConnection
     }
 
     /// 現在のワークフロー段階です。
     var phase: Phase = .idle
     /// アカウントに属する登録車両です。
     var vehicles: [VehicleProfile] = []
-    /// 確認中のOBD識別観測です。
+    /// 確認中の OBD 識別観測です。
     var pendingIdentification: VehicleIdentificationSnapshot?
+    /// 現在進行中の未登録接続で取得した識別観測です（途中登録時の整合確認・引継に使用）。
+    var activeUnregisteredIdentification: VehicleIdentificationSnapshot?
     /// 編集中の車両プロフィールです。
     var editingVehicle: VehicleProfile?
+    /// 現在の編集セッションを一意に識別し、写真選択時のドラフト上書きを防ぐ ID です。
+    var editingSessionID: UUID?
+    /// 新規登録時の開始導線です。編集中・待機中は `nil` です。
+    var registrationOrigin: RegistrationOrigin?
+    /// 写真選択・写真削除をエディタ側へ確実に差分通知するための世代番号です。
+    var photoRevision: UInt = 0
+    /// 保存処理の実行中フラグ（二重送信防止・インジケータ表示用）です。
+    var isSaving = false
+    /// 削除処理の実行中フラグ（連打による多重削除防止用）です。
+    var isDeleting = false
+    /// エディタ画面内に表示する保存・写真取込失敗のローカライズキーです。
+    var editorFailureKey: String?
     /// 接続対象として確定した登録車両です。
     var connectionVehicle: VehicleProfile?
-    /// 現在の識別または再試行で使用するOBD物理終端です。
+    /// 現在の識別または再試行で使用する OBD 物理終端です。
     var connectionEndpoint: OBDConnectionEndpoint?
-    /// 直近の失敗をユーザーへ説明するローカライズキーです。
+    /// 一覧または OBD 識別画面の失敗を説明するローカライズキーです。
     var failureKey: String?
-    /// 直近のOBD識別失敗で完了できなかった型付き段階です。
+    /// 直近の OBD 識別失敗で完了できなかった型付き段階です。
     var identificationFailureStage: VehicleIdentificationError.Stage?
-    /// CloudKitまたはキャッシュから最後に読込を完了したかを示します。
+    /// GRDB または同期先から最後に読込を完了したかを示します。
     var hasLoadedVehicles = false
-    /// PID収集設定を表示している車両IDです。
+    /// PID 収集設定を表示している車両 ID です。
     var pidSettingsVehicleID: VehicleID?
-    /// PID収集設定へ表示する対応PID一覧です。
+    /// PID 収集設定へ表示する対応 PID 一覧です。
     var pidSelectionItems: [VehiclePIDSelectionItem] = []
     /// 登録車両ごとの接続・ログ集計です。
     var activityByVehicleID: [VehicleID: VehicleActivitySummary] = [:]
-    /// 対応登録済みの車種専用PID型式です。
+    /// 対応登録済みの車種専用 PID 型式です。
     var specialPIDModelCodeByVehicleID: [VehicleID: String] = [:]
+
+    /// iOS の Home タブを車両識別・登録画面へ切り替えるべきかを返します。
+    ///
+    /// 責務: OBD 識別・確認・Home 由来の登録・OBD 識別失敗時のみ `true` とし、Garage 一覧の同期・保存・削除失敗や
+    /// 手動追加・編集で Home タブが乗っ取られないようにします。
+    var shouldPresentRegistrationInHome: Bool {
+        switch phase {
+        case .identifying, .confirmingIdentification, .failed:
+            return true
+        case .registering:
+            return registrationOrigin == .connectionIdentification || registrationOrigin == .observedVIN
+        case .idle, .loading, .editing, .readyToConnect:
+            return false
+        }
+    }
+
+    /// 保存または削除の永続化処理が進行中かどうかを返します。
+    ///
+    /// 責務: 二重送信や保存・削除の競合および編集・識別割り込みを防ぐ共通判定を提供します。
+    var isPersistenceBusy: Bool {
+        isSaving || isDeleting
+    }
+
+    /// 新規登録または既存編集の画面を開いているかどうかを返します。
+    ///
+    /// 責務: 編集開始後に進行中の一覧読込タスクを確実に停止するための段階判定を提供します。
+    var isEditingOrRegistering: Bool {
+        phase == .editing || phase == .registering
+    }
+
+    /// 一覧再読込を開始できる状態かどうかを返します。
+    ///
+    /// 責務: 編集中や保存・削除中に自動・手動の一覧読込が割り込まないよう判定します。
+    var canStartRefresh: Bool {
+        phase == .idle && editingVehicle == nil && !isPersistenceBusy
+    }
+
+    /// 読込結果を現在状態へ上書き反映してよいかどうかを返します。
+    ///
+    /// 責務: 編集中・登録中・識別中・確認中など別フローへ遷移済みの状態を古い同期結果で壊さないよう判定します。
+    var canApplyLoadedOutcome: Bool {
+        (phase == .loading || phase == .idle)
+            && editingVehicle == nil
+            && !isConnectionWorkflowActive
+    }
+
+    /// 接続時の OBD 識別またはその直後の登録フローが進行中かどうかを返します。
+    ///
+    /// 責務: 前面復帰時の自動一覧再読込が、接続識別や Home 由来登録を中断しないよう判定します。
+    var isConnectionWorkflowActive: Bool {
+        phase == .identifying
+            || phase == .confirmingIdentification
+            || (phase == .registering && registrationOrigin == .connectionIdentification)
+    }
 }
 
-/// Garageへ表示する1台分の接続・ログ集計です。
+/// Garage へ表示する1台分の接続・ログ集計です。
 struct VehicleActivitySummary: Equatable, Sendable {
     /// 記録済み接続セッション件数です。
     let sessionCount: Int
@@ -62,22 +142,22 @@ struct VehicleActivitySummary: Equatable, Sendable {
     let interruptedCount: Int
     /// 現在進行中の接続セッションがあるかを示します。
     let isConnected: Bool
-    /// Garageへ表示できる直近セッションの累積走行距離です。
+    /// Garage へ表示できる直近セッションの累積走行距離です。
     let latestOdometerKilometers: Double?
-    /// 累積走行距離を車種専用PIDから取得した場合の型式です。
+    /// 累積走行距離を車種専用 PID から取得した場合の型式です。
     let odometerModelCode: String?
 
     /// ログ未記録の初期集計を生成します。
     ///
-    /// 責務: Garage表示用アクティビティを履歴なしの安全なゼロ値で初期化します。
+    /// 責務: Garage 表示用アクティビティを履歴なしの安全なゼロ値で初期化します。
     /// - Parameters:
     ///   - sessionCount: 記録済み接続セッション件数。
     ///   - lastLoggedAt: 最後にログを記録した日時。
     ///   - totalRecordedDuration: 全セッションの記録済み走行時間。
     ///   - interruptedCount: 正常終了しなかったセッション件数。
     ///   - isConnected: 現在進行中の接続セッションがあるか。
-    ///   - latestOdometerKilometers: Garageへ表示する最新の累積走行距離。
-    ///   - odometerModelCode: 累積走行距離を車種専用PIDから取得した場合の型式。
+    ///   - latestOdometerKilometers: Garage へ表示する最新の累積走行距離。
+    ///   - odometerModelCode: 累積走行距離を車種専用 PID から取得した場合の型式。
     init(
         sessionCount: Int = 0,
         lastLoggedAt: Date? = nil,
@@ -97,14 +177,14 @@ struct VehicleActivitySummary: Equatable, Sendable {
     }
 }
 
-/// 車両設定画面へ表示する1件の対応PID収集選択です。
+/// 車両設定画面へ表示する1件の対応 PID 収集選択です。
 struct VehiclePIDSelectionItem: Equatable, Identifiable {
-    /// Service/PID識別子です。
+    /// Service/PID 識別子です。
     let id: OBDPIDRequest
-    /// PIDテーブルに定義がある場合の名称キーです。
+    /// PID テーブルに定義がある場合の名称キーです。
     let nameKey: String?
     /// 継続収集の有効状態です。
     var isEnabled: Bool
-    /// 車種専用PIDの場合に表示する型式です。
+    /// 車種専用 PID の場合に表示する型式です。
     let vehicleModelCode: String?
 }

@@ -1,14 +1,11 @@
 {
   "files": {
-    "ProjectZD8/Application/Features/Logging/UseCases/ConnectionSessionAcquisitionRecorder.swift": {
-      "file_lines": 528
-    },
     "ProjectZD8/Data/Devices/BLELink/BLEAdapterLink.swift": {
-      "file_lines": 601,
-      "function_count": 34
+      "file_lines": 597,
+      "function_count": 32
     },
     "ProjectZD8/Data/Devices/OBD/AppleCoreBluetoothOBDTransport.swift": {
-      "file_lines": 585,
+      "file_lines": 581,
       "function_count": 28
     },
     "ProjectZD8/Data/Diagnostics/OSSignpostAcquisitionPerformanceAdapter.swift": {
@@ -36,9 +33,6 @@
     "ProjectZD8/Domain/Entities/OBDPIDSample.swift": {
       "long_lines": 1
     },
-    "ProjectZD8/Platform/iOS/Features/VehicleManagement/Views/IOSVehicleRegistrationView.swift": {
-      "long_lines": 1
-    },
     "ProjectZD8Tests/Application/Features/Analysis/UseCases/DecodeSessionLogTimelineUseCaseTests.swift": {
       "long_lines": 5
     },
@@ -62,9 +56,6 @@
     "ProjectZD8Tests/Application/Features/Logging/UseCases/CreateConnectionSessionAcquisitionManifestUseCaseTests.swift": {
       "file_lines": 794,
       "function_count": 41
-    },
-    "ProjectZD8Tests/Application/Features/VehicleManagement/UseCases/DeleteVehicleWithSessionsUseCaseTests.swift": {
-      "long_lines": 1
     },
     "ProjectZD8Tests/Data/Persistence/GRDB/Repositories/GRDBAcquisitionEvidenceSyntheticMeasurementTests.swift": {
       "file_lines": 1318,
@@ -113,20 +104,9 @@
         "cyclomatic": 11
       }
     },
-    "ProjectZD8/Application/Features/LiveTelemetry/State/LiveTelemetryModel.swift": {
-      "send#0": {
-        "cyclomatic": 11
-      }
-    },
     "ProjectZD8/Application/Features/LogHistory/State/ConnectionHistoryModel.swift": {
-      "refreshSessions#0": {
-        "cyclomatic": 12
-      },
       "send#0": {
         "cyclomatic": 23
-      },
-      "uploadSession#0": {
-        "cyclomatic": 19
       }
     },
     "ProjectZD8/Application/Features/Logging/State/ConnectionSessionLifecycleModel.swift": {
@@ -214,16 +194,6 @@
       "unknownReasons#0": {
         "cognitive": 29,
         "cyclomatic": 24
-      }
-    },
-    "ProjectZD8/Platform/iOS/Features/VehicleManagement/Views/IOSGarageView.swift": {
-      "vehicleCard#0": {
-        "function_length": 99
-      }
-    },
-    "ProjectZD8/Platform/macOS/Features/VehicleManagement/Views/MacOSGarageView.swift": {
-      "vehicleCard#0": {
-        "function_length": 90
       }
     },
     "ProjectZD8Tests/Application/Features/DeviceConnection/State/AdapterLinkSupervisionTransitionTests.swift": {

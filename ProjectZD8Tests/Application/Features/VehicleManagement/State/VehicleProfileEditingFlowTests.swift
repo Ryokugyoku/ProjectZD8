@@ -225,4 +225,54 @@ final class VehicleProfileEditingFlowTests: XCTestCase {
             XCTAssertEqual(applied(action, to: state), state, "\(action)")
         }
     }
+
+    /// 手動追加・途中登録・写真削除・エラークリアの状態遷移とガード条件を検証します。
+    ///
+    /// 責務: `manualRegistrationRequested`, `unregisteredConnectionRegistrationRequested`, `photoRemoved`, `clearConnectionIdentification` の全分岐を確認します。
+    func testManualUnregisteredPhotoRemovedAndFailureClearing() throws {
+        // 1. 手動登録開始（.loading 中も可、.isSaving / .editing 中は無視）
+        var loadingState = VehicleManagementState()
+        loadingState.phase = .loading
+        loadingState.failureKey = "garage.error.sync"
+        loadingState.identificationFailureStage = .adapterReset
+        let manual = applied(.manualRegistrationRequested, to: loadingState)
+        XCTAssertEqual(manual.phase, .registering)
+        XCTAssertEqual(manual.registrationOrigin, .garageManual)
+        XCTAssertNotNil(manual.editingSessionID)
+        XCTAssertNil(manual.failureKey)
+        XCTAssertNil(manual.identificationFailureStage)
+
+        var savingState = VehicleManagementState()
+        savingState.isSaving = true
+        XCTAssertEqual(applied(.manualRegistrationRequested, to: savingState), savingState)
+
+        // 2. 未登録接続からの途中登録（activeUnregisteredIdentification がなければ無視）
+        XCTAssertEqual(applied(.unregisteredConnectionRegistrationRequested, to: VehicleManagementState()), VehicleManagementState())
+        var unregisteredState = VehicleManagementState()
+        unregisteredState.activeUnregisteredIdentification = snapshot(obdIdentifier: "OBD-UNREG", fields: [("manufacturer", "TOYOTA")])
+        let unregistered = applied(.unregisteredConnectionRegistrationRequested, to: unregisteredState)
+        XCTAssertEqual(unregistered.phase, .registering)
+        XCTAssertEqual(unregistered.registrationOrigin, .unregisteredConnection)
+        XCTAssertEqual(unregistered.editingVehicle?.obdIdentifier, "OBD-UNREG")
+
+        // 3. 写真削除（編集中のみ photoData = nil・photoRevision インクリメント・editorFailureKey クリア）
+        XCTAssertEqual(applied(.photoRemoved, to: VehicleManagementState()), VehicleManagementState())
+        var editingPhoto = manual
+        editingPhoto.editingVehicle?.photoData = Data([0x01])
+        editingPhoto.editorFailureKey = "garage.error.photo"
+        let beforeRev = editingPhoto.photoRevision
+        let afterPhotoRemoved = applied(.photoRemoved, to: editingPhoto)
+        XCTAssertNil(afterPhotoRemoved.editingVehicle?.photoData)
+        XCTAssertEqual(afterPhotoRemoved.photoRevision, beforeRev &+ 1)
+        XCTAssertNil(afterPhotoRemoved.editorFailureKey)
+
+        // 4. 登録・編集キャンセル時に failureKey と identificationFailureStage が残らないこと
+        var failedCancelState = afterPhotoRemoved
+        failedCancelState.failureKey = "garage.error.timeout"
+        failedCancelState.identificationFailureStage = .adapterIdentity
+        let cleared = applied(.registrationCancelled, to: failedCancelState)
+        XCTAssertNil(cleared.failureKey)
+        XCTAssertNil(cleared.identificationFailureStage)
+        XCTAssertNil(cleared.editingSessionID)
+    }
 }

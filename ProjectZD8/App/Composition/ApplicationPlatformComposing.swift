@@ -53,29 +53,42 @@ protocol ApplicationPlatformComposing {
         distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void
     ) -> LiveTelemetryModel
 
+    /// 車両永続化境界を生成します。
+    ///
+    /// 責務: プロセス内で共有する車両 Repository（旧キャッシュ移行ラッパー付き）を1件生成します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: 車両 Repository。
+    static func makeLocalVehicleRepository(database: ApplicationDatabaseConnection) -> any VehicleRepository
+
     /// 車両管理のモデルを生成します。
     ///
-    /// 責務: OSの車両識別・同期境界を車両管理モデルへ結び付けます。
+    /// 責務: OS の車両識別・同期境界・カスケード削除を車両管理モデルへ結び付けます。
     /// - Parameters:
-    ///   - database: 製品DB接続。
+    ///   - database: 製品 DB 接続。
+    ///   - vehicleRepository: プロセス内で共有する車両 Repository。
     ///   - connectionSessionRepository: 車両別ログ集計と車両削除に使う接続履歴の保存先。
     ///   - performSynchronizedHistoryOperation: 車両削除に伴うセッション削除を履歴同期と直列化して実行する処理。
     ///   - vehicleSessionsDidDelete: 車両関連セッション削除後に履歴表示へ再読込を通知する処理。
+    ///   - vehicleMaintenanceDidDelete: 車両関連整備記録削除後に整備表示へ再読込を通知する処理。
     ///   - connectionVehicleDidResolve: 登録済み車両の接続開始を通知する処理。
     ///   - unregisteredConnectionDidStart: 未登録車両の接続開始を通知する処理。
     ///   - unregisteredConnectionVehicleDidRegister: 車両なしの接続中に登録された車両を通知する処理。
+    ///   - registeredVehicleDidUpdate: 接続中の登録済み車両が編集更新された時に通知する処理。
     ///   - vehicleDidRegister: 新規登録した車両とアカウント識別子を通知する処理。
     ///   - connectionIdentificationWillBegin: 接続のための車両識別を始める直前に呼ぶ処理。
     ///   - connectionIdentificationDidEnd: 接続のための車両識別が終わった時に呼ぶ処理。
     /// - Returns: 車両管理のモデル。
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
         performSynchronizedHistoryOperation: @escaping @MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void,
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void,
+        vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void,
         connectionVehicleDidResolve: @escaping @MainActor (VehicleProfile, OBDConnectionEndpoint, VehicleIdentificationSnapshot) -> Void,
         unregisteredConnectionDidStart: @escaping @MainActor (OBDConnectionEndpoint, VehicleIdentificationSnapshot) -> Void,
         unregisteredConnectionVehicleDidRegister: @escaping @MainActor (VehicleProfile) -> Void,
+        registeredVehicleDidUpdate: @escaping @MainActor (VehicleProfile) -> Void,
         vehicleDidRegister: @escaping @MainActor (VehicleProfile, String) throws -> Void,
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void,
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void
@@ -93,10 +106,12 @@ protocol ApplicationPlatformComposing {
     /// 責務: OSのサインイン・資格復元・アカウント削除の境界を認証モデルへ結び付けます。
     /// - Parameters:
     ///   - database: 製品DB接続。
+    ///   - vehicleRepository: プロセス内で共有する車両 Repository。
     ///   - connectionSessionStorage: アカウント削除時に接続セッションを消す保存先。
     /// - Returns: 認証セッションのモデル。
     static func makeAuthenticationSessionModel(
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
         connectionSessionStorage: any AccountConnectionSessionErasureRepository
     ) -> AuthenticationSessionModel
 

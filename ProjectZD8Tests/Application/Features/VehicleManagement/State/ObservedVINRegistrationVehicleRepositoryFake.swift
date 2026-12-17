@@ -13,6 +13,11 @@ final class ObservedVINRegistrationVehicleRepositoryFake: VehicleRepository {
     /// - Returns: 空の車両一覧。
     func loadVehicles(for accountIdentifier: String) async throws -> [VehicleProfile] { [] }
 
+    /// 墓石を含む全登録車両一覧を空として返します。
+    ///
+    /// 責務: 同期用の全件照会へ空配列を返します。
+    func allVehiclesIncludingDeleted(for accountIdentifier: String) async throws -> [VehicleProfile] { [] }
+
     /// 保存要求を記録します。
     ///
     /// 責務: 保存対象の車両を記録して成功します。
@@ -23,6 +28,11 @@ final class ObservedVINRegistrationVehicleRepositoryFake: VehicleRepository {
         savedVehicles.append(vehicle)
     }
 
+    /// 置換要求を受理します。
+    ///
+    /// 責務: このテストでは使わない置換要求を副作用なしで受理します。
+    func replaceAll(_ vehicles: [VehicleProfile], for accountIdentifier: String) async throws {}
+
     /// 削除要求を受理します。
     ///
     /// 責務: このテストでは使わない削除要求を副作用なしで受理します。
@@ -30,4 +40,9 @@ final class ObservedVINRegistrationVehicleRepositoryFake: VehicleRepository {
     ///   - id: 削除対象の車両ID。
     ///   - accountIdentifier: テスト用アカウント識別子。
     func deleteVehicle(id: VehicleID, for accountIdentifier: String) async throws {}
+
+    /// 全削除要求を受理します。
+    ///
+    /// 責務: このテストでは使わない全削除要求を副作用なしで受理します。
+    func deleteAllVehicles(for accountIdentifier: String) async throws {}
 }

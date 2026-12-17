@@ -166,7 +166,7 @@ struct IOSDestinationView: View {
     /// ホームの遷移先の画面です。車両の識別・登録の最中は登録画面を、それ以外はリアルタイム表示を差し込んだホームを出します。
     @ViewBuilder
     private var homeContent: some View {
-        if [.identifying, .confirmingIdentification, .registering, .failed].contains(vehicleManagementState.phase) {
+        if vehicleManagementState.shouldPresentRegistrationInHome {
             IOSVehicleRegistrationView(
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction

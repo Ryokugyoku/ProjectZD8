@@ -46,7 +46,11 @@ final class ControllableVehicleRepository: VehicleRepository {
                 loadContinuations[accountIdentifier] = continuation
             }
         }
-        return vehiclesByAccount[accountIdentifier] ?? []
+        return (vehiclesByAccount[accountIdentifier] ?? []).filter { $0.deletedAt == nil }
+    }
+
+    func allVehiclesIncludingDeleted(for accountIdentifier: String) async throws -> [VehicleProfile] {
+        vehiclesByAccount[accountIdentifier] ?? []
     }
 
     func saveVehicle(_ vehicle: VehicleProfile, for accountIdentifier: String) async throws {
@@ -63,6 +67,10 @@ final class ControllableVehicleRepository: VehicleRepository {
         vehiclesByAccount[accountIdentifier] = current
     }
 
+    func replaceAll(_ vehicles: [VehicleProfile], for accountIdentifier: String) async throws {
+        vehiclesByAccount[accountIdentifier] = vehicles
+    }
+
     func deleteVehicle(id: VehicleID, for accountIdentifier: String) async throws {
         if holdsDelete {
             try await withCheckedThrowingContinuation { continuation in
@@ -71,6 +79,10 @@ final class ControllableVehicleRepository: VehicleRepository {
             return
         }
         vehiclesByAccount[accountIdentifier]?.removeAll { $0.id == id }
+    }
+
+    func deleteAllVehicles(for accountIdentifier: String) async throws {
+        vehiclesByAccount[accountIdentifier] = nil
     }
 }
 

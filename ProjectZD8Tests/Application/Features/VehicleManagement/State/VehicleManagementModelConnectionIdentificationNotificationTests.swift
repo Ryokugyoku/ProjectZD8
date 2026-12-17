@@ -131,7 +131,7 @@ final class VehicleManagementModelConnectionIdentificationNotificationTests: XCT
         try await BLEBoundedWaiter.waitUntil("保存完了") { saveModel.state.phase == .idle }
         XCTAssertEqual(events, ["willBegin", "identify", "resolved", "didEnd"])
 
-        // 4. 登録保存失敗
+        // 4. 登録保存失敗時はエディタと識別占有を維持し、後のキャンセルで終了通知が1回呼ばれる
         events = []
         repository.vehiclesByAccount = [:]
         repository.saveFailure = VehicleRecordingTestError.vehicleSaveFailed
@@ -141,7 +141,13 @@ final class VehicleManagementModelConnectionIdentificationNotificationTests: XCT
         saveFailModel.send(.identificationConfirmed)
         let failDraft = try XCTUnwrap(saveFailModel.state.editingVehicle)
         saveFailModel.send(.vehicleSaved(failDraft))
-        try await BLEBoundedWaiter.waitUntil("保存失敗") { saveFailModel.state.phase == .failed }
+        try await BLEBoundedWaiter.waitUntil("保存失敗") {
+            !saveFailModel.state.isSaving && saveFailModel.state.editorFailureKey != nil
+        }
+        XCTAssertEqual(saveFailModel.state.phase, .registering)
+        XCTAssertEqual(saveFailModel.state.editorFailureKey, "garage.error.save")
+        XCTAssertEqual(events, ["willBegin", "identify"])
+        saveFailModel.send(.registrationCancelled)
         XCTAssertEqual(events, ["willBegin", "identify", "didEnd"])
         repository.saveFailure = nil
 

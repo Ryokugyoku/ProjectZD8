@@ -26,13 +26,13 @@ final class AuthenticationDeletionVehicleDataEraserFake: AccountVehicleDataErasu
     /// 責務: テスト対象外のローカル車両ID照会へ空配列を返します。
     /// - Parameter _: 使用しないアカウント識別子。
     /// - Returns: 空配列。
-    func localVehicleIDs(for _: String) -> [VehicleID] { [] }
+    func localVehicleIDs(for _: String) async throws -> [VehicleID] { [] }
 
     /// このテストでは端末キャッシュ単独削除を使用しません。
     ///
     /// 責務: テスト対象外の車両キャッシュ削除要求を副作用なしで満たします。
     /// - Parameter _: 使用しないアカウント識別子。
-    func removeLocalVehicleCache(for _: String) {
+    func removeLocalVehicleCache(for _: String) async throws {
         // このテストでは呼び出しを観測しないため、何もしない。
     }
 }

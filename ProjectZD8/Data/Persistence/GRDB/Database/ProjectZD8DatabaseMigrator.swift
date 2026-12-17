@@ -50,7 +50,32 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v1_add_road_regulation_datasets") { database in
             try RoadRegulationSchema.create(in: database)
         }
+        migrator.registerMigration("release_v1_add_vehicles") { database in
+            try createVehicles(in: database)
+        }
         return migrator
+    }
+
+    /// 登録車両プロフィールと削除墓石を保持する表を作成します。
+    ///
+    /// 責務: アカウント分離用の複合主キーと検索索引を持つ `vehicles` テーブルを1件作成します。
+    /// - Parameter database: テーブルを作成する SQLite 接続。
+    /// - Throws: テーブルまたは索引の作成に失敗した場合の GRDB エラー。
+    nonisolated private static func createVehicles(in database: Database) throws {
+        try database.execute(sql: """
+            CREATE TABLE vehicles (
+                id TEXT NOT NULL CHECK (length(id) > 0),
+                accountIdentifier TEXT NOT NULL CHECK (length(accountIdentifier) > 0),
+                vin TEXT NOT NULL,
+                obdIdentifier TEXT,
+                updatedAt DATETIME NOT NULL,
+                deletedAt DATETIME,
+                payload BLOB NOT NULL,
+                PRIMARY KEY (accountIdentifier, id)
+            );
+            CREATE INDEX vehicles_account_updated_at
+                ON vehicles(accountIdentifier, updatedAt);
+            """)
     }
 
     /// 接続セッション表へ車両未確定時の観測VIN列と索引を追加します。

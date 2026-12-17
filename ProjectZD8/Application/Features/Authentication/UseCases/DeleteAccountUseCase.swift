@@ -63,10 +63,10 @@ struct DeleteAccountUseCase {
         guard !userIdentifier.isEmpty else {
             throw AuthenticationSessionStoreError.unavailable
         }
-        let vehicleIDs = recordVehicleIDs(for: userIdentifier)
+        let vehicleIDs = try await recordVehicleIDs(for: userIdentifier)
         try await sessionTransfers.deleteAll(for: userIdentifier)
         try await vehicleDataEraser.deleteAllVehicleData(for: userIdentifier)
-        vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
+        try await vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
         try await maintenanceDataEraser.deleteAllMaintenanceData(for: userIdentifier)
         try await deletionMarker?.markDeleted(userIdentifier)
         sessionRevocation.publishRevocation(for: userIdentifier)
@@ -81,10 +81,11 @@ struct DeleteAccountUseCase {
     /// 再試行では車両キャッシュが既に空でも、前回の控えから車両別PID設定を消せます。
     /// - Parameter userIdentifier: 削除対象のAppleユーザー識別子。
     /// - Returns: 車両別PID設定の消去に使う車両ID群。
-    private func recordVehicleIDs(for userIdentifier: String) -> [VehicleID] {
+    private func recordVehicleIDs(for userIdentifier: String) async throws -> [VehicleID] {
         let pending = vehicleIDStore?.pendingVehicleIDs(for: userIdentifier) ?? []
         var seen = Set<VehicleID>()
-        let merged = (pending + vehicleDataEraser.localVehicleIDs(for: userIdentifier))
+        let localIDs = try await vehicleDataEraser.localVehicleIDs(for: userIdentifier)
+        let merged = (pending + localIDs)
             .filter { seen.insert($0).inserted }
         vehicleIDStore?.savePendingVehicleIDs(merged, for: userIdentifier)
         return merged

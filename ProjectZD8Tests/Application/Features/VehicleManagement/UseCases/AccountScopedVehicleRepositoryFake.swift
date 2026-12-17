@@ -25,6 +25,14 @@ final class AccountScopedVehicleRepositoryFake: VehicleRepository {
     func loadVehicles(for accountIdentifier: String) async throws -> [VehicleProfile] {
         loadedAccounts.append(accountIdentifier)
         if let loadFailure { throw loadFailure }
+        return (vehiclesByAccount[accountIdentifier] ?? []).filter { $0.deletedAt == nil }
+    }
+
+    /// 墓石を含むアカウントの全車両を返します。
+    ///
+    /// 責務: 失敗指定があれば throw し、無ければ指定アカウントの全車両を返します。
+    func allVehiclesIncludingDeleted(for accountIdentifier: String) async throws -> [VehicleProfile] {
+        if let loadFailure { throw loadFailure }
         return vehiclesByAccount[accountIdentifier] ?? []
     }
 
@@ -43,6 +51,14 @@ final class AccountScopedVehicleRepositoryFake: VehicleRepository {
         vehiclesByAccount[accountIdentifier] = vehicles
     }
 
+    /// 同期済み集合で指定アカウントの車両一覧を置き換えます。
+    ///
+    /// 責務: 失敗指定があれば throw し、無ければ指定アカウントの一覧を置き換えます。
+    func replaceAll(_ vehicles: [VehicleProfile], for accountIdentifier: String) async throws {
+        if let saveFailure { throw saveFailure }
+        vehiclesByAccount[accountIdentifier] = vehicles
+    }
+
     /// 指定IDの車両を一覧から外します。
     ///
     /// 責務: 削除要求を指定アカウントの一覧へ反映します。
@@ -51,5 +67,12 @@ final class AccountScopedVehicleRepositoryFake: VehicleRepository {
     ///   - accountIdentifier: 対象のアカウント識別子。
     func deleteVehicle(id: VehicleID, for accountIdentifier: String) async throws {
         vehiclesByAccount[accountIdentifier]?.removeAll { $0.id == id }
+    }
+
+    /// 指定アカウントの車両をすべて消去します。
+    ///
+    /// 責務: 指定アカウントの配列を空にします。
+    func deleteAllVehicles(for accountIdentifier: String) async throws {
+        vehiclesByAccount[accountIdentifier] = nil
     }
 }
