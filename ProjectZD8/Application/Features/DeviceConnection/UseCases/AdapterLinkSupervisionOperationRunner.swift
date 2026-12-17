@@ -118,6 +118,8 @@ final class AdapterLinkSupervisionOperationRunner {
         launch { [vehicleResponse] in
             do {
                 return .vehicleConfirmationCompleted(try await vehicleResponse.confirmVehicleResponse(timeout: timeout))
+            } catch VehicleResponseConfirmationError.needsReinitialization {
+                return .vehicleConfirmationRequiresReinitialization
             } catch {
                 return .vehicleConfirmationFailed
             }
@@ -145,8 +147,12 @@ final class AdapterLinkSupervisionOperationRunner {
     func readVIN() {
         launch { [vinReader, automaticRecordingPreference] in
             do {
-                let vin = try await vinReader.readVehicleIdentificationNumber()
-                return .vinReadCompleted(vin: vin, isAutomaticRecordingEnabled: automaticRecordingPreference.load())
+                let identifier = try await vinReader.readVehicleIdentifier()
+                let isAutomatic = automaticRecordingPreference.load()
+                if identifier.obdIdentifier != nil {
+                    return .vehicleIdentifierReadCompleted(identifier, isAutomaticRecordingEnabled: isAutomatic)
+                }
+                return .vinReadCompleted(vin: identifier.vin, isAutomaticRecordingEnabled: isAutomatic)
             } catch {
                 return .vinReadFailed(isAutomaticRecordingEnabled: automaticRecordingPreference.load())
             }

@@ -41,12 +41,19 @@ struct IOSApplicationRoot {
             database: foundation.database,
             connectionSessionStorage: foundation.storage.sessions
         )
+        weak var weakVehicleManagement: VehicleManagementModel?
         let coordinator = IOSAdapterLinkComposition.makeRecordingCoordinator(
             lifecycle: foundation.lifecycle,
-            authentication: authentication
+            authentication: authentication,
+            vehicleManagement: { weakVehicleManagement }
         )
         let liveTelemetry = makeLiveTelemetryModel(foundation: foundation, coordinator: coordinator)
-        let vehicleManagement = makeVehicleManagementModel(foundation: foundation, coordinator: coordinator)
+        let vehicleManagement = makeVehicleManagementModel(
+            foundation: foundation,
+            coordinator: coordinator,
+            liveTelemetry: liveTelemetry
+        )
+        weakVehicleManagement = vehicleManagement
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
         registerSessionActivityStop(liveTelemetry: liveTelemetry)
         postSessionProcessing.registerLaunchHandler(
@@ -85,6 +92,7 @@ struct IOSApplicationRoot {
             ),
             sessionActivity: IOSRecordingSessionActivityDriver.make(
                 liveTelemetry: liveTelemetry,
+                connectionSessionLifecycle: foundation.lifecycle,
                 vehicleManagement: vehicleManagement
             ),
             routeRecordingSettings: foundation.routeRecordingSettings
@@ -93,11 +101,11 @@ struct IOSApplicationRoot {
 
     /// Live Activityの[切断]操作を、手動切断と同じ取得停止の要求へ結び付けます。
     ///
-    /// 責務: 記録中だけ `LiveTelemetryAction.stopRequested` を送る停止処理を、Intentの登録先へ登録します。
+    /// 責務: 記録中(停止処理中を除く)だけ `LiveTelemetryAction.stopRequested` を送る停止処理を、Intentの登録先へ登録します。
     /// - Parameter liveTelemetry: 停止を要求するPID継続取得のモデル。
     private static func registerSessionActivityStop(liveTelemetry: LiveTelemetryModel) {
         let stop = StopRecordingFromSessionActivityUseCase(
-            telemetryState: { liveTelemetry.state },
+            canStopRecording: { liveTelemetry.state.isConnectionActive && !liveTelemetry.state.isDisconnecting },
             requestStop: { liveTelemetry.send(.stopRequested) },
             lifecycleDiagnostics: OSLogRecordingSessionActivityLifecycleDiagnosticsAdapter()
         )
@@ -194,15 +202,17 @@ struct IOSApplicationRoot {
 
     /// 手動接続の記録開始と登録後の紐付けを結び付けた車両管理のモデルを生成します。
     ///
-    /// 責務: 手動接続の車両識別の開始・終了と識別結果(登録済み・未登録)を調停役へ、接続中に登録した車両を現在セッションへ、
-    /// 新規登録を観測VINセッションの紐付け(記録中の現在セッション、続けて保存済みセッション)へ結び付けます。
+    /// 責務: 手動接続の車両識別の開始・終了と識別結果(登録済み・未登録)を調停役へ、接続中に登録した車両を現在セッションとテレメトリへ、
+    /// 新規登録を観測VINセッションの紐付け(記録中の現在セッション・テレメトリ、続けて保存済みセッション)へ結び付けます。
     /// - Parameters:
     ///   - foundation: 共通の土台。
     ///   - coordinator: 記録の調停役。
+    ///   - liveTelemetry: 途中登録された車両を反映するPID継続取得のモデル。
     /// - Returns: 車両管理のモデル。
     private static func makeVehicleManagementModel(
         foundation: ApplicationRootFoundation,
-        coordinator: VehicleRecordingCoordinator
+        coordinator: VehicleRecordingCoordinator,
+        liveTelemetry: LiveTelemetryModel
     ) -> VehicleManagementModel {
         let history = foundation.history
         let lifecycle = foundation.lifecycle
@@ -224,10 +234,21 @@ struct IOSApplicationRoot {
                     .manualUnregisteredConnection(endpoint: endpoint, identification: identification)
                 )
             },
-            unregisteredConnectionVehicleDidRegister: { lifecycle.send(.unregisteredVehicleRegistered($0)) },
+            unregisteredConnectionVehicleDidRegister: { vehicle in
+                VehicleConnectionStartWiring.applyUnregisteredConnectionVehicleRegistration(
+                    vehicle,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry
+                )
+            },
             vehicleDidRegister: { vehicle, accountIdentifier in
-                lifecycle.send(.observedVINVehicleRegistered(vehicle))
-                _ = try assignSessions.execute(vehicle: vehicle, accountIdentifier: accountIdentifier)
+                try VehicleConnectionStartWiring.applyObservedVINVehicleRegistration(
+                    vehicle,
+                    accountIdentifier: accountIdentifier,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry,
+                    assignSessions: assignSessions
+                )
             },
             connectionIdentificationWillBegin: { coordinator.manualConnectionIdentificationWillBegin() },
             connectionIdentificationDidEnd: { coordinator.manualConnectionIdentificationDidEnd() }

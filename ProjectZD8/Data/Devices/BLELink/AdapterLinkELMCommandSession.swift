@@ -40,6 +40,30 @@ struct AdapterLinkELMCommandSession {
         self.lease = lease
     }
 
+    /// コマンドのみを送信してプロンプトは待ちません。
+    ///
+    /// 責務: 応答の読み捨てと分離して1件のコマンドを書き込むため、取り消しを確認した上でバイト列を送信します。
+    /// - Parameter command: 送るコマンド。
+    /// - Throws: 送受信の `AdapterLinkByteStreamError`、キャンセル時は `CancellationError`。
+    func write(_ command: some ELM327CommandEncoding) async throws {
+        try Task.checkCancellation()
+        try await stream.write(command.encodedData, lease: lease)
+    }
+
+    /// 次のプロンプト `>` までの応答を文字列で返します。
+    ///
+    /// 責務: 直前に送ったコマンドや遅れ応答をプロンプトまで読み取り、`>` を除いた文字列へ変換します。
+    /// - Parameters:
+    ///   - requestID: 失敗時に保持する要求識別子。
+    ///   - timeout: プロンプトを待つ上限。
+    /// - Returns: `>` を除いた加工前応答。
+    /// - Throws: 送受信の `AdapterLinkByteStreamError`、文字列化できない場合の `.malformedResponse`、キャンセル時は `CancellationError`。
+    func readUntilPrompt(requestID: String, timeout: Duration) async throws -> String {
+        try Task.checkCancellation()
+        let data = try await stream.readUntilPrompt(lease: lease, timeout: timeout)
+        return try Self.text(from: data, requestID: requestID)
+    }
+
     /// コマンドを送ってプロンプトまでの応答を返します。
     ///
     /// 責務: 1件のコマンドを書き込み、指定上限でプロンプトまでの応答を文字列で返します。
@@ -50,10 +74,8 @@ struct AdapterLinkELMCommandSession {
     /// - Throws: 送受信の `AdapterLinkByteStreamError`、文字列化できない場合の `.malformedResponse`。
     ///   キャンセル済みなら送信せず `CancellationError`(取り消された確認が次のコマンドを送らず占有権をすぐ手放すため)。
     func execute(_ command: some ELM327CommandEncoding, timeout: Duration) async throws -> String {
-        try Task.checkCancellation()
-        try await stream.write(command.encodedData, lease: lease)
-        let data = try await stream.readUntilPrompt(lease: lease, timeout: timeout)
-        return try Self.text(from: data, requestID: command.requestID)
+        try await write(command)
+        return try await readUntilPrompt(requestID: command.requestID, timeout: timeout)
     }
 
     /// コマンドを送り、`?` で拒否されていないことを確かめて応答を返します。

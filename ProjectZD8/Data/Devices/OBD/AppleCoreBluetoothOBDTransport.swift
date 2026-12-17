@@ -10,6 +10,8 @@ final class AppleCoreBluetoothOBDTransport: NSObject, OBDCommandTransport, CBCen
     private let endpoint: OBDConnectionEndpoint
     /// 実機能力を既知UART構成へ照合します。
     private let profileResolver = AppleBluetoothUARTProfileResolver()
+    /// サスペンド中も進む期限待機スリーパーです。
+    private let sleeper = BLEAdapterLinkMonotonicSleeper()
     /// 実機で発見したUUIDを機密値なしで記録します。
     private let logger = Logger(subsystem: DiagnosticsLogSubsystem.identifier, category: "AppleCoreBluetoothOBDTransport")
     /// 現在のBLE中央役割です。
@@ -77,9 +79,7 @@ final class AppleCoreBluetoothOBDTransport: NSObject, OBDCommandTransport, CBCen
                     queue: .main,
                     options: [CBCentralManagerOptionShowPowerAlertKey: true]
                 )
-                openTimeoutTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(12))
-                    guard !Task.isCancelled else { return }
+                openTimeoutTask = sleeper.timeoutTask(after: .seconds(12)) { [weak self] in
                     self?.failConnection(with: VehicleIdentificationError.responseTimedOut)
                 }
             }
@@ -142,9 +142,7 @@ final class AppleCoreBluetoothOBDTransport: NSObject, OBDCommandTransport, CBCen
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 readContinuation = continuation
-                readTimeoutTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(10))
-                    guard !Task.isCancelled else { return }
+                readTimeoutTask = sleeper.timeoutTask(after: .seconds(10)) { [weak self] in
                     self?.finishRead(with: .failure(VehicleIdentificationError.responseTimedOut))
                 }
             }
@@ -454,9 +452,7 @@ final class AppleCoreBluetoothOBDTransport: NSObject, OBDCommandTransport, CBCen
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 writeContinuation = continuation
-                writeTimeoutTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(5))
-                    guard !Task.isCancelled else { return }
+                writeTimeoutTask = sleeper.timeoutTask(after: .seconds(5)) { [weak self] in
                     self?.finishWrite(with: .failure(VehicleIdentificationError.responseTimedOut))
                 }
                 peripheral.writeValue(data, for: characteristic, type: .withResponse)
@@ -483,7 +479,7 @@ final class AppleCoreBluetoothOBDTransport: NSObject, OBDCommandTransport, CBCen
             guard ContinuousClock.now < deadline else {
                 throw VehicleIdentificationError.responseTimedOut
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(for: .milliseconds(10), clock: .continuous)
         }
     }
 

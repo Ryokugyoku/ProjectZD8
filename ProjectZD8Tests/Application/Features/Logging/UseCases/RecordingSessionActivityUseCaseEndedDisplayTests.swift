@@ -4,12 +4,12 @@ import XCTest
 /// `RecordingSessionActivityUseCase` が終了時に終了表示と5分後の消去時刻で `end` を呼ぶことのテストです。
 @MainActor
 final class RecordingSessionActivityUseCaseEndedDisplayTests: XCTestCase {
-    private func loaded(speed: Double, rpm: Double? = nil) -> LiveTelemetryState {
+    private func loaded(speed: Double, rpm: Double? = nil) -> RecordingSessionActivityInput {
         var samples = [RecordingSessionActivityTestSupport.sample(RecordingSessionActivityContent.vehicleSpeedRequest, value: speed)]
         if let rpm {
             samples.append(RecordingSessionActivityTestSupport.sample(RecordingSessionActivityContent.engineSpeedRequest, value: rpm))
         }
-        return RecordingSessionActivityTestSupport.state(.loaded, samples: samples)
+        return RecordingSessionActivityTestSupport.input(.loaded, samples: samples)
     }
 
     /// 責務: 終了時に、走行時間・最大値を持つ終了表示が5分後の消去時刻で渡されることを確認します。
@@ -74,7 +74,7 @@ final class RecordingSessionActivityUseCaseEndedDisplayTests: XCTestCase {
     /// 責務: 観測が一度も無いまま終わった場合、最大値が未取得の終了表示になることを確認します。
     func testEndWithoutSamplesHasUnavailableMaximums() async {
         let harness = RecordingSessionActivityUseCaseHarness()
-        await harness.send(RecordingSessionActivityTestSupport.state(.loaded))
+        await harness.send(RecordingSessionActivityTestSupport.input(.loaded))
         await harness.send(harness.state(.idle))
         XCTAssertEqual(harness.activity.endedContents.first?.endedSummary?.maximums.vehicleSpeed, .unavailable)
     }

@@ -57,6 +57,7 @@ final class BLEAdapterLinkPowerStateTests: XCTestCase {
             harness.central.setPowerState(.poweredOn)
 
             XCTAssertEqual(harness.central.calls, [
+                .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs),
                 .retrievePeripherals([Harness.targetIdentifier]),
                 .connect(Harness.targetIdentifier)
             ], "from \(unavailable)")
@@ -79,7 +80,7 @@ final class BLEAdapterLinkPowerStateTests: XCTestCase {
         XCTAssertEqual(harness.states.last, .disconnected(.bluetoothPoweredOff))
         let added = harness.central.calls.dropFirst(callsBeforePowerOff.count).filter {
             switch $0 {
-            case .retrievePeripherals, .scanForPeripherals, .connect: true
+            case .retrievePeripherals, .retrieveConnectedPeripherals, .scanForPeripherals, .connect: true
             case .stopScan, .cancelConnection: false
             }
         }
@@ -125,6 +126,50 @@ final class BLEAdapterLinkPowerStateTests: XCTestCase {
         XCTAssertEqual(harness.central.calls, [], file: file, line: line)
         XCTAssertEqual(harness.link.state, .disconnected(reason), file: file, line: line)
         XCTAssertEqual(harness.states, [.disconnected(reason)], file: file, line: line)
+    }
+
+    /// `retryLimitExceeded` 中に電源喪失を検知し、`.poweredOn` 復帰時に再試行回数を戻して再開することを検証します。
+    ///
+    /// 責務: 回復可能終端から電源オフ・未許可・非対応を経て電源復帰すると再接続が始まることを確認します。
+    func testRetryLimitExceededRecoversAfterPowerLossAndPowerOn() {
+        for unavailable in [BLECentralPowerState.poweredOff, .unauthorized, .unsupported] {
+            let harness = Harness(maximumConsecutiveReconnects: 0)
+            defer { harness.tearDown() }
+            harness.startConnectingViaRetrieve()
+            harness.central.emit(.didFailToConnect(harness.peripheral, errorDescription: nil))
+            XCTAssertEqual(harness.link.state, .disconnected(.retryLimitExceeded))
+
+            harness.central.setPowerState(unavailable)
+            XCTAssertNotEqual(harness.link.state, .disconnected(.retryLimitExceeded))
+
+            harness.central.setPowerState(.poweredOn)
+            XCTAssertEqual(harness.link.state, .connecting, "from \(unavailable)")
+            XCTAssertEqual(harness.central.connectCallCount, 2, "from \(unavailable)")
+        }
+    }
+
+    /// 恒久終端（`.invalidIdentifier` / `.unknownUARTProfile`）は電源喪失・復帰でも再開しないことを検証します。
+    ///
+    /// 責務: 回復不能エラーがBluetooth電源の切り替えで再接続されないことを確認します。
+    func testPermanentTerminalsDoNotRecoverAfterPowerLossAndPowerOn() {
+        let invalidHarness = Harness()
+        defer { invalidHarness.tearDown() }
+        invalidHarness.start(systemIdentifier: "invalid")
+        invalidHarness.central.setPowerState(.poweredOff)
+        invalidHarness.central.setPowerState(.poweredOn)
+        XCTAssertEqual(invalidHarness.link.state, .disconnected(.invalidIdentifier))
+        XCTAssertEqual(invalidHarness.central.calls, [])
+
+        let profileHarness = Harness()
+        defer { profileHarness.tearDown() }
+        profileHarness.startConnectingViaRetrieve()
+        profileHarness.emitConnected()
+        profileHarness.peripheral.emit(.didDiscoverServices(serviceUUIDs: [], errorDescription: nil))
+        XCTAssertEqual(profileHarness.link.state, .disconnected(.unknownUARTProfile))
+        profileHarness.central.setPowerState(.poweredOff)
+        profileHarness.central.setPowerState(.poweredOn)
+        XCTAssertEqual(profileHarness.link.state, .disconnected(.unknownUARTProfile))
+        XCTAssertEqual(profileHarness.central.connectCallCount, 1)
     }
 
     /// 切断理由に対応する電源状態を返します。

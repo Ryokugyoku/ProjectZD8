@@ -34,8 +34,13 @@ final class AdapterLinkByteStreamLeaseQueue {
     /// 責務: 占有権の待ち行列を空の状態で用意します。
     /// - Parameters:
     ///   - timeout: 占有権を待つ上限。
-    ///   - sleep: 待機に使う処理。キャンセル時は throw すること。
-    init(timeout: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void) {
+    ///   - sleep: 待機に使う処理。既定はサスペンド耐性待機。キャンセル時は throw すること。
+    init(
+        timeout: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = {
+            try await BLEAdapterLinkMonotonicSleeper().sleep(for: $0)
+        }
+    ) {
         self.timeout = timeout
         self.sleep = sleep
     }

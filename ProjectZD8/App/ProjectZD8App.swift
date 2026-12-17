@@ -54,6 +54,9 @@ struct ProjectZD8App: App {
     /// 認証状態と前面復帰に応じて各機能へアカウントスコープを配布・解除・再同期する型です。
     private let accountScopeDriver: AccountScopeDriver
 
+    /// 画面表示(`.onAppear` / `.onChange`)に依存せず、モデル間の状態連携を観測・同期するドライバーです。
+    private let modelObservationDriver: ApplicationModelObservationDriver
+
     #if os(iOS)
     /// iOS設定画面へ注入するプレゼンテーションモデルです。
     @State private var iOSSettingsModel: IOSSettingsPresentationModel
@@ -130,12 +133,31 @@ struct ProjectZD8App: App {
         let scopeDriver = AccountScopeDriver(authentication: models.authentication, targets: targets)
         #endif
         accountScopeDriver = scopeDriver
+        #if os(iOS)
+        let observationDriver = ApplicationModelObservationDriver(
+            common: models.makeObservationTargets(),
+            warnings: .init(
+                unassignedVINWarning: root.unassignedVINWarning,
+                vehicleUnknownSessions: root.vehicleUnknownSessions
+            ),
+            iosAdapters: .init(
+                settings: settingsModel,
+                adapterLinkSupervision: root.adapterLinkSupervision
+            )
+        )
+        #elseif os(macOS)
+        let observationDriver = ApplicationModelObservationDriver(
+            common: models.makeObservationTargets()
+        )
+        #endif
+        modelObservationDriver = observationDriver
         models.sessionLocationRecording.launch()
         scopeDriver.launch()
         #if os(iOS)
         root.adapterLinkSupervision.launch()
         root.sessionActivity.launch()
         #endif
+        observationDriver.launch()
     }
 
     /// 現在のプラットフォームが所有するルート画面をアプリケーションウインドウへ配置します。
@@ -171,21 +193,6 @@ struct ProjectZD8App: App {
             .onChange(of: scenePhase) { _, phase in
                 handleScenePhaseChange(phase)
             }
-            .onChange(of: accountSettingsModel.settings.automaticSessionUploadEnabled) { _, isEnabled in
-                connectionSessionLifecycleModel.send(.automaticUploadChanged(isEnabled))
-                connectionHistoryModel.send(.automaticUploadChanged(isEnabled))
-            }
-            .onChange(of: vehicleManagementModel.state.vehicles) { _, vehicles in
-                maintenanceModel.send(.vehiclesChanged(vehicles))
-            }
-            .onChange(of: vehicleManagementModel.state.activityByVehicleID) { _, _ in
-                sendOdometerReadingsToMaintenance()
-            }
-            #if os(iOS)
-            .onChange(of: iOSSettingsModel.state.defaultAdapterPreference) { _, _ in
-                adapterLinkSupervision.defaultAdapterPreferenceDidChange()
-            }
-            #endif
         }
     }
 
@@ -251,6 +258,9 @@ struct ProjectZD8App: App {
     /// および `AccountScopeDriver` 経由の認証済みデータ再同期要求へ変換します。
     /// - Parameter phase: 現在のScene段階。
     private func handleScenePhaseChange(_ phase: ScenePhase) {
+        #if os(iOS)
+        sessionActivity.scenePhaseDidChange(phase)
+        #endif
         if phase == .background {
             liveTelemetryModel.send(.backgroundTransitionOccurred)
             sessionLocationRecording.appDidEnterBackground()
@@ -267,13 +277,5 @@ struct ProjectZD8App: App {
         sessionActivity.appDidBecomeActive()
         #endif
         accountScopeDriver.appDidBecomeActive()
-    }
-
-    /// 車両ごとの最新の走行距離を整備へ渡します。
-    ///
-    /// 責務: 走行距離が分かる車両だけを抜き出して通知します。
-    private func sendOdometerReadingsToMaintenance() {
-        let readings = vehicleManagementModel.state.activityByVehicleID.compactMapValues(\.latestOdometerKilometers)
-        maintenanceModel.send(.odometerReadingsChanged(readings))
     }
 }

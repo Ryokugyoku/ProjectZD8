@@ -51,10 +51,10 @@ final class BLEAdapterLinkWriteQueue {
     /// 責務: 送信待ちが進まない時間の上限と、その期限を待つ処理を保持します。
     /// - Parameters:
     ///   - completionTimeout: 送信待ちが進まないまま待つ上限。既定は `BLEAdapterLinkLimits.standardWriteCompletionTimeout`。
-    ///   - sleep: 期限待ちに使う待機処理。テストは実時間を待たない実装を渡します。
+    ///   - sleep: 期限待ちに使う待機処理。既定はサスペンド耐性待機。テストは実時間を待たない実装を渡します。
     init(
         completionTimeout: Duration = BLEAdapterLinkLimits.standardWriteCompletionTimeout,
-        sleep: @escaping BLEAdapterLinkDeadline.Sleep = { try await Task.sleep(for: $0) }
+        sleep: @escaping BLEAdapterLinkDeadline.Sleep = { try await BLEAdapterLinkMonotonicSleeper().sleep(for: $0) }
     ) {
         self.completionTimeout = completionTimeout
         stallDeadline = BLEAdapterLinkDeadline(sleep: sleep)

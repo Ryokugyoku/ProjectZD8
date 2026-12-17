@@ -17,12 +17,12 @@ final class RecordingSessionActivityEndedContentTests: XCTestCase {
     }
 
     private func ended(
-        _ phase: LiveTelemetryState.Phase = .idle,
+        _ phase: RecordingSessionActivityInput.Phase = .idle,
         failureKey: String? = nil,
         endedAt: TimeInterval = 1_600
     ) -> RecordingSessionActivityContent {
         RecordingSessionActivityContent(
-            endedTelemetry: RecordingSessionActivityTestSupport.state(phase, failureKey: failureKey, receivedCount: 7),
+            endedInput: RecordingSessionActivityTestSupport.input(phase, failureKey: failureKey, receivedCount: 7),
             vehicleName: "BRZ",
             startedAt: startedAt,
             endedAt: Date(timeIntervalSince1970: endedAt),
@@ -60,7 +60,7 @@ final class RecordingSessionActivityEndedContentTests: XCTestCase {
 
     /// 責務: 終了理由(待機・失敗・一時停止中の切断など)に関わらず終了表示になることを確認します。
     func testEveryEndReasonProducesEndedContent() {
-        for phase in [LiveTelemetryState.Phase.idle, .failed, .paused, .stopping] {
+        for phase in [RecordingSessionActivityInput.Phase.idle, .failed, .paused, .stopping] {
             let content = ended(phase, failureKey: phase == .idle ? "live_activity.status.grace_expired" : nil)
             XCTAssertTrue(content.isEnded, "\(phase)")
             XCTAssertFalse(content.showsDisconnectAction, "\(phase)")
@@ -72,7 +72,7 @@ final class RecordingSessionActivityEndedContentTests: XCTestCase {
     /// 責務: 記録中の内容は終了表示ではなく、切断操作とタイマーを持つことを確認します。
     func testRecordingContentIsNotEnded() {
         let content = RecordingSessionActivityContent(
-            telemetry: RecordingSessionActivityTestSupport.state(.loaded),
+            input: RecordingSessionActivityTestSupport.input(.loaded),
             vehicleName: "BRZ", startedAt: startedAt, vehiclePhotoFileName: nil
         )
         XCTAssertFalse(content.isEnded)

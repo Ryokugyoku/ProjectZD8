@@ -12,6 +12,8 @@ struct IdentifyVehicleForConnectionUseCase {
 
     /// 実OBD識別を行う注入済み境界です。
     private let identification: any VehicleIdentificationPort
+    /// 手動接続と常駐リンク自動接続で共通の照合規則です。
+    private let matchingPolicy = VehicleConnectionMatchingPolicy()
 
     /// OBD識別境界を注入して生成します。
     ///
@@ -30,18 +32,11 @@ struct IdentifyVehicleForConnectionUseCase {
     /// - Returns: 登録済み車両または未登録観測。
     func execute(endpoint: OBDConnectionEndpoint, vehicles: [VehicleProfile]) async throws -> Outcome {
         let snapshot = try await identification.identifyVehicle(using: endpoint)
-        let vin = snapshot.vin?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let obdIdentifier = snapshot.obdIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard vin?.isEmpty == false || obdIdentifier?.isEmpty == false else {
+        guard matchingPolicy.normalizedIdentifier(snapshot.vin) != nil
+                || matchingPolicy.normalizedIdentifier(snapshot.obdIdentifier) != nil else {
             throw VehicleIdentificationError.vinUnavailable
         }
-        if let registered = vehicles.first(where: { vehicle in
-            if let vin, !vin.isEmpty {
-                return !vehicle.vin.isEmpty && vehicle.vin.caseInsensitiveCompare(vin) == .orderedSame
-            }
-            guard let obdIdentifier, let registeredIdentifier = vehicle.obdIdentifier else { return false }
-            return registeredIdentifier.caseInsensitiveCompare(obdIdentifier) == .orderedSame
-        }) {
+        if let registered = matchingPolicy.matchVehicle(for: snapshot, in: vehicles) {
             return .registered(registered, snapshot)
         }
         return .requiresRegistration(snapshot)

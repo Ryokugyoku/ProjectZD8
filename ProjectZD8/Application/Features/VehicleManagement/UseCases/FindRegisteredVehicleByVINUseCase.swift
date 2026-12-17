@@ -1,8 +1,10 @@
-/// 観測したVINに一致する登録済み車両を、サインイン中アカウントの車両一覧から探します。
+/// 観測したVINまたは非VINのOBD識別子に一致する登録済み車両を、サインイン中アカウントの車両一覧から探します。
 @MainActor
 struct FindRegisteredVehicleByVINUseCase {
     /// アカウント単位の車両保存先です。
     private let repository: any VehicleRepository
+    /// 手動接続と常駐リンク自動接続で共通の照合規則です。
+    private let matchingPolicy = VehicleConnectionMatchingPolicy()
 
     /// 車両保存先を固定して生成します。
     ///
@@ -12,27 +14,40 @@ struct FindRegisteredVehicleByVINUseCase {
         self.repository = repository
     }
 
-    /// VINに一致する登録済み車両を返します。
+    /// VINまたはOBD由来識別子に一致する登録済み車両を返します。
     ///
-    /// 責務: 前後の空白を除いたVINを大文字小文字を区別せずに登録済み車両のVINと比べます。
+    /// 責務: 共通照合ポリシーで識別子を正規化し、読込済み車両または保存先の車両一覧から一致車両を返します。
     /// - Parameters:
-    ///   - vin: 観測したVIN。`nil` や空白だけの場合は照合しません。
+    ///   - vin: 観測したVIN。`nil` や空白だけの場合はOBD識別子へフォールバックします。
+    ///   - obdIdentifier: 観測した非VINのOBD由来識別子。
     ///   - accountIdentifier: サインイン中アカウントの識別子。`nil` や空の場合は照合しません。
-    /// - Returns: 一致した最初の車両(保存先の並び順)。照合しない場合と一致しない場合は `nil`。
+    ///   - cachedVehicles: 既に読込済みの車両一覧。指定時は保存先を再取得せず照合します。
+    /// - Returns: 一致した最初の車両(一覧の並び順)。照合しない場合と一致しない場合は `nil`。
     /// - Throws: 車両一覧を読み込めなかった場合の保存先エラー。
-    func execute(vin: String?, accountIdentifier: String?) async throws -> VehicleProfile? {
-        guard let normalizedVIN = Self.comparableVIN(vin),
-              let accountIdentifier, !accountIdentifier.isEmpty else { return nil }
-        let vehicles = try await repository.loadVehicles(for: accountIdentifier)
-        return vehicles.first { Self.comparableVIN($0.vin) == normalizedVIN }
+    func execute(
+        vin: String?,
+        obdIdentifier: String? = nil,
+        accountIdentifier: String?,
+        cachedVehicles: [VehicleProfile]? = nil
+    ) async throws -> VehicleProfile? {
+        guard let accountIdentifier, !accountIdentifier.isEmpty,
+              matchingPolicy.normalizedIdentifier(vin) != nil
+                || matchingPolicy.normalizedIdentifier(obdIdentifier) != nil else { return nil }
+        let vehicles: [VehicleProfile]
+        if let cachedVehicles {
+            vehicles = cachedVehicles
+        } else {
+            vehicles = try await repository.loadVehicles(for: accountIdentifier)
+        }
+        return matchingPolicy.matchVehicle(vin: vin, obdIdentifier: obdIdentifier, in: vehicles)
     }
 
-    /// 比較用にVINを正規化します。
+    /// 比較用に識別子を正規化します。
     ///
     /// 責務: 前後の空白を除いて大文字へ揃え、空なら比較対象外にします。
-    /// - Parameter vin: 正規化するVIN。
-    /// - Returns: 正規化したVIN。`nil` や空白だけの場合は `nil`。
+    /// - Parameter vin: 正規化する識別文字列。
+    /// - Returns: 正規化した文字列。`nil` や空白だけの場合は `nil`。
     static func comparableVIN(_ vin: String?) -> String? {
-        ConnectionSession.normalizedObservedVIN(vin)?.uppercased()
+        VehicleConnectionMatchingPolicy().normalizedIdentifier(vin)
     }
 }

@@ -53,6 +53,17 @@ final class AppleOBDBluetoothCandidatePolicyTests: XCTestCase {
         )
     }
 
+    /// サービス指定付き取得（`retrieveConnectedPeripherals`）由来は名称やService配列が空でも受理することを検証します。
+    ///
+    /// 責務: 既知UART Service指定で取得した接続済みペリフェラルが候補落ちしないことを確認します。
+    func testAcceptsConnectedPeripheralMatchedBySupportedServiceQuery() {
+        let policy = AppleOBDBluetoothCandidatePolicy()
+        let unnamed = makeAdapter(name: "11111111-2222-3333-4444-555555555555")
+
+        XCTAssertFalse(policy.accepts(unnamed))
+        XCTAssertTrue(policy.accepts(unnamed, matchedSupportedServiceQuery: true))
+    }
+
     /// 判定テスト用のBLE候補を生成します。
     ///
     /// 責務: 表示名と広告信号だけを変更可能なBLE候補を一意に構築します。

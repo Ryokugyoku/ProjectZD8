@@ -174,13 +174,6 @@ struct IOSAppShellView: View {
         .onChange(of: selectedDestination) { _, destination in
             handleDestinationSelection(destination)
         }
-        .onAppear(perform: refreshWarnings)
-        .onChange(of: connectionHistoryModel.state.sessions) { _, _ in
-            refreshWarnings()
-        }
-        .onChange(of: vehicleManagementModel.state.vehicles) { _, _ in
-            unassignedVINWarningModel.send(.refreshRequested)
-        }
         .modifier(
             IOSAppShellSheetPresentation(
                 vehicleUnknownSessionModel: vehicleUnknownSessionModel,

@@ -13684,6 +13684,28 @@
         }
       }
     },
+    "garage.identification.connect_without_registering" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect without registering"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar sin registrar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録せずに接続"
+          }
+        }
+      }
+    },
     "garage.identification.description" : {
       "localizations" : {
         "en" : {

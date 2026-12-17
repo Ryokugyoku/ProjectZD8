@@ -211,7 +211,7 @@ actor CreateConnectionSessionAcquisitionManifestUseCase {
     /// - Throws: 必須definition fieldまたはvalidity rangeが不完全な場合のエラー。
     private func makeSnapshot(
         definition: OBDPIDDefinition,
-        capability: ConnectionSessionAcquisitionPIDCapabilityInput,
+        capability: AcquisitionPIDCapabilityInput,
         canonicalizationVersion: Int
     ) throws -> AcquisitionPIDDefinitionSnapshot {
         guard definition.revision > 0,

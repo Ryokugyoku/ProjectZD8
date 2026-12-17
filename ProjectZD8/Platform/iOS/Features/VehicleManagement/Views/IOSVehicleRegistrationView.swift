@@ -127,12 +127,20 @@ struct IOSVehicleRegistrationView: View {
                 .padding(16)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                HStack(spacing: 12) {
+                VStack(spacing: 10) {
                     Button("garage.identification.confirm") { send(.identificationConfirmed) }
                         .buttonStyle(.borderedProminent)
                         .frame(maxWidth: .infinity)
-                    Button("garage.cancel", role: .cancel) { send(.registrationCancelled) }
+                    HStack(spacing: 12) {
+                        Button("garage.identification.connect_without_registering") {
+                            send(.unregisteredConnectionConfirmed)
+                        }
+                        .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("ios-vehicle-connect-without-registering")
+                        Button("garage.cancel", role: .cancel) { send(.registrationCancelled) }
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 Text("garage.identification.description")
                     .font(.footnote)

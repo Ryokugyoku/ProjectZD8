@@ -249,7 +249,11 @@ enum ApplicationRootAssembly {
         lifecycle: ConnectionSessionLifecycleModel,
         liveTelemetry: LiveTelemetryModel
     ) -> VehicleManagementModel {
-        Platform.makeVehicleManagementModel(
+        let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
+            repository: repository,
+            historyDidChange: { history.send(.localDataChanged) }
+        )
+        return Platform.makeVehicleManagementModel(
             database: database,
             connectionSessionRepository: repository,
             vehicleSessionsDidDelete: { history.send(.refreshRequested) },
@@ -262,11 +266,30 @@ enum ApplicationRootAssembly {
                     liveTelemetry: liveTelemetry
                 )
             },
-            unregisteredConnectionDidStart: { endpoint, _ in
-                VehicleConnectionStartWiring.startUnregistered(endpoint: endpoint, lifecycle: lifecycle, liveTelemetry: liveTelemetry)
+            unregisteredConnectionDidStart: { endpoint, identification in
+                VehicleConnectionStartWiring.startUnregistered(
+                    endpoint: endpoint,
+                    identification: identification,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry
+                )
             },
-            unregisteredConnectionVehicleDidRegister: { lifecycle.send(.unregisteredVehicleRegistered($0)) },
-            vehicleDidRegister: { _, _ in },
+            unregisteredConnectionVehicleDidRegister: { vehicle in
+                VehicleConnectionStartWiring.applyUnregisteredConnectionVehicleRegistration(
+                    vehicle,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry
+                )
+            },
+            vehicleDidRegister: { vehicle, accountIdentifier in
+                try VehicleConnectionStartWiring.applyObservedVINVehicleRegistration(
+                    vehicle,
+                    accountIdentifier: accountIdentifier,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry,
+                    assignSessions: assignSessions
+                )
+            },
             connectionIdentificationWillBegin: {},
             connectionIdentificationDidEnd: {}
         )

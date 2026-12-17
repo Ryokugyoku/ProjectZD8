@@ -15,9 +15,9 @@ final class RecordingSessionActivityContentTests: XCTestCase {
 
     /// 内容を生成します。
     ///
-    /// 責務: 車両名と状態から表示内容を作ります。
-    private func content(_ state: LiveTelemetryState, name: String? = "BRZ", photo: String? = nil) -> RecordingSessionActivityContent {
-        RecordingSessionActivityContent(telemetry: state, vehicleName: name, startedAt: startedAt, vehiclePhotoFileName: photo)
+    /// 責務: 車両名と統合入力から表示内容を作ります。
+    private func content(_ input: RecordingSessionActivityInput, name: String? = "BRZ", photo: String? = nil) -> RecordingSessionActivityContent {
+        RecordingSessionActivityContent(input: input, vehicleName: name, startedAt: startedAt, vehiclePhotoFileName: photo)
     }
 
     /// 3指標の値と受信件数・開始時刻・車両名・写真名がそのまま載ります。
@@ -30,7 +30,7 @@ final class RecordingSessionActivityContentTests: XCTestCase {
             RecordingSessionActivityTestSupport.sample(throttle, value: 12.5)
         ]
         let result = content(
-            RecordingSessionActivityTestSupport.state(.loaded, samples: samples, receivedCount: 77), photo: "p.jpg"
+            RecordingSessionActivityTestSupport.input(.loaded, samples: samples, receivedCount: 77), photo: "p.jpg"
         )
         XCTAssertEqual(result.vehicle, .named("BRZ"))
         XCTAssertEqual(result.vehicleSpeed, .value(60))
@@ -48,7 +48,7 @@ final class RecordingSessionActivityContentTests: XCTestCase {
     /// 責務: 車速の未取得を確認します。
     func testMissingSpeedOnlyIsUnavailable() {
         let samples = [RecordingSessionActivityTestSupport.sample(rpm, value: 1), RecordingSessionActivityTestSupport.sample(throttle, value: 2)]
-        let result = content(RecordingSessionActivityTestSupport.state(.loaded, samples: samples))
+        let result = content(RecordingSessionActivityTestSupport.input(.loaded, samples: samples))
         XCTAssertEqual(result.vehicleSpeed, .unavailable)
         XCTAssertEqual(result.engineSpeed, .value(1))
         XCTAssertEqual(result.throttlePosition, .value(2))
@@ -59,7 +59,7 @@ final class RecordingSessionActivityContentTests: XCTestCase {
     /// 責務: 回転数の未取得を確認します。
     func testMissingEngineSpeedOnlyIsUnavailable() {
         let samples = [RecordingSessionActivityTestSupport.sample(speed, value: 1), RecordingSessionActivityTestSupport.sample(throttle, value: 2)]
-        let result = content(RecordingSessionActivityTestSupport.state(.loaded, samples: samples))
+        let result = content(RecordingSessionActivityTestSupport.input(.loaded, samples: samples))
         XCTAssertEqual(result.vehicleSpeed, .value(1))
         XCTAssertEqual(result.engineSpeed, .unavailable)
         XCTAssertEqual(result.throttlePosition, .value(2))
@@ -70,7 +70,7 @@ final class RecordingSessionActivityContentTests: XCTestCase {
     /// 責務: スロットル開度の未取得を確認します。
     func testMissingThrottleOnlyIsUnavailable() {
         let samples = [RecordingSessionActivityTestSupport.sample(speed, value: 1), RecordingSessionActivityTestSupport.sample(rpm, value: 2)]
-        let result = content(RecordingSessionActivityTestSupport.state(.loaded, samples: samples))
+        let result = content(RecordingSessionActivityTestSupport.input(.loaded, samples: samples))
         XCTAssertEqual(result.vehicleSpeed, .value(1))
         XCTAssertEqual(result.engineSpeed, .value(2))
         XCTAssertEqual(result.throttlePosition, .unavailable)
@@ -80,7 +80,7 @@ final class RecordingSessionActivityContentTests: XCTestCase {
     ///
     /// 責務: 車両名なしが未登録になり、警告段階で警告色になることを確認します。
     func testUnregisteredVehicleAndWarningTone() {
-        let result = content(RecordingSessionActivityTestSupport.state(.failed), name: nil)
+        let result = content(RecordingSessionActivityTestSupport.input(.failed), name: nil)
         XCTAssertEqual(result.vehicle, .unregistered)
         XCTAssertEqual(result.statusTone, .warning)
         XCTAssertNil(result.vehiclePhotoFileName)
@@ -91,9 +91,9 @@ final class RecordingSessionActivityContentTests: XCTestCase {
     ///
     /// 責務: 受信件数が内容の同一性に含まれることを確認します。
     func testReceivedCountParticipatesInEquality() {
-        let first = content(RecordingSessionActivityTestSupport.state(.loaded, receivedCount: 1))
-        let second = content(RecordingSessionActivityTestSupport.state(.loaded, receivedCount: 2))
+        let first = content(RecordingSessionActivityTestSupport.input(.loaded, receivedCount: 1))
+        let second = content(RecordingSessionActivityTestSupport.input(.loaded, receivedCount: 2))
         XCTAssertNotEqual(first, second)
-        XCTAssertEqual(first, content(RecordingSessionActivityTestSupport.state(.loaded, receivedCount: 1)))
+        XCTAssertEqual(first, content(RecordingSessionActivityTestSupport.input(.loaded, receivedCount: 1)))
     }
 }

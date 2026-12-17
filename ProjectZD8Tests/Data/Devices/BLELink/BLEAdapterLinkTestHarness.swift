@@ -10,6 +10,8 @@ final class BLEAdapterLinkTestHarness {
     nonisolated static let otherIdentifier = UUID(uuidString: "0A1B2C3D-4E5F-4061-8273-9485A6B7C8D9")!
     /// 探索各段階の待機上限としてテストが注入する時間です。
     nonisolated static let discoveryStepTimeout: Duration = .seconds(7)
+    /// 常駐リンクがシステム接続済み取得とスキャンに使う既知UART Service UUID一覧です。
+    nonisolated static let supportedServiceUUIDs = AppleBluetoothUARTProfile.supported.map(\.serviceUUID)
 
     /// 中央役のフェイクです。
     let central: BLECentralRoleFake

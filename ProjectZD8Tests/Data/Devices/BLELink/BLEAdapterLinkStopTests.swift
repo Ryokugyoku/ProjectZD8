@@ -91,6 +91,7 @@ final class BLEAdapterLinkStopTests: XCTestCase {
         harness.start()
 
         XCTAssertEqual(Array(harness.central.calls.dropFirst(callsBeforeRestart)), [
+            .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs),
             .retrievePeripherals([BLEAdapterLinkTestHarness.targetIdentifier]),
             .connect(BLEAdapterLinkTestHarness.targetIdentifier)
         ])
@@ -119,6 +120,7 @@ final class BLEAdapterLinkStopTests: XCTestCase {
         invalidHarness.link.stop()
         invalidHarness.start()
         XCTAssertEqual(invalidHarness.central.calls, [
+            .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs),
             .retrievePeripherals([BLEAdapterLinkTestHarness.targetIdentifier]),
             .connect(BLEAdapterLinkTestHarness.targetIdentifier)
         ])

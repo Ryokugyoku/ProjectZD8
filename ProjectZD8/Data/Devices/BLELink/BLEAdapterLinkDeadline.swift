@@ -15,8 +15,8 @@ final class BLEAdapterLinkDeadline {
     /// 待機手段を固定して生成します。
     ///
     /// 責務: 期限待ちに使う待機処理を保持します。
-    /// - Parameter sleep: 指定時間待つ処理。既定は `Task.sleep(for:)`。
-    init(sleep: @escaping Sleep = { try await Task.sleep(for: $0) }) {
+    /// - Parameter sleep: 指定時間待つ処理。既定はサスペンド耐性のある `ContinuousClock` と単調時計の絶対期限待機。
+    init(sleep: @escaping Sleep = { try await BLEAdapterLinkMonotonicSleeper().sleep(for: $0) }) {
         self.sleep = sleep
     }
 

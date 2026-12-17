@@ -35,24 +35,42 @@ final class ActivityKitRecordingSessionActivityAdapter: SessionActivityPort {
         return Self.isUnfinished(activity.activityState)
     }
 
-    /// 前のプロセスが残した表示を閉じてから、表示を開始します。
+    /// システム上にまだ終了していない表示(このプロセスが追跡中または前回の残留)があるかどうかです。
+    var hasUnfinishedPresentations: Bool {
+        !Self.unfinishedActivities().isEmpty
+    }
+
+    /// 未終了の残留表示が無ければ `await` を挟まず同期的に表示を開始します。
     ///
-    /// 責務: 許可を確かめ、残っている表示を即時に閉じ、新しい表示を有効期限つきで要求して終了検知を始めます。
+    /// 責務: 許可を確かめ、未終了の残留表示が0件なら即座に `Activity.request` を発行して追跡を開始します。
+    /// 終了済みの履歴表示(`.ended` / `.dismissed`)があっても待たずに開始し、未終了の残留がある場合は `false` を返します。
+    /// - Parameters:
+    ///   - content: 最初に出す表示内容。
+    ///   - staleDate: 次の更新が届かなければ表示が古い扱いになる時刻。
+    /// - Returns: 同期的に開始できた場合は `true`、未終了残留の終了待ちが必要な場合は `false`。
+    /// - Throws: 表示が許可されていなければ `SessionActivityPortError.notAuthorized`、システムが断ればActivityKitのエラー。
+    func startImmediatelyIfNoUnfinished(_ content: RecordingSessionActivityContent, staleDate: Date) throws -> Bool {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { throw SessionActivityPortError.notAuthorized }
+        guard Self.unfinishedActivities().isEmpty else { return false }
+        try requestAndTrack(content, staleDate: staleDate)
+        return true
+    }
+
+    /// 前のプロセスが残した未終了の表示を閉じてから、表示を開始します。
+    ///
+    /// 責務: 許可を確かめ、残っている未終了の表示を即時に閉じ、新しい表示を有効期限つきで要求して終了検知を始めます。
+    /// 未終了の残留が0件であれば `await` を挟まずに開始します。
     /// - Parameters:
     ///   - content: 最初に出す表示内容。
     ///   - staleDate: 次の更新が届かなければ表示が古い扱いになる時刻。
     /// - Throws: 表示が許可されていなければ `SessionActivityPortError.notAuthorized`、システムが断ればActivityKitのエラー。
     func start(_ content: RecordingSessionActivityContent, staleDate: Date) async throws {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { throw SessionActivityPortError.notAuthorized }
-        for leftover in Activity<RecordingSessionActivityAttributes>.activities {
+        let unfinished = Self.unfinishedActivities()
+        for leftover in unfinished {
             await leftover.end(nil, dismissalPolicy: .immediate)
         }
-        let started = try Activity.request(
-            attributes: RecordingSessionActivityAttributes(),
-            content: ActivityContent(state: mapper.contentState(from: content), staleDate: staleDate),
-            pushType: nil
-        )
-        track(started)
+        try requestAndTrack(content, staleDate: staleDate)
     }
 
     /// 追跡中の表示の内容を更新します。
@@ -67,20 +85,26 @@ final class ActivityKitRecordingSessionActivityAdapter: SessionActivityPort {
         await activity.update(ActivityContent(state: mapper.contentState(from: content), staleDate: staleDate))
     }
 
-    /// 最終内容を出して追跡中の表示を終了します。
+    /// 最終内容を出して追跡中の表示を終了し、他に未終了の残留表示があれば合わせて閉じます。
     ///
-    /// 責務: 最終内容を渡して表示を閉じ、追跡を外します。閉じた後の表示は `dismissAt` までロック画面に残り、その後に消えます。
+    /// 責務: 追跡中の表示が出ていれば最終内容を渡して `dismissAt` まで残す形で閉じ、続けて他の未終了表示を即時終了します。
+    /// 追跡中の表示が既に出ていない場合も `.notPresenting` にせず、残っている未終了表示をすべて閉じます。
     /// - Parameters:
     ///   - finalContent: 終了時に出す最終内容。
     ///   - dismissAt: 終了表示を自動で消す時刻。
-    /// - Throws: 表示が出ていなければ `SessionActivityPortError.notPresenting`。
     func end(_ finalContent: RecordingSessionActivityContent, dismissAt: Date) async throws {
-        guard isPresenting, let activity else { throw SessionActivityPortError.notPresenting }
+        if isPresenting, let activity {
+            let endedID = activity.id
+            stopTracking()
+            await activity.end(
+                ActivityContent(state: mapper.contentState(from: finalContent), staleDate: nil),
+                dismissalPolicy: .after(dismissAt)
+            )
+            await endUnfinishedActivities(excluding: endedID)
+            return
+        }
         stopTracking()
-        await activity.end(
-            ActivityContent(state: mapper.contentState(from: finalContent), staleDate: nil),
-            dismissalPolicy: .after(dismissAt)
-        )
+        await endUnfinishedActivities(excluding: nil)
     }
 
     /// このプロセスが追跡していない、まだ終了していない表示をすべて即時に閉じます。
@@ -88,15 +112,47 @@ final class ActivityKitRecordingSessionActivityAdapter: SessionActivityPort {
     /// 責務: 前回のプロセスが残した開始待ち・表示中・古い扱いの表示を閉じます。終了済みで消去待ちの終了表示と、
     /// 追跡中の表示は閉じません。閉じた件数を統合ログへ残します。
     func endOrphanedPresentations() async {
-        let trackedID = activity?.id
-        let orphans = Activity<RecordingSessionActivityAttributes>.activities.filter {
-            $0.id != trackedID && Self.isUnfinished($0.activityState)
-        }
+        await endUnfinishedActivities(excluding: activity?.id)
+    }
+
+    /// 新しい Live Activity を同期要求して状態監視を開始します。
+    ///
+    /// 責務: `Activity.request` の発行と追跡登録を1か所へまとめます。
+    /// - Parameters:
+    ///   - content: 最初に出す表示内容。
+    ///   - staleDate: 次の更新が届かなければ表示が古い扱いになる時刻。
+    /// - Throws: システムが開始を断った場合のActivityKitエラー。
+    private func requestAndTrack(_ content: RecordingSessionActivityContent, staleDate: Date) throws {
+        let started = try Activity.request(
+            attributes: RecordingSessionActivityAttributes(),
+            content: ActivityContent(state: mapper.contentState(from: content), staleDate: staleDate),
+            pushType: nil
+        )
+        track(started)
+    }
+
+    /// 指定識別子を除く未終了の表示をすべて即時に閉じます。
+    ///
+    /// 責務: 終了済み表示を除外して未終了のみを掃討し、閉じた件数を統合ログへ残します。
+    /// - Parameter excludedID: 閉じずに残す表示の識別子。すべて閉じる場合は `nil`。
+    private func endUnfinishedActivities(excluding excludedID: String?) async {
+        let orphans = Self.unfinishedActivities(excluding: excludedID)
         for orphan in orphans {
             await orphan.end(nil, dismissalPolicy: .immediate)
         }
         guard !orphans.isEmpty else { return }
         logger.notice("Live Activity orphaned presentations ended: \(orphans.count, privacy: .public)")
+    }
+
+    /// システム上に残っている未終了の表示一覧を返します。
+    ///
+    /// 責務: `.active`・`.stale`・`.pending` の表示だけを抽出します。
+    /// - Parameter excludedID: 除外する表示の識別子。
+    /// - Returns: 未終了の表示配列。
+    private static func unfinishedActivities(excluding excludedID: String? = nil) -> [Activity<RecordingSessionActivityAttributes>] {
+        Activity<RecordingSessionActivityAttributes>.activities.filter {
+            $0.id != excludedID && isUnfinished($0.activityState)
+        }
     }
 
     /// 表示の状態が、まだ終了していない(開始待ち・表示中・古い扱い)かどうかを判定します。

@@ -30,4 +30,26 @@ final class AdapterLinkDisconnectReasonTests: XCTestCase {
         ]
         reasons.forEach { XCTAssertFalse($0.isTerminal, "\($0)") }
     }
+
+    /// 再試行上限超過のみ一時終端からのイベント駆動復帰対象であり、恒久エラーや非終端は対象外です。
+    ///
+    /// 責務: `isRecoverableAfterRetryLimit` と `AdapterLinkState.isRecoverableTerminal` の境界を確認します。
+    func testRecoverableAfterRetryLimitOnlyMatchesRetryLimitExceeded() {
+        XCTAssertTrue(AdapterLinkDisconnectReason.retryLimitExceeded.isRecoverableAfterRetryLimit)
+        XCTAssertTrue(AdapterLinkState.disconnected(.retryLimitExceeded).isRecoverableTerminal)
+
+        let excludedReasons: [AdapterLinkDisconnectReason] = [
+            .unknownUARTProfile,
+            .invalidIdentifier,
+            .bluetoothPoweredOff,
+            .peripheralDisconnected(errorDescription: nil),
+            .connectionFailed(errorDescription: "failed")
+        ]
+        for reason in excludedReasons {
+            XCTAssertFalse(reason.isRecoverableAfterRetryLimit, "\(reason)")
+            XCTAssertFalse(AdapterLinkState.disconnected(reason).isRecoverableTerminal, "\(reason)")
+        }
+        XCTAssertFalse(AdapterLinkState.idle.isRecoverableTerminal)
+        XCTAssertFalse(AdapterLinkState.ready.isRecoverableTerminal)
+    }
 }

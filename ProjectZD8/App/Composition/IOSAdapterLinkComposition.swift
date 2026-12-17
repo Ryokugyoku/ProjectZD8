@@ -40,31 +40,50 @@ enum IOSAdapterLinkComposition {
         recordingControl.manualAdapterUseDidBegin = { [weak supervision] in
             supervision?.externalAdapterUseDidBegin()
         }
-        recordingControl.manualAdapterUseDidEnd = { [weak supervision] in
-            supervision?.externalAdapterUseDidEnd()
+        recordingControl.manualAdapterUseDidEnd = { [weak supervision] recordingEndReason, endpoint in
+            supervision?.externalAdapterUseDidEnd(
+                recordingEndReason: recordingEndReason,
+                endpoint: endpoint
+            )
         }
         return supervision
     }
 
     /// 接続セッションと登録済み車両の照合を注入した記録の調停役を生成します。
     ///
-    /// 責務: 記録開始の手順・VIN照合・サインイン中アカウントの取得元・統合ログへの診断記録を調停役へ結び付けます。
+    /// 責務: 記録開始の手順・BG起動時の認証および車両一覧読込待機・読込済みキャッシュ優先の車両照合・
+    /// サインイン中アカウントの取得元・統合ログへの診断記録を調停役へ結び付けます。
     /// - Parameters:
     ///   - lifecycle: 接続セッションの開始・車両関連付け・終了を保持するモデル。
-    ///   - authentication: サインイン中アカウントの識別子を持つ認証モデル。
-    /// - Returns: テレメトリの開始・停止の出力が未設定の調停役。`connectTelemetry(of:to:)` で設定します。
+    ///   - authentication: サインイン中アカウントの識別子と復元状態を持つ認証モデル。
+    ///   - vehicleManagement: 読込済み車両一覧と読込中状態の参照先。
+    /// - Returns: テレメトリの開始・停止の出力が未設定の調停役。`connectTelemetry(of:to:residentLink:)` で設定します。
     static func makeRecordingCoordinator(
         lifecycle: ConnectionSessionLifecycleModel,
-        authentication: AuthenticationSessionModel
+        authentication: AuthenticationSessionModel,
+        vehicleManagement: @escaping @MainActor () -> VehicleManagementModel?
     ) -> VehicleRecordingCoordinator {
         let findVehicle = FindRegisteredVehicleByVINUseCase(repository: CloudKitVehicleRepository())
         return VehicleRecordingCoordinator(
             startSession: StartVehicleRecordingSessionUseCase(lifecycle: lifecycle),
-            findVehicle: { vin in
+            lookupVehicle: { vin, obdIdentifier in
                 try await findVehicle.execute(
                     vin: vin,
+                    obdIdentifier: obdIdentifier,
                     accountIdentifier: authentication.state.session?.userIdentifier
                 )
+            },
+            loadedVehicles: {
+                guard let state = vehicleManagement()?.state, state.hasLoadedVehicles else { return nil }
+                return state.vehicles
+            },
+            isAuthenticationChecking: {
+                authentication.state.phase == .checkingSession
+            },
+            isVehicleLoading: {
+                guard let state = vehicleManagement()?.state else { return false }
+                if state.phase == .loading { return true }
+                return authentication.state.phase == .signedIn && !state.hasLoadedVehicles && state.phase == .idle
             },
             diagnostics: OSLogVehicleRecordingDiagnosticsAdapter()
         )
@@ -93,7 +112,13 @@ enum IOSAdapterLinkComposition {
             )
         }
         coordinator.stopTelemetry = { reason in liveTelemetryModel.send(.endRequested(reason)) }
+        coordinator.isTelemetryActive = { [weak liveTelemetryModel] in
+            liveTelemetryModel?.state.isConnectionActive ?? false
+        }
         liveTelemetryModel.acquisitionDidStart = { [weak coordinator] in coordinator?.telemetryDidStart() }
+        liveTelemetryModel.stopWhenInactiveDidOccur = { [weak coordinator] in
+            coordinator?.telemetryDidFinishWhileInactive()
+        }
         coordinator.telemetryLinkAvailabilityDidChange = { isAvailable in
             liveTelemetryModel.send(.adapterLinkAvailabilityChanged(isAvailable: isAvailable))
         }

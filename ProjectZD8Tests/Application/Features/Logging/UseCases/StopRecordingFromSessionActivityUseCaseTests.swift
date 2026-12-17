@@ -162,11 +162,33 @@ final class StopRecordingFromSessionActivityUseCaseTests: XCTestCase {
     /// - Returns: 検証対象のユースケース。
     private func makeUseCase(_ fixture: LiveTelemetryModelFixture) -> StopRecordingFromSessionActivityUseCase {
         StopRecordingFromSessionActivityUseCase(
-            telemetryState: { fixture.model.state },
+            canStopRecording: {
+                let state = fixture.model.state
+                return state.isConnectionActive && !state.isDisconnecting
+            },
             requestStop: { [weak self] in
                 self?.stopRequestCount += 1
                 fixture.model.send(.stopRequested)
             }
         )
+    }
+
+    /// 責務: LiveTelemetryState へ依存しない純粋な真偽判定クロージャのみで停止許可・拒否が制御できることを確認します。
+    func testPurePredicateControlsStopExecution() {
+        var allowed = false
+        var stopped = 0
+        let diagnostics = RecordingSessionActivityLifecycleDiagnosticsSpy()
+        let useCase = StopRecordingFromSessionActivityUseCase(
+            canStopRecording: { allowed },
+            requestStop: { stopped += 1 },
+            lifecycleDiagnostics: diagnostics
+        )
+
+        XCTAssertFalse(useCase.execute())
+        XCTAssertEqual(stopped, 0)
+        allowed = true
+        XCTAssertTrue(useCase.execute())
+        XCTAssertEqual(stopped, 1)
+        XCTAssertEqual(diagnostics.events, [.stopRequestDeclined, .stopRequestAccepted])
     }
 }

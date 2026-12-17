@@ -20,14 +20,23 @@ nonisolated struct AdapterLinkHeldWatch: Equatable, Sendable {
     /// 見張りの段階です。
     let phase: AdapterLinkHeldWatchPhase
 
+    /// `0100` 応答期限切れによる境界破綻のため、次回見張り確認前にアダプターの `ATZ` 再初期化が必要かどうかです。
+    let needsAdapterReinitialization: Bool
+
     /// 見張りの進行状況を固定して生成します。
     ///
-    /// 責務: 連続無応答の回数と段階を1件の不変値へまとめます。
+    /// 責務: 連続無応答の回数と段階・再初期化要否を1件の不変値へまとめます。
     /// - Parameters:
     ///   - consecutiveNoResponses: 連続した無応答の回数。
     ///   - phase: 見張りの段階。
-    init(consecutiveNoResponses: Int, phase: AdapterLinkHeldWatchPhase) {
+    ///   - needsAdapterReinitialization: 次回見張り確認前にアダプター再初期化が必要かどうか。既定は `false`。
+    init(
+        consecutiveNoResponses: Int,
+        phase: AdapterLinkHeldWatchPhase,
+        needsAdapterReinitialization: Bool = false
+    ) {
         self.consecutiveNoResponses = consecutiveNoResponses
         self.phase = phase
+        self.needsAdapterReinitialization = needsAdapterReinitialization
     }
 }

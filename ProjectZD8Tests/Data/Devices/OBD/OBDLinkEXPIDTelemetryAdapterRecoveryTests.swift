@@ -78,16 +78,41 @@ final class OBDLinkEXPIDTelemetryAdapterRecoveryTests: XCTestCase {
         XCTAssertEqual(transport.closeCount, 0)
     }
 
-    /// ATZ再初期化で拒否応答を受けると、回復の拒否で失敗します。
+    /// ATZ再初期化で拒否応答を受けると、保持中のTransportを閉じて回復の拒否で失敗します。
     ///
-    /// 責務: 再初期化の拒否の分類を確認します。
+    /// 責務: 再初期化の拒否の分類と、失敗時にTransportを残さないこと(次回再接続へ切替可能)を確認します。
     func testReinitializeFromResetRejected() async throws {
-        let transport = ScriptedOBDCommandTransportFake(responses: sessionResponses)
-        let adapter = OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in transport })
+        let first = ScriptedOBDCommandTransportFake(responses: sessionResponses)
+        let second = ScriptedOBDCommandTransportFake(responses: initializationResponses)
+        let queue = OBDCommandTransportQueue([first, second])
+        let adapter = OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in try queue.next() })
         _ = try await adapter.readObservations([request], using: endpoint)
-        transport.append(["?\r>"])
+        first.append(["?\r>"])
 
         await assertRecoveryError(.rejected) { try await adapter.reinitializeFromReset(using: self.endpoint) }
+        XCTAssertEqual(first.closeCount, 1)
+
+        try await adapter.reinitializeFromReset(using: endpoint)
+        XCTAssertEqual(queue.makeCount, 2)
+        XCTAssertEqual(second.openCount, 1)
+    }
+
+    /// プロンプト再同期の失敗後に直接読取を試みると古いチャネルを使わず再接続します。
+    ///
+    /// 責務: `promptResync` 開始時に既存チャネルが破棄されることを確認します。
+    func testPromptResyncFailureClearsActiveChannel() async throws {
+        let first = ScriptedOBDCommandTransportFake(responses: sessionResponses)
+        let second = ScriptedOBDCommandTransportFake(responses: sessionResponses)
+        let queue = OBDCommandTransportQueue([first, second])
+        let adapter = OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in try queue.next() })
+        _ = try await adapter.readObservations([request], using: endpoint)
+        first.append(["NO DATA\r>"])
+
+        await assertRecoveryError(.timedOut) { try await adapter.promptResync(using: self.endpoint) }
+        _ = try await adapter.readObservations([request], using: endpoint)
+        XCTAssertEqual(queue.makeCount, 2)
+        XCTAssertEqual(first.closeCount, 1)
+        XCTAssertEqual(second.openCount, 1)
     }
 
     /// 開いた接続が無い時のATZ再初期化は再接続として新しいTransportを開いて初期化します。

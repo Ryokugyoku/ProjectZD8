@@ -18,6 +18,7 @@ final class BLEAdapterLinkConnectionTests: XCTestCase {
         harness.startConnectingViaRetrieve()
 
         XCTAssertEqual(harness.central.calls, [
+            .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs),
             .retrievePeripherals([Harness.targetIdentifier]),
             .connect(Harness.targetIdentifier)
         ])
@@ -34,8 +35,9 @@ final class BLEAdapterLinkConnectionTests: XCTestCase {
 
         harness.start()
 
-        XCTAssertEqual(harness.central.calls.count, 2)
-        XCTAssertEqual(harness.central.calls.first, .retrievePeripherals([Harness.targetIdentifier]))
+        XCTAssertEqual(harness.central.calls.count, 3)
+        XCTAssertEqual(harness.central.calls.first, .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs))
+        XCTAssertEqual(harness.central.calls.dropFirst().first, .retrievePeripherals([Harness.targetIdentifier]))
         guard case .scanForPeripherals(let services) = try XCTUnwrap(harness.central.calls.last) else {
             return XCTFail("取得が空ならスキャンを始める必要があります: \(harness.central.calls)")
         }
@@ -158,5 +160,52 @@ final class BLEAdapterLinkConnectionTests: XCTestCase {
             .disconnected(.peripheralDisconnected(errorDescription: nil)),
             .connecting
         ])
+    }
+
+    /// システム接続済み取得で見つかった `.connected` ペリフェラルは `connect` を呼ばず即探索へ進みます。
+    ///
+    /// 責務: `retrieveConnectedPeripherals` からの即時探索移行と重複 `connect` 防止を確認します。
+    func testConnectedPeripheralFromRetrieveConnectedStartsDiscoveryWithoutConnect() {
+        let harness = Harness(peripheralState: .connected)
+        defer { harness.tearDown() }
+        harness.central.retrieveConnectedResult = [harness.peripheral]
+
+        harness.start()
+
+        XCTAssertEqual(harness.central.calls, [.retrieveConnectedPeripherals(Harness.supportedServiceUUIDs)])
+        XCTAssertEqual(harness.central.connectCallCount, 0)
+        XCTAssertEqual(harness.link.state, .discovering)
+    }
+
+    /// 取得したペリフェラルが既に `.connecting` の場合は `connect` を重複発行せず完了待ちへ移行します。
+    ///
+    /// 責務: `.connecting` 状態での二重接続要求抑止を確認します。
+    func testConnectingPeripheralWaitsWithoutDuplicateConnect() {
+        let harness = Harness(peripheralState: .connecting)
+        defer { harness.tearDown() }
+        harness.central.retrieveResult = [harness.peripheral]
+
+        harness.start()
+
+        XCTAssertEqual(harness.central.calls, [
+            .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs),
+            .retrievePeripherals([Harness.targetIdentifier])
+        ])
+        XCTAssertEqual(harness.central.connectCallCount, 0)
+        XCTAssertEqual(harness.link.state, .connecting)
+    }
+
+    /// Demo BLE識別子が渡された場合は即座に `.idle` 停止扱いとなり中央役を呼びません。
+    ///
+    /// 責務: 予約済みデモ識別子の常駐リンク混入防止ガードを確認します。
+    func testStartWithDemoIdentifierRemainsIdleWithoutCallingCentral() {
+        let harness = Harness()
+        defer { harness.tearDown() }
+
+        harness.link.start(preference: DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate))
+
+        XCTAssertEqual(harness.central.calls, [])
+        XCTAssertEqual(harness.link.state, .idle)
+        XCTAssertNil(harness.link.activePreference)
     }
 }

@@ -11,6 +11,9 @@ final class AppleCoreBluetoothAdapterDiscovery: NSObject, AdapterDiscoveryPort, 
     /// BLE候補を既知OBDアダプターへ限定する判定規則です。
     private let candidatePolicy = AppleOBDBluetoothCandidatePolicy()
 
+    /// サスペンド中も進む期限待機スリーパーです。
+    private let sleeper: BLEAdapterLinkMonotonicSleeper
+
     /// 現在の探索を担当する中央マネージャーです。
     private var centralManager: CBCentralManager?
 
@@ -29,7 +32,16 @@ final class AppleCoreBluetoothAdapterDiscovery: NSObject, AdapterDiscoveryPort, 
     /// 空の探索状態でCoreBluetooth探索境界を生成します。
     ///
     /// 責務: Appleプラットフォーム向けBLE探索を開始前の状態で構築します。
-    override init() {
+    override convenience init() {
+        self.init(sleeper: BLEAdapterLinkMonotonicSleeper())
+    }
+
+    /// 期限待機スリーパーを注入してCoreBluetooth探索境界を生成します。
+    ///
+    /// 責務: 状態確定とスキャン期間の待機手段を注入して探索境界を構築します。
+    /// - Parameter sleeper: サスペンド耐性のある期限待機スリーパー。
+    init(sleeper: BLEAdapterLinkMonotonicSleeper) {
+        self.sleeper = sleeper
         super.init()
     }
 
@@ -65,9 +77,7 @@ final class AppleCoreBluetoothAdapterDiscovery: NSObject, AdapterDiscoveryPort, 
                     queue: .main,
                     options: [CBCentralManagerOptionShowPowerAlertKey: true]
                 )
-                stateTimeoutTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled else { return }
+                stateTimeoutTask = sleeper.timeoutTask(after: .seconds(2)) { [weak self] in
                     self?.finishDiscovery(with: .failure(AdapterDiscoveryError.bluetoothStateUnavailable))
                 }
             }
@@ -140,20 +150,40 @@ final class AppleCoreBluetoothAdapterDiscovery: NSObject, AdapterDiscoveryPort, 
 
     /// 中央マネージャーで期限付きBLEスキャンを開始します。
     ///
-    /// 責務: Bluetooth利用可能状態からSwiftOBD2と同じ1回の10秒間スキャンへ遷移します。
+    /// 責務: 既存のシステム接続済みOBDペリフェラルを取り込んだうえで、10秒間のBLEスキャンへ遷移します。
     /// - Parameter central: Bluetooth利用可能状態の中央マネージャー。
     private func startScanning(with central: CBCentralManager) {
         guard !central.isScanning else { return }
         stateTimeoutTask?.cancel()
         stateTimeoutTask = nil
+        collectConnectedPeripherals(using: central)
         central.scanForPeripherals(
             withServices: nil,
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
         )
-        scanTimeoutTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(10))
-            guard !Task.isCancelled, let self else { return }
-            finishDiscovery(with: .success(Array(discoveredAdapters.values)))
+        scanTimeoutTask = sleeper.timeoutTask(after: .seconds(10)) { [weak self] in
+            guard let self else { return }
+            self.finishDiscovery(with: .success(Array(self.discoveredAdapters.values)))
+        }
+    }
+
+    /// 既知UART Serviceを保持してシステム接続中のペリフェラルを候補へ追加します。
+    ///
+    /// 責務: アドバタイズ停止中の接続済みOBDアダプターをスキャン開始前に候補へ登録します。
+    /// - Parameter central: Bluetooth利用可能状態の中央マネージャー。
+    private func collectConnectedPeripherals(using central: CBCentralManager) {
+        let supportedServices = AppleBluetoothUARTProfile.supported.map { CBUUID(string: $0.serviceUUID) }
+        for peripheral in central.retrieveConnectedPeripherals(withServices: supportedServices) {
+            let adapter = mapper.makeAdapter(
+                peripheralIdentifier: peripheral.identifier,
+                advertisementLocalName: nil,
+                peripheralName: peripheral.name,
+                connectionState: connectionState(for: peripheral.state),
+                hasManufacturerData: false,
+                serviceIdentifiers: (peripheral.services ?? []).map(\.uuid.uuidString)
+            )
+            guard candidatePolicy.accepts(adapter, matchedSupportedServiceQuery: true) else { continue }
+            discoveredAdapters[peripheral.identifier] = adapter
         }
     }
 

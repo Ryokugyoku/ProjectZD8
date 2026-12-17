@@ -230,6 +230,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         guard activeEndpoint == endpoint, let transport = activeTransport else {
             throw LiveTelemetryLinkRecoveryError.linkUnavailable
         }
+        activeChannel = nil
         do {
             try await ELM327PromptResynchronizer().resync(transport)
         } catch {
@@ -241,6 +242,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
     /// リンクを保ったまま、`ATZ` からアダプターを初期化し直します。
     ///
     /// 責務: 保持中のトランスポートの新しいチャネルで初期化手順を実行し、送信ヘッダーを未設定へ戻します。
+    /// 初期化に失敗した場合は壊れたトランスポートを残さないようセッションを閉じてからエラーを返します。
     /// 保持中のトランスポートが無い場合はトランスポートを開いて初期化します。
     /// - Parameter endpoint: 取得に使っているOBD終端。
     /// - Throws: 初期化できない場合の `LiveTelemetryLinkRecoveryError`、取消は `CancellationError`。
@@ -255,6 +257,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         do {
             try await initialize(channel)
         } catch {
+            await closeActiveSession()
             throw recoveryError(from: error)
         }
         activeChannel = channel

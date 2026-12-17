@@ -3,17 +3,9 @@ import Foundation
 /// 物理通信を行わない製品内デモOBDアダプターを定義します。
 enum DemoOBDAdapter {
     /// デモUSB終端を識別する予約済みシステム識別子一覧です。
-    private static let usbSystemIdentifiers = [
-        "projectzd8://demo-usb",
-        "projectzd8://demo-usb-2",
-        "projectzd8://demo-usb-3"
-    ]
+    private static let usbSystemIdentifiers = DemoOBDAdapterIdentifierPolicy.usbSystemIdentifiers
     /// デモBluetooth終端を識別する予約済みシステム識別子一覧です。
-    private static let bluetoothSystemIdentifiers = [
-        "projectzd8://demo-bluetooth",
-        "projectzd8://demo-bluetooth-2",
-        "projectzd8://demo-bluetooth-3"
-    ]
+    private static let bluetoothSystemIdentifiers = DemoOBDAdapterIdentifierPolicy.bluetoothSystemIdentifiers
 
     /// USB探索結果へ常時追加する3件のデモ候補です。
     static let usbCandidates = usbSystemIdentifiers.enumerated().map { index, systemIdentifier in
@@ -61,7 +53,7 @@ enum DemoOBDAdapter {
     /// - Parameter endpoint: 判定するOBD接続終端。
     /// - Returns: デモ終端と一致する場合は `true`。
     static func matches(_ endpoint: OBDConnectionEndpoint) -> Bool {
-        (usbSystemIdentifiers + bluetoothSystemIdentifiers).contains(endpoint.systemIdentifier)
+        DemoOBDAdapterIdentifierPolicy.isDemoSystemIdentifier(endpoint.systemIdentifier)
     }
 
     /// デモ終端から再現可能な合成VINを生成します。
@@ -82,7 +74,7 @@ enum DemoOBDAdapter {
     /// - Parameter endpoint: 変換対象のOBD終端。
     /// - Returns: 1から6までのシリアル番号。見つからない場合は `nil`。
     private static func enumeratedPrefixIndex(for endpoint: OBDConnectionEndpoint) -> Int? {
-        let allIdentifiers = usbSystemIdentifiers + bluetoothSystemIdentifiers
+        let allIdentifiers = DemoOBDAdapterIdentifierPolicy.allSystemIdentifiers
         guard let index = allIdentifiers.firstIndex(of: endpoint.systemIdentifier) else {
             return nil
         }

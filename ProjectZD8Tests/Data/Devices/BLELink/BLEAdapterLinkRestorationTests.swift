@@ -114,7 +114,7 @@ final class BLEAdapterLinkRestorationTests: XCTestCase {
     ) {
         let forbidden = harness.central.calls.filter {
             switch $0 {
-            case .retrievePeripherals, .scanForPeripherals, .connect: true
+            case .retrievePeripherals, .retrieveConnectedPeripherals, .scanForPeripherals, .connect: true
             case .stopScan, .cancelConnection: false
             }
         }

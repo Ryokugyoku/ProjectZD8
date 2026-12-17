@@ -32,6 +32,20 @@ struct ApplicationRootModels {
 }
 
 extension ApplicationRootModels {
+    /// 共通モデル一式から非 `.onAppear` 観測ドライバー用の共通ターゲット束を生成します。
+    ///
+    /// 責務: iOS と macOS で共通の自動アップロード・車両・整備のモデル間連携先をまとめます。
+    /// - Returns: `ApplicationModelObservationDriver` へ渡す共通ターゲット束。
+    func makeObservationTargets() -> ApplicationModelObservationDriver.CommonTargets {
+        ApplicationModelObservationDriver.CommonTargets(
+            accountSettings: accountSettings,
+            connectionSessionLifecycle: connectionSessionLifecycle,
+            connectionHistory: connectionHistory,
+            vehicleManagement: vehicleManagement,
+            maintenance: maintenance
+        )
+    }
+
     /// 共通モデル一式とプラットフォーム固有処理を結ぶアカウントスコープ操作ターゲット束を生成します。
     ///
     /// 責務: `AccountSettings` 復元と `automaticUpload` 反映を `ConnectionSessionLifecycleModel` 起動より先に済ませ、

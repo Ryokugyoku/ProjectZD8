@@ -10,6 +10,8 @@ import Foundation
 final class SessionActivityPortSpy: SessionActivityPort {
     /// 境界へ届いた操作の種類と内容です(届いた順)。
     enum Call: Equatable {
+        /// 同期即時開始です。
+        case startImmediately(RecordingSessionActivityContent)
         /// 開始です。
         case start(RecordingSessionActivityContent)
         /// 更新です。
@@ -22,6 +24,14 @@ final class SessionActivityPortSpy: SessionActivityPort {
 
     /// 表示が出ているかどうかです。開始成功で真、終了成功で偽になります。
     var isPresenting = false
+    /// システム上に未終了の残留表示があるかどうかです。
+    var hasUnfinishedPresentationsStub = false
+    /// `hasUnfinishedPresentations` が参照する値です。
+    var hasUnfinishedPresentations: Bool { isPresenting || hasUnfinishedPresentationsStub }
+    /// `startImmediatelyIfNoUnfinished` で同期即時開始を許可するかどうかです。
+    var allowsImmediateStart = false
+    /// 同期即時開始が受け取った内容です。
+    private(set) var immediateStartedContents: [RecordingSessionActivityContent] = []
     /// 開始が受け取った内容です。
     private(set) var startedContents: [RecordingSessionActivityContent] = []
     /// 更新が受け取った内容です。
@@ -57,6 +67,20 @@ final class SessionActivityPortSpy: SessionActivityPort {
     var heldStartCount: Int { heldStarts.count }
     /// 再開を待っている片付けの件数です。
     var heldOrphanCleanupCount: Int { heldOrphanCleanups.count }
+
+    /// 同期即時開始を試みます。
+    ///
+    /// 責務: 残留表示が無く許可されている場合だけ同期的に開始して `true` を返し、そうでなければ `false` を返します。
+    func startImmediatelyIfNoUnfinished(_ content: RecordingSessionActivityContent, staleDate: Date) throws -> Bool {
+        guard allowsImmediateStart, !hasUnfinishedPresentations else { return false }
+        immediateStartedContents.append(content)
+        startedContents.append(content)
+        startedStaleDates.append(staleDate)
+        calls.append(.startImmediately(content))
+        if let startError { throw startError }
+        isPresenting = true
+        return true
+    }
 
     /// 開始を記録します。
     ///

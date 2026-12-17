@@ -3,26 +3,26 @@
 /// 記録中でなければ何もしません(停止済み・停止処理中・未開始のいずれでも成功扱いで終わります)。
 @MainActor
 final class StopRecordingFromSessionActivityUseCase {
-    /// PID継続取得の現在状態を返す処理です。
-    private let telemetryState: @MainActor () -> LiveTelemetryState
+    /// 取得停止を受け付けられる状態かどうかを返す判定処理です。
+    private let canStopRecording: @MainActor () -> Bool
     /// 手動切断と同じ経路で取得停止を要求する処理です。
     private let requestStop: @MainActor () -> Void
     /// 停止要求を受け付けたか断ったかを残す診断記録です。未設定なら記録しません。
     private let lifecycleDiagnostics: (any RecordingSessionActivityLifecycleDiagnosticsPort)?
 
-    /// 状態の取得元と停止要求先を固定して生成します。
+    /// 停止可否の判定と停止要求先を固定して生成します。
     ///
-    /// 責務: 停止の判定に使う状態と停止の送り先を注入で受け取ります。
+    /// 責務: 停止の判定に使う狭い真偽クロージャと停止の送り先を注入で受け取ります。
     /// - Parameters:
-    ///   - telemetryState: PID継続取得の現在状態を返す処理。
-    ///   - requestStop: 手動切断と同じ経路(`LiveTelemetryAction.stopRequested`)で停止を要求する処理。
+    ///   - canStopRecording: 記録中(停止処理中を除く)で停止を要求できるかどうかを返す処理。
+    ///   - requestStop: 手動切断と同じ経路で停止を要求する処理。
     ///   - lifecycleDiagnostics: 停止要求を受け付けたか断ったかを残す診断記録。
     init(
-        telemetryState: @escaping @MainActor () -> LiveTelemetryState,
+        canStopRecording: @escaping @MainActor () -> Bool,
         requestStop: @escaping @MainActor () -> Void,
         lifecycleDiagnostics: (any RecordingSessionActivityLifecycleDiagnosticsPort)? = nil
     ) {
-        self.telemetryState = telemetryState
+        self.canStopRecording = canStopRecording
         self.requestStop = requestStop
         self.lifecycleDiagnostics = lifecycleDiagnostics
     }
@@ -33,8 +33,7 @@ final class StopRecordingFromSessionActivityUseCase {
     /// - Returns: 停止を要求したなら `true`、記録中でなく何もしなかったなら `false`。
     @discardableResult
     func execute() -> Bool {
-        let state = telemetryState()
-        guard state.isConnectionActive, !state.isDisconnecting else {
+        guard canStopRecording() else {
             lifecycleDiagnostics?.stopRequestDeclined()
             return false
         }

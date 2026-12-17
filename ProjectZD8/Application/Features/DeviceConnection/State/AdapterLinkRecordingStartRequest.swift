@@ -6,19 +6,29 @@ nonisolated struct AdapterLinkRecordingStartRequest: Equatable, Sendable {
     /// 車両から読み取ったVINです。読めなかった場合は `nil` です。
     let vin: String?
 
+    /// 車両から読み取った非VINのOBD由来識別子です。読めなかった場合は `nil` です。
+    let obdIdentifier: String?
+
     /// 初期化時に判定したアダプターのチップ種別とATMA判定結果です。
     let adapterProbeEvidence: AcquisitionAdapterProbeEvidence
 
     /// 接続終端と検知時の観測値から記録開始要求を生成します。
     ///
-    /// 責務: 記録開始に必要な終端・VIN・アダプター判定結果を1件の不変値へまとめます。
+    /// 責務: 記録開始に必要な終端・VIN・OBD識別子・アダプター判定結果を1件の不変値へまとめます。
     /// - Parameters:
     ///   - endpoint: 記録に使う接続終端。
     ///   - vin: 読み取ったVIN。
+    ///   - obdIdentifier: 読み取った非VINのOBD由来識別子。既定は `nil`。
     ///   - adapterProbeEvidence: アダプター判定結果。
-    init(endpoint: OBDConnectionEndpoint, vin: String?, adapterProbeEvidence: AcquisitionAdapterProbeEvidence) {
+    init(
+        endpoint: OBDConnectionEndpoint,
+        vin: String?,
+        obdIdentifier: String? = nil,
+        adapterProbeEvidence: AcquisitionAdapterProbeEvidence
+    ) {
         self.endpoint = endpoint
         self.vin = vin
+        self.obdIdentifier = obdIdentifier
         self.adapterProbeEvidence = adapterProbeEvidence
     }
 
@@ -36,6 +46,7 @@ nonisolated struct AdapterLinkRecordingStartRequest: Equatable, Sendable {
                 displayName: preference.displayName
             ),
             vin: vehicle.vin,
+            obdIdentifier: vehicle.obdIdentifier,
             adapterProbeEvidence: vehicle.adapterProbeEvidence
         )
     }

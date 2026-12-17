@@ -15,6 +15,8 @@ final class RecordingSessionActivityUseCaseHarness {
     let lifecycleDiagnostics = RecordingSessionActivityLifecycleDiagnosticsSpy()
     /// 偽の現在時刻です。
     var currentDate = Date(timeIntervalSince1970: 1_000)
+    /// 偽の単調時計です。
+    let monotonicClock = SettableMonotonicClock()
     /// 偽の前面状態です。
     var foreground = true
     /// 車両IDごとのプロフィールです。
@@ -31,37 +33,49 @@ final class RecordingSessionActivityUseCaseHarness {
             photos: photos,
             diagnostics: diagnostics,
             now: { [unowned self] in currentDate },
+            monotonicClock: monotonicClock,
             isForeground: { [unowned self] in foreground },
             vehicleProfile: { [unowned self] id in profiles[id] },
             lifecycleDiagnostics: lifecycleDiagnostics
         )
     }
 
-    /// 取得状態を作ります。
+    /// 統合入力を作ります。
     ///
-    /// 責務: 段階・車速・車両から、テスト用の取得状態を1件作ります。
+    /// 責務: 段階・車速・車両・セッション正本情報から、テスト用の統合入力を1件作ります。
     func state(
-        _ phase: LiveTelemetryState.Phase,
+        _ phase: RecordingSessionActivityInput.Phase,
         speed: Double? = nil,
-        vehicle: VehicleID? = nil
-    ) -> LiveTelemetryState {
-        var state = LiveTelemetryState()
-        state.phase = phase
-        if let speed {
-            state.samples = [OBDPIDSample(
+        vehicle: VehicleID? = nil,
+        vehicleName: String? = nil,
+        sessionStartedAt: Date? = nil,
+        sessionEndedAt: Date? = nil,
+        failureKey: String? = nil,
+        pauseStatusKey: String? = nil
+    ) -> RecordingSessionActivityInput {
+        let samples = speed.map {
+            [OBDPIDSample(
                 request: RecordingSessionActivityContent.vehicleSpeedRequest,
-                nameKey: "speed", value: speed, unit: "km/h", observedAt: currentDate
+                nameKey: "speed", value: $0, unit: "km/h", observedAt: currentDate
             )]
-        }
-        if let vehicle { state.vehicle = .registered(vehicle, vehicleModelCode: nil) }
-        return state
+        } ?? []
+        return RecordingSessionActivityInput(
+            phase: phase,
+            samples: samples,
+            failureKey: failureKey,
+            pauseStatusKey: pauseStatusKey,
+            vehicleID: vehicle,
+            vehicleName: vehicleName,
+            sessionStartedAt: sessionStartedAt,
+            sessionEndedAt: sessionEndedAt
+        )
     }
 
-    /// 取得状態を渡し、境界操作の完了まで待ちます。
+    /// 統合入力を渡し、境界操作の完了まで待ちます。
     ///
-    /// 責務: 状態変化を渡し、受け付けた操作が終わってから戻ります。
-    func send(_ state: LiveTelemetryState) async {
-        useCase.telemetryStateDidChange(state)
+    /// 責務: 入力変化を渡し、受け付けた操作が終わってから戻ります。
+    func send(_ input: RecordingSessionActivityInput) async {
+        useCase.inputDidChange(input)
         await waitForOperations()
     }
 

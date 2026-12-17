@@ -8,10 +8,10 @@ nonisolated struct AcquisitionTransportOutcomeClassifier: Sendable {
     /// Transport観測を取得証跡のrequest結果へ分類します。
     ///
     /// 責務: 1件のTransport観測を推測なしのDomain結果と承認済み理由codeへ変換します。
-    /// - Parameter outcome: Transport境界が返した排他結果。
+    /// - Parameter outcome: 通信境界が返した排他結果。
     /// - Returns: Domainのrequest結果と、正応答以外の理由code(正応答では `nil`)。
     func classify(
-        _ outcome: OBDPIDRequestTransportOutcome
+        _ outcome: AcquisitionPIDTransportOutcome
     ) -> (transportOutcome: PIDRequestTransportOutcome, reasonCode: String?) {
         switch outcome {
         case .responded:

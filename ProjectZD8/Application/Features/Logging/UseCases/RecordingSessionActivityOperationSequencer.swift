@@ -26,6 +26,10 @@ final class RecordingSessionActivityOperationSequencer {
     private var liveGeneration: Generation?
     /// 直前に受け付けた操作です。次の操作はこれの完了を待ってから始めます。
     private var operationTail: Task<Void, Never>?
+    /// 末尾の操作を識別する連番です。完了時に自身が末尾のままなら `operationTail` を解放します。
+    private var nextTailID: UInt64 = 0
+    /// 現在末尾にある操作の識別子です。実行中・待機中の操作が無ければ `nil` です。
+    private var currentTailID: UInt64?
 
     /// 境界・診断記録・時刻を固定して生成します。
     ///
@@ -76,19 +80,45 @@ final class RecordingSessionActivityOperationSequencer {
 
     /// 表示の開始を受け付けます。
     ///
-    /// 責務: 受け付けた時刻から有効期限を決め、実行時点で世代が続いていて表示が出ていなければ開始し、開始できたら `didStart` を呼びます。
+    /// 責務: 受け付けた時刻から有効期限を決め、先行操作が無ければ `Task` ホップなしで同期開始を試みます。
+    /// 同期開始できない場合は列へ積み、実行時点で世代が続いていて表示が出ていなければ開始します。
     /// - Parameters:
     ///   - content: 最初に出す表示内容。
     ///   - generation: 受け付けたセッションの世代。
     ///   - didStart: 開始できた後の処理。
+    ///   - didFail: 開始に失敗した後の処理。既定は何もしません。
+    ///   - didSkip: 実行条件を満たさず開始を見送った時の処理。既定は何もしません。
     func enqueueStart(
         _ content: RecordingSessionActivityContent,
         generation: Generation,
-        didStart: @escaping @MainActor () -> Void
+        didStart: @escaping @MainActor () -> Void,
+        didFail: @escaping @MainActor (RecordingSessionActivityStartFailureKind) -> Void = { _ in },
+        didSkip: @escaping @MainActor () -> Void = {}
     ) {
         let staleDate = RecordingSessionActivityStalePolicy.staleDate(updatedAt: now())
-        enqueue(.start) { [weak self] activity in
-            guard let self, isLive(generation), !activity.isPresenting else { return }
+        if operationTail == nil {
+            guard isLive(generation), !activity.isPresenting else {
+                didSkip()
+                return
+            }
+            do {
+                if try activity.startImmediatelyIfNoUnfinished(content, staleDate: staleDate) {
+                    didStart()
+                    return
+                }
+            } catch {
+                diagnostics.operationFailed(.start, error: error)
+                didFail(RecordingSessionActivityStartFailureKind(error: error))
+                return
+            }
+        }
+        enqueue(.start, onError: { error in
+            didFail(RecordingSessionActivityStartFailureKind(error: error))
+        }) { [weak self] activity in
+            guard let self, isLive(generation), !activity.isPresenting else {
+                didSkip()
+                return
+            }
             try await activity.start(content, staleDate: staleDate)
             didStart()
         }
@@ -120,7 +150,8 @@ final class RecordingSessionActivityOperationSequencer {
 
     /// 最終内容での終了を受け付けます。
     ///
-    /// 責務: 先に受け付けた開始の完了後、実行時点で表示が出ていれば最終内容で閉じ、閉じられたら `didEnd` を呼びます。
+    /// 責務: 先に受け付けた開始の完了後、追跡中の表示が出ていれば最終内容で閉じて `didEnd` を呼び、
+    /// 出ていなくてもシステム上に未終了の残留表示があれば不要な `.notPresenting` を起こさず掃討します。
     /// - Parameters:
     ///   - finalContent: 終了時に出す最終内容。
     ///   - dismissAt: 終了表示を自動で消す時刻。
@@ -131,9 +162,12 @@ final class RecordingSessionActivityOperationSequencer {
         didEnd: @escaping @MainActor () -> Void
     ) {
         enqueue(.end) { activity in
-            guard activity.isPresenting else { return }
-            try await activity.end(finalContent, dismissAt: dismissAt)
-            didEnd()
+            if activity.isPresenting {
+                try await activity.end(finalContent, dismissAt: dismissAt)
+                didEnd()
+            } else if activity.hasUnfinishedPresentations {
+                await activity.endOrphanedPresentations()
+            }
         }
     }
 
@@ -149,9 +183,11 @@ final class RecordingSessionActivityOperationSequencer {
     /// 責務: 操作を1列に並べ、失敗を診断へ残して呼び出し元へ波及させません。
     /// - Parameters:
     ///   - operation: 診断に残す操作の種類。
+    ///   - onError: 失敗時に呼ぶ追加処理。省略時は何もしません。
     ///   - body: 実行する操作。
     private func enqueue(
         _ operation: RecordingSessionActivityOperation,
+        onError: (@MainActor (any Error) -> Void)? = nil,
         _ body: @escaping @MainActor (any SessionActivityPort) async throws -> Void
     ) {
         let diagnostics = diagnostics
@@ -160,20 +196,28 @@ final class RecordingSessionActivityOperationSequencer {
                 try await body(activity)
             } catch {
                 diagnostics.operationFailed(operation, error: error)
+                onError?(error)
             }
         }
     }
 
     /// 操作を列の末尾へ足します。
     ///
-    /// 責務: 直前に受け付けた操作の完了を待ってから実行するタスクを作り、列の末尾にします。
+    /// 責務: 直前に受け付けた操作の完了を待ってから実行するタスクを作り、列の末尾にします。完了時に後続が無ければ末尾を解放します。
     /// - Parameter body: 実行する操作。失敗は返しません。
     private func append(_ body: @escaping @MainActor (any SessionActivityPort) async -> Void) {
         let previous = operationTail
         let activity = activity
-        operationTail = Task { @MainActor in
+        nextTailID &+= 1
+        let tailID = nextTailID
+        currentTailID = tailID
+        operationTail = Task { @MainActor [weak self] in
             await previous?.value
             await body(activity)
+            if let self, self.currentTailID == tailID {
+                self.operationTail = nil
+                self.currentTailID = nil
+            }
         }
     }
 }

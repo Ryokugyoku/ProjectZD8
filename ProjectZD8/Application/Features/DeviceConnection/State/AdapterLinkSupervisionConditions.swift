@@ -36,6 +36,12 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
     /// `true` の間に車両の検知が完了したら、自動記録がオフでも検知通知を出し直さずに記録を始めます。
     let hasValidRecordingIntent: Bool
 
+    /// 手動接続がアダプターを使い終えた際の記録終了理由です。`externalAdapterUseEnded` 以外のイベントや未指定時は `nil` です。
+    let externalAdapterUseEndReason: ConnectionSessionEndReason?
+
+    /// 手動接続で使用していたOBD接続終端です。`externalAdapterUseEnded` で同一アダプター照合を行う際に参照します。
+    let externalAdapterUseEndpoint: OBDConnectionEndpoint?
+
     /// 遷移の参照条件を固定して生成します。
     ///
     /// 責務: 1件のイベント処理で参照する条件を不変値へまとめます。
@@ -50,6 +56,8 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
     ///   - isForeground: アプリが前面にいるか。既定は `false`。
     ///   - lastVehicleConfirmationSentAt: 最後に車両確認を送った時刻。既定は `nil`。
     ///   - hasValidRecordingIntent: 有効期限内の記録開始の意思を保持しているか。既定は `false`。
+    ///   - externalAdapterUseEndReason: 手動接続終了時の記録終了理由。既定は `nil`。
+    ///   - externalAdapterUseEndpoint: 手動接続で使用していたOBD接続終端。既定は `nil`。
     init(
         isSupervisionStarted: Bool,
         isSignedIn: Bool,
@@ -60,7 +68,9 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
         isExternalAdapterUseActive: Bool = false,
         isForeground: Bool = false,
         lastVehicleConfirmationSentAt: Date? = nil,
-        hasValidRecordingIntent: Bool = false
+        hasValidRecordingIntent: Bool = false,
+        externalAdapterUseEndReason: ConnectionSessionEndReason? = nil,
+        externalAdapterUseEndpoint: OBDConnectionEndpoint? = nil
     ) {
         self.isSupervisionStarted = isSupervisionStarted
         self.isSignedIn = isSignedIn
@@ -72,16 +82,19 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
         self.isForeground = isForeground
         self.lastVehicleConfirmationSentAt = lastVehicleConfirmationSentAt
         self.hasValidRecordingIntent = hasValidRecordingIntent
+        self.externalAdapterUseEndReason = externalAdapterUseEndReason
+        self.externalAdapterUseEndpoint = externalAdapterUseEndpoint
     }
 
     /// 稼働条件を満たす場合にリンクの接続対象とすべき既定アダプター設定です。
     ///
-    /// 責務: 「開始済み・サインイン済み・既定アダプターがBLE」の3条件を判定します。
+    /// 責務: 「開始済み・サインイン済み・既定アダプターが非デモのBLE」の条件を判定します。
     /// 満たさない場合は `nil` です。
     var operatingPreference: DefaultAdapterPreference? {
         guard isSupervisionStarted, isSignedIn,
               let defaultAdapterPreference,
-              defaultAdapterPreference.connectionTransport == .bluetoothLowEnergy else {
+              defaultAdapterPreference.connectionTransport == .bluetoothLowEnergy,
+              !defaultAdapterPreference.isDemoAdapter else {
             return nil
         }
         return defaultAdapterPreference
@@ -99,5 +112,29 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
     /// 責務: リンクが `ready` で、手動接続がアダプターを使っていないことを判定します。
     var canStartAdapterWork: Bool {
         isLinkReady && !isExternalAdapterUseActive
+    }
+
+    /// 手動接続終了を常駐リンク対象アダプターでのユーザー切断とみなして抑止・見張りへ移すべきかどうかです。
+    ///
+    /// 責務: 終了理由が `.userDisconnected` かつ使用終端が常駐リンクの接続対象と同一アダプターであることを検証します。
+    var shouldHoldAfterExternalUserStop: Bool {
+        guard externalAdapterUseEndReason == .userDisconnected,
+              let linkPreference,
+              let externalAdapterUseEndpoint else {
+            return false
+        }
+        return linkPreference.matches(externalAdapterUseEndpoint)
+    }
+
+    /// 再試行上限超過の `.terminal` からイベント駆動トリガーで再開始すべき既定アダプター設定です。
+    ///
+    /// 責務: 状態が `.retryLimitExceeded`、手動接続非使用中、かつ稼働対象BLE設定が有効である場合のみ接続対象を返します。
+    var recoverableTerminalTargetPreference: DefaultAdapterPreference? {
+        guard linkState.isRecoverableTerminal,
+              !isExternalAdapterUseActive,
+              let targetPreference = operatingPreference else {
+            return nil
+        }
+        return targetPreference
     }
 }

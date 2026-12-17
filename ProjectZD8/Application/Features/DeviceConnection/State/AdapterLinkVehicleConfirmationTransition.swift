@@ -57,18 +57,73 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
         )
     }
 
+    /// 条件付きでアダプター初期化の成功に対する遷移を返します。
+    ///
+    /// 責務: 通常初期化中および `0100` 応答境界破綻からの再初期化待機中の車両確認状態に対して、確認の開始または再開を返します。
+    /// - Parameters:
+    ///   - evidence: 初期化で得たアダプター判定結果。
+    ///   - state: 現在の監視状態。
+    ///   - conditions: 現在時刻・前面状態・リンク状態を含む条件。
+    /// - Returns: 次の状態と作用。対象状態以外では何もしません。
+    func adapterInitializationSucceeded(
+        _ evidence: AcquisitionAdapterProbeEvidence,
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        if case let .confirmingVehicle(confirmation) = state, confirmation.needsAdapterReinitialization {
+            return reinitializationSucceeded(evidence, confirmation: confirmation, conditions: conditions)
+        }
+        return adapterInitializationSucceeded(evidence, from: state)
+    }
+
+    /// 車両確認中の `ATZ` 再初期化成功に対する遷移を返します。
+    ///
+    /// 責務: 元の確認窓終了時刻を無限延長せず（背面窓切れは窓後継続、前面窓切れのみ更新）、再初期化フラグを解除して確認を再開します。
+    /// - Parameters:
+    ///   - evidence: 再初期化で得たアダプター判定結果。
+    ///   - confirmation: 再初期化を待っていた確認進行状況。
+    ///   - conditions: 現在時刻・前面状態・リンク状態を含む条件。
+    /// - Returns: 次の状態と作用。アダプター作業を開始できない場合は待機へ戻します。
+    private func reinitializationSucceeded(
+        _ evidence: AcquisitionAdapterProbeEvidence,
+        confirmation: AdapterLinkVehicleConfirmation,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        guard conditions.canStartAdapterWork else {
+            return AdapterLinkSupervisionTransitionResult(state: .standby)
+        }
+        let updated = AdapterLinkVehicleConfirmation(
+            adapterProbeEvidence: evidence,
+            windowEndsAt: confirmation.windowEndsAt,
+            attemptCount: confirmation.attemptCount,
+            phase: .probing,
+            needsAdapterReinitialization: false
+        )
+        let decision = windowPolicy.decision(for: updated, now: conditions.now, isForeground: conditions.isForeground)
+        return confirmAgain(updated, decision: decision, now: conditions.now)
+    }
+
     /// アダプター初期化の失敗に対する遷移を返します。
     ///
-    /// 責務: 初期化中であれば待機へ戻します。リンクが `ready` で手動接続がアダプターを使っていなければ、
-    /// 設定した間隔(`initializationRetryInterval`、既定5秒)後の再初期化を予約します(`.scheduleAdapterInitializationRetry`)。
+    /// 責務: 初期化中であれば待機へ戻し、車両確認中の再初期化失敗では確認窓を維持したまま再試行を予約します。
+    /// リンクが `ready` で手動接続がアダプターを使っていなければ、設定した間隔(`initializationRetryInterval`、既定5秒)後の再初期化を予約します。
     /// - Parameters:
     ///   - state: 現在の監視状態。
     ///   - conditions: リンク状態と手動接続の使用状況を含む条件。
-    /// - Returns: 初期化中なら `standby`(と条件を満たす場合の再試行の予約)、それ以外では何もしない遷移。
+    /// - Returns: 次の状態と作用。対象状態以外では何もしない遷移。
     func adapterInitializationFailed(
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
+        if case let .confirmingVehicle(confirmation) = state, confirmation.needsAdapterReinitialization {
+            guard conditions.canStartAdapterWork else {
+                return AdapterLinkSupervisionTransitionResult(state: .standby)
+            }
+            return AdapterLinkSupervisionTransitionResult(
+                state: state,
+                effects: [.scheduleAdapterInitializationRetry(after: .seconds(timing.initializationRetryInterval))]
+            )
+        }
         guard case .initializing = state else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
@@ -83,17 +138,23 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
 
     /// 初期化の再試行の待機が終わったときの遷移を返します。
     ///
-    /// 責務: 待機でリンクが `ready` かつ手動接続がアダプターを使っていなければ、初期化からやり直します。
-    /// 予約の発火時点で条件を満たさなければ何もしません。
+    /// 責務: 待機または車両確認中の再初期化待機でリンクが `ready` かつ手動接続がアダプターを使っていなければ、初期化を実行します。
+    /// 予約の発火時点で条件を満たさなければ何もしません（確認中の再初期化待機が開始不能になった場合は待機へ戻します）。
     /// - Parameters:
     ///   - state: 現在の監視状態。
     ///   - conditions: リンク状態・手動接続の使用状況・現在時刻を含む条件。
-    /// - Returns: 条件を満たす待機なら `initializing(linkReadyAt: now)` と初期化の作用。それ以外は何もしません。
+    /// - Returns: 次の状態と作用。
     func adapterInitializationRetryElapsed(
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
-        reinitializedFromStandby(from: state, conditions: conditions)
+        if case let .confirmingVehicle(confirmation) = state, confirmation.needsAdapterReinitialization {
+            guard conditions.canStartAdapterWork else {
+                return AdapterLinkSupervisionTransitionResult(state: .standby)
+            }
+            return AdapterLinkSupervisionTransitionResult(state: state, effects: [.initializeAdapter])
+        }
+        return reinitializedFromStandby(from: state, conditions: conditions)
     }
 
     /// 待機でリンクが `ready` なら、すぐ初期化からやり直す遷移を返します。
@@ -131,7 +192,9 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
-        guard case let .confirmingVehicle(confirmation) = state, confirmation.phase == .probing else {
+        guard case let .confirmingVehicle(confirmation) = state,
+              confirmation.phase == .probing,
+              !confirmation.needsAdapterReinitialization else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
         switch outcome {
@@ -144,6 +207,36 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
         case .noResponse:
             return noResponseResult(confirmation, state: state, conditions: conditions)
         }
+    }
+
+    /// `0100` 応答境界の破綻でアダプターの `ATZ` 再初期化が必要になったときの遷移を返します。
+    ///
+    /// 責務: 元の確認窓終了時刻を延長せず維持したまま再初期化待ちフラグを立て、`extendedConfirmationInterval` 後の再初期化を予約します。
+    /// - Parameters:
+    ///   - state: 現在の監視状態。
+    ///   - conditions: リンク状態と手動接続の使用状況を含む条件。
+    /// - Returns: 次の状態と作用。確認中でなければ状態を変えません。
+    func vehicleConfirmationRequiresReinitialization(
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        guard case let .confirmingVehicle(confirmation) = state, confirmation.phase == .probing else {
+            return AdapterLinkSupervisionTransitionResult(state: state)
+        }
+        guard conditions.canStartAdapterWork else {
+            return AdapterLinkSupervisionTransitionResult(state: .standby)
+        }
+        let next = AdapterLinkVehicleConfirmation(
+            adapterProbeEvidence: confirmation.adapterProbeEvidence,
+            windowEndsAt: confirmation.windowEndsAt,
+            attemptCount: confirmation.attemptCount,
+            phase: .probing,
+            needsAdapterReinitialization: true
+        )
+        return AdapterLinkSupervisionTransitionResult(
+            state: .confirmingVehicle(next),
+            effects: [.scheduleAdapterInitializationRetry(after: .seconds(timing.extendedConfirmationInterval))]
+        )
     }
 
     /// 無応答を受けたときの次の確認を決める遷移を返します。
@@ -183,7 +276,9 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
-        guard case let .confirmingVehicle(confirmation) = state, confirmation.phase == .probing,
+        guard case let .confirmingVehicle(confirmation) = state,
+              confirmation.phase == .probing,
+              !confirmation.needsAdapterReinitialization,
               conditions.canStartAdapterWork else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
@@ -193,8 +288,8 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
 
     /// アプリの前面復帰に対する遷移を返します。
     ///
-    /// 責務: リンクが `ready` の待機からは初期化をやり直し、休止中の車両確認は確認窓を取り直して再開し、
-    /// 確認中で窓が既に切れていれば確認を重複させずに窓だけ取り直します。窓の内の確認中は何もしません。
+    /// 責務: リンクが `ready` の待機からは初期化をやり直し、再試行上限超過の `.terminal` 待機からはリンクを再起動し、
+    /// 休止中の車両確認は確認窓を取り直して再開し、確認中で窓が既に切れていれば確認を重複させずに窓だけ取り直します。
     /// - Parameters:
     ///   - state: 現在の監視状態。
     ///   - conditions: リンク状態と現在時刻を含む条件。
@@ -209,6 +304,11 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
         switch state {
         case .standby where conditions.isLinkReady:
             return reinitializedFromStandby(from: state, conditions: conditions)
+        case .standby:
+            guard let targetPreference = conditions.recoverableTerminalTargetPreference else {
+                return AdapterLinkSupervisionTransitionResult(state: state)
+            }
+            return AdapterLinkSupervisionTransitionResult(state: .standby, effects: [.stopLink, .startLink(targetPreference)])
         case let .confirmingVehicle(confirmation) where confirmation.phase == .paused:
             return AdapterLinkSupervisionTransitionResult(
                 state: .confirmingVehicle(windowPolicy.renewed(confirmation, at: conditions.now)),
@@ -216,8 +316,16 @@ nonisolated struct AdapterLinkVehicleConfirmationTransition: Sendable {
             )
         case let .confirmingVehicle(confirmation) where !windowPolicy.isInsideWindow(confirmation, now: conditions.now):
             // 確認中に窓が切れていた(サスペンド中など)。確認の結果か待ち明けが届くので、確認は重複させず窓だけ取り直します。
+            let renewed = windowPolicy.renewed(confirmation, at: conditions.now)
+            let preserved = AdapterLinkVehicleConfirmation(
+                adapterProbeEvidence: renewed.adapterProbeEvidence,
+                windowEndsAt: renewed.windowEndsAt,
+                attemptCount: renewed.attemptCount,
+                phase: renewed.phase,
+                needsAdapterReinitialization: confirmation.needsAdapterReinitialization
+            )
             return AdapterLinkSupervisionTransitionResult(
-                state: .confirmingVehicle(windowPolicy.renewed(confirmation, at: conditions.now))
+                state: .confirmingVehicle(preserved)
             )
         default:
             return AdapterLinkSupervisionTransitionResult(state: state)

@@ -133,18 +133,82 @@ final class AdapterLinkVehicleResponseConfirmerTests: XCTestCase {
         XCTAssertTrue(harness.link.writtenCommands.contains("0100"))
     }
 
-    /// 通信失敗は「無応答」として返さず throw します。
+    /// `0100` が応答せず、プロンプト再同期と軽量 `ATZ` 復帰も失敗する場合は要再初期化を throw します。
     ///
-    /// 責務: タイムアウト種別によらず、`0100` の無応答は期限切れ(`.responseTimedOut`)、送信時の切断はリンク喪失(`.linkLost`)になることを確認します。
+    /// 責務: `ATI` と `ATZ` も無応答な場合は `VehicleResponseConfirmationError.needsReinitialization` を返し、
+    /// 送信時の切断はリンク喪失(`.linkLost`)として伝播することを確認します。
     func testCommunicationFailureThrowsInsteadOfNoResponse() async {
         for timeout in [VehicleResponseTimeout.standard, .adapterMaximum] {
-            let (_, silent) = await confirm(response: nil, timeout: timeout)
-            AdapterLinkBoundedAwait.assertFailure(silent, AdapterLinkByteStreamError.responseTimedOut)
+            let (silentHarness, silent) = await confirm(response: nil, timeout: timeout) { link in
+                link.replies["ATI"] = nil
+                link.replies["ATZ"] = nil
+            }
+            AdapterLinkBoundedAwait.assertFailure(silent, VehicleResponseConfirmationError.needsReinitialization)
+            XCTAssertFalse(silentHarness.link.writtenCommands.contains(""))
+            XCTAssertEqual(silentHarness.link.writtenCommands.filter { $0 == "ATI" }.count, 1)
+            XCTAssertTrue(silentHarness.link.writtenCommands.contains("ATZ"))
 
             let (_, dropped) = await confirm(response: nil, timeout: timeout) { link in
                 link.disconnectingCommands = ["0100"]
             }
             AdapterLinkBoundedAwait.assertFailure(dropped, AdapterLinkByteStreamError.linkLost)
         }
+    }
+
+    /// `0100` 期限切れ後に `\r` を送らず `ATI` 1回の再同期が成功すれば `.noResponse` で境界を修復します。
+    ///
+    /// 責務: 同一占有権内で直前コマンド再実行を防ぐため `\r` は送らず `ATI` を1回だけ送ってプロンプト同期できれば `ATZ` まで進まず `.noResponse` を返すことを確認します。
+    func testResponseTimeoutRecoversWithPromptResync() async {
+        for timeout in [VehicleResponseTimeout.standard, .adapterMaximum, .heldWatch] {
+            let (harness, outcome) = await confirm(response: nil, timeout: timeout) { link in
+                link.replies["ATAT0"] = "OK\r\r>"
+            }
+            XCTAssertEqual(AdapterLinkBoundedAwait.successValue(outcome), .noResponse, "\(timeout)")
+            XCTAssertFalse(harness.link.writtenCommands.contains(""), "\(timeout)")
+            XCTAssertEqual(harness.link.writtenCommands.filter { $0 == "ATI" }.count, 1, "\(timeout)")
+            XCTAssertFalse(harness.link.writtenCommands.contains("ATZ"), "\(timeout)")
+        }
+    }
+
+    /// `0100` の遅れ応答や空プロンプトが先に届いても `ATI` を二重送信せず3回目までの読取で境界を修復します。
+    ///
+    /// 責務: 遅れ応答・空プロンプト・`ATI` 応答の3チャンクが届く場合に `ATI` は1回だけ送信され、`ATZ` へ進まず `.noResponse` で回復することを確認します。
+    func testResponseTimeoutRecoversAfterDelayedResponsesWithSingleATI() async {
+        let (harness, outcome) = await confirm(response: nil, timeout: .standard) { link in
+            link.replies["ATI"] = "\r\r>NO DATA\r\r>" + AdapterLinkELMReplyFixtures.elmVersion15
+        }
+        XCTAssertEqual(AdapterLinkBoundedAwait.successValue(outcome), .noResponse)
+        XCTAssertFalse(harness.link.writtenCommands.contains(""))
+        XCTAssertEqual(harness.link.writtenCommands.filter { $0 == "ATI" }.count, 1)
+        XCTAssertFalse(harness.link.writtenCommands.contains("ATZ"))
+    }
+
+    /// `ATI` 再同期に失敗しても同一占有権内の軽量 `ATZ` と基本設定復帰が成功すれば `.noResponse` を返します。
+    ///
+    /// 責務: `ATI` が非識別応答または無応答でも `ATZ`〜`ATSP0` が通れば境界を回復して `.noResponse` を返すことを確認します。
+    func testResponseTimeoutFallsBackToLightweightReset() async throws {
+        let (harness, outcome) = await confirm(response: nil, timeout: .adapterMaximum) { link in
+            link.replies["ATI"] = "NO DATA\r\r>"
+        }
+        XCTAssertEqual(AdapterLinkBoundedAwait.successValue(outcome), .noResponse)
+        XCTAssertFalse(harness.link.writtenCommands.contains(""))
+        XCTAssertEqual(harness.link.writtenCommands.filter { $0 == "ATI" }.count, 1)
+        let atiIndex = try XCTUnwrap(harness.link.writtenCommands.firstIndex(of: "ATI"))
+        let atzIndex = try XCTUnwrap(harness.link.writtenCommands.firstIndex(of: "ATZ"))
+        XCTAssertLessThan(atiIndex, atzIndex)
+        for command in ["ATZ", "ATE0", "ATL0", "ATS1", "ATH0", "ATSP0"] {
+            XCTAssertTrue(harness.link.writtenCommands.contains(command), command)
+        }
+    }
+
+    /// 軽量 `ATZ` 復帰中にリンクが切断された場合は `needsReinitialization` に丸めず `.linkLost` を返します。
+    ///
+    /// 責務: 回復中の物理リンク喪失がそのまま上位へ伝播することを確認します。
+    func testLinkLossDuringRecoveryPropagates() async {
+        let (_, outcome) = await confirm(response: nil, timeout: .standard) { link in
+            link.replies["ATI"] = nil
+            link.disconnectingCommands = ["ATZ"]
+        }
+        AdapterLinkBoundedAwait.assertFailure(outcome, AdapterLinkByteStreamError.linkLost)
     }
 }

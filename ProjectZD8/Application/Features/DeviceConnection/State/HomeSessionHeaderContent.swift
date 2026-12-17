@@ -26,7 +26,7 @@ struct HomeSessionHeaderContent: Equatable {
 
     /// 車両の表し方を決めます。
     ///
-    /// 責務: 監視中の車両を、登録車両の名称・セッションの車両名・未登録・名称なしのいずれかへ変換します。
+    /// 責務: 進行中セッションの車両情報を単一状態源として最優先参照し、登録車両の最新名・セッションの車両名・未登録・名称なしのいずれかへ変換します。
     /// - Parameters:
     ///   - context: 監視中の車両。取得を始めていなければ `nil`。
     ///   - activeSession: 記録中の接続セッション。
@@ -37,6 +37,11 @@ struct HomeSessionHeaderContent: Equatable {
         activeSession: ConnectionSession?,
         vehicles: [VehicleProfile]
     ) -> HomeVehicleLabel {
+        if let activeSession, activeSession.endedAt == nil, let sessionVehicle = activeSession.vehicle {
+            let profileName = displayableName(vehicles.first { $0.id == sessionVehicle.id }?.name)
+            guard let name = profileName ?? displayableName(sessionVehicle.name) else { return .unnamed }
+            return .named(name)
+        }
         guard let context else { return .unnamed }
         guard let id = context.vehicleID else { return .unregistered }
         let profileName = displayableName(vehicles.first { $0.id == id }?.name)

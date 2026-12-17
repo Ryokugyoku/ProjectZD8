@@ -22,25 +22,61 @@ final class HomeSessionHeaderContentTests: XCTestCase {
         HomeSessionHeaderContent(telemetry: registeredTelemetry(), activeSession: session, vehicles: vehicles).vehicle
     }
 
-    /// 未登録の車両は、セッションに車両名があっても未登録と表示します。
+    /// 未登録の車両は、セッションにも車両が無いときに未登録と表示します。
     ///
-    /// 責務: `.unregistered` の分岐を確かめます。
+    /// 責務: セッション車両が `nil` で監視車両が `.unregistered` の分岐を確かめます。
     func testUnregisteredVehicle() {
         let telemetry = Fixture.telemetry(phase: .loaded, vehicle: .unregistered)
-        let content = HomeSessionHeaderContent(telemetry: telemetry, activeSession: Fixture.session(vehicleName: "BRZ"), vehicles: [])
+        let content = HomeSessionHeaderContent(telemetry: telemetry, activeSession: Fixture.session(vehicleName: nil), vehicles: [])
 
         XCTAssertEqual(content.vehicle, .unregistered)
     }
 
-    /// 車両の文脈が無ければ、セッションに車両名があっても名前なしです。
+    /// 車両の文脈が無く、セッションにも車両が無いときは名前なしです。
     ///
-    /// 責務: vehicle が nil の分岐を確かめます。
+    /// 責務: 進行中セッション車両と監視車両の双方が `nil` の分岐を確かめます。
     func testMissingVehicleContextIsUnnamed() {
         let telemetry = Fixture.telemetry(phase: .loaded, vehicle: nil)
         let vehicles = [Fixture.vehicle(id: vehicleID, name: "BRZ")]
-        let content = HomeSessionHeaderContent(telemetry: telemetry, activeSession: Fixture.session(vehicleName: "BRZ"), vehicles: vehicles)
+        let content = HomeSessionHeaderContent(telemetry: telemetry, activeSession: Fixture.session(vehicleName: nil), vehicles: vehicles)
 
         XCTAssertEqual(content.vehicle, .unnamed)
+    }
+
+    /// 進行中セッションに車両が確定済みなら、`telemetry.vehicle` が未登録や `nil` でもセッション車両を優先正本として表示します。
+    ///
+    /// 責務: 途中登録後など `activeSession.vehicle` が `telemetry.vehicle` より先に更新された場合でも車両名が表示されることを確かめます。
+    func testActiveSessionVehicleTakesPriorityOverTelemetryVehicle() {
+        let registered = Fixture.vehicle(id: vehicleID, name: "My BRZ")
+        let session = Fixture.session(vehicleName: "Old BRZ", vehicleID: vehicleID)
+
+        let withUnregisteredTelemetry = HomeSessionHeaderContent(
+            telemetry: Fixture.telemetry(phase: .loaded, vehicle: .unregistered),
+            activeSession: session,
+            vehicles: [registered]
+        )
+        let withNilTelemetry = HomeSessionHeaderContent(
+            telemetry: Fixture.telemetry(phase: .loaded, vehicle: nil),
+            activeSession: session,
+            vehicles: []
+        )
+
+        XCTAssertEqual(withUnregisteredTelemetry.vehicle, .named("My BRZ"))
+        XCTAssertEqual(withNilTelemetry.vehicle, .named("Old BRZ"))
+    }
+
+    /// 終了済みセッションでは `telemetry.vehicle` を参照して車両表示を決めます。
+    ///
+    /// 責務: `endedAt != nil` のセッションでは進行中正本優先の対象外となることを確かめます。
+    func testEndedSessionFallsBackToTelemetryVehicle() {
+        let ended = Fixture.session(vehicleName: "Ended BRZ", vehicleID: vehicleID, endedAt: Fixture.startedAt.addingTimeInterval(60))
+        let content = HomeSessionHeaderContent(
+            telemetry: Fixture.telemetry(phase: .loaded, vehicle: .unregistered),
+            activeSession: ended,
+            vehicles: [Fixture.vehicle(id: vehicleID, name: "My BRZ")]
+        )
+
+        XCTAssertEqual(content.vehicle, .unregistered)
     }
 
     /// 車両一覧の同じ ID の名前を、セッションの車両名より優先します。
@@ -49,7 +85,10 @@ final class HomeSessionHeaderContentTests: XCTestCase {
     func testVehicleListNameTakesPriority() {
         let vehicles = [Fixture.vehicle(id: VehicleID(), name: "Other"), Fixture.vehicle(id: vehicleID, name: "My BRZ")]
 
-        XCTAssertEqual(label(session: Fixture.session(vehicleName: "Old Name"), vehicles: vehicles), .named("My BRZ"))
+        XCTAssertEqual(
+            label(session: Fixture.session(vehicleName: "Old Name", vehicleID: vehicleID), vehicles: vehicles),
+            .named("My BRZ")
+        )
     }
 
     /// 車両一覧の名前は前後の空白と改行を除いて出します。

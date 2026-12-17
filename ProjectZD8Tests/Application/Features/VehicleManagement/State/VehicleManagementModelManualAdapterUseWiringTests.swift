@@ -104,23 +104,29 @@ final class VehicleManagementModelManualAdapterUseWiringTests: XCTestCase {
         XCTAssertTrue(harness.telemetryRequests.isEmpty)
     }
 
-    /// 未登録で登録確認へ進んだ場合、識別の時点で車両なしの記録が始まって「使い始めた」は1回、識別が終わっても「使い終えた」は出ません。
-    /// 登録画面で保存しても新しい記録は始まらず、同じセッションに車両が入り、記録の終了で「使い終えた」が1回伝わります。
+    /// 未登録で登録確認へ進んだ間は記録を開始せずアダプターを占有し、「登録せず接続」で車両なしの記録を1回開始し、
+    /// その後の観測VIN登録で同じセッションに車両が入り、記録の終了で「使い終えた」が1回伝わります。
     ///
-    /// 責務: 未登録の識別から登録・記録終了までが1回の手動使用として数えられ、記録が1件だけであることを確認します。
-    func testUnregisteredIdentificationRecordsWithoutVehicleAndSaveBindsSameSession() async throws {
+    /// 責務: 確認待ち先行記録の防止と、「登録せず接続」から登録・記録終了までが1回の手動使用になることを確認します。
+    func testUnregisteredConfirmationWaitsBeforeRecordingAndConfirmedBindsLaterRegistration() async throws {
         let snapshot = VehicleIdentificationSnapshot(vin: Self.vin, fields: [], observedAt: Date(timeIntervalSince1970: 0))
-        let model = try await wiredModel(result: .success(snapshot))
+        let model = try await wiredModel(result: .success(snapshot), wiresUnregisteredRegistration: false)
 
         try await identify(model)
         XCTAssertEqual(model.state.phase, .confirmingIdentification)
         XCTAssertEqual(harness.manualUseBeganCount, 1)
         XCTAssertEqual(harness.manualUseEndedCount, 0)
+        XCTAssertTrue(harness.telemetryRequests.isEmpty, "確認待ち中に先行記録しない")
+        XCTAssertNil(harness.lifecycle.activeSession)
+
+        model.send(.unregisteredConnectionConfirmed)
         XCTAssertEqual(harness.telemetryRequests.map(\.vehicle), [nil])
         XCTAssertEqual(harness.telemetryRequests.first?.observedVIN, Self.vin)
         let session = try XCTUnwrap(harness.lifecycle.activeSession)
+        XCTAssertEqual(harness.manualUseBeganCount, 1)
+        XCTAssertEqual(harness.manualUseEndedCount, 0)
 
-        model.send(.identificationConfirmed)
+        model.send(.observedVINRegistrationRequested(Self.vin))
         var vehicle = try XCTUnwrap(model.state.editingVehicle)
         vehicle.name = "BRZ"
         model.send(.vehicleSaved(vehicle))
@@ -136,30 +142,50 @@ final class VehicleManagementModelManualAdapterUseWiringTests: XCTestCase {
         XCTAssertEqual(harness.manualUseEndedCount, 1)
     }
 
-    /// `unregisteredConnectionVehicleDidRegister` の配線だけでも、登録した車両が車両なしで始めた同じセッションへ入ります。
+    /// 未登録確認から「登録して接続」を保存した場合は、保存完了後に登録済み車両として1回だけ記録を開始します。
     ///
-    /// 責務: 接続中の登録の通知(`.unregisteredVehicleRegistered`)単独で関連付けが成り立つことを確認します。
-    func testUnregisteredRegistrationWiringAloneBindsSameSession() async throws {
-        let model = try await wiredModel(result: .success(unregisteredSnapshot()), wiresObservedVINRegistration: false)
+    /// 責務: 確認中非開始 → 保存完了で `connectionVehicleDidResolve` 経由の記録開始と1回の手動使用になることを確認します。
+    func testUnregisteredPromptRegistrationStartsRegisteredRecordingOnceOnSave() async throws {
+        let model = try await wiredModel(result: .success(unregisteredSnapshot()))
 
-        let (sessionID, vehicle) = try await identifyAndRegister(model)
+        try await identify(model)
+        XCTAssertTrue(harness.telemetryRequests.isEmpty)
+        XCTAssertEqual(harness.manualUseBeganCount, 1)
+        XCTAssertEqual(harness.manualUseEndedCount, 0)
 
-        XCTAssertEqual(harness.lifecycle.activeSession?.id, sessionID)
-        XCTAssertEqual(harness.lifecycle.activeSession?.vehicle?.id, vehicle.id)
+        model.send(.identificationConfirmed)
+        var vehicle = try XCTUnwrap(model.state.editingVehicle)
+        vehicle.name = "BRZ"
+        model.send(.vehicleSaved(vehicle))
+        try await BLEBoundedWaiter.waitUntil("登録の保存") { model.state.phase == .idle }
+        try await BLEBoundedWaiter.settle()
+
         XCTAssertEqual(harness.telemetryRequests.count, 1)
+        XCTAssertEqual(harness.telemetryRequests.first?.vehicle?.id, vehicle.id)
+        XCTAssertEqual(harness.lifecycle.activeSession?.vehicle?.id, vehicle.id)
+        XCTAssertEqual(harness.manualUseBeganCount, 1)
+        XCTAssertEqual(harness.manualUseEndedCount, 0)
+
+        harness.telemetryDidEnd(reason: .userDisconnected)
+        XCTAssertEqual(harness.manualUseEndedCount, 1)
     }
 
-    /// `vehicleDidRegister` の配線だけでも、観測VINの一致で、登録した車両が車両なしで始めた同じセッションへ入ります。
+    /// 未登録確認をキャンセルした場合は記録を始めず、手動使用を1回終了します。
     ///
-    /// 責務: 新規登録の通知(`.observedVINVehicleRegistered`)単独で関連付けが成り立つことを確認します。
-    func testObservedVINRegistrationWiringAloneBindsSameSession() async throws {
-        let model = try await wiredModel(result: .success(unregisteredSnapshot()), wiresUnregisteredRegistration: false)
+    /// 責務: キャンセルで記録が0件のまま占有が解放されることを確認します。
+    func testRegistrationCancellationReleasesManualUseWithoutRecording() async throws {
+        let model = try await wiredModel(result: .success(unregisteredSnapshot()))
 
-        let (sessionID, vehicle) = try await identifyAndRegister(model)
+        try await identify(model)
+        XCTAssertEqual(harness.manualUseBeganCount, 1)
+        XCTAssertEqual(harness.manualUseEndedCount, 0)
 
-        XCTAssertEqual(harness.lifecycle.activeSession?.id, sessionID)
-        XCTAssertEqual(harness.lifecycle.activeSession?.vehicle?.id, vehicle.id)
-        XCTAssertEqual(harness.telemetryRequests.count, 1)
+        model.send(.registrationCancelled)
+
+        XCTAssertTrue(harness.telemetryRequests.isEmpty)
+        XCTAssertNil(harness.lifecycle.activeSession)
+        XCTAssertEqual(harness.manualUseBeganCount, 1)
+        XCTAssertEqual(harness.manualUseEndedCount, 1)
     }
 
     /// 未登録車両の識別観測です。
@@ -168,24 +194,5 @@ final class VehicleManagementModelManualAdapterUseWiringTests: XCTestCase {
     /// - Returns: 識別観測。
     private func unregisteredSnapshot() -> VehicleIdentificationSnapshot {
         VehicleIdentificationSnapshot(vin: Self.vin, fields: [], observedAt: Date(timeIntervalSince1970: 0))
-    }
-
-    /// 未登録の識別で車両なしの記録を始め、登録画面で保存します。
-    ///
-    /// 責務: 識別後に車両なしのセッションがあることを確かめてから登録を保存し、保存の完了まで上限付きで待ちます。
-    /// - Parameter model: 一覧表示中のモデル。
-    /// - Returns: 識別時のセッションIDと保存した車両。
-    private func identifyAndRegister(_ model: VehicleManagementModel) async throws -> (ConnectionSessionID, VehicleProfile) {
-        try await identify(model)
-        XCTAssertEqual(model.state.phase, .confirmingIdentification)
-        let session = try XCTUnwrap(harness.lifecycle.activeSession)
-        XCTAssertNil(session.vehicle)
-        model.send(.identificationConfirmed)
-        var vehicle = try XCTUnwrap(model.state.editingVehicle)
-        vehicle.name = "BRZ"
-        model.send(.vehicleSaved(vehicle))
-        try await BLEBoundedWaiter.waitUntil("登録の保存") { model.state.phase == .idle }
-        try await BLEBoundedWaiter.settle()
-        return (session.id, vehicle)
     }
 }

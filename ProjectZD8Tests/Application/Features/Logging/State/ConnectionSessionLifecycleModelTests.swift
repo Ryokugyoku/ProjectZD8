@@ -168,6 +168,44 @@ final class ConnectionSessionLifecycleModelTests: XCTestCase {
 
         XCTAssertEqual(uploadRequests, [automaticallyUploadedID].compactMap { $0 })
     }
+
+    /// 終了時に `lastEndedSession` を保持し、次セッション開始とアカウント切替で確実に消去します。
+    ///
+    /// 責務: Live Activity 用に終了済みセッションを保持しつつ、アカウント境界を跨いで前アカウント状態を残さないことを確認します。
+    func testLastEndedSessionIsRetainedOnEndAndClearedOnNextStartAndAccountSwitch() throws {
+        let repository = RecordingConnectionSessionRepository()
+        let startedAt = Date(timeIntervalSince1970: 100)
+        let endedAt = Date(timeIntervalSince1970: 250)
+        var dates = [startedAt, endedAt, Date(timeIntervalSince1970: 300), Date(timeIntervalSince1970: 400)].makeIterator()
+        let model = ConnectionSessionLifecycleModel(repository: repository, now: { dates.next() ?? Date(timeIntervalSince1970: 999) })
+
+        model.send(.accountIdentifierChanged("account-1"))
+        model.send(.startRequested)
+        let firstID = try XCTUnwrap(model.activeSession?.id)
+        model.send(.endRequested(.userDisconnected))
+
+        XCTAssertNil(model.activeSession)
+        XCTAssertEqual(model.lastEndedSession?.id, firstID)
+        XCTAssertEqual(model.lastEndedSession?.startedAt, startedAt)
+        XCTAssertEqual(model.lastEndedSession?.endedAt, endedAt)
+
+        // 次のセッション開始で lastEndedSession がクリアされる
+        model.send(.startRequested)
+        XCTAssertNil(model.lastEndedSession)
+        let secondID = try XCTUnwrap(model.activeSession?.id)
+        model.send(.endRequested(.connectionLost))
+        XCTAssertEqual(model.lastEndedSession?.id, secondID)
+
+        // 別アカウント切替とサインアウトの両方で lastEndedSession がクリアされる
+        model.send(.accountIdentifierChanged("account-2"))
+        XCTAssertNil(model.lastEndedSession)
+
+        model.send(.startRequested)
+        model.send(.endRequested(.userDisconnected))
+        XCTAssertNotNil(model.lastEndedSession)
+        model.send(.accountIdentifierChanged(nil))
+        XCTAssertNil(model.lastEndedSession)
+    }
 }
 
 /// テスト用に接続セッションをメモリへ記録します。
