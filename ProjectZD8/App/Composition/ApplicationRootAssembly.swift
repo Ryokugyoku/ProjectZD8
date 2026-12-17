@@ -13,6 +13,7 @@ enum ApplicationRootAssembly {
     static func makeModels<Platform: ApplicationPlatformComposing>(_ platform: Platform.Type) -> ApplicationRootModels {
         let foundation = makeFoundation(platform)
         let repository = foundation.storage.sessions
+        let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
         let liveTelemetry = makeLiveTelemetryModel(
             platform,
             database: foundation.database,
@@ -23,16 +24,26 @@ enum ApplicationRootAssembly {
         let vehicleManagement = makeVehicleManagementModel(
             platform,
             database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
             repository: repository,
             history: foundation.history,
+            maintenance: maintenance,
             lifecycle: foundation.lifecycle,
             liveTelemetry: liveTelemetry,
             synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
         )
+        liveTelemetry.sessionWillRestartForVehicleUpdate = { [lifecycle = foundation.lifecycle, weak vehicleManagement] vehicleContext, endedAt in
+            VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
+                vehicleContext,
+                endedAt: endedAt,
+                lifecycle: lifecycle,
+                vehicleManagement: { vehicleManagement }
+            )
+        }
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
-        let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
         let authentication = Platform.makeAuthenticationSessionModel(
             database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
             connectionSessionStorage: repository
         )
         return ApplicationRootModels(
@@ -81,6 +92,7 @@ enum ApplicationRootAssembly {
     ) -> ApplicationRootFoundation {
         let performanceEvents = Platform.makeAcquisitionPerformanceEventPort()
         let database = ApplicationDatabaseConnection()
+        let vehicleRepository = Platform.makeLocalVehicleRepository(database: database)
         let storage = ConnectionSessionStorageDependencies.makeProduction(
             openDatabaseQueue: database.databaseQueue,
             performanceEvents: performanceEvents
@@ -105,6 +117,7 @@ enum ApplicationRootAssembly {
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents,
             database: database,
+            vehicleRepository: vehicleRepository,
             storage: storage,
             history: history,
             logHistorySynchronizationCoordinator: synchronizationCoordinator,
@@ -257,8 +270,10 @@ enum ApplicationRootAssembly {
     private static func makeVehicleManagementModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
         repository: ConnectionSessionStorageDependencies.SessionStorage,
         history: ConnectionHistoryModel,
+        maintenance: MaintenanceModel,
         lifecycle: ConnectionSessionLifecycleModel,
         liveTelemetry: LiveTelemetryModel,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
@@ -269,9 +284,11 @@ enum ApplicationRootAssembly {
         )
         return Platform.makeVehicleManagementModel(
             database: database,
+            vehicleRepository: vehicleRepository,
             connectionSessionRepository: repository,
             performSynchronizedHistoryOperation: { try await synchronizationCoordinator.perform($0) },
             vehicleSessionsDidDelete: { history.send(.refreshRequested) },
+            vehicleMaintenanceDidDelete: { maintenance.send(.refreshRequested) },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 VehicleConnectionStartWiring.startRegistered(
                     vehicle,
@@ -291,6 +308,13 @@ enum ApplicationRootAssembly {
             },
             unregisteredConnectionVehicleDidRegister: { vehicle in
                 VehicleConnectionStartWiring.applyUnregisteredConnectionVehicleRegistration(
+                    vehicle,
+                    lifecycle: lifecycle,
+                    liveTelemetry: liveTelemetry
+                )
+            },
+            registeredVehicleDidUpdate: { vehicle in
+                VehicleConnectionStartWiring.applyRegisteredVehicleUpdate(
                     vehicle,
                     lifecycle: lifecycle,
                     liveTelemetry: liveTelemetry

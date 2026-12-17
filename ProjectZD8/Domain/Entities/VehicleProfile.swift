@@ -30,6 +30,8 @@ nonisolated struct VehicleProfile: Identifiable, Equatable, Codable, Sendable {
     var isDefault: Bool
     /// 最後にプロフィールを更新した日時です。
     var updatedAt: Date
+    /// 端末間削除同期のための削除日時です。未削除なら `nil` です。
+    var deletedAt: Date?
 
     /// VINとOBD由来識別子を混同せず表示用の代表値を返します。
     var displayIdentifier: String {
@@ -53,7 +55,8 @@ nonisolated struct VehicleProfile: Identifiable, Equatable, Codable, Sendable {
         note: String = "",
         photoData: Data? = nil,
         isDefault: Bool = false,
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        deletedAt: Date? = nil
     ) {
         self.id = id
         self.vin = vin
@@ -69,5 +72,6 @@ nonisolated struct VehicleProfile: Identifiable, Equatable, Codable, Sendable {
         self.photoData = photoData
         self.isDefault = isDefault
         self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
     }
 }

@@ -57,7 +57,7 @@ final class VehicleManagementModelRegistrationNotificationTests: XCTestCase {
         vehicle.name = "BRZ"
         model.send(.vehicleSaved(vehicle))
         try await BLEBoundedWaiter.waitUntil("保存の決着", file: file, line: line) {
-            model.state.phase == .idle || model.state.phase == .failed
+            model.state.phase == .idle || model.state.phase == .failed || (!model.state.isSaving && model.state.editorFailureKey != nil)
         }
         return vehicle
     }
@@ -96,16 +96,19 @@ final class VehicleManagementModelRegistrationNotificationTests: XCTestCase {
         XCTAssertEqual(registrations.first?.vehicle.vin, Self.identifiedVIN)
     }
 
-    /// 登録の保存に失敗した時は呼ばれません。
+    /// 登録の保存に失敗した時はエディタを維持してエラーを示し、紐付けは呼ばれません。
     ///
-    /// 責務: 保存失敗で失敗表示になり、紐付けが呼ばれないことを確認します。
+    /// 責務: 保存失敗で `.registering` と編集ドラフトおよび保存エラーキーを保ち、紐付けが呼ばれないことを確認します。
     func testFailedRegistrationDoesNotNotify() async throws {
         let model = try await signedInModel()
         repository.saveFailure = VehicleRecordingTestError.vehicleSaveFailed
 
         _ = try await registerFromObservedVIN(model)
 
-        XCTAssertEqual(model.state.phase, .failed)
+        XCTAssertEqual(model.state.phase, .registering)
+        XCTAssertEqual(model.state.editorFailureKey, "garage.error.save")
+        XCTAssertNotNil(model.state.editingVehicle)
+        XCTAssertFalse(model.state.isSaving)
         XCTAssertTrue(registrations.isEmpty)
     }
 

@@ -54,16 +54,18 @@ enum IOSAdapterLinkComposition {
     /// 責務: 記録開始の手順・BG起動時の認証および車両一覧読込待機・読込済みキャッシュ優先の車両照合・
     /// サインイン中アカウントの取得元・統合ログへの診断記録を調停役へ結び付けます。
     /// - Parameters:
+    ///   - vehicleRepository: プロセス内で共有する車両 Repository。
     ///   - lifecycle: 接続セッションの開始・車両関連付け・終了を保持するモデル。
     ///   - authentication: サインイン中アカウントの識別子と復元状態を持つ認証モデル。
     ///   - vehicleManagement: 読込済み車両一覧と読込中状態の参照先。
-    /// - Returns: テレメトリの開始・停止の出力が未設定の調停役。`connectTelemetry(of:to:residentLink:)` で設定します。
+    /// - Returns: テレメトリの開始・停止の出力が未設定の調停役。`connectTelemetry(of:to:residentLink:vehicleManagement:)` で設定します。
     static func makeRecordingCoordinator(
+        vehicleRepository: any VehicleRepository,
         lifecycle: ConnectionSessionLifecycleModel,
         authentication: AuthenticationSessionModel,
         vehicleManagement: @escaping @MainActor () -> VehicleManagementModel?
     ) -> VehicleRecordingCoordinator {
-        let findVehicle = FindRegisteredVehicleByVINUseCase(repository: CloudKitVehicleRepository())
+        let findVehicle = FindRegisteredVehicleByVINUseCase(repository: vehicleRepository)
         return VehicleRecordingCoordinator(
             startSession: StartVehicleRecordingSessionUseCase(lifecycle: lifecycle),
             lookupVehicle: { vin, obdIdentifier in
@@ -89,21 +91,33 @@ enum IOSAdapterLinkComposition {
         )
     }
 
-    /// 調停役のテレメトリ開始・停止・リンク可用性の出力をLiveTelemetryへ結び付けます。
+    /// 調停役のテレメトリ開始・停止・リンク可用性の出力を LiveTelemetry と車両管理へ結び付けます。
     ///
-    /// 責務: Loggingの記録開始要求をLiveTelemetryの開始要求へ写し、理由付きの停止をユーザーの[切断]とは別の終了操作へ、
-    /// 記録中のリンク可用性の変化をリンク状態の通知へ写します。常駐リンクで始めた記録の間は、取得のトランスポートを常駐リンクに限らせます。
-    /// 車両ありなら登録済み車両(型式コード付き)、車両なしなら未登録車両(標準PIDのみ)として取得を始めます。
+    /// 責務: Logging の記録開始要求を LiveTelemetry の開始要求および未登録セッション識別通知へ写し、
+    /// 理由付きの停止をユーザーの[切断]とは別の終了操作へ、記録中のリンク可用性の変化をリンク状態の通知へ写します。
     /// - Parameters:
     ///   - coordinator: 記録の調停役。
     ///   - liveTelemetryModel: テレメトリの取得を保持するモデル。
     ///   - residentLink: 取得のトランスポートを選ぶ常駐リンク一式。
+    ///   - vehicleManagement: 未登録セッション開始時の識別観測を通知する車両管理モデル。
     static func connectTelemetry(
         of coordinator: VehicleRecordingCoordinator,
         to liveTelemetryModel: LiveTelemetryModel,
-        residentLink: IOSResidentAdapterLink
+        residentLink: IOSResidentAdapterLink,
+        vehicleManagement: @escaping @MainActor () -> VehicleManagementModel? = { nil }
     ) {
         coordinator.startTelemetry = { request in
+            if request.vehicle == nil {
+                let snapshot = VehicleIdentificationSnapshot(
+                    vin: request.observedVIN,
+                    obdIdentifier: request.observedOBDIdentifier,
+                    fields: [],
+                    observedAt: Date()
+                )
+                vehicleManagement()?.send(.unregisteredSessionIdentificationChanged(snapshot))
+            } else {
+                vehicleManagement()?.send(.unregisteredSessionIdentificationChanged(nil))
+            }
             let vehicle: LiveTelemetryVehicleContext = request.vehicle.map {
                 .registered($0.id, vehicleModelCode: request.vehicleModelCode)
             } ?? .unregistered

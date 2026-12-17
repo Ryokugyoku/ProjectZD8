@@ -117,4 +117,49 @@ final class VehicleCatalogReconciliationTests: XCTestCase {
         )
         XCTAssertEqual(result.merged.map(\.name), ["B", "C", "A"])
     }
+
+    /// `merge(local:remote:)` が同刻時に削除墓石を優先し、墓石の写真を除去し、同刻同士を UUID 昇順で並べることを検証します。
+    ///
+    /// 責務: 墓石優先の決定論的マージ、写真データ除去、UUID タイブレークを確認します。
+    func testStaticMergePrefersTombstoneOnEqualTimestampAndClearsPhotoData() {
+        let tombID = VehicleID()
+        let liveID = VehicleID()
+        let liveAtSameTime = VehicleProfile(
+            id: tombID,
+            vin: "VIN-T",
+            name: "Live",
+            photoData: Data([0x01]),
+            updatedAt: base.addingTimeInterval(10),
+            deletedAt: nil
+        )
+        let deletedAtSameTime = VehicleProfile(
+            id: tombID,
+            vin: "VIN-T",
+            name: "Tomb",
+            photoData: Data([0x02]),
+            updatedAt: base.addingTimeInterval(10),
+            deletedAt: base.addingTimeInterval(10)
+        )
+        let second = VehicleProfile(id: liveID, vin: "VIN-L", name: "Other", updatedAt: base.addingTimeInterval(10))
+
+        let merged = VehicleCatalogReconciliation.merge(
+            local: [liveAtSameTime, second],
+            remote: [deletedAtSameTime]
+        )
+
+        let resolvedTomb = merged.first { $0.id == tombID }
+        XCTAssertNotNil(resolvedTomb?.deletedAt)
+        XCTAssertNil(resolvedTomb?.photoData)
+        let expectedFirstID = min(tombID.rawValue.uuidString, liveID.rawValue.uuidString)
+        XCTAssertEqual(merged.first?.id.rawValue.uuidString, expectedFirstID)
+
+        // local が墓石・remote が同刻生存の場合も墓石が優先され写真が消去される
+        let localTombMerged = VehicleCatalogReconciliation.merge(
+            local: [deletedAtSameTime],
+            remote: [liveAtSameTime]
+        )
+        let resolvedLocalTomb = localTombMerged.first { $0.id == tombID }
+        XCTAssertEqual(resolvedLocalTomb?.deletedAt, deletedAtSameTime.deletedAt)
+        XCTAssertNil(resolvedLocalTomb?.photoData)
+    }
 }

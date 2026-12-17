@@ -123,13 +123,13 @@ final class DeleteAccountUseCaseVehicleEraserFake: AccountVehicleDataErasurePort
     /// 責務: 削除テストに不要な照会境界を満たします。
     /// - Parameter _: 使用しないアカウント識別子。
     /// - Returns: 空配列。
-    func localVehicleIDs(for _: String) -> [VehicleID] { [] }
+    func localVehicleIDs(for _: String) async throws -> [VehicleID] { [] }
 
     /// 端末内車両キャッシュ削除を履歴へ追加します。
     ///
     /// 責務: 1件のキャッシュ削除を検証可能なイベントへ変換します。
     /// - Parameter accountIdentifier: 削除対象アカウント識別子。
-    func removeLocalVehicleCache(for accountIdentifier: String) {
+    func removeLocalVehicleCache(for accountIdentifier: String) async throws {
         try? recorder.record("remove-local-vehicle-cache:\(accountIdentifier)")
     }
 }

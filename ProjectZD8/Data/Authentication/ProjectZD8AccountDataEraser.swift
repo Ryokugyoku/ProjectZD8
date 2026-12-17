@@ -76,7 +76,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     /// - Parameter userIdentifier: Appleがこのアプリへ割り当てた空でないユーザー識別子。
     /// - Throws: ローカル接続履歴、Rawログ、または整備記録を完全に削除できない場合の保存先エラー。
     func eraseAllData(for userIdentifier: String) async throws {
-        let vehicleIDs = vehicleDataEraser.localVehicleIDs(for: userIdentifier)
+        let vehicleIDs = try await vehicleDataEraser.localVehicleIDs(for: userIdentifier)
         try await eraseAllData(for: userIdentifier, knownVehicleIDs: vehicleIDs)
     }
 
@@ -91,16 +91,17 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     func eraseAllData(for userIdentifier: String, knownVehicleIDs vehicleIDs: [VehicleID]) async throws {
         let sessionVehicleIDs = try connectionSessionStorage.vehicleIDs(for: userIdentifier)
         let maintenanceVehicleIDs = try await maintenanceRecordRepository.records(for: userIdentifier).map(\.vehicleID)
+        let currentLocalVehicleIDs = try await vehicleDataEraser.localVehicleIDs(for: userIdentifier)
         let mergedVehicleIDs = Self.deduplicatedVehicleIDs(
             vehicleIDs,
-            vehicleDataEraser.localVehicleIDs(for: userIdentifier),
+            currentLocalVehicleIDs,
             sessionVehicleIDs,
             maintenanceVehicleIDs
         )
         try vehiclePIDCapabilityEraser.deleteCapabilities(for: mergedVehicleIDs)
         try connectionSessionStorage.deleteSessions(for: userIdentifier)
         try await maintenanceRecordRepository.replaceAll([], for: userIdentifier)
-        vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
+        try await vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
         accountSettingsStore.remove(for: userIdentifier)
         eraseDeviceLocalPreferences()
     }

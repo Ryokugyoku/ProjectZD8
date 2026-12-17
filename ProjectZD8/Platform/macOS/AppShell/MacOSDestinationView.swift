@@ -127,7 +127,7 @@ struct MacOSDestinationView: View {
         case .maintenance:
             MacOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction, metrics: metrics)
         case .garage:
-            MacOSGarageView(state: vehicleManagementState, send: sendVehicleManagementAction, metrics: metrics)
+            MacOSGarageView(state: vehicleManagementState, send: sendVehicleManagementAction)
         case .settings:
             settingsContent
         }

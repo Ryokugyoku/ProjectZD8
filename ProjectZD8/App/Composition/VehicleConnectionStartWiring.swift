@@ -129,6 +129,54 @@ enum VehicleConnectionStartWiring {
         _ = try assignSessions.execute(vehicle: vehicle, accountIdentifier: accountIdentifier)
     }
 
+    /// 登録済み車両の編集保存結果を現在接続中セッション・テレメトリへ反映します。
+    ///
+    /// 責務: 現在接続中の車両名が更新された場合はセッション車両表示を更新し、テレメトリ対象車両なら `.vehicleUpdated` で同期します。
+    /// - Parameters:
+    ///   - vehicle: 更新保存された車両プロフィール。
+    ///   - lifecycle: 接続セッションのライフサイクル。
+    ///   - liveTelemetry: PID継続取得のモデル。
+    static func applyRegisteredVehicleUpdate(
+        _ vehicle: VehicleProfile,
+        lifecycle: ConnectionSessionLifecycleModel,
+        liveTelemetry: LiveTelemetryModel
+    ) {
+        if lifecycle.activeSession?.vehicle?.id == vehicle.id {
+            lifecycle.send(.vehicleResolved(vehicle))
+        }
+        if case let .registered(vehicleID, _) = liveTelemetry.state.vehicle, vehicleID == vehicle.id {
+            liveTelemetry.send(.vehicleUpdated(registeredTelemetryContext(for: vehicle)))
+        }
+    }
+
+    /// テレメトリの車両更新再起動前に、旧セッションを確定終了して新車両付きの新セッションへ切り替えます。
+    ///
+    /// 責務: `acquisition_manifest_update_guard` の不変制約を満たすため、旧セッションを `.superseded` で閉じた後に
+    /// 新 `sessionID` と車両紐付け済みの新セッションを開始します。
+    /// - Parameters:
+    ///   - vehicleContext: 更新後のテレメトリ車両コンテキスト。
+    ///   - endedAt: 旧取得ループの終了時刻。
+    ///   - lifecycle: 接続セッションのライフサイクル。
+    ///   - vehicleManagement: 最新車両プロフィールを取得する車両管理モデル参照。
+    static func handleSessionRestartForVehicleUpdate(
+        _ vehicleContext: LiveTelemetryVehicleContext,
+        endedAt: Date?,
+        lifecycle: ConnectionSessionLifecycleModel,
+        vehicleManagement: () -> VehicleManagementModel?
+    ) {
+        guard case let .registered(vehicleID, _) = vehicleContext,
+              lifecycle.activeSession != nil,
+              let profile = vehicleManagement()?.state.vehicles.first(where: { $0.id == vehicleID }) else {
+            return
+        }
+        if lifecycle.activeSession?.vehicle == nil {
+            lifecycle.send(.unregisteredVehicleRegistered(profile))
+        }
+        lifecycle.send(.endRequested(.superseded, endedAt: endedAt))
+        lifecycle.send(.startRequested)
+        lifecycle.send(.vehicleResolved(profile))
+    }
+
     /// 登録済み車両からテレメトリ表示・取得用の車両コンテキストを生成します。
     ///
     /// 責務: 共通照合ポリシーで型式コードを解決し、`LiveTelemetryVehicleContext.registered` を返します。

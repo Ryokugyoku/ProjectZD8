@@ -129,13 +129,13 @@ private final class MaintenanceEraserVehiclePortFake: AccountVehicleDataErasureP
     /// 責務: このテストで対象外の照会を満たします。
     /// - Parameter _: 使用しないアカウント識別子。
     /// - Returns: 空配列。
-    func localVehicleIDs(for _: String) -> [VehicleID] { [] }
+    func localVehicleIDs(for _: String) async throws -> [VehicleID] { [] }
 
     /// キャッシュ削除を受け流します。
     ///
     /// 責務: このテストで対象外の境界を満たします。
     /// - Parameter _: 使用しないアカウント識別子。
-    func removeLocalVehicleCache(for _: String) {
+    func removeLocalVehicleCache(for _: String) async throws {
         // このテストでは呼び出しを観測しないため、何もしない。
     }
 }

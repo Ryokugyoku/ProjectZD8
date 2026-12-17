@@ -65,27 +65,30 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         ProductDatabaseRepositoryFactory().makeVehiclePIDCapabilityRepository(database: database)
     }
 
-    /// CloudKit同期と選択済みELM/STNアダプター通信を注入した車両管理モデルを生成します。
+    /// 共有製品 DB 接続と旧キャッシュ移行境界から車両保存先を生成します。
     ///
-    /// 責務: macOSの車両保存、写真読込、USB／Bluetooth識別をVehicleManagementへ結び付けます。
-    /// - Returns: private database同期を使用する車両管理モデル。
-    /// - Parameter database: PID定義と車両別対応PIDの保存先が共有する製品DB接続。
-    /// - Parameter connectionSessionRepository: Garageの車両別ログ集計に使用する接続履歴取得先。
-    /// - Parameter performSynchronizedHistoryOperation: 車両削除に伴うセッション削除を履歴同期と直列化して実行する処理。
-    /// - Parameter vehicleSessionsDidDelete: 車両関連セッション削除後に履歴表示へ再読込を通知する処理。
-    /// - Parameter connectionVehicleDidResolve: 接続対象車両、終端、OBD識別観測をLoggingと監視開始へ通知する処理。
-    /// - Parameter unregisteredConnectionDidStart: 未登録車両の終端と識別観測を、車両なしの接続開始へ通知する処理。
-    /// - Parameter unregisteredConnectionVehicleDidRegister: 車両なしの接続中に登録された車両をLoggingへ通知する処理。
-    /// - Parameter vehicleDidRegister: 新規登録した車両とアカウント識別子を通知する処理。
-    /// - Parameter connectionIdentificationWillBegin: 接続のための車両識別を始める直前に呼ぶ処理。
-    /// - Parameter connectionIdentificationDidEnd: 接続のための車両識別が終わった時に呼ぶ処理。
+    /// 責務: macOS の車両永続化を GRDB 正本（＋旧 `UserDefaults` 移行）または明示的利用不能境界へ結び付けます。
+    /// - Parameter database: プロセス内で共有する製品 DB 接続。
+    /// - Returns: 旧キャッシュ移行付きの車両 Repository。
+    static func makeLocalVehicleRepository(database: ApplicationDatabaseConnection) -> any VehicleRepository {
+        LegacyMigratingVehicleRepository(
+            base: ProductDatabaseRepositoryFactory().makeVehicleRepository(database: database),
+            legacyMigration: UserDefaultsLegacyVehicleCatalogStore()
+        )
+    }
+
+    /// GRDB ローカル正本＋CloudKit 同期と選択済み ELM/STN アダプター通信を注入した車両管理モデルを生成します。
+    ///
+    /// 責務: macOS の車両保存・双方向同期・カスケード削除・USB／Bluetooth 識別を VehicleManagement へ結び付けます。
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
         performSynchronizedHistoryOperation: @escaping @MainActor (
             @escaping @MainActor () async throws -> Void
         ) async throws -> Void = { try await $0() },
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void = {},
+        vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void = {},
         connectionVehicleDidResolve: @escaping @MainActor (
             VehicleProfile,
             OBDConnectionEndpoint,
@@ -96,11 +99,23 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             VehicleIdentificationSnapshot
         ) -> Void = { _, _ in },
         unregisteredConnectionVehicleDidRegister: @escaping @MainActor (VehicleProfile) -> Void = { _ in },
+        registeredVehicleDidUpdate: @escaping @MainActor (VehicleProfile) -> Void = { _ in },
         vehicleDidRegister: @escaping @MainActor (VehicleProfile, String) throws -> Void = { _, _ in },
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
-        let vehicleRepository = CloudKitVehicleRepository(
+        let factory = ProductDatabaseRepositoryFactory()
+        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
+        let synchronizeVehicles = SynchronizeVehiclesUseCase(
+            localRepository: vehicleRepository,
+            remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
+            legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
+            accountDeletionCheck: AccountDeletionMarkerComposition.check
+        )
+        let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
+            localRepository: factory.makeMaintenanceRecordRepository(database: database),
+            remoteStore: CloudKitMaintenanceRemoteStore(),
+            photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
             accountDeletionCheck: AccountDeletionMarkerComposition.check
         )
         return VehicleManagementModel(
@@ -115,7 +130,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
                 )
             ),
             photoImporter: VehiclePhotoFileImporter(),
-            pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
+            pidCapabilityRepository: pidCapabilityRepository,
             pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
             loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase(
                 repository: connectionSessionRepository
@@ -125,12 +140,18 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
                 localSessionErasureRepository: connectionSessionRepository,
                 sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
                 vehicleRepository: vehicleRepository,
+                maintenanceCascadeDeletion: maintenanceCascadeDeletion,
+                pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(repository: pidCapabilityRepository),
+                synchronizeVehicles: synchronizeVehicles,
                 performSynchronized: performSynchronizedHistoryOperation
             ),
+            synchronizeVehicles: synchronizeVehicles,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,
+            vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
             connectionVehicleDidResolve: connectionVehicleDidResolve,
             unregisteredConnectionDidStart: unregisteredConnectionDidStart,
             unregisteredConnectionVehicleDidRegister: unregisteredConnectionVehicleDidRegister,
+            registeredVehicleDidUpdate: registeredVehicleDidUpdate,
             vehicleDidRegister: vehicleDidRegister,
             connectionIdentificationWillBegin: connectionIdentificationWillBegin,
             connectionIdentificationDidEnd: connectionIdentificationDidEnd
@@ -233,10 +254,12 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
     ///
     /// 責務: macOS表示ウインドウ、Apple認証、Keychain保存をAuthenticationユースケースへ結び付けます。
     /// - Parameter database: アカウント削除時に消去する車両別対応PIDの保存先が共有する製品DB接続。
+    /// - Parameter vehicleRepository: プロセス内で共有する車両 Repository。
     /// - Parameter connectionSessionStorage: アカウント削除時に接続履歴とRawログを消去する共通保存先。
     /// - Returns: 実Appleアカウント認証を使用する認証セッションモデル。
     static func makeAuthenticationSessionModel(
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
         connectionSessionStorage: any AccountConnectionSessionErasureRepository
     ) -> AuthenticationSessionModel {
         let authorization = AuthenticationServicesAppleAccountAuthorizationClient {
@@ -247,7 +270,11 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         let accountSettingsStore = UbiquitousKeyValueStoreAccountSettingsStore()
         let defaultAdapterStore = UserDefaultsDefaultAdapterPreferenceStore()
         let sessionRevocation = UbiquitousKeyValueStoreAccountSessionRevocationStore()
-        let vehicleDataEraser = CloudKitVehicleRepository()
+        let vehicleDataEraser = VehicleCascadeDeletionAdapters.makeAccountVehicleDataEraser(
+            localRepository: vehicleRepository,
+            remoteStore: CloudKitVehicleRemoteStore(),
+            legacyStore: UserDefaultsLegacyVehicleCatalogStore()
+        )
         let vehiclePIDCapabilityEraser = makeVehiclePIDCapabilityRepository(database: database)
         let dataEraser = ProjectZD8AccountDataEraser(
             accountSettingsStore: accountSettingsStore,

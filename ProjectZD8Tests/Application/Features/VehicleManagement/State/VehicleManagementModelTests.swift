@@ -262,6 +262,11 @@ private final class VehicleRepositoryFake: VehicleRepository {
     /// - Returns: 空の車両一覧。
     func loadVehicles(for accountIdentifier: String) async throws -> [VehicleProfile] { [] }
 
+    /// 墓石を含む全登録車両一覧を空として返します。
+    ///
+    /// 責務: 同期用の全件照会へ空配列を返します。
+    func allVehiclesIncludingDeleted(for accountIdentifier: String) async throws -> [VehicleProfile] { [] }
+
     /// テストでは車両を保存しません。
     ///
     /// 責務: 車両保存要求を副作用なしで受理します。
@@ -272,6 +277,11 @@ private final class VehicleRepositoryFake: VehicleRepository {
         savedVehicles.append(vehicle)
     }
 
+    /// テストでは車両一覧を置換しません。
+    ///
+    /// 責務: 一括置換要求を副作用なしで受理します。
+    func replaceAll(_ vehicles: [VehicleProfile], for accountIdentifier: String) async throws {}
+
     /// テストでは車両を削除しません。
     ///
     /// 責務: 車両削除要求を副作用なしで受理します。
@@ -279,6 +289,11 @@ private final class VehicleRepositoryFake: VehicleRepository {
     ///   - id: 削除対象として受け取る車両ID。
     ///   - accountIdentifier: テスト用アカウント識別子。
     func deleteVehicle(id: VehicleID, for accountIdentifier: String) async throws {}
+
+    /// テストでは全車両削除を行いません。
+    ///
+    /// 責務: 全削除要求を副作用なしで受理します。
+    func deleteAllVehicles(for accountIdentifier: String) async throws {}
 }
 
 /// 注入された識別エラーだけを返す境界です。

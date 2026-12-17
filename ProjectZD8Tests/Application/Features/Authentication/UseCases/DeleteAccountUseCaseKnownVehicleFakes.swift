@@ -34,13 +34,13 @@ final class DeleteAccountUseCaseCachedVehicleEraserFake: AccountVehicleDataErasu
     /// 責務: 控えとの合成を検証できるよう、現在のキャッシュ内容を返します。
     /// - Parameter _: 照会対象のアカウント識別子。
     /// - Returns: 端末キャッシュにある車両ID群。
-    func localVehicleIDs(for _: String) -> [VehicleID] { cachedVehicleIDs }
+    func localVehicleIDs(for _: String) async throws -> [VehicleID] { cachedVehicleIDs }
 
     /// 端末内車両キャッシュ削除を履歴へ追加します。
     ///
     /// 責務: 1件のキャッシュ削除を記録し、以後のキャッシュを空にします。
     /// - Parameter accountIdentifier: 削除対象アカウント識別子。
-    func removeLocalVehicleCache(for accountIdentifier: String) {
+    func removeLocalVehicleCache(for accountIdentifier: String) async throws {
         try? recorder.record("remove-local-vehicle-cache:\(accountIdentifier)")
         cachedVehicleIDs = []
     }

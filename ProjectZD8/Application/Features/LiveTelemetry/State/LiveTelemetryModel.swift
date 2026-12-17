@@ -41,6 +41,8 @@ final class LiveTelemetryModel {
     @ObservationIgnored var acquisitionDidStart: (@MainActor () -> Void)?
     /// テレメトリ側が既に非アクティブな状態で停止要求を受けた時に呼ぶ処理です。調停役の `.recording` 滞留防止に使います。
     @ObservationIgnored var stopWhenInactiveDidOccur: (@MainActor () -> Void)?
+    /// 車両更新による再起動で旧ループ停止完了後・新取得開始前に呼ばれ、接続セッション切替を行う処理です。
+    @ObservationIgnored var sessionWillRestartForVehicleUpdate: (@MainActor (LiveTelemetryVehicleContext, Date?) -> Void)?
     /// 現在の取得セッションで受信した応答の件数です。表示状態へは観測値の反映時にまとめて写します。
     @ObservationIgnored private var receivedResponseCount = 0
     /// 現在の停止完了時、または非アクティブ時の停止で前アカウントの取得メモリ状態を消去するかどうかです。
@@ -97,15 +99,24 @@ final class LiveTelemetryModel {
             stop(reason: reason)
         case let .vehicleUpdated(vehicle):
             updateVehicle(vehicle)
-        case .backgroundTransitionOccurred:
-            Task { [acquisitionLoop] in
-                await acquisitionLoop.flush(.backgroundTransition)
-                await acquisitionLoop.notify(.backgroundEntered)
-            }
-        case .foregroundTransitionOccurred:
-            Task { [acquisitionLoop] in await acquisitionLoop.notify(.foregroundEntered) }
+        case .backgroundTransitionOccurred, .foregroundTransitionOccurred:
+            notifyLifecycleTransition(isBackground: action == .backgroundTransitionOccurred)
         case let .adapterLinkAvailabilityChanged(isAvailable):
             notifyLinkAvailability(isAvailable)
+        }
+    }
+
+    /// アプリのバックグラウンド・フォアグラウンド遷移を取得ループへ通知します。
+    ///
+    /// 責務: 背景遷移時は事前フラッシュ後に通知し、前面復帰時は復帰通知を送ります。
+    private func notifyLifecycleTransition(isBackground: Bool) {
+        Task { [acquisitionLoop] in
+            if isBackground {
+                await acquisitionLoop.flush(.backgroundTransition)
+                await acquisitionLoop.notify(.backgroundEntered)
+            } else {
+                await acquisitionLoop.notify(.foregroundEntered)
+            }
         }
     }
 
@@ -117,13 +128,70 @@ final class LiveTelemetryModel {
         start(using: endpoint, vehicle: vehicle, adapterProbeEvidence: state.adapterProbeEvidence)
     }
 
-    /// 接続中に車両登録・紐付けが行われた車両コンテキストを表示状態へ同期します。
+    /// 接続中に車両登録・型式更新が行われた車両コンテキストへ取得対象を安全に切り替えます。
     ///
-    /// 責務: 継続取得中(停止処理中を除く)の時だけ、取得ループを再起動せずに車両コンテキストを更新します。
+    /// 責務: `.idle` へ落とさず `.reading` を維持したまま旧ループ停止完了を待機し、セッション切替コールバック後に
+    /// 新車両の PID 定義・capability で取得を再準備・再起動します。
     /// - Parameter vehicle: 更新後の車両コンテキスト。
     private func updateVehicle(_ vehicle: LiveTelemetryVehicleContext) {
-        guard state.isConnectionActive, !state.isDisconnecting, state.vehicle != vehicle else { return }
+        guard state.isConnectionActive, !state.isDisconnecting, let endpoint = state.endpoint, state.vehicle != vehicle else { return }
+        let previousTask = acquisitionTask
+        if previousTask != nil, preparationEndedGeneration != generation {
+            acquisitionLoop.registerStopReason(.superseded, forGeneration: generation)
+        }
+        previousTask?.cancel()
+        acquisitionTask = nil
+        generation &+= 1
+        let nextGeneration = generation
         state.vehicle = vehicle
+        state.phase = .reading
+        resetMetricsAndThrottle()
+        let adapterProbeEvidence = state.adapterProbeEvidence
+        acquisitionTask = Task { [weak self] in
+            await self?.restartAcquisitionAfterVehicleUpdate(
+                previousTask: previousTask,
+                using: endpoint,
+                vehicle: vehicle,
+                adapterProbeEvidence: adapterProbeEvidence,
+                generation: nextGeneration
+            )
+        }
+    }
+
+    /// 観測サンプル・受信件数・間引き状態を初期値へ戻します。
+    ///
+    /// 責務: 取得開始・車両更新再起動・メモリ消去時のリセット手順を共通化します。
+    private func resetMetricsAndThrottle(clearConnectionContext: Bool = false) {
+        LiveTelemetrySamplePresentationSupport.resetDisplayMetrics(in: &state, clearConnectionContext: clearConnectionContext)
+        receivedResponseCount = 0
+        supportedDefinitions = []
+        refreshThrottle = LiveTelemetryDisplayRefreshThrottle()
+    }
+
+    /// 旧取得ループを完全停止し、接続セッション切替通知後に新車両で取得を再開します。
+    ///
+    /// 責務: 旧ループと通信資源の停止完了を待機してから新セッション開始と新マニフェスト取得を実行し、不変契約競合を防ぎます。
+    private func restartAcquisitionAfterVehicleUpdate(
+        previousTask: Task<Void, Never>?,
+        using endpoint: OBDConnectionEndpoint,
+        vehicle: LiveTelemetryVehicleContext,
+        adapterProbeEvidence: AcquisitionAdapterProbeEvidence?,
+        generation: UInt
+    ) async {
+        _ = await previousTask?.value
+        let termination = await acquisitionLoop.stop(reason: .superseded)
+        await prepareAcquisition.endSession()
+        guard self.generation == generation, !Task.isCancelled else {
+            endWithoutAcquisitionLoop(generation: generation)
+            return
+        }
+        sessionWillRestartForVehicleUpdate?(vehicle, termination?.sessionEndedAt)
+        await acquire(
+            using: endpoint,
+            vehicle: vehicle,
+            adapterProbeEvidence: adapterProbeEvidence,
+            generation: generation
+        )
     }
 
     /// アダプターとのリンク可用性の変化を取得ループへ通知します。
@@ -157,14 +225,7 @@ final class LiveTelemetryModel {
         state.vehicle = vehicle
         state.adapterProbeEvidence = adapterProbeEvidence
         state.phase = .reading
-        state.failureKey = nil
-        state.pauseStatus = nil
-        state.samples = []
-        state.supportedPIDCount = 0
-        state.receivedResponseCount = 0
-        receivedResponseCount = 0
-        refreshThrottle = LiveTelemetryDisplayRefreshThrottle()
-        supportedDefinitions = []
+        resetMetricsAndThrottle()
         systemSleepInhibitor?.setVehicleConnectionActive(true)
         acquisitionTask = Task { [weak self] in
             _ = await previousTask?.value
@@ -177,23 +238,19 @@ final class LiveTelemetryModel {
         }
     }
 
-    /// 現在のPID継続取得を止めます。
+    /// 現在のPID継続取得を停止し、終了完了後に待機状態へ戻します。
     ///
-    /// 責務: 停止理由を取得中の世代へ先に結び付けてから購読を無効化して取得ループを止め、終了を待ってスリープ抑止解除済みの待機状態へ戻します。
-    /// 理由を取り消しより先に結び付けるので、購読の終了で取得Taskが先に取り消されても記録の終了原因は同じ理由になります。
-    /// 先に受け付けた停止の終わりを待っている間(その後に新しい取得が始まっていない間)に届いた停止は受け付けません
-    /// (取得記録と終了通知の理由を先の停止の理由で揃え、終了通知を1回にするため)。取得が動いていない時と、取得ループを始めずに終えた
-    /// 世代(準備の失敗の後など)では理由を結び付けません。
-    /// `.accountSignedOut` の場合は、取得が非アクティブでも既存停止待ち中でも記録失敗時でも取得メモリ状態を確実に消去します。
+    /// 責務: 停止理由の事前結び付け・二重停止抑止・取得メモリ状態消去（サインアウト時）を一貫して制御します。
     /// - Parameter reason: 停止の理由。取得記録と終了通知の両方へ同じ値を渡します。
     private func stop(reason: ConnectionSessionEndReason) {
-        if reason == .accountSignedOut {
-            pendingAccountSignOutMemoryClear = true
-        }
+        if reason == .accountSignedOut { pendingAccountSignOutMemoryClear = true }
         guard pendingStopGeneration != generation else { return }
         let shouldNotifySessionEnd = acquisitionTask != nil || state.isConnectionActive
         guard shouldNotifySessionEnd else {
-            clearAccountMemoryStateIfPending()
+            if pendingAccountSignOutMemoryClear {
+                pendingAccountSignOutMemoryClear = false
+                resetMetricsAndThrottle(clearConnectionContext: true)
+            }
             stopWhenInactiveDidOccur?()
             return
         }
@@ -201,14 +258,9 @@ final class LiveTelemetryModel {
         if previousTask != nil, preparationEndedGeneration != generation {
             acquisitionLoop.registerStopReason(reason, forGeneration: generation)
         }
-        previousTask?.cancel()
-        acquisitionTask = nil
-        generation &+= 1
-        let generation = generation
-        pendingStopGeneration = generation
-        state.phase = .stopping
-        state.failureKey = nil
-        state.pauseStatus = nil
+        previousTask?.cancel(); acquisitionTask = nil
+        generation &+= 1; let generation = generation; pendingStopGeneration = generation
+        state.phase = .stopping; state.failureKey = nil; state.pauseStatus = nil
         Task { [weak self, acquisitionLoop, prepareAcquisition] in
             _ = await previousTask?.value
             let termination = await acquisitionLoop.stop(reason: reason)
@@ -221,12 +273,7 @@ final class LiveTelemetryModel {
 
     /// 停止の完了を表示状態へ反映します。
     ///
-    /// 責務: 停止時の記録失敗を成功扱いせず、待機状態と終了通知へ変換し、サインアウト時は取得メモリ状態を消去します。
-    /// 終了通知の理由と時刻は、取得ループが取得記録へ渡したものと同じ規則(`sessionEndReason(stoppedFor:)`)で決めます。
-    /// - Parameters:
-    ///   - termination: 取得ループの終了理由。動いていなかった場合は `nil`。
-    ///   - stopReason: 停止を指示した理由。
-    ///   - notifiesSessionEnd: Loggingへ終了を通知するかどうか。
+    /// 責務: 停止時の記録失敗を成功扱いせず待機状態・終了通知へ変換し、サインアウト時は取得メモリ状態を消去します。
     private func finishStop(
         termination: LiveTelemetryAcquisitionTermination?,
         stopReason: ConnectionSessionEndReason,
@@ -236,44 +283,18 @@ final class LiveTelemetryModel {
         applyPendingSamples(force: true)
         systemSleepInhibitor?.setVehicleConnectionActive(false)
         if termination == .recordingFailed {
-            state.phase = .failed
-            state.failureKey = "telemetry.error.read_failed"
+            state.phase = .failed; state.failureKey = "telemetry.error.read_failed"
             sessionDidEnd(.acquisitionFailed, nil)
-            clearAccountMemoryStateIfPending()
-            return
+        } else {
+            state.phase = .idle
+            if notifiesSessionEnd {
+                sessionDidEnd(termination?.sessionEndReason(stoppedFor: stopReason) ?? stopReason, termination?.sessionEndedAt)
+            }
         }
-        state.phase = .idle
-        if notifiesSessionEnd {
-            sessionDidEnd(termination?.sessionEndReason(stoppedFor: stopReason) ?? stopReason, termination?.sessionEndedAt)
+        if pendingAccountSignOutMemoryClear {
+            pendingAccountSignOutMemoryClear = false
+            resetMetricsAndThrottle(clearConnectionContext: true)
         }
-        clearAccountMemoryStateIfPending()
-    }
-
-    /// サインアウトまたはアカウント削除による停止が保留されていれば、取得メモリ状態を消去します。
-    ///
-    /// 責務: すべての停止出口(非アクティブ時・停止競合時・記録失敗時・通常停止時)から共通でメモリ消去を確定します。
-    private func clearAccountMemoryStateIfPending() {
-        guard pendingAccountSignOutMemoryClear else { return }
-        pendingAccountSignOutMemoryClear = false
-        clearAccountMemoryState()
-    }
-
-    /// 前アカウントに紐づく表示状態と取得キャッシュをすべて初期値へ消去します。
-    ///
-    /// 責務: 終端・車両・アダプター判定・観測サンプル・失敗表示・間引き状態を完全に消去し、待機状態へ戻します。
-    private func clearAccountMemoryState() {
-        state.phase = .idle
-        state.endpoint = nil
-        state.vehicle = nil
-        state.adapterProbeEvidence = nil
-        state.samples = []
-        state.supportedPIDCount = 0
-        state.receivedResponseCount = 0
-        state.failureKey = nil
-        state.pauseStatus = nil
-        receivedResponseCount = 0
-        supportedDefinitions = []
-        refreshThrottle = LiveTelemetryDisplayRefreshThrottle()
     }
 
     /// 取得対象を確定して取得ループを始め、その出来事を購読します。
@@ -386,7 +407,11 @@ final class LiveTelemetryModel {
         state.receivedResponseCount = receivedResponseCount
         var latest = Dictionary(state.samples.map { ($0.request, $0) }, uniquingKeysWith: { _, last in last })
         for sample in samples { latest[sample.request] = sample }
-        state.samples = ordered(Array(latest.values))
+        state.samples = LiveTelemetrySamplePresentationSupport.ordered(
+            Array(latest.values),
+            supportedDefinitions: supportedDefinitions,
+            pollingPolicy: pollingPolicy
+        )
         notifyDistance(from: samples)
     }
 
@@ -437,28 +462,10 @@ final class LiveTelemetryModel {
     private func handlePreparationFailure(_ error: Error) {
         acquisitionTask = nil
         systemSleepInhibitor?.setVehicleConnectionActive(false)
-        switch error {
-        case OBDPIDTelemetryError.definitionCatalogUnavailable:
-            state.phase = .failed
-            state.failureKey = "telemetry.error.pid_catalog_unavailable"
-            sessionDidEnd(.acquisitionFailed, nil)
-        case OBDPIDTelemetryError.unavailable:
-            state.phase = .failed
-            state.failureKey = "telemetry.error.unavailable"
-            sessionDidEnd(.acquisitionFailed, nil)
-        case OBDPIDTelemetryError.noVehicleResponse:
-            state.phase = .idle
-            state.failureKey = "telemetry.disconnected.no_response"
-            sessionDidEnd(.vehicleNoResponse, nil)
-        case OBDPIDTelemetryError.connectionLost:
-            state.phase = .idle
-            state.failureKey = "telemetry.disconnected.connection_lost"
-            sessionDidEnd(.connectionLost, nil)
-        default:
-            state.phase = .failed
-            state.failureKey = "telemetry.error.read_failed"
-            sessionDidEnd(.acquisitionFailed, nil)
-        }
+        let outcome = LiveTelemetrySamplePresentationSupport.preparationFailureOutcome(for: error)
+        state.phase = outcome.phase
+        state.failureKey = outcome.failureKey
+        sessionDidEnd(outcome.endReason, nil)
     }
 
     /// PID観測一覧から優先順位が最も高い累積距離をLoggingへ通知します。
@@ -466,33 +473,7 @@ final class LiveTelemetryModel {
     /// 責務: 1回分のPID観測を車種専用距離、A6、PID 31の優先順で取得元付き累積距離通知へ変換します。
     /// - Parameter samples: 今回反映した数値化済みPID観測。受信順に並びます。
     private func notifyDistance(from samples: [OBDPIDSample]) {
-        let candidates: [(OBDPIDRequest, ConnectionSessionDistanceSource)] = [
-            (OBDPIDRequest(service: 0x21, pid: 0x02), .vehicleSpecificOdometer),
-            (OBDPIDRequest(service: 0x01, pid: 0xA6), .odometer),
-            (OBDPIDRequest(service: 0x01, pid: 0x31), .distanceSinceCodesCleared)
-        ]
-        guard let candidate = candidates.compactMap({ request, source in
-            samples.last(where: { $0.request == request }).map {
-                ConnectionSessionDistanceObservation(
-                    source: source,
-                    kilometers: $0.value,
-                    vehicleModelCode: $0.vehicleModelCode
-                )
-            }
-        }).first else { return }
+        guard let candidate = LiveTelemetrySamplePresentationSupport.distanceObservation(from: samples) else { return }
         distanceDidChange(candidate)
-    }
-
-    /// 観測値を優先度付き定義順へ並べます。
-    ///
-    /// 責務: PID観測一覧を高優先PIDが先頭になる安定表示順へ変換します。
-    /// - Parameter samples: 並べ替えるPID観測。
-    /// - Returns: 高優先PIDを先頭にした観測一覧。
-    private func ordered(_ samples: [OBDPIDSample]) -> [OBDPIDSample] {
-        let order = pollingPolicy.definitionsToPoll(from: supportedDefinitions, tick: 0).map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
-        let ranks = Dictionary(order.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
-        return samples.sorted { ranks[$0.request, default: .max] < ranks[$1.request, default: .max] }
     }
 }

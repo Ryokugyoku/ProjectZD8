@@ -14,4 +14,6 @@ nonisolated enum ProductDatabaseStorageKind: String, Equatable, Sendable, CaseIt
     case connectionSessionLocationTrackSync
     /// 交通規制データ(版・規制・升目の索引)の保存先です。
     case roadRegulations
+    /// 登録車両プロフィールの保存先です。
+    case vehicles
 }

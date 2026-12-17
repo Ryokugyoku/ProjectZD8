@@ -184,8 +184,8 @@ private final class OrderedSessionErasureFake: AccountConnectionSessionErasureRe
 @MainActor
 private final class EmptyVehicleDataErasureFake: AccountVehicleDataErasurePort {
     func deleteAllVehicleData(for _: String) async throws {}
-    func localVehicleIDs(for _: String) -> [VehicleID] { [] }
-    func removeLocalVehicleCache(for _: String) {}
+    func localVehicleIDs(for _: String) async throws -> [VehicleID] { [] }
+    func removeLocalVehicleCache(for _: String) async throws {}
 }
 
 /// 順序記録付き車両別 PID 設定消去 Fake です。

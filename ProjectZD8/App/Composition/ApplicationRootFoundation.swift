@@ -8,6 +8,8 @@ struct ApplicationRootFoundation {
     let performanceEvents: any AcquisitionPerformanceEventPort
     /// プロセス内で共有する製品DB接続です。
     let database: ApplicationDatabaseConnection
+    /// プロセス内で共有する車両保存先（旧キャッシュ移行の直列化を共有）です。
+    let vehicleRepository: any VehicleRepository
     /// 接続session・取得証拠・チャンク・区間・欠損の保存先一式です。
     let storage: ConnectionSessionStorageDependencies
     /// 接続履歴のモデルです。

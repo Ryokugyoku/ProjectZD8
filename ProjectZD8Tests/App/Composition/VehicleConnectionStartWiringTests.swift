@@ -162,6 +162,78 @@ final class VehicleConnectionStartWiringTests: XCTestCase {
         XCTAssertEqual(savedPast?.vehicle?.id, vehicle.id)
     }
 
+    /// `applyRegisteredVehicleUpdate` と `handleSessionRestartForVehicleUpdate` が、
+    /// セッション更新および `.superseded` 終了＋新セッション切替を正しく行うことを検証します。
+    ///
+    /// 責務: 登録済み車両更新時のセッション・テレメトリ同期と不変マニフェスト回避のセッション切替を確認します。
+    func testApplyRegisteredVehicleUpdateAndSessionRestartForVehicleUpdate() async throws {
+        let (lifecycle, telemetry) = try makeModels()
+        let vehicle = VehicleProfile(vin: "JF1ZD8TEST0000001", name: "BRZ")
+        let updatedVehicle = VehicleProfile(id: vehicle.id, vin: vehicle.vin, name: "BRZ Updated")
+        let management = VehicleManagementModel(
+            state: VehicleManagementState(vehicles: [updatedVehicle]),
+            repository: AccountScopedVehicleRepositoryFake(),
+            identifyForConnection: IdentifyVehicleForConnectionUseCase(
+                identification: ScriptedVehicleIdentificationPort(result: .failure(VehicleIdentificationError.connectionFailed))
+            ),
+            photoImporter: ObservedVINRegistrationPhotoImportStub()
+        )
+
+        // 1. 登録済み接続中に車両更新反映
+        VehicleConnectionStartWiring.startRegistered(
+            vehicle,
+            endpoint: LiveTelemetryTestDefinitions.endpoint,
+            identification: VehicleIdentificationSnapshot(vin: vehicle.vin, fields: [], observedAt: Date()),
+            lifecycle: lifecycle,
+            liveTelemetry: telemetry.model
+        )
+        let firstSessionID = try XCTUnwrap(lifecycle.activeSession?.id)
+        VehicleConnectionStartWiring.applyRegisteredVehicleUpdate(
+            updatedVehicle,
+            lifecycle: lifecycle,
+            liveTelemetry: telemetry.model
+        )
+        XCTAssertEqual(lifecycle.activeSession?.vehicle?.name, "BRZ Updated")
+
+        // 2. handleSessionRestartForVehicleUpdate で旧セッションが .superseded 終了し、新セッションが始まる
+        let endedAt = Date(timeIntervalSince1970: 3_000)
+        VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
+            .registered(updatedVehicle.id, vehicleModelCode: ZD8VehicleModelPolicy.modelCode),
+            endedAt: endedAt,
+            lifecycle: lifecycle,
+            vehicleManagement: { management }
+        )
+        let newSession = try XCTUnwrap(lifecycle.activeSession)
+        XCTAssertNotEqual(newSession.id, firstSessionID)
+        XCTAssertEqual(newSession.vehicle?.id, updatedVehicle.id)
+        XCTAssertEqual(newSession.vehicle?.name, "BRZ Updated")
+
+        // 3. 未登録セッション中の車両登録による再起動および不正コンテキスト時の早期リターン
+        let (unregLifecycle, unregTelemetry) = try makeModels()
+        VehicleConnectionStartWiring.startUnregistered(
+            endpoint: LiveTelemetryTestDefinitions.endpoint,
+            lifecycle: unregLifecycle,
+            liveTelemetry: unregTelemetry.model
+        )
+        let unregSessionID = try XCTUnwrap(unregLifecycle.activeSession?.id)
+        VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
+            .registered(updatedVehicle.id, vehicleModelCode: nil),
+            endedAt: endedAt,
+            lifecycle: unregLifecycle,
+            vehicleManagement: { management }
+        )
+        XCTAssertNotEqual(unregLifecycle.activeSession?.id, unregSessionID)
+        XCTAssertEqual(unregLifecycle.activeSession?.vehicle?.id, updatedVehicle.id)
+        let sessionBeforeGuard = unregLifecycle.activeSession?.id
+        VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
+            .unregistered,
+            endedAt: endedAt,
+            lifecycle: unregLifecycle,
+            vehicleManagement: { management }
+        )
+        XCTAssertEqual(unregLifecycle.activeSession?.id, sessionBeforeGuard)
+    }
+
     /// セッション記録と取得のモデルを作ります。
     ///
     /// 責務: メモリ上のGRDBのライフサイクルモデルと、通信を待たせる取得モデルを返し、取得モデルを後片付けの対象にします。
