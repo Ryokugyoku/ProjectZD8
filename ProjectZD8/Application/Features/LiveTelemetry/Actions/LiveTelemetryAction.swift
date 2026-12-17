@@ -16,6 +16,8 @@ enum LiveTelemetryAction: Equatable {
     ///
     /// 取得記録と接続セッションの終了理由は、指定した理由になります。
     case endRequested(ConnectionSessionEndReason)
+    /// 接続中に車両登録・紐付けが行われたことを反映し、監視中の車両コンテキストを更新します。
+    case vehicleUpdated(LiveTelemetryVehicleContext)
     /// アプリがバックグラウンドへ移行したことを通知し、保存待ちの取得記録を保存させます。
     case backgroundTransitionOccurred
     /// アプリがフォアグラウンドへ戻ったことを通知し、一時停止中なら復帰を試させます。

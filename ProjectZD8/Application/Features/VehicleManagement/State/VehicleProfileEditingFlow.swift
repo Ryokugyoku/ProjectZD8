@@ -11,17 +11,16 @@ struct VehicleProfileEditingFlow {
         switch action {
         case .identificationConfirmed:
             beginRegistration(in: &state)
+        case .unregisteredConnectionConfirmed:
+            clearConnectionIdentification(in: &state, clearsConnectionVehicle: true)
         case let .observedVINRegistrationRequested(vin):
             beginObservedVINRegistration(vin, in: &state)
         case .registrationCancelled:
-            state.pendingIdentification = nil
-            state.editingVehicle = nil
-            state.phase = .idle
+            clearConnectionIdentification(in: &state, clearsConnectionVehicle: false)
         case let .editRequested(id):
             beginEditing(id, in: &state)
         case .editCancelled:
-            state.editingVehicle = nil
-            state.phase = .idle
+            clearConnectionIdentification(in: &state, clearsConnectionVehicle: false)
         default:
             break
         }
@@ -79,5 +78,24 @@ struct VehicleProfileEditingFlow {
         guard let vehicle = state.vehicles.first(where: { $0.id == id }) else { return }
         state.editingVehicle = vehicle
         state.phase = .editing
+    }
+
+    /// 識別確認や登録・編集の一時状態を消去して操作待ちへ戻します。
+    ///
+    /// 責務: 保持中の識別観測・編集ドラフト・接続終端を解放し、未登録接続確定時のみ接続車両も消去します。
+    /// - Parameters:
+    ///   - state: 更新する車両管理状態。
+    ///   - clearsConnectionVehicle: 接続対象車両も併せて消去する場合は `true`。
+    private func clearConnectionIdentification(
+        in state: inout VehicleManagementState,
+        clearsConnectionVehicle: Bool
+    ) {
+        state.pendingIdentification = nil
+        state.editingVehicle = nil
+        state.connectionEndpoint = nil
+        if clearsConnectionVehicle {
+            state.connectionVehicle = nil
+        }
+        state.phase = .idle
     }
 }

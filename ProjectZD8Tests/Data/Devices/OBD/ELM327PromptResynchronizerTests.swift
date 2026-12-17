@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import ProjectZD8
 
-/// プロンプト再同期が ATI を送り、ELM/STN を含む応答まで最大2回読むことを検証します。
+/// プロンプト再同期が ATI を送り、ELM/STN/OBDLink を含む応答まで最大3回読むことを検証します。
 @MainActor
 final class ELM327PromptResynchronizerTests: XCTestCase {
     /// 1回目の応答に ELM があれば、ATI を1回送って1回だけ読みます。大文字小文字は区別しません。
@@ -18,22 +18,22 @@ final class ELM327PromptResynchronizerTests: XCTestCase {
         XCTAssertEqual(remaining, Data("unused\r>".utf8))
     }
 
-    /// 1回目が古い応答でも、2回目に STN があれば成功します。
+    /// 1回目が古い応答、2回目が空プロンプトでも、3回目に STN や OBDLink があれば成功します。
     ///
-    /// 責務: 読み取り上限の2回目で成功することを確認します。
-    func testSecondReadWithSTNSucceeds() async throws {
-        let transport = ScriptedOBDCommandTransportFake(responses: ["41 0C 1F 40\r>", "STN1110 v4.0\r>"])
+    /// 責務: 遅れ応答・空チャンク・`OK` を読み捨て、読み取り上限の3回目で成功することを確認します。
+    func testThirdReadWithIdentityAfterDelayedAndEmptyChunksSucceeds() async throws {
+        let transport = ScriptedOBDCommandTransportFake(responses: ["\r>", "OK\r>", "OBDLink MX+ v5.0\r>"])
 
         try await ELM327PromptResynchronizer().resync(transport)
 
         XCTAssertEqual(transport.commands.count, 1)
     }
 
-    /// 2回読んでも識別応答が無ければ応答期限切れで失敗し、3回目は読みません。
+    /// 3回読んでも識別応答が無ければ応答期限切れで失敗し、4回目は読みません。
     ///
     /// 責務: 読み取り上限で止まり、回復の期限切れとして失敗することを確認します。
-    func testTwoNonIdentityReadsTimeOut() async throws {
-        let transport = ScriptedOBDCommandTransportFake(responses: ["NO DATA\r>", "?\r>", "ELM327\r>"])
+    func testThreeNonIdentityReadsTimeOut() async throws {
+        let transport = ScriptedOBDCommandTransportFake(responses: ["NO DATA\r>", "?\r>", "ATI\r>", "ELM327\r>"])
 
         do {
             try await ELM327PromptResynchronizer().resync(transport)
@@ -41,7 +41,7 @@ final class ELM327PromptResynchronizerTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? LiveTelemetryLinkRecoveryError, .timedOut)
         }
-        XCTAssertEqual(ELM327PromptResynchronizer.maximumReads, 2)
+        XCTAssertEqual(ELM327PromptResynchronizer.maximumReads, 3)
         let remaining = try await transport.readUntilPrompt()
         XCTAssertEqual(remaining, Data("ELM327\r>".utf8))
     }

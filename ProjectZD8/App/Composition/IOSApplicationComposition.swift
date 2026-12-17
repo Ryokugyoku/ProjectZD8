@@ -303,7 +303,8 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         let externalAccessoryConfiguration = IOSExternalAccessoryProtocolConfiguration()
         let discovery = DemoIncludedAdapterDiscovery(
             wrapping: IOSBluetoothAdapterDiscovery(
-                externalAccessoryConfiguration: externalAccessoryConfiguration
+                externalAccessoryConfiguration: externalAccessoryConfiguration,
+                residentAdapterState: residentLink.discoveryState
             ),
             demoCandidates: DemoOBDAdapter.bluetoothCandidates
         )

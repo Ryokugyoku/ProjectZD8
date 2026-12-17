@@ -55,16 +55,20 @@ final class BLEAdapterLink: AdapterLinkPort {
     private var retryCounter: BLEAdapterLinkRetryCounter
     /// 探索結果の集約です。
     private var aggregator = BLEUARTDiscoveryAggregator()
+    /// 復元済み・システム接続済み・識別子取得の解決器です。
+    private var targetResolver = BLEAdapterLinkTargetResolver()
+    /// 電源状態遷移と回復可能終端の再開判定規則です。
+    private let powerStatePolicy = BLEAdapterLinkPowerStatePolicy()
     /// 内部の進行段階です。
     private var phase: Phase = .inactive
+    /// 接続対象として開始された既定アダプター設定です。`stop()` や不正識別子で `nil` に戻ります。
+    private(set) var activePreference: DefaultAdapterPreference?
     /// 登録済みアダプターの識別子です。`start` で判明し、`stop()` で `nil` に戻ります。
     ///
     /// 常駐リンク上のトランスポートを選ぶ判定(`AdapterLinkOBDTransportSelector`)が読み取ります。
     private(set) var targetIdentifier: UUID?
     /// 現在扱っているペリフェラルです。接続保留中も保持します。
     private var peripheral: (any BLEPeripheralRole)?
-    /// 状態復元で渡され、まだ引き継いでいないペリフェラルです。`start` より先に届いた分もここで保持します。
-    private var restoredPeripherals: [any BLEPeripheralRole] = []
     /// 解決済みの送受信路です。
     private var channel: BLEResolvedUARTChannel?
 
@@ -74,11 +78,11 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// - Parameters:
     ///   - central: Bluetooth中央役。
     ///   - limits: 再試行・探索待機・書き込み完了待ちの上限値。
-    ///   - sleep: 期限待ちに使う待機処理。探索と書き込みの期限で共有します。テストは実時間を待たない実装を渡します。
+    ///   - sleep: 期限待ちに使う待機処理。既定はサスペンド耐性待機。探索と書き込みの期限で共有します。テストは実時間を待たない実装を渡します。
     init(
         central: any BLECentralRole,
         limits: BLEAdapterLinkLimits = .standard,
-        sleep: @escaping BLEAdapterLinkDeadline.Sleep = { try await Task.sleep(for: $0) }
+        sleep: @escaping BLEAdapterLinkDeadline.Sleep = { try await BLEAdapterLinkMonotonicSleeper().sleep(for: $0) }
     ) {
         self.central = central
         self.limits = limits
@@ -100,12 +104,21 @@ final class BLEAdapterLink: AdapterLinkPort {
     func start(preference: DefaultAdapterPreference) {
         tearDownActivity(writeError: .stopped)
         retryCounter.reset()
+        guard !DemoOBDAdapterIdentifierPolicy.isDemoSystemIdentifier(preference.systemIdentifier) else {
+            activePreference = nil
+            targetIdentifier = nil
+            phase = .inactive
+            transition(to: .idle)
+            return
+        }
         guard let identifier = UUID(uuidString: preference.systemIdentifier) else {
+            activePreference = nil
             targetIdentifier = nil
             phase = .terminal
             transition(to: .disconnected(.invalidIdentifier))
             return
         }
+        activePreference = preference
         targetIdentifier = identifier
         phase = .waitingForPower
         logger.info("BLELink start target=\(identifier.uuidString, privacy: .public)")
@@ -117,6 +130,7 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// 責務: スキャン・接続・期限・書き込み待ちを破棄して未開始状態へ戻します。
     func stop() {
         tearDownActivity(writeError: .stopped)
+        activePreference = nil
         targetIdentifier = nil
         phase = .inactive
         transition(to: .idle)
@@ -161,23 +175,27 @@ final class BLEAdapterLink: AdapterLinkPort {
 
     /// Bluetooth状態を接続手順へ反映します。
     ///
-    /// 責務: `poweredOn` で接続手順を始め、利用不可・未確定では進行中の手順を破棄して対応する状態を出します。
+    /// 責務: 電源ポリシーに従って接続手順開始・電源回復待機・回復可能終端からの復帰処理を実行します。
     /// - Parameter powerState: 現在のBluetooth状態。
     private func applyPowerState(_ powerState: BLECentralPowerState) {
-        guard targetIdentifier != nil, phase != .inactive, phase != .terminal else { return }
-        switch powerState {
-        case .poweredOn:
-            if phase == .waitingForPower {
-                beginConnectionProcedure()
-            }
-        case .poweredOff:
-            interruptForUnavailablePower(next: .disconnected(.bluetoothPoweredOff))
-        case .unauthorized:
-            interruptForUnavailablePower(next: .disconnected(.bluetoothUnauthorized))
-        case .unsupported:
-            interruptForUnavailablePower(next: .disconnected(.bluetoothUnsupported))
-        case .unknown, .resetting:
-            interruptForUnavailablePower(next: .idle)
+        let action = powerStatePolicy.action(
+            hasTargetIdentifier: targetIdentifier != nil,
+            isInactive: phase == .inactive,
+            isWaitingForPower: phase == .waitingForPower,
+            isTerminal: phase == .terminal,
+            currentState: state,
+            powerState: powerState
+        )
+        switch action {
+        case .ignore:
+            return
+        case .beginConnection:
+            beginConnectionProcedure()
+        case .interruptForUnavailablePower(let next):
+            interruptForUnavailablePower(next: next)
+        case .enterPowerRecoveryWait(let next):
+            retryCounter.reset()
+            interruptForUnavailablePower(next: next)
         }
     }
 
@@ -186,10 +204,10 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// 責務: 復元一覧を保持し、識別子が判明済みかつ `poweredOn` で一致する機器がある時だけ引き継ぎます。
     /// - Parameter restored: OSが復元したペリフェラル一覧。
     private func handleRestoration(_ restored: [any BLEPeripheralRole]) {
-        restoredPeripherals = restored
+        targetResolver.recordRestored(restored)
         logger.info("BLELink restored peripherals count=\(restored.count, privacy: .public)")
         guard let targetIdentifier,
-              restored.contains(where: { $0.identifier == targetIdentifier }),
+              targetResolver.hasRestoredMatch(for: targetIdentifier),
               central.powerState == .poweredOn,
               phase == .waitingForPower || phase == .scanning else {
             return
@@ -227,47 +245,25 @@ final class BLEAdapterLink: AdapterLinkPort {
 
     // MARK: - Connection procedure
 
-    /// 復元・取得・スキャンの順で登録済みアダプターを探し、接続手順を始めます。
+    /// 復元・システム接続済み・識別子取得・スキャンの順で登録済みアダプターを探し、接続手順を始めます。
     ///
-    /// 責務: 一致する復元済み機器を優先し、次に識別子取得、どちらもなければ既知UART Service限定スキャンへ進みます。
+    /// 責務: 解決器の結果に応じて即探索・接続待機継続・接続要求・スキャン開始へ進みます。
     private func beginConnectionProcedure() {
         guard let targetIdentifier else { return }
-        if let restored = takeRestoredPeripheral(matching: targetIdentifier) {
-            adoptRestoredPeripheral(restored)
-            return
-        }
-        let retrieved = central.retrievePeripherals(withIdentifiers: [targetIdentifier])
-        if let known = retrieved.first(where: { $0.identifier == targetIdentifier }) {
-            requestConnection(to: known)
-            return
-        }
-        phase = .scanning
-        transition(to: .awaitingPeripheral)
-        central.scanForPeripherals(withServices: serviceUUIDs)
-    }
-
-    /// 復元一覧から登録済み識別子に一致する機器を取り出します。
-    ///
-    /// 責務: 一致する機器があれば返して復元一覧を空にし、なければ一覧を残します。
-    /// - Parameter identifier: 登録済み識別子。
-    /// - Returns: 一致した復元済みペリフェラル。なければ `nil`。
-    private func takeRestoredPeripheral(matching identifier: UUID) -> (any BLEPeripheralRole)? {
-        guard let matched = restoredPeripherals.first(where: { $0.identifier == identifier }) else { return nil }
-        restoredPeripherals.removeAll()
-        return matched
-    }
-
-    /// 復元済み機器を接続状態に応じて引き継ぎます。
-    ///
-    /// 責務: 接続済みなら探索へ、未接続なら接続要求へ進めます。
-    /// - Parameter restored: 一致した復元済みペリフェラル。
-    private func adoptRestoredPeripheral(_ restored: any BLEPeripheralRole) {
-        logger.info("BLELink adopting restored peripheral state=\(String(describing: restored.connectionState), privacy: .public)")
-        if restored.connectionState == .connected {
-            attach(restored)
+        switch targetResolver.resolve(targetIdentifier: targetIdentifier, serviceUUIDs: serviceUUIDs, using: central) {
+        case .startDiscovery(let resolved):
+            attach(resolved)
             startDiscovery()
-        } else {
-            requestConnection(to: restored)
+        case .waitConnecting(let resolved):
+            attach(resolved)
+            phase = .connecting
+            transition(to: .connecting)
+        case .connect(let resolved):
+            requestConnection(to: resolved)
+        case .startScan:
+            phase = .scanning
+            transition(to: .awaitingPeripheral)
+            central.scanForPeripherals(withServices: serviceUUIDs)
         }
     }
 

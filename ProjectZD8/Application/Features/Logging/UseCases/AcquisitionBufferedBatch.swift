@@ -91,7 +91,7 @@ nonisolated struct AcquisitionBufferedBatch: Equatable, Sendable {
     ) throws {
         guard !isTerminal, nextRequestOrdinal == requestOrdinal,
               (transportOutcome == .responded) == (raw != nil) else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
+            throw AcquisitionRecordingError.invalidInput
         }
         if let raw {
             requests[requestOrdinal].rawIndex = raws.count
@@ -112,7 +112,7 @@ nonisolated struct AcquisitionBufferedBatch: Equatable, Sendable {
     /// - Throws: 終端済み、または未終了の要求が残る場合は `.invalidInput`。
     mutating func complete(at completedAt: Date, classifier: AcquisitionTransportOutcomeClassifier) throws {
         guard !isTerminal, nextRequestOrdinal == nil else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
+            throw AcquisitionRecordingError.invalidInput
         }
         seal(failure: classifier.batchFailure(for: requests.compactMap(\.transportOutcome)), at: completedAt)
     }
@@ -154,7 +154,7 @@ nonisolated struct AcquisitionBufferedBatch: Equatable, Sendable {
     func evidence(
         firstSequence: Int64
     ) throws -> (rawEntries: [ConnectionSessionRawLogEntry], batch: AcquisitionBatchEvidence) {
-        guard isTerminal else { throw LiveTelemetryAcquisitionRecordingError.invalidInput }
+        guard isTerminal else { throw AcquisitionRecordingError.invalidInput }
         let entries = raws.enumerated().map { $0.element.entry(sequence: firstSequence + Int64($0.offset)) }
         let evidences = try requests.enumerated().map { ordinal, request in
             try PIDRequestEvidence(

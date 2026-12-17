@@ -17,7 +17,7 @@ nonisolated struct CreateConnectionSessionAcquisitionManifestInput: Sendable {
     /// 取得開始時点のPID定義一覧です。
     let pidDefinitions: [OBDPIDDefinition]
     /// 取得開始時点のPID能力と収集選択一覧です。
-    let pidCapabilities: [ConnectionSessionAcquisitionPIDCapabilityInput]
+    let pidCapabilities: [AcquisitionPIDCapabilityInput]
     /// policyが確定した要求順のService/PID一覧です。
     let orderedRequestedPIDs: [OBDPIDRequest]
     /// 初期化時に判定したアダプターのチップ種別とATMA判定結果です。判定結果がない場合は `nil` です。
@@ -45,7 +45,7 @@ nonisolated struct CreateConnectionSessionAcquisitionManifestInput: Sendable {
         modelInputManifestVersion: Int,
         formulaCanonicalizationVersion: Int,
         pidDefinitions: [OBDPIDDefinition],
-        pidCapabilities: [ConnectionSessionAcquisitionPIDCapabilityInput],
+        pidCapabilities: [AcquisitionPIDCapabilityInput],
         orderedRequestedPIDs: [OBDPIDRequest],
         adapterProbeEvidence: AcquisitionAdapterProbeEvidence? = nil
     ) {
@@ -59,5 +59,31 @@ nonisolated struct CreateConnectionSessionAcquisitionManifestInput: Sendable {
         self.pidCapabilities = pidCapabilities
         self.orderedRequestedPIDs = orderedRequestedPIDs
         self.adapterProbeEvidence = adapterProbeEvidence
+    }
+
+    /// 取得開始入力とmanifest契約versionから作成入力を組み立てます。
+    ///
+    /// 責務: Domain取得開始入力とmanifest version一式を1件のmanifest作成入力へ変換します。
+    /// - Parameters:
+    ///   - startInput: 定義、capability、基準要求順を含むDomain取得開始入力。
+    ///   - sessionID: manifestを所有するsession識別子。
+    ///   - versions: manifestへ記録する取得契約のversion一式。
+    init(
+        startInput: AcquisitionStartInput,
+        sessionID: ConnectionSessionID,
+        versions: AcquisitionManifestVersions
+    ) {
+        self.init(
+            sessionID: sessionID,
+            generation: startInput.generation,
+            manifestVersion: versions.manifestVersion,
+            pollingPolicyVersion: versions.pollingPolicyVersion,
+            modelInputManifestVersion: versions.modelInputManifestVersion,
+            formulaCanonicalizationVersion: versions.formulaCanonicalizationVersion,
+            pidDefinitions: startInput.definitions,
+            pidCapabilities: startInput.capabilities,
+            orderedRequestedPIDs: startInput.orderedRequests,
+            adapterProbeEvidence: startInput.adapterProbeEvidence
+        )
     }
 }

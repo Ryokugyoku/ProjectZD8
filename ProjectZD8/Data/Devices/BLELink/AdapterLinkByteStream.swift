@@ -26,6 +26,8 @@ final class AdapterLinkByteStream {
     private let link: any AdapterLinkPort
     /// 待機上限と容量です。
     private let limits: AdapterLinkByteStreamLimits
+    /// 絶対期限判定に使う単調時計です。
+    private let clock: any MonotonicClockPort
     /// 待機に使う処理です。
     private let sleep: @Sendable (Duration) async throws -> Void
     /// 占有権の待ち行列です。
@@ -45,14 +47,17 @@ final class AdapterLinkByteStream {
     /// - Parameters:
     ///   - link: 送受信先の常駐リンク。`dataDidReceive` は上書きされます。
     ///   - limits: 待機上限と容量。
-    ///   - sleep: 待機に使う処理。キャンセル時は throw すること。テストは実時間を待たない実装を渡します。
+    ///   - clock: サスペンド明け期限超過を判定する単調時計。既定は `ContinuousMonotonicClock`。
+    ///   - sleep: 待機に使う処理。既定は `ContinuousClock` 待機。キャンセル時は throw すること。テストは実時間を待たない実装を渡します。
     init(
         link: any AdapterLinkPort,
         limits: AdapterLinkByteStreamLimits = .standard,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        clock: any MonotonicClockPort = ContinuousMonotonicClock(),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0, clock: .continuous) }
     ) {
         self.link = link
         self.limits = limits
+        self.clock = clock
         self.sleep = sleep
         leases = AdapterLinkByteStreamLeaseQueue(timeout: limits.leaseTimeout, sleep: sleep)
         buffer = AdapterLinkPromptBuffer(capacity: limits.receiveBufferCapacity)
@@ -193,7 +198,7 @@ final class AdapterLinkByteStream {
             continuation.resume(throwing: CancellationError())
             return
         }
-        let watchdog = makeWatchdog(readID: readID, checkCount: limits.checkCount(for: duration))
+        let watchdog = makeWatchdog(readID: readID, duration: duration, checkCount: limits.checkCount(for: duration))
         pendingRead = PendingRead(
             id: readID,
             leaseID: leaseID,
@@ -205,22 +210,30 @@ final class AdapterLinkByteStream {
 
     /// 読取の期限とリンク状態を監視するタスクを作ります。
     ///
-    /// 責務: 確認間隔ごとにリンク状態を見て切断なら失敗させ、上限回数に達したら期限切れか時間窓の終了として読取を終わらせます。
+    /// 責務: 最大確認回数または単調時計の絶対期限到達のどちらか早い方までリンク状態を確認し、切断なら失敗させ、到達したら読取を終わらせます。
     /// - Parameters:
     ///   - readID: 監視する読取の通し番号。
+    ///   - duration: 読取の期限時間。
     ///   - checkCount: 確認する上限回数。
     /// - Returns: 監視タスク。
-    private func makeWatchdog(readID: UInt64, checkCount: Int) -> Task<Void, Never> {
+    private func makeWatchdog(readID: UInt64, duration: Duration, checkCount: Int) -> Task<Void, Never> {
         let interval = limits.linkCheckInterval
         let sleep = sleep
+        let clock = clock
+        let deadlineNanoseconds = BLEAdapterLinkMonotonicSleeper.deadline(
+            from: clock.nowNanoseconds(),
+            adding: duration
+        )
         return Task { @MainActor [weak self] in
             for _ in 0..<checkCount {
+                guard clock.nowNanoseconds() < deadlineNanoseconds else { break }
                 do { try await sleep(interval) } catch { return }
                 guard let self, self.pendingRead?.id == readID else { return }
                 if self.link.state != .ready {
                     self.finishRead(readID, with: .failure(AdapterLinkByteStreamError.linkLost))
                     return
                 }
+                guard clock.nowNanoseconds() < deadlineNanoseconds else { break }
             }
             self?.finishExpiredRead(readID)
         }

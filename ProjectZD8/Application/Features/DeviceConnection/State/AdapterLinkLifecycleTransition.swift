@@ -20,7 +20,13 @@ nonisolated struct AdapterLinkLifecycleTransition: Sendable {
     ) -> AdapterLinkSupervisionTransitionResult {
         let targetPreference = conditions.operatingPreference
         guard targetPreference != conditions.linkPreference else {
-            return AdapterLinkSupervisionTransitionResult(state: state)
+            guard state == .standby, let restartTarget = conditions.recoverableTerminalTargetPreference else {
+                return AdapterLinkSupervisionTransitionResult(state: state)
+            }
+            return AdapterLinkSupervisionTransitionResult(
+                state: .standby,
+                effects: [.stopLink, .startLink(restartTarget)]
+            )
         }
 
         var nextState = state

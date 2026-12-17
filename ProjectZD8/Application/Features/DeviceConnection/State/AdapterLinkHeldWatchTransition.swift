@@ -59,11 +59,18 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         _ watch: AdapterLinkHeldWatch,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
-        guard canSend(conditions), !isAwaitingLink(watch) else {
+        if case .awaitingLink = watch.phase {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+        }
+        guard canSend(conditions) else {
             return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
         }
         if case .watching = watch.phase {
-            let extended = AdapterLinkHeldWatch(consecutiveNoResponses: watch.consecutiveNoResponses, phase: watchingPhase(from: conditions.now))
+            let extended = AdapterLinkHeldWatch(
+                consecutiveNoResponses: watch.consecutiveNoResponses,
+                phase: .watching(endsAt: conditions.now.addingTimeInterval(timing.heldWatchLimit)),
+                needsAdapterReinitialization: watch.needsAdapterReinitialization
+            )
             return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(extended))
         }
         return started(watch, conditions: conditions)
@@ -113,6 +120,114 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         return continued(watch, conditions: conditions)
     }
 
+    /// `0100` 応答境界が破綻して `ATZ` 再初期化が必要になったときの遷移を返します。
+    ///
+    /// 責務: 抑止状態（`.heldAfterUserStop`）と連続無応答回数を壊さず、`extendedConfirmationInterval` 待機後に見張り専用の再初期化へ進みます。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - conditions: リンク状態と現在時刻を含む条件。
+    /// - Returns: 抑止のままの遷移。上限超過時は `.stopped` へ移します。
+    func confirmationRequiresReinitialization(
+        _ watch: AdapterLinkHeldWatch,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        guard countsConfirmationResults(watch) else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+        }
+        guard isWatching(watch, now: conditions.now) else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(stoppedIfExpired(watch, now: conditions.now)))
+        }
+        let flagged = AdapterLinkHeldWatch(
+            consecutiveNoResponses: watch.consecutiveNoResponses,
+            phase: watch.phase,
+            needsAdapterReinitialization: true
+        )
+        guard canSend(conditions) else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(flagged))
+        }
+        return AdapterLinkSupervisionTransitionResult(
+            state: .heldAfterUserStop(flagged),
+            effects: [.scheduleAdapterInitializationRetry(after: .seconds(timing.extendedConfirmationInterval))]
+        )
+    }
+
+    /// 抑止中の再初期化待機が終わったときの遷移を返します。
+    ///
+    /// 責務: 再初期化待ちかつ見張り上限内であれば、抑止状態を保ったまま見張り用の `ATZ` 再初期化を実行します。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - conditions: リンク状態と現在時刻を含む条件。
+    /// - Returns: 抑止のままの遷移。
+    func initializationRetryElapsed(
+        _ watch: AdapterLinkHeldWatch,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        reinitializationStep(watch, clearFlag: false, effect: .initializeAdapter, conditions: conditions)
+    }
+
+    /// 抑止中の見張り専用 `ATZ` 再初期化が成功したときの遷移を返します。
+    ///
+    /// 責務: 自動記録へ遷移させず抑止状態を維持したまま再初期化フラグを解除し、見張り確認（`.heldWatch`）を再開します。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - conditions: リンク状態と現在時刻を含む条件。
+    /// - Returns: 抑止のままの遷移。
+    func initializationSucceeded(
+        _ watch: AdapterLinkHeldWatch,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        reinitializationStep(watch, clearFlag: true, effect: .confirmVehicle(.heldWatch), conditions: conditions)
+    }
+
+    /// 抑止中の見張り専用 `ATZ` 再初期化が失敗したときの遷移を返します。
+    ///
+    /// 責務: 抑止状態を壊さず、見張り上限内であれば再度 `extendedConfirmationInterval` 後の再初期化を予約します。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - conditions: リンク状態と現在時刻を含む条件。
+    /// - Returns: 抑止のままの遷移。
+    func initializationFailed(
+        _ watch: AdapterLinkHeldWatch,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        reinitializationStep(
+            watch,
+            clearFlag: false,
+            effect: .scheduleAdapterInitializationRetry(after: .seconds(timing.extendedConfirmationInterval)),
+            conditions: conditions
+        )
+    }
+
+    /// 見張り専用の再初期化ステップを上限および送信可否に応じて進行させます。
+    ///
+    /// 責務: 再初期化待ち中かつ見張り上限内であれば状態更新と指定作用を返し、上限超過時は `.stopped` へ移します。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - clearFlag: 再初期化フラグを解除するかどうか。
+    ///   - effect: 条件成立時に発行する作用。
+    ///   - conditions: リンク状態と現在時刻を含む条件。
+    /// - Returns: 抑止のままの遷移。
+    private func reinitializationStep(
+        _ watch: AdapterLinkHeldWatch,
+        clearFlag: Bool,
+        effect: AdapterLinkSupervisionEffect,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        guard watch.needsAdapterReinitialization else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+        }
+        let nextWatch = clearFlag
+            ? AdapterLinkHeldWatch(consecutiveNoResponses: watch.consecutiveNoResponses, phase: watch.phase, needsAdapterReinitialization: false)
+            : watch
+        guard isWatching(nextWatch, now: conditions.now) else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(stoppedIfExpired(nextWatch, now: conditions.now)))
+        }
+        guard canSend(conditions) else {
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(nextWatch))
+        }
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(nextWatch), effects: [effect])
+    }
+
     /// 最短間隔の残り時間の待機が終わったときの遷移を返します。
     ///
     /// 責務: 見張り中で上限の内なら次の見張りの確認を送り、上限を過ぎていれば見張りをやめます。
@@ -130,7 +245,8 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         guard canSend(conditions) else {
             return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
         }
-        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [.confirmVehicle(.heldWatch)])
+        let effect: AdapterLinkSupervisionEffect = watch.needsAdapterReinitialization ? .initializeAdapter : .confirmVehicle(.heldWatch)
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [effect])
     }
 
     /// 抑止中に手動接続がアダプターを使い始めたときの遷移を返します。
@@ -170,7 +286,8 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         guard canSend(conditions) else {
             return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
         }
-        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [.confirmVehicle(.heldWatch)])
+        let effect: AdapterLinkSupervisionEffect = watch.needsAdapterReinitialization ? .initializeAdapter : .confirmVehicle(.heldWatch)
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [effect])
     }
 
     /// リンク待ちの保持で、同じ走行とみなす上限以内にリンクが `ready` へ戻った時の遷移を返します。
@@ -223,17 +340,13 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         _ watch: AdapterLinkHeldWatch,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
-        let watching = AdapterLinkHeldWatch(consecutiveNoResponses: watch.consecutiveNoResponses, phase: watchingPhase(from: conditions.now))
-        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watching), effects: [.confirmVehicle(.heldWatch)])
-    }
-
-    /// 指定した時刻から上限までの見張り中の段階を返します。
-    ///
-    /// 責務: 見張りの終了時刻を `now` + 上限にします。
-    /// - Parameter now: 見張りの起点。
-    /// - Returns: 見張り中の段階。
-    private func watchingPhase(from now: Date) -> AdapterLinkHeldWatchPhase {
-        .watching(endsAt: now.addingTimeInterval(timing.heldWatchLimit))
+        let watching = AdapterLinkHeldWatch(
+            consecutiveNoResponses: watch.consecutiveNoResponses,
+            phase: .watching(endsAt: conditions.now.addingTimeInterval(timing.heldWatchLimit)),
+            needsAdapterReinitialization: watch.needsAdapterReinitialization
+        )
+        let effect: AdapterLinkSupervisionEffect = watch.needsAdapterReinitialization ? .initializeAdapter : .confirmVehicle(.heldWatch)
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watching), effects: [effect])
     }
 
     /// 見張り中で、上限の内かどうかを返します。
@@ -270,16 +383,6 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         case .watching, .awaitingStart: true
         case .awaitingLink, .stopped: false
         }
-    }
-
-    /// リンク待ちの保持かどうかを返します。
-    ///
-    /// 責務: 見張りの段階がリンクの復帰待ちであることを判定します。
-    /// - Parameter watch: 見張りの進行状況。
-    /// - Returns: リンク待ちの保持なら `true`。
-    private func isAwaitingLink(_ watch: AdapterLinkHeldWatch) -> Bool {
-        if case .awaitingLink = watch.phase { return true }
-        return false
     }
 
     /// 見張りの確認をアダプターへ送ってよいかどうかを返します。

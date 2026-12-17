@@ -14,18 +14,17 @@ final class RecordingSessionActivityContentStateMapperTests: XCTestCase {
     ///
     /// 責務: 取得段階・車速・車両名・写真名から1件の表示内容を作ります(他の計測値は未取得)。
     private func content(
-        phase: LiveTelemetryState.Phase, speed: Double?, vehicleName: String?, photo: String?
+        phase: RecordingSessionActivityInput.Phase, speed: Double?, vehicleName: String?, photo: String?
     ) -> RecordingSessionActivityContent {
-        var telemetry = LiveTelemetryState()
-        telemetry.phase = phase
-        if let speed {
-            telemetry.samples = [OBDPIDSample(
+        let samples = speed.map {
+            [OBDPIDSample(
                 request: RecordingSessionActivityContent.vehicleSpeedRequest,
-                nameKey: "speed", value: speed, unit: "km/h", observedAt: Date(timeIntervalSince1970: 0)
+                nameKey: "speed", value: $0, unit: "km/h", observedAt: Date(timeIntervalSince1970: 0)
             )]
-        }
+        } ?? []
+        let input = RecordingSessionActivityInput(phase: phase, samples: samples)
         return RecordingSessionActivityContent(
-            telemetry: telemetry, vehicleName: vehicleName, startedAt: Date(timeIntervalSince1970: 500), vehiclePhotoFileName: photo
+            input: input, vehicleName: vehicleName, startedAt: Date(timeIntervalSince1970: 500), vehiclePhotoFileName: photo
         )
     }
 

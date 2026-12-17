@@ -82,4 +82,70 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
     func testIsLinkReadyIsIndependentOfOperatingConditions() {
         XCTAssertTrue(F.conditions(isSignedIn: false, linkState: .ready).isLinkReady)
     }
+
+    /// Demo BLE アダプター設定は常駐リンクの稼働対象から除外されます。
+    ///
+    /// 責務: 予約済みデモ識別子を持つBLE設定で `operatingPreference` が `nil` になることを確認します。
+    func testOperatingPreferenceExcludesDemoBLEAdapter() {
+        let demoBLE = DefaultAdapterPreference(
+            adapterID: "demo-ble",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothLowEnergy,
+            displayName: "Demo BLE",
+            systemIdentifier: DemoOBDAdapterIdentifierPolicy.bluetoothSystemIdentifiers[0]
+        )
+        XCTAssertNil(F.conditions(defaultAdapterPreference: demoBLE).operatingPreference)
+    }
+
+    /// 手動切断終了理由と接続終端が常駐リンク対象と一致する場合のみ抑止対象と判定します。
+    ///
+    /// 責務: `shouldHoldAfterExternalUserStop` の一致・不一致・終了理由違いの境界を確認します。
+    func testShouldHoldAfterExternalUserStopRequiresSameAdapterAndUserDisconnected() {
+        let sameEndpoint = OBDConnectionEndpoint(
+            transport: .bluetoothLowEnergy,
+            systemIdentifier: F.blePreference.systemIdentifier.lowercased(),
+            displayName: "Adapter A"
+        )
+        let otherEndpoint = OBDConnectionEndpoint(
+            transport: .bluetoothLowEnergy,
+            systemIdentifier: F.otherBLEPreference.systemIdentifier,
+            displayName: "Adapter B"
+        )
+
+        XCTAssertTrue(
+            F.conditions(
+                externalAdapterUseEndReason: .userDisconnected,
+                externalAdapterUseEndpoint: sameEndpoint
+            ).shouldHoldAfterExternalUserStop
+        )
+        XCTAssertFalse(
+            F.conditions(
+                externalAdapterUseEndReason: .vehicleNoResponse,
+                externalAdapterUseEndpoint: sameEndpoint
+            ).shouldHoldAfterExternalUserStop
+        )
+        XCTAssertFalse(
+            F.conditions(
+                externalAdapterUseEndReason: .userDisconnected,
+                externalAdapterUseEndpoint: otherEndpoint
+            ).shouldHoldAfterExternalUserStop
+        )
+    }
+
+    /// 再試行上限超過の `.terminal` 時のみ回復対象設定を返し、恒久エラーや手動接続中は `nil` です。
+    ///
+    /// 責務: `recoverableTerminalTargetPreference` の判定条件を確認します。
+    func testRecoverableTerminalTargetPreference() {
+        XCTAssertEqual(
+            F.conditions(linkState: .disconnected(.retryLimitExceeded)).recoverableTerminalTargetPreference,
+            F.blePreference
+        )
+        XCTAssertNil(
+            F.conditions(linkState: .disconnected(.retryLimitExceeded), isExternalAdapterUseActive: true)
+                .recoverableTerminalTargetPreference
+        )
+        XCTAssertNil(F.conditions(linkState: .disconnected(.invalidIdentifier)).recoverableTerminalTargetPreference)
+        XCTAssertNil(F.conditions(linkState: .disconnected(.unknownUARTProfile)).recoverableTerminalTargetPreference)
+        XCTAssertNil(F.conditions(linkState: .ready).recoverableTerminalTargetPreference)
+    }
 }

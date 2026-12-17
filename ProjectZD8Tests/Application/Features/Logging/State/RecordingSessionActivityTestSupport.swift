@@ -17,6 +17,34 @@ enum RecordingSessionActivityTestSupport {
         )
     }
 
+    /// 指定の段階と一時停止状態を持つ統合入力を生成します。
+    ///
+    /// 責務: 段階・一時停止キー・失敗キー・観測・受信件数・車両・時刻だけを差し替えた統合入力を返します。
+    static func input(
+        _ phase: RecordingSessionActivityInput.Phase,
+        pause: LiveTelemetryAcquisitionPhase? = nil,
+        pauseStatusKey: String? = nil,
+        failureKey: String? = nil,
+        samples: [OBDPIDSample] = [],
+        receivedCount: Int = 0,
+        vehicleID: VehicleID? = nil,
+        vehicleName: String? = nil,
+        sessionStartedAt: Date? = nil,
+        sessionEndedAt: Date? = nil
+    ) -> RecordingSessionActivityInput {
+        RecordingSessionActivityInput(
+            phase: phase,
+            samples: samples,
+            receivedResponseCount: receivedCount,
+            failureKey: failureKey,
+            pauseStatusKey: pauseStatusKey ?? pause.flatMap { LiveTelemetryPauseStatus($0)?.statusKey },
+            vehicleID: vehicleID,
+            vehicleName: vehicleName,
+            sessionStartedAt: sessionStartedAt,
+            sessionEndedAt: sessionEndedAt
+        )
+    }
+
     /// 指定の段階と一時停止状態を持つ取得状態を生成します。
     ///
     /// 責務: 段階・一時停止・失敗キー・観測・受信件数だけを差し替えた状態を返します。

@@ -373,6 +373,10 @@ struct MacOSGarageView: View {
 
                 HStack {
                     Button("garage.cancel") { send(.registrationCancelled) }
+                    Button("garage.identification.connect_without_registering") {
+                        send(.unregisteredConnectionConfirmed)
+                    }
+                    .accessibilityIdentifier("macos-garage-connect-without-registering")
                     Button("garage.identification.confirm") { send(.identificationConfirmed) }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)

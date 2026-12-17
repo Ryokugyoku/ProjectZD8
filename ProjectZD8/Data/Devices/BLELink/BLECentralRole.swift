@@ -17,6 +17,13 @@ protocol BLECentralRole: AnyObject {
     /// - Returns: 取得できたペリフェラル役。見つからなければ空配列。
     func retrievePeripherals(withIdentifiers identifiers: [UUID]) -> [any BLEPeripheralRole]
 
+    /// 指定Serviceを保持し、現在システムが接続済みのペリフェラルを取得します。
+    ///
+    /// 責務: アドバタイズ停止中でもシステムが既に接続している対象Service保持ペリフェラルを一覧で返します。
+    /// - Parameter serviceUUIDs: 対象Service UUID文字列。
+    /// - Returns: システムが接続中のペリフェラル役。見つからなければ空配列。
+    func retrieveConnectedPeripherals(withServices serviceUUIDs: [String]) -> [any BLEPeripheralRole]
+
     /// 指定Serviceを広告するペリフェラルのスキャンを開始します。
     ///
     /// 責務: Service UUID一覧に限定したスキャンを開始します。

@@ -19,9 +19,15 @@ nonisolated struct AppleOBDBluetoothCandidatePolicy: Sendable {
     /// 1件のBLE候補が既知のOBD表示名またはUART Service UUIDを持つか判定します。
     ///
     /// 責務: 1件のBLE探索候補をユーザーへ提示可能な既知OBD候補かどうかへ分類します。
-    /// - Parameter adapter: CoreBluetooth広告から構築したBLE候補。
-    /// - Returns: 既知名称または既知UART Service UUIDに一致する場合は `true`。
-    func accepts(_ adapter: DiscoveredAdapter) -> Bool {
+    /// サービス指定付き取得（`retrieveConnectedPeripherals(withServices:)`）由来は既知UART Service保持済みとして受理します。
+    /// - Parameters:
+    ///   - adapter: CoreBluetooth広告または接続済みペリフェラルから構築したBLE候補。
+    ///   - matchedSupportedServiceQuery: 既知UART Service UUID指定の取得で一致した候補かどうか。
+    /// - Returns: 既知名称、既知UART Service UUID、またはサービス指定取得に一致する場合は `true`。
+    func accepts(_ adapter: DiscoveredAdapter, matchedSupportedServiceQuery: Bool = false) -> Bool {
+        if matchedSupportedServiceQuery {
+            return true
+        }
         let names = [
             adapter.advertisementLocalName,
             adapter.productName,

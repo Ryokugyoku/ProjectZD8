@@ -199,4 +199,100 @@ final class VehicleRecordingCoordinatorResidentStartTests: XCTestCase {
         XCTAssertEqual(harness.coordinator.phase, .idle)
         XCTAssertNil(harness.lifecycle.activeSession)
     }
+
+    /// 読込済みの車両一覧がある場合はリポジトリ読込へ進まず、VIN および非VIN `obdIdentifier` で共通照合します。
+    ///
+    /// 責務: `loadedVehicles` 優先参照と `obdIdentifier` による非VIN車両一致を確認します。
+    func testResidentStartPrefersLoadedVehiclesAndMatchesOBDIdentifier() async throws {
+        let sessionRepo = SavingConnectionSessionRepositorySpy()
+        let lifecycle = ConnectionSessionLifecycleModel(repository: sessionRepo)
+        lifecycle.send(.accountIdentifierChanged(H.account))
+        let nonVINVehicle = VehicleProfile(vin: "", obdIdentifier: "ZD8-FRAME-001", name: "Non-VIN BRZ")
+        var lookupCallCount = 0
+        let coordinator = VehicleRecordingCoordinator(
+            startSession: StartVehicleRecordingSessionUseCase(lifecycle: lifecycle),
+            lookupVehicle: { _, _ in
+                lookupCallCount += 1
+                return nil
+            },
+            loadedVehicles: { [nonVINVehicle] }
+        )
+        var requests: [VehicleRecordingStartRequest] = []
+        coordinator.startTelemetry = { requests.append($0) }
+
+        coordinator.requestRecordingStart(
+            AdapterLinkRecordingStartRequest(
+                endpoint: H.endpoint,
+                vin: nil,
+                obdIdentifier: " zd8-frame-001 ",
+                adapterProbeEvidence: H.evidence
+            )
+        )
+        try await BLEBoundedWaiter.waitUntil("非VIN車両の開始") { coordinator.phase == .recording }
+
+        XCTAssertEqual(lookupCallCount, 0)
+        XCTAssertEqual(requests.first?.vehicle?.id, nonVINVehicle.id)
+        XCTAssertEqual(requests.first?.vehicleModelCode, ZD8VehicleModelPolicy.modelCode)
+    }
+
+    /// BG 起動直後の認証確認・車両一覧読込の完了を上限内で待機し、完了後の読込済み車両で開始します。
+    ///
+    /// 責務: 認証・車両待機が解除されると即座に照合へ進み、上限超過時はリポジトリフォールバックすることを確認します。
+    func testResidentStartWaitsForAuthAndVehicleLoadWithBoundedTimeout() async throws {
+        let sessionRepo = SavingConnectionSessionRepositorySpy()
+        let lifecycle = ConnectionSessionLifecycleModel(repository: sessionRepo)
+        lifecycle.send(.accountIdentifierChanged(H.account))
+        let vehicle = vehicle(vin: Self.zd8VIN)
+        let clock = SettableMonotonicClock()
+        var authChecking = true
+        var vehicleLoading = true
+        var loaded: [VehicleProfile]?
+        var lookupCallCount = 0
+
+        // 1. 待機が途中で解除されるケース（手動スリープゲートで1回目待機中に一時停止し、条件解除後に即開始）
+        let sleepGate = AdapterLinkSupervisionScriptedResponses<Bool>()
+        var usesGate = true
+        let gatedCoordinator = VehicleRecordingCoordinator(
+            startSession: StartVehicleRecordingSessionUseCase(lifecycle: lifecycle),
+            lookupVehicle: { _, _ in
+                lookupCallCount += 1
+                return nil
+            },
+            loadedVehicles: { loaded },
+            isAuthenticationChecking: { authChecking },
+            isVehicleLoading: { vehicleLoading },
+            monotonicClock: clock,
+            sleepNanoseconds: { ns in
+                clock.advance(byNanoseconds: ns)
+                if usesGate {
+                    _ = try await sleepGate.next()
+                } else {
+                    await Task.yield()
+                }
+            }
+        )
+        var gatedRequests: [VehicleRecordingStartRequest] = []
+        gatedCoordinator.startTelemetry = { gatedRequests.append($0) }
+
+        gatedCoordinator.requestRecordingStart(H.residentRequest(vin: Self.zd8VIN))
+        try await BLEBoundedWaiter.waitUntil("準備待機の開始") { sleepGate.pendingCount == 1 }
+        XCTAssertEqual(gatedCoordinator.phase, .resolvingVehicle)
+        authChecking = false
+        vehicleLoading = false
+        loaded = [vehicle]
+        sleepGate.resumeOldest(with: .success(true))
+        try await BLEBoundedWaiter.waitUntil("待機解除後の開始") { gatedCoordinator.phase == .recording }
+        XCTAssertEqual(gatedRequests.first?.vehicle?.id, vehicle.id)
+        XCTAssertEqual(lookupCallCount, 0)
+
+        // 2. 上限超過時は無限待機せずリポジトリフォールバックへ進む
+        lifecycle.send(.endRequested(.userDisconnected))
+        gatedCoordinator.telemetryDidEnd(reason: .userDisconnected)
+        usesGate = false
+        authChecking = true
+        loaded = nil
+        gatedCoordinator.requestRecordingStart(H.residentRequest(vin: Self.zd8VIN))
+        try await BLEBoundedWaiter.waitUntil("タイムアウト後のフォールバック開始") { gatedCoordinator.phase == .recording }
+        XCTAssertEqual(lookupCallCount, 1)
+    }
 }

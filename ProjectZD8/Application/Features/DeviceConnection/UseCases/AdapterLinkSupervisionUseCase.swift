@@ -66,6 +66,12 @@ final class AdapterLinkSupervisionUseCase {
     /// 常駐リンク以外の経路(手動接続)がアダプターを使っている最中かどうかです。
     private var isExternalAdapterUseActive = false
 
+    /// 直近の `externalAdapterUseDidEnd` で受け取った記録終了理由です。
+    private var pendingExternalAdapterUseEndReason: ConnectionSessionEndReason?
+
+    /// 直近の `externalAdapterUseDidEnd` で受け取ったOBD接続終端です。
+    private var pendingExternalAdapterUseEndpoint: OBDConnectionEndpoint?
+
     /// アプリが前面にいるかどうかです。最後の前面復帰の後に背面へ移っていなければ `true` です。
     private var isForeground = false
 
@@ -224,15 +230,25 @@ final class AdapterLinkSupervisionUseCase {
     /// 記録中なら置き換えとして停止を要求します。リンクは止めません。
     func externalAdapterUseDidBegin() {
         isExternalAdapterUseActive = true
+        pendingExternalAdapterUseEndReason = nil
+        pendingExternalAdapterUseEndpoint = nil
         operations.cancelInitializationRetry()
         send(.externalAdapterUseBegan)
     }
 
-    /// 常駐リンク以外の経路(手動接続)がアダプターを使い終えたことを反映します。
+    /// 常駐リンク以外の経路(手動接続)がアダプターを使い終えたことを、終了理由および接続終端とともに反映します。
     ///
-    /// 責務: 抑止を解きます。待機でリンクが `ready` なら、すぐ初期化からやり直します。
-    func externalAdapterUseDidEnd() {
+    /// 責務: 抑止を解き、常駐リンク対象アダプターでの `.userDisconnected` 終了であれば直接見張りへ、それ以外は待機からの再開へ導きます。
+    /// - Parameters:
+    ///   - recordingEndReason: 手動接続記録の終了理由。識別のみまたは未記録時は `nil`。
+    ///   - endpoint: 手動接続で使用していたOBD接続終端。照合不要時は `nil`。
+    func externalAdapterUseDidEnd(
+        recordingEndReason: ConnectionSessionEndReason? = nil,
+        endpoint: OBDConnectionEndpoint? = nil
+    ) {
         isExternalAdapterUseActive = false
+        pendingExternalAdapterUseEndReason = recordingEndReason
+        pendingExternalAdapterUseEndpoint = endpoint
         send(.externalAdapterUseEnded)
     }
 
@@ -263,9 +279,13 @@ final class AdapterLinkSupervisionUseCase {
     /// 記録中のリンク可用性の変化があれば最後に記録側へ伝えます。
     /// - Parameter event: 処理するイベント。
     private func process(_ event: AdapterLinkSupervisionEvent) {
-        let conditions = currentConditions()
+        let conditions = currentConditions(for: event)
         let previous = state
         let result = transition.result(from: state, on: event, conditions: conditions)
+        if case .externalAdapterUseEnded = event {
+            pendingExternalAdapterUseEndReason = nil
+            pendingExternalAdapterUseEndpoint = nil
+        }
         let availabilityChange = recordingLinkAvailability.availabilityChange(on: event, from: state, conditions: conditions)
         if case let .linkStateChanged(newLinkState) = event {
             linkState = newLinkState
@@ -295,7 +315,9 @@ final class AdapterLinkSupervisionUseCase {
         conditions: AdapterLinkSupervisionConditions
     ) {
         switch event {
-        case let .vinReadCompleted(_, isAutomaticRecordingEnabled), let .vinReadFailed(isAutomaticRecordingEnabled):
+        case let .vinReadCompleted(_, isAutomaticRecordingEnabled),
+             let .vehicleIdentifierReadCompleted(_, isAutomaticRecordingEnabled),
+             let .vinReadFailed(isAutomaticRecordingEnabled):
             guard case .vehicleDetected(_, .readingVIN) = previous else { return }
             let isRecording: Bool = if case .recording = state { true } else { false }
             announcesRecordingStart = isRecording && isAutomaticRecordingEnabled
@@ -312,9 +334,11 @@ final class AdapterLinkSupervisionUseCase {
     /// 遷移へ渡す現在の条件を返します。
     ///
     /// 責務: 稼働条件・リンクの接続対象・直前のリンク状態・現在時刻・前面かどうか・最後に確認を送った時刻を1件の条件値へまとめます。
+    /// - Parameter event: これから処理するイベント。手動終了時のみ終了理由と接続終端を含めます。
     /// - Returns: 現在の条件。
-    private func currentConditions() -> AdapterLinkSupervisionConditions {
-        AdapterLinkSupervisionConditions(
+    private func currentConditions(for event: AdapterLinkSupervisionEvent? = nil) -> AdapterLinkSupervisionConditions {
+        let isExternalEnd = if case .externalAdapterUseEnded = event { true } else { false }
+        return AdapterLinkSupervisionConditions(
             isSupervisionStarted: isSupervisionStarted,
             isSignedIn: isSignedIn,
             defaultAdapterPreference: currentDefaultAdapterPreference,
@@ -324,7 +348,9 @@ final class AdapterLinkSupervisionUseCase {
             isExternalAdapterUseActive: isExternalAdapterUseActive,
             isForeground: isForeground,
             lastVehicleConfirmationSentAt: lastVehicleConfirmationSentAt,
-            hasValidRecordingIntent: recordingIntents.hasValidIntent
+            hasValidRecordingIntent: recordingIntents.hasValidIntent,
+            externalAdapterUseEndReason: isExternalEnd ? pendingExternalAdapterUseEndReason : nil,
+            externalAdapterUseEndpoint: isExternalEnd ? pendingExternalAdapterUseEndpoint : nil
         )
     }
 

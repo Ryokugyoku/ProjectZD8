@@ -94,7 +94,10 @@ final class StopRecordingFromSessionActivityUseCaseDiagnosticsTests: XCTestCase 
     /// - Returns: 検証対象のユースケース。
     private func makeUseCase(_ fixture: LiveTelemetryModelFixture) -> StopRecordingFromSessionActivityUseCase {
         StopRecordingFromSessionActivityUseCase(
-            telemetryState: { fixture.model.state },
+            canStopRecording: {
+                let state = fixture.model.state
+                return state.isConnectionActive && !state.isDisconnecting
+            },
             requestStop: { [weak self] in
                 self?.stopRequestCount += 1
                 fixture.model.send(.stopRequested)

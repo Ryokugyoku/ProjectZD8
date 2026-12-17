@@ -18,16 +18,15 @@ nonisolated struct RecordingSessionActivityStatus: Equatable, Sendable {
     /// 状態欄の強調です。
     let tone: RecordingSessionActivityStatusTone
 
-    /// 取得状態から状態欄を生成します。
+    /// 統合入力から状態欄を生成します。
     ///
     /// 責務: 取得段階ごとに文言キーと強調を決めます。一時停止は原因別のキー、
     /// 待機段階は失敗キー(猶予切れ等)があれば警告、無ければ通常終了とします。
-    /// - Parameter telemetry: PID継続取得の現在状態。
-    @MainActor
-    init(telemetry: LiveTelemetryState) {
-        switch telemetry.phase {
+    /// - Parameter input: セッションとテレメトリの統合入力。
+    init(input: RecordingSessionActivityInput) {
+        switch input.phase {
         case .idle:
-            if let failureKey = telemetry.failureKey {
+            if let failureKey = input.failureKey {
                 (key, tone) = (failureKey, .warning)
             } else {
                 (key, tone) = (Self.endedKey, .normal)
@@ -37,7 +36,7 @@ nonisolated struct RecordingSessionActivityStatus: Equatable, Sendable {
         case .loaded:
             (key, tone) = (Self.recordingKey, .normal)
         case .paused:
-            (key, tone) = (telemetry.pauseStatus?.statusKey ?? Self.pausedKey, .warning)
+            (key, tone) = (input.pauseStatusKey ?? Self.pausedKey, .warning)
         case .stopping:
             (key, tone) = (Self.stoppingKey, .normal)
         case .failed:

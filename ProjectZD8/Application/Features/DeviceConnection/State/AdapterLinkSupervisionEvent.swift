@@ -23,6 +23,9 @@ nonisolated enum AdapterLinkSupervisionEvent: Equatable, Sendable {
     /// 車両確認が失敗しました。無応答と同じく検知にはしません。
     case vehicleConfirmationFailed
 
+    /// 車両確認で `0100` 応答境界が破綻し、自己修復でも回復できなかったためアダプターの `ATZ` 再初期化が必要です。
+    case vehicleConfirmationRequiresReinitialization
+
     /// 次の確認までの最短間隔の残り時間の待機が終わりました。
     case vehicleConfirmationIntervalElapsed
 
@@ -30,6 +33,11 @@ nonisolated enum AdapterLinkSupervisionEvent: Equatable, Sendable {
     ///
     /// `isAutomaticRecordingEnabled` は検知時点で読み込んだ自動記録設定です。
     case vinReadCompleted(vin: String?, isAutomaticRecordingEnabled: Bool)
+
+    /// VINおよび非VINのOBD由来識別子の読取が完了しました。
+    ///
+    /// `isAutomaticRecordingEnabled` は検知時点で読み込んだ自動記録設定です。
+    case vehicleIdentifierReadCompleted(AdapterLinkVehicleIdentifier, isAutomaticRecordingEnabled: Bool)
 
     /// VIN読取が失敗しました。検知は成立させ、VINなしで続けます。
     ///

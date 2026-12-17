@@ -129,4 +129,26 @@ final class FindRegisteredVehicleByVINUseCaseTests: XCTestCase {
             XCTAssertEqual(error as? VehicleRecordingTestError, .vehicleLoadFailed)
         }
     }
+
+    /// `obdIdentifier` だけの一致と `cachedVehicles` 指定時はリポジトリを読まないことを検証します。
+    ///
+    /// 責務: `VIN` 非一致・非提供時の `obdIdentifier` 照合、事前読込済みキャッシュ優先、および `comparableVIN` 正規化を確認します。
+    func testOBDIdentifierFallbackCachedVehiclesAndComparableVIN() async throws {
+        let cached = [
+            VehicleProfile(vin: "", obdIdentifier: "zd8-obd-01", name: "Track BRZ"),
+        ]
+        repository.loadFailure = VehicleRecordingTestError.vehicleLoadFailed
+
+        let found = try await makeUseCase().execute(
+            vin: nil,
+            obdIdentifier: "  ZD8-OBD-01 ",
+            accountIdentifier: Self.account,
+            cachedVehicles: cached
+        )
+
+        XCTAssertEqual(found?.id, cached[0].id)
+        XCTAssertTrue(repository.loadedAccounts.isEmpty)
+        XCTAssertEqual(FindRegisteredVehicleByVINUseCase.comparableVIN("  \(Self.vin.lowercased())\n"), Self.vin)
+        XCTAssertNil(FindRegisteredVehicleByVINUseCase.comparableVIN("   "))
+    }
 }

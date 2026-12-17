@@ -10,9 +10,9 @@ final class RecordingSessionActivityUpdateThrottleTests: XCTestCase {
     /// 指定の受信件数・状態の内容を作ります。
     ///
     /// 責務: 件数と段階だけが異なる内容を返します。
-    private func content(_ count: Int, _ phase: LiveTelemetryState.Phase = .loaded) -> RecordingSessionActivityContent {
+    private func content(_ count: Int, _ phase: RecordingSessionActivityInput.Phase = .loaded) -> RecordingSessionActivityContent {
         RecordingSessionActivityContent(
-            telemetry: RecordingSessionActivityTestSupport.state(phase, receivedCount: count),
+            input: RecordingSessionActivityTestSupport.input(phase, receivedCount: count),
             vehicleName: "BRZ", startedAt: base, vehiclePhotoFileName: nil
         )
     }

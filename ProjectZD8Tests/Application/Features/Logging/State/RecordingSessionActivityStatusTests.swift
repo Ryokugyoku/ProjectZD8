@@ -8,12 +8,12 @@ final class RecordingSessionActivityStatusTests: XCTestCase {
     ///
     /// 責務: テスト用の状態を状態欄へ変換します。
     private func status(
-        _ phase: LiveTelemetryState.Phase,
+        _ phase: RecordingSessionActivityInput.Phase,
         pause: LiveTelemetryAcquisitionPhase? = nil,
         failureKey: String? = nil
     ) -> RecordingSessionActivityStatus {
         RecordingSessionActivityStatus(
-            telemetry: RecordingSessionActivityTestSupport.state(phase, pause: pause, failureKey: failureKey)
+            input: RecordingSessionActivityTestSupport.input(phase, pause: pause, failureKey: failureKey)
         )
     }
 

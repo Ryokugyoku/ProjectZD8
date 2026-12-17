@@ -55,6 +55,61 @@ final class AdapterLinkVehicleIdentificationNumberReaderTests: XCTestCase {
         }
     }
 
+    /// 空白埋めされた非VINの `0902` 応答では `obdIdentifier` だけを返します。
+    ///
+    /// 責務: `readVehicleIdentifier()` が非VINの `obdIdentifier` を保持し、`readVehicleIdentificationNumber()` は `nil` を返すことを確認します。
+    func testNonVINOBDIdentifierIsReturnedFromReadVehicleIdentifier() async throws {
+        // "ZD8-FRAME-001    " (17バイト、末尾4バイトが 0x20 空白埋め)
+        let response = "014\r0: 49 02 01 5A 44 38\r1: 2D 46 52 41 4D 45 2D\r2: 30 30 31 20 20 20 20\r\r>"
+        let harness = AdapterLinkByteStreamHarness()
+        harness.link.replies["0902"] = response
+        let reader = AdapterLinkVehicleIdentificationNumberReader(stream: harness.stream)
+
+        let identifierOutcome = await AdapterLinkBoundedAwait.run("非VIN識別子読取") {
+            try await reader.readVehicleIdentifier()
+        }
+        XCTAssertEqual(
+            AdapterLinkBoundedAwait.successValue(identifierOutcome),
+            AdapterLinkVehicleIdentifier(vin: nil, obdIdentifier: "ZD8-FRAME-001")
+        )
+
+        let vinOutcome = await AdapterLinkBoundedAwait.run("VIN互換読取") {
+            try await reader.readVehicleIdentificationNumber()
+        }
+        let vinValue = try XCTUnwrap(AdapterLinkBoundedAwait.successValue(vinOutcome))
+        XCTAssertNil(vinValue)
+    }
+
+    /// 17バイト未満や `NO DATA` では `readVehicleIdentifier()` も空値を返します。
+    ///
+    /// 責務: 解釈不能な `0902` 応答が `vin` も `obdIdentifier` も持たない空値になることを確認します。
+    func testUnusableResponseReturnsEmptyVehicleIdentifier() async {
+        let harness = AdapterLinkByteStreamHarness()
+        harness.link.replies["0902"] = "NO DATA\r\r>"
+        let reader = AdapterLinkVehicleIdentificationNumberReader(stream: harness.stream)
+
+        let outcome = await AdapterLinkBoundedAwait.run("空識別子読取") {
+            try await reader.readVehicleIdentifier()
+        }
+        XCTAssertEqual(AdapterLinkBoundedAwait.successValue(outcome), .empty)
+    }
+
+    /// 有効VINでは `readVehicleIdentifier()` が `vin` のみを保持します。
+    ///
+    /// 責務: VIN と非VIN識別子が混同されないことを確認します。
+    func testValidVINPopulatesOnlyVINInReadVehicleIdentifier() async {
+        let harness = AdapterLinkByteStreamHarness()
+        harness.link.replies["0902"] = Self.multiFrameResponse
+        let reader = AdapterLinkVehicleIdentificationNumberReader(stream: harness.stream)
+        let outcome = await AdapterLinkBoundedAwait.run("識別子読取") {
+            try await reader.readVehicleIdentifier()
+        }
+        XCTAssertEqual(
+            AdapterLinkBoundedAwait.successValue(outcome),
+            AdapterLinkVehicleIdentifier(vin: Self.expectedVIN, obdIdentifier: nil)
+        )
+    }
+
     /// 通信失敗は VIN 無しとして返さず throw します。
     ///
     /// 責務: 無応答は期限切れ(`.responseTimedOut`)、送信時の切断はリンク喪失(`.linkLost`)と、区別できる失敗になることを確認します。

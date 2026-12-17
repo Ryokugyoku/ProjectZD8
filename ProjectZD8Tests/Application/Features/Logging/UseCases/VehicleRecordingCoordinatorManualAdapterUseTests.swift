@@ -173,4 +173,24 @@ final class VehicleRecordingCoordinatorManualAdapterUseTests: XCTestCase {
         XCTAssertEqual(harness.manualUseEndedCount, 0)
         XCTAssertEqual(harness.finishCount, 1)
     }
+
+    /// 手動記録の終了時は開始時の `endpoint` と終了理由を通知し、その後は終端を保持しません。
+    ///
+    /// 責務: `manualAdapterUseDidEnd(reason, endpoint)` への終端・理由伝播と使用後のクリアを確認します。
+    func testManualRecordingEndForwardsEndReasonAndEndpointThenClears() {
+        let harness = signedInHarness()
+
+        harness.coordinator.startManualRecording(H.manualRequest(vehicle: vehicle))
+        harness.telemetryDidEnd(reason: .userDisconnected)
+
+        XCTAssertEqual(harness.manualUseEndReasons, [.userDisconnected])
+        XCTAssertEqual(harness.manualUseEndEndpoints, [H.endpoint])
+
+        // 後続の識別失敗による終了では前回の終端や終了理由を引き継がない
+        harness.coordinator.manualConnectionIdentificationWillBegin()
+        harness.coordinator.manualConnectionIdentificationDidEnd()
+
+        XCTAssertEqual(harness.manualUseEndReasons, [.userDisconnected, nil])
+        XCTAssertEqual(harness.manualUseEndEndpoints, [H.endpoint, nil])
+    }
 }

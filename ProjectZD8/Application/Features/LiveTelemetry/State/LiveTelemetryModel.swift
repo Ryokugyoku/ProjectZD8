@@ -39,6 +39,8 @@ final class LiveTelemetryModel {
     @ObservationIgnored private var supportedDefinitions: [OBDPIDDefinition] = []
     /// 取得が始まった(最初の取得対象が確定した)時に呼ぶ処理です。現在の世代で1回だけ呼びます。App の配線で設定します。
     @ObservationIgnored var acquisitionDidStart: (@MainActor () -> Void)?
+    /// テレメトリ側が既に非アクティブな状態で停止要求を受けた時に呼ぶ処理です。調停役の `.recording` 滞留防止に使います。
+    @ObservationIgnored var stopWhenInactiveDidOccur: (@MainActor () -> Void)?
     /// 現在の取得セッションで受信した応答の件数です。表示状態へは観測値の反映時にまとめて写します。
     @ObservationIgnored private var receivedResponseCount = 0
     /// 現在の停止完了時、または非アクティブ時の停止で前アカウントの取得メモリ状態を消去するかどうかです。
@@ -88,13 +90,13 @@ final class LiveTelemetryModel {
         case let .startRequested(endpoint, vehicle, adapterProbeEvidence):
             start(using: endpoint, vehicle: vehicle, adapterProbeEvidence: adapterProbeEvidence)
         case .retryRequested:
-            if let endpoint = state.endpoint, let vehicle = state.vehicle {
-                start(using: endpoint, vehicle: vehicle, adapterProbeEvidence: state.adapterProbeEvidence)
-            }
+            retry()
         case .stopRequested:
             stop(reason: .userDisconnected)
         case let .endRequested(reason):
             stop(reason: reason)
+        case let .vehicleUpdated(vehicle):
+            updateVehicle(vehicle)
         case .backgroundTransitionOccurred:
             Task { [acquisitionLoop] in
                 await acquisitionLoop.flush(.backgroundTransition)
@@ -103,8 +105,34 @@ final class LiveTelemetryModel {
         case .foregroundTransitionOccurred:
             Task { [acquisitionLoop] in await acquisitionLoop.notify(.foregroundEntered) }
         case let .adapterLinkAvailabilityChanged(isAvailable):
-            Task { [acquisitionLoop] in await acquisitionLoop.notify(isAvailable ? .linkRestored : .linkLost) }
+            notifyLinkAvailability(isAvailable)
         }
+    }
+
+    /// 直近の接続終端と車両で継続取得を再試行します。
+    ///
+    /// 責務: 終端と車両が保持されている場合だけ、同じ設定で継続取得を再開します。
+    private func retry() {
+        guard let endpoint = state.endpoint, let vehicle = state.vehicle else { return }
+        start(using: endpoint, vehicle: vehicle, adapterProbeEvidence: state.adapterProbeEvidence)
+    }
+
+    /// 接続中に車両登録・紐付けが行われた車両コンテキストを表示状態へ同期します。
+    ///
+    /// 責務: 継続取得中(停止処理中を除く)の時だけ、取得ループを再起動せずに車両コンテキストを更新します。
+    /// - Parameter vehicle: 更新後の車両コンテキスト。
+    private func updateVehicle(_ vehicle: LiveTelemetryVehicleContext) {
+        guard state.isConnectionActive, !state.isDisconnecting, state.vehicle != vehicle else { return }
+        state.vehicle = vehicle
+    }
+
+    /// アダプターとのリンク可用性の変化を取得ループへ通知します。
+    ///
+    /// 責務: リンク可用性の真偽値を取得ループの起床シグナルへ変換して送信します。
+    /// - Parameter isAvailable: 送受信可能なら `true`、切断なら `false`。
+    private func notifyLinkAvailability(_ isAvailable: Bool) {
+        let signal: LiveTelemetryAcquisitionWakeSignal = isAvailable ? .linkRestored : .linkLost
+        Task { [acquisitionLoop] in await acquisitionLoop.notify(signal) }
     }
 
     /// 指定OBD終端からPID継続取得を開始します。
@@ -166,6 +194,7 @@ final class LiveTelemetryModel {
         let shouldNotifySessionEnd = acquisitionTask != nil || state.isConnectionActive
         guard shouldNotifySessionEnd else {
             clearAccountMemoryStateIfPending()
+            stopWhenInactiveDidOccur?()
             return
         }
         let previousTask = acquisitionTask

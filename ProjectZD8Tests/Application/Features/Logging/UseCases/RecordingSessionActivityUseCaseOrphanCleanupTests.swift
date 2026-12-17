@@ -127,7 +127,7 @@ final class RecordingSessionActivityUseCaseOrphanCleanupTests: XCTestCase {
         harness.activity.holdsOrphanCleanup = true
         harness.useCase.appDidLaunch()
         await LiveTelemetryBoundedWaiter.waitUntil("片付けの保留") { harness.activity.heldOrphanCleanupCount == 1 }
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 10))
         await LiveTelemetryBoundedWaiter.settle(polls: 5)
         XCTAssertEqual(harness.activity.startedContents, [], "片付けの完了前に開始を送らない")
 

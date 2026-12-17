@@ -59,6 +59,66 @@ final class IOSBluetoothAdapterDiscoveryTests: XCTestCase {
         }
     }
 
+    /// 常駐リンクが接続中のアダプター候補を探索結果へ統合し、既定設定と照合できることを検証します。
+    ///
+    /// 責務: スキャンに現れない接続中常駐アダプターが追加され、`DefaultAdapterPreference.matches` が一致することを確認します。
+    func testDiscoveryIntegratesResidentConnectedAdapterAndMatchesPreference() async throws {
+        let uuid = UUID(uuidString: "6F1D2C3B-4A59-4E68-8D7C-0123456789AB")!
+        let preference = DefaultAdapterPreference(
+            adapterID: "bluetooth-low-energy:\(uuid.uuidString)",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothLowEnergy,
+            displayName: "OBDLink CX",
+            systemIdentifier: uuid.uuidString
+        )
+        let residentProvider = BLEAdapterLinkResidentDiscoveryState(
+            linkState: { .ready },
+            activePreference: { preference }
+        )
+        let discovery = IOSBluetoothAdapterDiscovery(
+            externalAccessoryDiscovery: StubIOSAdapterDiscovery(result: .success([])),
+            lowEnergyDiscovery: StubIOSAdapterDiscovery(result: .success([])),
+            residentAdapterState: residentProvider
+        )
+
+        let adapters = try await discovery.discoverAdapters(for: .bluetooth)
+
+        XCTAssertEqual(adapters.count, 1)
+        XCTAssertTrue(adapters[0].isConnected)
+        XCTAssertTrue(preference.matches(adapters[0]))
+    }
+
+    /// スキャンに未接続の同ID候補が含まれる場合は常駐リンク側の接続中状態へ置き換えることを検証します。
+    ///
+    /// 責務: 同ID候補の重複を排除し、`isConnected: true` を優先して残すことを確認します。
+    func testDiscoveryReplacesDisconnectedCandidateWithResidentConnectedAdapter() async throws {
+        let uuid = UUID(uuidString: "6F1D2C3B-4A59-4E68-8D7C-0123456789AB")!
+        let adapterID = "bluetooth-low-energy:\(uuid.uuidString)"
+        let scannedDisconnected = DiscoveredAdapter(
+            id: adapterID,
+            transportMode: .bluetooth,
+            displayName: "OBDLink CX",
+            systemIdentifier: uuid.uuidString,
+            isConnected: false
+        )
+        let preference = DefaultAdapterPreference(adapter: scannedDisconnected)
+        let residentProvider = BLEAdapterLinkResidentDiscoveryState(
+            linkState: { .ready },
+            activePreference: { preference }
+        )
+        let discovery = IOSBluetoothAdapterDiscovery(
+            externalAccessoryDiscovery: StubIOSAdapterDiscovery(result: .success([])),
+            lowEnergyDiscovery: StubIOSAdapterDiscovery(result: .success([scannedDisconnected])),
+            residentAdapterState: residentProvider
+        )
+
+        let adapters = try await discovery.discoverAdapters(for: .bluetooth)
+
+        XCTAssertEqual(adapters.count, 1)
+        XCTAssertTrue(adapters[0].isConnected)
+        XCTAssertTrue(preference.matches(adapters[0]))
+    }
+
     /// 統合テスト用の接続済み候補を生成します。
     ///
     /// 責務: 識別子と物理終端だけが異なるBluetooth候補を構築します。

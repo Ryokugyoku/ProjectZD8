@@ -56,9 +56,10 @@ final class VehicleRecordingCoordinatorFinishTests: XCTestCase {
         XCTAssertEqual(harness.coordinator.phase, .idle)
     }
 
-    /// どの理由でテレメトリが終わっても、記録終了はちょうど1回伝わります。
+    /// どの理由でテレメトリが終わっても、終了通知を重ねても記録終了はちょうど1回だけ伝わります。
     ///
-    /// 責務: 手動停止・取得失敗・無応答・リンク断・サインアウトのそれぞれで、終了通知が1回で、重ねた終了通知で増えないことを確認します。
+    /// 責務: 手動停止・取得失敗・無応答・リンク断・サインアウトのそれぞれで、重ねた終了通知で増えず、
+    /// 待機中の遅れた停止要求にはテレメトリを止めず `nil` で監視滞留のみ防ぐことを確認します。
     func testFinishIsReportedExactlyOnceForEveryEndReason() async throws {
         let reasons: [ConnectionSessionEndReason] = [
             .userDisconnected, .acquisitionFailed, .vehicleNoResponse, .connectionLost, .accountSignedOut,
@@ -67,8 +68,12 @@ final class VehicleRecordingCoordinatorFinishTests: XCTestCase {
             let harness = try await recordingHarness()
             harness.telemetryDidEnd(reason: reason)
             harness.telemetryDidEnd(reason: reason)
-            harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
             XCTAssertEqual(harness.finishCount, 1, "\(reason)")
+            XCTAssertEqual(harness.finishReasons, [reason], "\(reason)")
+
+            harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
+            XCTAssertEqual(harness.stopTelemetryCount, 0, "\(reason)")
+            XCTAssertEqual(harness.finishReasons, [reason, nil], "\(reason)")
             XCTAssertEqual(harness.coordinator.phase, .idle, "\(reason)")
         }
     }
@@ -97,9 +102,10 @@ final class VehicleRecordingCoordinatorFinishTests: XCTestCase {
 
         harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
         harness.telemetryDidEnd(reason: .userDisconnected)
-        harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
+        harness.telemetryDidEnd(reason: .userDisconnected)
 
         XCTAssertEqual(harness.finishCount, 1)
+        XCTAssertEqual(harness.finishReasons, [.userDisconnected])
         XCTAssertEqual(harness.stopTelemetryCount, 1)
     }
 
@@ -124,17 +130,19 @@ final class VehicleRecordingCoordinatorFinishTests: XCTestCase {
         XCTAssertEqual(harness.coordinator.phase, .idle)
     }
 
-    /// 開始に失敗して終了を伝えた後の終了通知・停止要求で、終了が重ねて伝わりません。
+    /// 開始に失敗して終了を伝えた後のテレメトリ終了通知では、終了が重ねて伝わりません。
     ///
-    /// 責務: 未サインインによる開始失敗の後も終了が1回のままであることを確認します。
+    /// 責務: 未サインインによる開始失敗の後もテレメトリ終了通知で終了が増えず、待機への停止要求ではテレメトリを呼ばないことを確認します。
     func testStartFailureFinishIsNotRepeatedByLaterEvents() async throws {
         let harness = VehicleRecordingCoordinatorHarness()
 
         try await harness.requestResidentStart(vin: registered.vin)
         harness.coordinator.telemetryDidEnd(reason: .userDisconnected)
-        harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
-
         XCTAssertEqual(harness.finishCount, 1)
+
+        harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
+        XCTAssertEqual(harness.stopTelemetryCount, 0)
+        XCTAssertEqual(harness.finishReasons, [nil, nil])
     }
 
     /// 手動記録の実行中に常駐リンクから開始要求が来たら、新しい記録を始めず終了を伝えます。
@@ -205,5 +213,38 @@ final class VehicleRecordingCoordinatorFinishTests: XCTestCase {
         XCTAssertEqual(harness.telemetryRequests.count, 1)
         XCTAssertEqual(harness.telemetryRequests.first?.vehicle?.id, manualVehicle.id)
         XCTAssertEqual(harness.lifecycle.activeSession?.vehicle?.id, manualVehicle.id)
+    }
+
+    /// 待機中(`.idle`)に停止要求が来た場合も監視へ記録終了(`nil`)を1回返し、監視側の `.finishing` 滞留を防ぎます。
+    ///
+    /// 責務: `requestRecordingStop` が `.idle` 時に無応答で戻らないことを確認します。
+    func testStopRequestWhileIdleFinishesWithNilReason() {
+        let harness = VehicleRecordingCoordinatorHarness()
+
+        harness.coordinator.requestRecordingStop(reason: .connectionTargetLost)
+
+        XCTAssertEqual(harness.finishCount, 1)
+        XCTAssertEqual(harness.finishReasons, [nil])
+        XCTAssertEqual(harness.stopTelemetryCount, 0)
+        XCTAssertEqual(harness.coordinator.phase, .idle)
+    }
+
+    /// テレメトリ側が既に非アクティブな状態で停止要求を受けた場合や `telemetryDidFinishWhileInactive` で `.recording` 滞留を解消します。
+    ///
+    /// 責務: `isTelemetryActive == false` 時の即時解除と `telemetryDidFinishWhileInactive()` の1回終了通知を確認します。
+    func testRecordingPhaseUnsticksWhenTelemetryAlreadyInactive() async throws {
+        let harness1 = try await recordingHarness()
+        harness1.coordinator.isTelemetryActive = { false }
+        harness1.coordinator.requestRecordingStop(reason: .connectionTargetLost)
+        XCTAssertEqual(harness1.coordinator.phase, .idle)
+        XCTAssertEqual(harness1.finishCount, 1)
+        XCTAssertEqual(harness1.finishReasons, [nil])
+
+        let harness2 = try await recordingHarness()
+        harness2.coordinator.telemetryDidFinishWhileInactive()
+        harness2.coordinator.telemetryDidFinishWhileInactive()
+        XCTAssertEqual(harness2.coordinator.phase, .idle)
+        XCTAssertEqual(harness2.finishCount, 1)
+        XCTAssertEqual(harness2.finishReasons, [nil])
     }
 }

@@ -14,23 +14,29 @@ nonisolated struct AdapterLinkVehicleConfirmation: Equatable, Sendable {
     /// 低頻度確認中か休止中かです。
     let phase: AdapterLinkVehicleConfirmationPhase
 
+    /// `0100` 応答期限切れによる境界破綻のため、次回確認前にアダプターの `ATZ` 再初期化を待機中かどうかです。
+    let needsAdapterReinitialization: Bool
+
     /// 車両確認の進行状況を固定して生成します。
     ///
-    /// 責務: 確認窓・確認回数・段階を1件の不変値へまとめます。
+    /// 責務: 確認窓・確認回数・段階・再初期化要否を1件の不変値へまとめます。
     /// - Parameters:
     ///   - adapterProbeEvidence: 初期化時のアダプター判定結果。
     ///   - windowEndsAt: 確認窓の終了時刻。
     ///   - attemptCount: 確認窓の中で要求した確認回数。
     ///   - phase: 低頻度確認中か休止中か。
+    ///   - needsAdapterReinitialization: 次回確認前にアダプター再初期化が必要かどうか。既定は `false`。
     init(
         adapterProbeEvidence: AcquisitionAdapterProbeEvidence,
         windowEndsAt: Date,
         attemptCount: Int,
-        phase: AdapterLinkVehicleConfirmationPhase
+        phase: AdapterLinkVehicleConfirmationPhase,
+        needsAdapterReinitialization: Bool = false
     ) {
         self.adapterProbeEvidence = adapterProbeEvidence
         self.windowEndsAt = windowEndsAt
         self.attemptCount = attemptCount
         self.phase = phase
+        self.needsAdapterReinitialization = needsAdapterReinitialization
     }
 }

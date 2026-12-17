@@ -1,7 +1,7 @@
 import Foundation
 
 /// 登録車両の識別値をZD8型式へ安全に照合します。
-struct ZD8VehicleModelPolicy {
+nonisolated struct ZD8VehicleModelPolicy: Sendable {
     /// 専用PID表示に使用する型式文字列です。
     static let modelCode = "ZD8"
 

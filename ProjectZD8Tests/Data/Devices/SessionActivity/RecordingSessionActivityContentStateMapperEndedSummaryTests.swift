@@ -8,14 +8,14 @@ final class RecordingSessionActivityContentStateMapperEndedSummaryTests: XCTestC
 
     private func recording() -> RecordingSessionActivityContent {
         RecordingSessionActivityContent(
-            telemetry: RecordingSessionActivityTestSupport.state(.loaded),
+            input: RecordingSessionActivityTestSupport.input(.loaded),
             vehicleName: "BRZ", startedAt: startedAt, vehiclePhotoFileName: nil
         )
     }
 
     private func ended(_ tracker: RecordingSessionActivityMaximumTracker, endedAt: TimeInterval) -> RecordingSessionActivityContent {
         RecordingSessionActivityContent(
-            endedTelemetry: RecordingSessionActivityTestSupport.state(.idle),
+            endedInput: RecordingSessionActivityTestSupport.input(.idle),
             vehicleName: "BRZ", startedAt: startedAt, endedAt: Date(timeIntervalSince1970: endedAt),
             maximums: tracker.maximums, vehiclePhotoFileName: nil
         )

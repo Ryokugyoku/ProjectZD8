@@ -165,4 +165,99 @@ final class AdapterLinkByteStreamTests: XCTestCase {
         AdapterLinkBoundedAwait.assertFailure(outcome, AdapterLinkByteStreamError.leaseNotHeld)
         XCTAssertTrue(harness.link.writes.isEmpty)
     }
+
+    /// 時刻を進めない仮想待機でも最大確認回数で無限ループせず期限切れで終わります。
+    ///
+    /// 責務: `checkCount` による二重終了ガードが仮想時計非更新時にも決定論的に機能することを確認します。
+    func testReadUntilPromptStopsAtCheckCountWhenVirtualSleepDoesNotAdvanceClock() async throws {
+        let clock = ManualMonotonicClock()
+        let link = ScriptedAdapterLinkFake(state: .ready)
+        let limits = AdapterLinkByteStreamLimits(
+            leaseTimeout: .seconds(5),
+            linkCheckInterval: .milliseconds(100),
+            receiveBufferCapacity: 1024
+        )
+        let counter = SleepInvocationCounter()
+        let stream = AdapterLinkByteStream(link: link, limits: limits, clock: clock) { _ in
+            await counter.increment()
+            await Task.yield()
+        }
+        let lease = try await AdapterLinkBoundedAwait.value("acquireLease") { try await stream.acquireLease() }
+        let outcome = await AdapterLinkBoundedAwait.run("仮想待機上限") {
+            try await stream.readUntilPrompt(lease: lease, timeout: .milliseconds(350))
+        }
+
+        AdapterLinkBoundedAwait.assertFailure(outcome, AdapterLinkByteStreamError.responseTimedOut)
+        let count = await counter.count
+        XCTAssertEqual(count, 4)
+    }
+
+    /// サスペンド明けで単調時計が期限を超過していれば残り回数を待たず即座に期限切れで終わります。
+    ///
+    /// 責務: 1回目の待機で時計が期限超えまで進んだ場合に即タイムアウトすることを確認します。
+    func testReadUntilPromptTimesOutImmediatelyWhenClockJumpsPastDeadline() async throws {
+        let clock = ManualMonotonicClock()
+        let link = ScriptedAdapterLinkFake(state: .ready)
+        let limits = AdapterLinkByteStreamLimits(
+            leaseTimeout: .seconds(5),
+            linkCheckInterval: .milliseconds(100),
+            receiveBufferCapacity: 1024
+        )
+        let counter = SleepInvocationCounter()
+        let stream = AdapterLinkByteStream(link: link, limits: limits, clock: clock) { _ in
+            await counter.increment()
+            clock.advance(byNanoseconds: 10_000_000_000)
+        }
+        let lease = try await AdapterLinkBoundedAwait.value("acquireLease") { try await stream.acquireLease() }
+        let outcome = await AdapterLinkBoundedAwait.run("サスペンド明け読取") {
+            try await stream.readUntilPrompt(lease: lease, timeout: .seconds(5))
+        }
+
+        AdapterLinkBoundedAwait.assertFailure(outcome, AdapterLinkByteStreamError.responseTimedOut)
+        let count = await counter.count
+        XCTAssertEqual(count, 1)
+    }
+
+    /// 受信上限超過時、`collectBytes` は蓄積分を即返し、`readUntilPrompt` は `.receiveBufferOverflow` で失敗します。
+    ///
+    /// 責務: バッファー上限到達時の時間窓読取とプロンプト読取の契約差を確認します。
+    func testCollectBytesAndReadUntilPromptOverflowBehavior() async throws {
+        let clock = ManualMonotonicClock()
+        let link = ScriptedAdapterLinkFake(state: .ready)
+        let limits = AdapterLinkByteStreamLimits(
+            leaseTimeout: .seconds(5),
+            linkCheckInterval: .milliseconds(100),
+            receiveBufferCapacity: 4
+        )
+        let stream = AdapterLinkByteStream(link: link, limits: limits, clock: clock) { _ in
+            await Task.yield()
+        }
+        let lease = try await AdapterLinkBoundedAwait.value("acquireLease") { try await stream.acquireLease() }
+        let collectTask = Task { try await stream.collect(lease: lease, window: .seconds(1)) }
+        await Task.yield()
+        link.deliver("123")
+        link.deliver("45>")
+        let collected = try await AdapterLinkBoundedAwait.value("overflow collect") { try await collectTask.value }
+        XCTAssertEqual(String(decoding: collected.data, as: UTF8.self), "12345>")
+        XCTAssertTrue(collected.endedWithPrompt)
+
+        let promptTask = Task { try await stream.readUntilPrompt(lease: lease, timeout: .seconds(1)) }
+        await Task.yield()
+        link.deliver("12345")
+        let outcome = await AdapterLinkBoundedAwait.run("overflow prompt") { try await promptTask.value }
+        AdapterLinkBoundedAwait.assertFailure(outcome, AdapterLinkByteStreamError.receiveBufferOverflow)
+    }
+}
+
+/// 仮想待機の呼び出し回数をスレッド安全に記録する補助アクターです。
+private actor SleepInvocationCounter {
+    /// 待機が呼ばれた回数です。
+    private(set) var count = 0
+
+    /// 呼び出し回数を1増やします。
+    ///
+    /// 責務: 並行タスクからの待機呼び出し回数を記録します。
+    func increment() {
+        count += 1
+    }
 }

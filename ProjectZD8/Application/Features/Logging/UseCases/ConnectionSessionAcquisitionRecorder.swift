@@ -1,6 +1,6 @@
 import Foundation
 
-/// LiveTelemetryの取得ループから受けた要求結果をメモリ上に積み、チャンク単位で保存します。
+/// 取得ループから受けた要求結果をメモリ上に積み、チャンク単位で保存します。
 ///
 /// actor再入の方針:
 /// - commit・欠損記録・区間の保存は同期呼び出しで、途中に `await` を挟みません。commit中に届いた
@@ -12,7 +12,7 @@ import Foundation
 /// - 区間の切替(`endSegment` / `beginSegment` / `switchMode`)も同期処理だけで、途中に `await` を挟みません。
 ///   flushと区間の切替は交互に実行され、`endSegment` は未完了batchの打切りと残りのcommitを済ませてから区間を閉じるため、
 ///   閉じた区間へ後からRawが入ることはありません。区間が閉じている間のflushは保存するものが無く何もしません。
-actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPort {
+actor ConnectionSessionAcquisitionRecorder: AcquisitionRecordingPort {
     /// manifestと開始境界を原子的に保存するuse caseです。
     private let createManifest: CreateConnectionSessionAcquisitionManifestUseCase
     /// Rawと取得証跡をチャンク単位で保存する境界です。
@@ -101,7 +101,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// 責務: 1世代のmanifest保存と区間開始を終えてから記録を受け付け可能にします。
     /// - Parameter input: 定義、capability、基準要求順を含む取得開始入力。
     /// - Throws: セッション不在、入力不正、世代の入替、または保存失敗。
-    func start(_ input: LiveTelemetryAcquisitionStartInput) async throws {
+    func start(_ input: AcquisitionStartInput) async throws {
         let generation = input.generation
         let interval = performanceEvents.begin(.acquisitionStart, context: AcquisitionPerformanceContext(generation: generation))
         activeGeneration = generation
@@ -110,10 +110,13 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         do {
             guard let sessionID = await activeSessionID() else { throw ConnectionSessionRepositoryError.invalidState }
             await createManifest.activate(generation: generation)
-            let permission = try await createManifest.execute(manifestInput(input, sessionID: sessionID))
+            let manifestInput = CreateConnectionSessionAcquisitionManifestInput(
+                startInput: input, sessionID: sessionID, versions: versions
+            )
+            let permission = try await createManifest.execute(manifestInput)
             let firstSequence = try await nextRawSequence(sessionID)
             let batchOrdinalBase = try await nextBatchOrdinal(sessionID)
-            try ensureActive(generation)
+            guard activeGeneration == generation else { throw AcquisitionRecordingError.inactiveGeneration }
             try openSession(permission: permission, firstSequence: firstSequence, batchOrdinalBase: batchOrdinalBase)
             performanceEvents.end(interval, outcome: .succeeded)
         } catch {
@@ -129,16 +132,16 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// 責務: 周回の要求列をmanifest位置へ対応付け、未完了batchとしてバッファへ積みます。
     /// - Parameter input: 周回の識別子と要求列。
     /// - Throws: 世代不一致、manifestに無い要求、重複要求、未完了batchの残存、または記録不能状態。
-    func beginRound(_ input: LiveTelemetryAcquisitionRoundInput) async throws {
+    func beginRound(_ input: AcquisitionRoundInput) async throws {
         let session = try openSegmentSession(input.generation)
         let ordinals = try input.requests.map { request in
             guard let ordinal = session.manifestOrdinalByRequest[request] else {
-                throw LiveTelemetryAcquisitionRecordingError.invalidInput
+                throw AcquisitionRecordingError.invalidInput
             }
             return ordinal
         }
         guard Set(ordinals).count == ordinals.count, !ordinals.isEmpty else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
+            throw AcquisitionRecordingError.invalidInput
         }
         try buffer.begin(
             AcquisitionBufferedBatch(
@@ -156,10 +159,10 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// 責務: 結果をバッファへ積み、正応答には実時刻・単調時刻・区間番号を付け、commit要否を判定します。
     /// - Parameter result: 要求1件の結果。
     /// - Throws: 世代不一致、順序不正、または保存も欠損記録もできない場合。
-    func record(_ result: LiveTelemetryRequestResult) async throws {
+    func record(_ result: AcquisitionRequestResult) async throws {
         var session = try openSegmentSession(result.generation)
         guard let manifestOrdinal = session.manifestOrdinalByRequest[result.request] else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
+            throw AcquisitionRecordingError.invalidInput
         }
         let classified = classifier.classify(result.outcome)
         var raw: AcquisitionBufferedRaw?
@@ -176,7 +179,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         try buffer.updateOpenBatch(ordinal: session.storedBatchOrdinal(result.batchOrdinal)) { batch in
             guard batch.requests.indices.contains(result.requestOrdinal),
                   batch.requests[result.requestOrdinal].manifestPIDOrdinal == manifestOrdinal else {
-                throw LiveTelemetryAcquisitionRecordingError.invalidInput
+                throw AcquisitionRecordingError.invalidInput
             }
             try batch.record(
                 requestOrdinal: result.requestOrdinal,
@@ -226,9 +229,9 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     ///   - trigger: 保存の契機。
     ///   - generation: 取得ループが所有する世代。開始前・終了後の世代では何もしません。
     /// - Throws: 保存も欠損記録もできない場合。
-    func flush(_ trigger: LiveTelemetryAcquisitionFlushTrigger, generation: UInt) async throws {
+    func flush(_ trigger: AcquisitionFlushTrigger, generation: UInt) async throws {
         guard activeGeneration == generation, session?.generation == generation else { return }
-        guard !hasStorageFailed else { throw LiveTelemetryAcquisitionRecordingError.storageFailed }
+        guard !hasStorageFailed else { throw AcquisitionRecordingError.storageFailed }
         try commitPending()
     }
 
@@ -250,9 +253,9 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// 責務: 欠損と次の区間を保存し、Rawの記録順序と単調時計の起点を新しい区間へ切り替えます。
     /// - Parameter input: 世代、開始理由、欠損の原因と開始時刻。
     /// - Throws: 世代不一致は `.inactiveGeneration`、区間が開いたままなら `.invalidInput`、保存できない場合は `.storageFailed`。
-    func beginSegment(_ input: LiveTelemetryAcquisitionSegmentResumption) async throws {
+    func beginSegment(_ input: AcquisitionSegmentResumption) async throws {
         var session = try activeSession(input.generation)
-        guard !session.isSegmentOpen else { throw LiveTelemetryAcquisitionRecordingError.invalidInput }
+        guard !session.isSegmentOpen else { throw AcquisitionRecordingError.invalidInput }
         let gap = AcquisitionSegmentSwitcher.Gap(
             ordinal: session.takeGapOrdinal(),
             startedAt: input.gapStartedAt,
@@ -270,7 +273,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     func switchMode(generation: UInt) async throws {
         _ = try openSegmentSession(generation)
         try closeCurrentSegment(endedAt: now(), reason: .modeSwitched)
-        guard var session else { throw LiveTelemetryAcquisitionRecordingError.inactiveGeneration }
+        guard var session else { throw AcquisitionRecordingError.inactiveGeneration }
         try openNextSegment(&session, startReason: .modeSwitched, gap: nil)
     }
 
@@ -294,32 +297,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         hasStorageFailed = false
         await createManifest.cancel(generation: generation)
         performanceEvents.end(interval, outcome: failed ? .failed : .succeeded)
-        if failed { throw LiveTelemetryAcquisitionRecordingError.storageFailed }
-    }
-
-    /// 取得開始入力をmanifest作成入力へ変換します。
-    ///
-    /// 責務: 開始入力とversion一式を1件のmanifest作成入力へまとめます。
-    /// - Parameters:
-    ///   - input: 定義、capability、基準要求順を含む取得開始入力。
-    ///   - sessionID: manifestを所有する接続セッション。
-    /// - Returns: manifest作成入力。
-    private func manifestInput(
-        _ input: LiveTelemetryAcquisitionStartInput,
-        sessionID: ConnectionSessionID
-    ) -> CreateConnectionSessionAcquisitionManifestInput {
-        CreateConnectionSessionAcquisitionManifestInput(
-            sessionID: sessionID,
-            generation: input.generation,
-            manifestVersion: versions.manifestVersion,
-            pollingPolicyVersion: versions.pollingPolicyVersion,
-            modelInputManifestVersion: versions.modelInputManifestVersion,
-            formulaCanonicalizationVersion: versions.formulaCanonicalizationVersion,
-            pidDefinitions: input.definitions,
-            pidCapabilities: input.capabilities,
-            orderedRequestedPIDs: input.orderedRequests,
-            adapterProbeEvidence: input.adapterProbeEvidence
-        )
+        if failed { throw AcquisitionRecordingError.storageFailed }
     }
 
     /// 区間を開始して記録状態を作ります。
@@ -335,16 +313,11 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         firstSequence: Int64,
         batchOrdinalBase: Int64
     ) throws {
-        guard let ordered = permission.manifest.orderedRequestedPIDs else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
-        }
+        guard let ordered = permission.manifest.orderedRequestedPIDs else { throw AcquisitionRecordingError.invalidInput }
         let anchor = clock.nowNanoseconds()
         let startedAt = now()
         let opened = try segmentOpener.open(
-            for: permission.sessionID,
-            firstSequence: firstSequence,
-            startedAt: startedAt,
-            monotonicAnchorNanoseconds: anchor
+            for: permission.sessionID, firstSequence: firstSequence, startedAt: startedAt, monotonicAnchorNanoseconds: anchor
         )
         session = AcquisitionRecordingSession(
             sessionID: permission.sessionID,
@@ -368,9 +341,9 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// - Throws: 世代不一致・開始未完了は `.inactiveGeneration`、記録不能状態は `.storageFailed`。
     private func activeSession(_ generation: UInt) throws -> AcquisitionRecordingSession {
         guard activeGeneration == generation, let session, session.generation == generation else {
-            throw LiveTelemetryAcquisitionRecordingError.inactiveGeneration
+            throw AcquisitionRecordingError.inactiveGeneration
         }
-        guard !hasStorageFailed else { throw LiveTelemetryAcquisitionRecordingError.storageFailed }
+        guard !hasStorageFailed else { throw AcquisitionRecordingError.storageFailed }
         return session
     }
 
@@ -382,7 +355,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     /// - Throws: 世代不一致は `.inactiveGeneration`、区間が閉じている場合は `.invalidInput`、記録不能状態は `.storageFailed`。
     private func openSegmentSession(_ generation: UInt) throws -> AcquisitionRecordingSession {
         let session = try activeSession(generation)
-        guard session.isSegmentOpen else { throw LiveTelemetryAcquisitionRecordingError.invalidInput }
+        guard session.isSegmentOpen else { throw AcquisitionRecordingError.invalidInput }
         return session
     }
 
@@ -396,17 +369,14 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
     private func closeCurrentSegment(endedAt: Date, reason: ConnectionSessionSegmentEndReason) throws {
         buffer.abandonOpenBatch(at: now(), classifier: classifier)
         try commitPending()
-        guard var session else { throw LiveTelemetryAcquisitionRecordingError.inactiveGeneration }
+        guard var session else { throw AcquisitionRecordingError.inactiveGeneration }
         do {
             try segmentSwitcher.close(
-                session,
-                endedAt: endedAt,
-                reason: reason,
-                lastCommittedSequence: buffer.lastCommittedSequence
+                session, endedAt: endedAt, reason: reason, lastCommittedSequence: buffer.lastCommittedSequence
             )
         } catch {
             hasStorageFailed = true
-            throw LiveTelemetryAcquisitionRecordingError.storageFailed
+            throw AcquisitionRecordingError.storageFailed
         }
         session.closeSegment()
         self.session = session
@@ -430,29 +400,16 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         let firstSequence = buffer.nextSequence
         do {
             let ordinal = try segmentSwitcher.open(
-                after: session,
-                startReason: startReason,
-                startedAt: startedAt,
-                anchorNanoseconds: anchor,
-                firstSequence: firstSequence,
-                gap: gap
+                after: session, startReason: startReason, startedAt: startedAt,
+                anchorNanoseconds: anchor, firstSequence: firstSequence, gap: gap
             )
             session.openSegment(ordinal: ordinal, firstSequence: firstSequence, startedAt: startedAt, anchorNanoseconds: anchor)
             self.session = session
         } catch {
             self.session = session
             hasStorageFailed = true
-            throw LiveTelemetryAcquisitionRecordingError.storageFailed
+            throw AcquisitionRecordingError.storageFailed
         }
-    }
-
-    /// 開始中の世代が入れ替わっていないことを確かめます。
-    ///
-    /// 責務: `await` 後に世代の前提が崩れていれば記録状態を作らせません。
-    /// - Parameter generation: 開始中の世代。
-    /// - Throws: 世代が入れ替わった場合は `.inactiveGeneration`。
-    private func ensureActive(_ generation: UInt) throws {
-        guard activeGeneration == generation else { throw LiveTelemetryAcquisitionRecordingError.inactiveGeneration }
     }
 
     /// 件数と経過からcommit要否を判定し、必要ならcommitします。
@@ -481,7 +438,7 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
             pending = try buffer.pendingChunk(sessionID: session.sessionID)
         } catch {
             hasStorageFailed = true
-            throw LiveTelemetryAcquisitionRecordingError.storageFailed
+            throw AcquisitionRecordingError.storageFailed
         }
         guard let pending else { return }
         session.markCommitAttempt(at: clock.nowNanoseconds())
@@ -492,15 +449,13 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
             buffer.removeDiscarded(pending)
             do {
                 try lossRecorder.recordLoss(
-                    of: pending,
-                    gapOrdinal: session.takeGapOrdinal(),
-                    currentSegmentOrdinal: session.segmentOrdinal,
-                    for: session.sessionID
+                    of: pending, gapOrdinal: session.takeGapOrdinal(),
+                    currentSegmentOrdinal: session.segmentOrdinal, for: session.sessionID
                 )
             } catch {
                 self.session = session
                 hasStorageFailed = true
-                throw LiveTelemetryAcquisitionRecordingError.storageFailed
+                throw AcquisitionRecordingError.storageFailed
             }
         }
         self.session = session
@@ -518,17 +473,12 @@ actor ConnectionSessionAcquisitionRecorder: LiveTelemetryAcquisitionRecordingPor
         var succeeded = true
         if !hasStorageFailed {
             buffer.abandonOpenBatch(at: now(), classifier: classifier)
-            do {
-                try commitPending()
-            } catch {
-                succeeded = false
-            }
+            do { try commitPending() } catch { succeeded = false }
         }
         guard session.isSegmentOpen else { return succeeded }
         do {
             try segmentSwitcher.close(
-                session,
-                endedAt: now(),
+                session, endedAt: now(),
                 reason: reason == .connectionLost ? .linkLost : .sessionEnded,
                 lastCommittedSequence: buffer.lastCommittedSequence
             )

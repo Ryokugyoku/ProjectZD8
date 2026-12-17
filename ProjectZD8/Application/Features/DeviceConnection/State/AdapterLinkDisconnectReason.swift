@@ -45,4 +45,11 @@ nonisolated enum AdapterLinkDisconnectReason: Equatable, Sendable {
             false
         }
     }
+
+    /// 再試行上限超過からイベント駆動の復帰トリガーでリンクを再開できる終端理由かどうかです。
+    ///
+    /// 責務: 一時的な接続不能（`retryLimitExceeded`）だけを復帰対象とし、識別子不正やプロファイル不一致などの恒久エラーを除外します。
+    var isRecoverableAfterRetryLimit: Bool {
+        self == .retryLimitExceeded
+    }
 }

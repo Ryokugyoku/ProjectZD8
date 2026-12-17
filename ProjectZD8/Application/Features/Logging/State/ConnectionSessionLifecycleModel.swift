@@ -16,6 +16,8 @@ import Observation
 final class ConnectionSessionLifecycleModel {
     /// 現在接続中として管理しているセッションです。
     private(set) var activeSession: ConnectionSession?
+    /// 直近に通常終了した接続セッションです。Live Activity 等の終了時刻・車両参照に使い、アカウント変更や次セッション開始で消去します。
+    private(set) var lastEndedSession: ConnectionSession?
     /// アカウントが変わった時点で開いていて、取得の終了通知を待っているセッションと、アカウントが変わった時刻です。
     @ObservationIgnored private var sessionAwaitingEndAfterAccountChange: (session: ConnectionSession, changedAt: Date)?
     /// セッションの永続化境界です。
@@ -122,6 +124,7 @@ final class ConnectionSessionLifecycleModel {
         holdActiveSessionForAccountChange()
         accountIdentifier = identifier
         activeSession = nil
+        lastEndedSession = nil
         selectedDistanceSource = nil
         clearResumableSession()
         guard let identifier, !identifier.isEmpty else { return }
@@ -235,6 +238,7 @@ final class ConnectionSessionLifecycleModel {
         )
         do {
             try repository.save(session)
+            lastEndedSession = nil
             activeSession = session
             selectedDistanceSource = nil
             historyDidChange()
@@ -319,6 +323,7 @@ final class ConnectionSessionLifecycleModel {
             lastCommittedAt: lastCommittedAt,
             now: decidedAt
         ) {
+            lastEndedSession = nil
             activeSession = resumable
             selectedDistanceSource = nil
             historyDidChange()
@@ -377,11 +382,12 @@ final class ConnectionSessionLifecycleModel {
     ///   - requestedEndedAt: 終了時刻。猶予切れでは最後に受信した時刻。`nil` なら処理した時刻を使います。
     private func endSession(reason: ConnectionSessionEndReason, endedAt requestedEndedAt: Date? = nil) {
         if let currentSession = activeSession {
-            guard finish(currentSession, reason: reason, endedAt: requestedEndedAt) else { return }
+            guard let ended = finish(currentSession, reason: reason, endedAt: requestedEndedAt) else { return }
+            lastEndedSession = ended
             activeSession = nil
             selectedDistanceSource = nil
         } else if let awaiting = sessionAwaitingEndAfterAccountChange {
-            guard finish(awaiting.session, reason: reason, endedAt: requestedEndedAt) else { return }
+            guard finish(awaiting.session, reason: reason, endedAt: requestedEndedAt) != nil else { return }
             sessionAwaitingEndAfterAccountChange = nil
         }
     }
@@ -393,8 +399,8 @@ final class ConnectionSessionLifecycleModel {
     ///   - session: 終える未終了セッション。
     ///   - reason: セッションが終了した直接原因。
     ///   - requestedEndedAt: 終了時刻。開始より前なら開始時刻、`nil` なら処理した時刻を使います。
-    /// - Returns: 保存できたら `true`。
-    private func finish(_ session: ConnectionSession, reason: ConnectionSessionEndReason, endedAt requestedEndedAt: Date?) -> Bool {
+    /// - Returns: 保存できた終了済みセッション。保存に失敗した場合は `nil`。
+    private func finish(_ session: ConnectionSession, reason: ConnectionSessionEndReason, endedAt requestedEndedAt: Date?) -> ConnectionSession? {
         let endedAt = requestedEndedAt.map { max($0, session.startedAt) } ?? now()
         do {
             let ended: ConnectionSession
@@ -412,9 +418,9 @@ final class ConnectionSessionLifecycleModel {
             if automaticUploadEnabled {
                 endedSessionUploadRequested(ended)
             }
-            return true
+            return ended
         } catch {
-            return false
+            return nil
         }
     }
 }

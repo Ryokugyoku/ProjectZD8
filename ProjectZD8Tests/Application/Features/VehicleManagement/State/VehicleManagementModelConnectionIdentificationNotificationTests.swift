@@ -53,6 +53,7 @@ final class VehicleManagementModelConnectionIdentificationNotificationTests: XCT
             identifyForConnection: IdentifyVehicleForConnectionUseCase(identification: port),
             photoImporter: ObservedVINRegistrationPhotoImportStub(),
             connectionVehicleDidResolve: { [weak self] _, _, _ in self?.events.append("resolved") },
+            unregisteredConnectionDidStart: { [weak self] _, _ in self?.events.append("unregisteredStart") },
             connectionIdentificationWillBegin: { [weak self] in self?.events.append("willBegin") },
             connectionIdentificationDidEnd: { [weak self] in self?.events.append("didEnd") }
         )
@@ -82,15 +83,75 @@ final class VehicleManagementModelConnectionIdentificationNotificationTests: XCT
         XCTAssertEqual(events, ["willBegin", "identify", "resolved", "didEnd"])
     }
 
-    /// 未登録で登録確認へ進んだ場合も、開始と終了が1回ずつ呼ばれます。
+    /// 未登録で登録確認へ進んだ場合は確認中まで占有を保ち、キャンセル時に終了が1回呼ばれます。
     ///
-    /// 責務: 登録画面への移行時に終了が呼ばれることを確認します。
-    func testRegistrationPromptNotifiesBeginAndEndOnce() async throws {
+    /// 責務: `.confirmingIdentification` 時点では `didEnd` が呼ばれず、`.registrationCancelled` で1回呼ばれることを確認します。
+    func testRegistrationPromptKeepsIdentificationActiveUntilCancelled() async throws {
         let model = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
 
-        try await identify(model)
+        model.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { model.state.phase == .confirmingIdentification }
+        XCTAssertEqual(events, ["willBegin", "identify"])
 
-        XCTAssertEqual(model.state.phase, .confirmingIdentification)
+        model.send(.registrationCancelled)
+        XCTAssertEqual(events, ["willBegin", "identify", "didEnd"])
+    }
+
+    /// 未登録確認のすべての出口（登録して保存成功/保存失敗・登録せず接続・登録画面キャンセル・アカウント切替）で `didEnd` が1回だけ呼ばれます。
+    ///
+    /// 責務: 全出口で手動アダプター占有が漏れなく1回だけ解放されることを確認します。
+    func testAllUnregisteredConfirmationExitsReleaseIdentificationOnce() async throws {
+        // 1. 登録せず接続
+        events = []
+        let unregisteredModel = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
+        unregisteredModel.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { unregisteredModel.state.phase == .confirmingIdentification }
+        unregisteredModel.send(.unregisteredConnectionConfirmed)
+        XCTAssertEqual(events, ["willBegin", "identify", "unregisteredStart", "didEnd"])
+
+        // 2. 登録編集へ進んでキャンセル
+        events = []
+        let cancelAfterRegisterModel = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
+        cancelAfterRegisterModel.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { cancelAfterRegisterModel.state.phase == .confirmingIdentification }
+        cancelAfterRegisterModel.send(.identificationConfirmed)
+        XCTAssertEqual(events, ["willBegin", "identify"])
+        cancelAfterRegisterModel.send(.registrationCancelled)
+        XCTAssertEqual(events, ["willBegin", "identify", "didEnd"])
+
+        // 3. 登録保存成功
+        events = []
+        repository.vehiclesByAccount = [:]
+        let saveModel = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
+        saveModel.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { saveModel.state.phase == .confirmingIdentification }
+        saveModel.send(.identificationConfirmed)
+        let draft = try XCTUnwrap(saveModel.state.editingVehicle)
+        saveModel.send(.vehicleSaved(draft))
+        try await BLEBoundedWaiter.waitUntil("保存完了") { saveModel.state.phase == .idle }
+        XCTAssertEqual(events, ["willBegin", "identify", "resolved", "didEnd"])
+
+        // 4. 登録保存失敗
+        events = []
+        repository.vehiclesByAccount = [:]
+        repository.saveFailure = VehicleRecordingTestError.vehicleSaveFailed
+        let saveFailModel = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
+        saveFailModel.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { saveFailModel.state.phase == .confirmingIdentification }
+        saveFailModel.send(.identificationConfirmed)
+        let failDraft = try XCTUnwrap(saveFailModel.state.editingVehicle)
+        saveFailModel.send(.vehicleSaved(failDraft))
+        try await BLEBoundedWaiter.waitUntil("保存失敗") { saveFailModel.state.phase == .failed }
+        XCTAssertEqual(events, ["willBegin", "identify", "didEnd"])
+        repository.saveFailure = nil
+
+        // 5. アカウント切替
+        events = []
+        repository.vehiclesByAccount = [:]
+        let switchModel = try await signedInModel(port: ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin))))
+        switchModel.send(.identifyRequested(Self.endpoint))
+        try await BLEBoundedWaiter.waitUntil("登録確認") { switchModel.state.phase == .confirmingIdentification }
+        switchModel.send(.accountIdentifierChanged(nil))
         XCTAssertEqual(events, ["willBegin", "identify", "didEnd"])
     }
 
@@ -138,6 +199,7 @@ final class VehicleManagementModelConnectionIdentificationNotificationTests: XCT
     ///
     /// 責務: 保留中の識別へ2回目の要求を送り、識別完了後の呼び出しを確認します。
     func testDuplicateRequestWhileIdentifyingNotifiesOnce() async throws {
+        repository.vehiclesByAccount[Self.account] = [VehicleProfile(vin: Self.vin, name: "BRZ")]
         let port = ScriptedVehicleIdentificationPort(result: .success(Self.snapshot(vin: Self.vin)))
         let gate = AdapterLinkSupervisionScriptedResponses<Bool>()
         port.gate = gate

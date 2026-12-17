@@ -8,6 +8,8 @@ final class BLECentralRoleFake: BLECentralRole {
     enum Call: Equatable {
         /// 識別子からの取得です。
         case retrievePeripherals([UUID])
+        /// Service指定での接続済み取得です。
+        case retrieveConnectedPeripherals([String])
         /// Service限定スキャンの開始です。
         case scanForPeripherals([String])
         /// スキャンの停止です。
@@ -24,6 +26,8 @@ final class BLECentralRoleFake: BLECentralRole {
     var eventHandler: (@MainActor (BLECentralEvent) -> Void)?
     /// `retrievePeripherals(withIdentifiers:)` が返す一覧です。
     var retrieveResult: [any BLEPeripheralRole] = []
+    /// `retrieveConnectedPeripherals(withServices:)` が返す一覧です。
+    var retrieveConnectedResult: [any BLEPeripheralRole] = []
     /// 呼び出し順の記録です。
     private(set) var calls: [Call] = []
 
@@ -63,6 +67,14 @@ final class BLECentralRoleFake: BLECentralRole {
     func retrievePeripherals(withIdentifiers identifiers: [UUID]) -> [any BLEPeripheralRole] {
         calls.append(.retrievePeripherals(identifiers))
         return retrieveResult
+    }
+
+    /// システム接続済みペリフェラル取得呼び出しを記録して固定の一覧を返します。
+    ///
+    /// 責務: 呼び出しを記録し、`retrieveConnectedResult` をそのまま返します。
+    func retrieveConnectedPeripherals(withServices serviceUUIDs: [String]) -> [any BLEPeripheralRole] {
+        calls.append(.retrieveConnectedPeripherals(serviceUUIDs))
+        return retrieveConnectedResult
     }
 
     /// スキャン開始を記録します。

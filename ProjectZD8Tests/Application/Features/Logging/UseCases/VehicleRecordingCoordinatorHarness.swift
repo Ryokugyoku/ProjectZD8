@@ -72,6 +72,12 @@ final class VehicleRecordingCoordinatorHarness {
     /// 監視へ手動使用の終了を伝えた回数です。
     private(set) var manualUseEndedCount = 0
 
+    /// 監視へ手動使用の終了とともに渡した終了理由です(呼び出し順)。
+    private(set) var manualUseEndReasons: [ConnectionSessionEndReason?] = []
+
+    /// 監視へ手動使用の終了とともに渡した接続終端です(呼び出し順)。
+    private(set) var manualUseEndEndpoints: [OBDConnectionEndpoint?] = []
+
     /// 調停役と依存を組み立て、全出力を記録先へ結び付けます。
     ///
     /// 責務: 実際の `StartVehicleRecordingSessionUseCase` と `FindRegisteredVehicleByVINUseCase` を使う調停役を作ります。
@@ -123,8 +129,10 @@ final class VehicleRecordingCoordinatorHarness {
             self?.manualUseBeganCount += 1
             self?.events.append("manual.began")
         }
-        coordinator.manualAdapterUseDidEnd = { [weak self] in
+        coordinator.manualAdapterUseDidEnd = { [weak self] reason, endpoint in
             self?.manualUseEndedCount += 1
+            self?.manualUseEndReasons.append(reason)
+            self?.manualUseEndEndpoints.append(endpoint)
             self?.events.append("manual.ended")
         }
     }

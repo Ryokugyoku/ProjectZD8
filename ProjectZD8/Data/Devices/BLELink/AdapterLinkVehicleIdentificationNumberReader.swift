@@ -22,17 +22,26 @@ final class AdapterLinkVehicleIdentificationNumberReader: VehicleIdentificationN
 
     /// 車両のVINを読み取ります。
     ///
-    /// 責務: `0902` を1回問い合わせ、応答をVINへ変換します。
+    /// 責務: `0902` を1回問い合わせ、応答からVINだけを取り出します。
     /// - Returns: 書式を満たすVIN。車両が返さない(`NO DATA` 等)・解析できない・VIN書式でない場合は `nil`。
     /// - Throws: 占有・送受信の `AdapterLinkByteStreamError`(期限切れを含む)、文字列化できない応答、キャンセル。
     func readVehicleIdentificationNumber() async throws -> String? {
+        try await readVehicleIdentifier().vin
+    }
+
+    /// 車両のVINおよび非VINのOBD由来識別子を読み取ります。
+    ///
+    /// 責務: `0902` を1回問い合わせ、応答をVINまたは非VIN識別子へ変換します。
+    /// - Returns: 読み取った識別子。車両が返さない・解析できない場合は空値。
+    /// - Throws: 占有・送受信の `AdapterLinkByteStreamError`(期限切れを含む)、文字列化できない応答、キャンセル。
+    func readVehicleIdentifier() async throws -> AdapterLinkVehicleIdentifier {
         let response = try await AdapterLinkELMCommandSession.perform(on: stream) { session in
             try await session.execute(
                 ELM327Command.vehicleIdentificationNumber,
                 timeout: AdapterLinkELMCommandTimeouts.vehicleIdentificationNumber
             )
         }
-        return vehicleIdentificationNumber(in: response)
+        return vehicleIdentifier(in: response)
     }
 
     /// 応答からVINを取り出します。
@@ -41,7 +50,23 @@ final class AdapterLinkVehicleIdentificationNumberReader: VehicleIdentificationN
     /// - Parameter response: `0902` の加工前応答。
     /// - Returns: 書式を満たすVIN、または `nil`。
     func vehicleIdentificationNumber(in response: String) -> String? {
-        guard let vin = (try? parser.parse(response))?.vin, format.isValid(vin) else { return nil }
-        return vin
+        vehicleIdentifier(in: response).vin
+    }
+
+    /// 応答からVINまたは非VINのOBD由来識別子を取り出します。
+    ///
+    /// 責務: 既存パーサーで解析し、VIN書式を満たせばVIN、非VIN識別子があれば正規化して返します。
+    /// - Parameter response: `0902` の加工前応答。
+    /// - Returns: VINまたは非VIN識別子を保持した値。解析できない場合は空値。
+    func vehicleIdentifier(in response: String) -> AdapterLinkVehicleIdentifier {
+        guard let parsed = try? parser.parse(response) else { return .empty }
+        if let vin = parsed.vin, format.isValid(vin) {
+            return AdapterLinkVehicleIdentifier(vin: vin, obdIdentifier: nil)
+        }
+        if let obdIdentifier = parsed.obdIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !obdIdentifier.isEmpty {
+            return AdapterLinkVehicleIdentifier(vin: nil, obdIdentifier: obdIdentifier)
+        }
+        return .empty
     }
 }

@@ -52,6 +52,17 @@ final class AppleCoreBluetoothCentralRole: NSObject, BLECentralRole, CBCentralMa
         centralManager.retrievePeripherals(withIdentifiers: identifiers).map(wrapper(for:))
     }
 
+    /// 指定Serviceを保持してシステム接続中のペリフェラルを取得します。
+    ///
+    /// 責務: `retrieveConnectedPeripherals(withServices:)` の結果をラッパーへ変換します。
+    /// - Parameter serviceUUIDs: 対象Service UUID文字列。
+    /// - Returns: システムが接続中のペリフェラル役。
+    func retrieveConnectedPeripherals(withServices serviceUUIDs: [String]) -> [any BLEPeripheralRole] {
+        centralManager
+            .retrieveConnectedPeripherals(withServices: serviceUUIDs.map { CBUUID(string: $0) })
+            .map(wrapper(for:))
+    }
+
     /// Service限定スキャンを開始します。
     ///
     /// 責務: UUID文字列を `CBUUID` へ変換して重複通知なしのスキャンを開始します。

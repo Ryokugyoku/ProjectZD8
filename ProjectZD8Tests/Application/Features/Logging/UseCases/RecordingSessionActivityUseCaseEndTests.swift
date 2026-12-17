@@ -83,7 +83,7 @@ final class RecordingSessionActivityUseCaseEndTests: XCTestCase {
 
         let nextSessionCalls = harness.activity.calls.filter {
             switch $0 {
-            case let .start(content), let .update(content): content.startedAt == nextStartedAt
+            case let .startImmediately(content), let .start(content), let .update(content): content.startedAt == nextStartedAt
             case .end, .endOrphanedPresentations: false
             }
         }

@@ -46,8 +46,8 @@ final class RecordingSessionActivityUseCaseRaceTests: XCTestCase {
     func testEndRightAfterStartEventLeavesNoPresentation() async {
         let harness = makeHarness()
 
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 10))
-        harness.useCase.telemetryStateDidChange(harness.state(.idle, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.idle, speed: 10))
         await waitForOperations(harness)
 
         XCTAssertFalse(harness.activity.isPresenting, "終わったセッションの表示が残った: \(harness.activity.calls)")
@@ -60,10 +60,10 @@ final class RecordingSessionActivityUseCaseRaceTests: XCTestCase {
     func testEndWhileStartIsInFlightLeavesNoPresentation() async {
         let harness = makeHarness()
         harness.activity.holdsStart = true
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 10))
         await LiveTelemetryBoundedWaiter.waitUntil("開始の保留") { harness.activity.heldStartCount == 1 }
 
-        harness.useCase.telemetryStateDidChange(harness.state(.idle, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.idle, speed: 10))
         harness.activity.releaseHeldStart()
         await waitForOperations(harness)
 
@@ -78,13 +78,13 @@ final class RecordingSessionActivityUseCaseRaceTests: XCTestCase {
     func testLateStartOfOldSessionDoesNotOverrideNewSession() async throws {
         let harness = makeHarness()
         harness.activity.holdsStart = true
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 10))
         await LiveTelemetryBoundedWaiter.waitUntil("1件目の開始の保留") { harness.activity.heldStartCount == 1 }
-        harness.useCase.telemetryStateDidChange(harness.state(.idle, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.idle, speed: 10))
         harness.activity.holdsStart = false
         harness.currentDate = harness.currentDate.addingTimeInterval(60)
         let secondStartedAt = harness.currentDate
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 20))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 20))
 
         harness.activity.releaseHeldStart()
         await waitForOperations(harness)
@@ -92,7 +92,7 @@ final class RecordingSessionActivityUseCaseRaceTests: XCTestCase {
         XCTAssertTrue(harness.activity.isPresenting, "新しいセッションの表示が出ていない: \(harness.activity.calls)")
         let last = try XCTUnwrap(harness.activity.calls.last)
         switch last {
-        case let .start(content), let .update(content):
+        case let .startImmediately(content), let .start(content), let .update(content):
             XCTAssertEqual(content.startedAt, secondStartedAt, "最後の表示が古いセッションのもの: \(harness.activity.calls)")
         case .end, .endOrphanedPresentations:
             XCTFail("新しいセッションの表示が終了された: \(harness.activity.calls)")
@@ -105,9 +105,9 @@ final class RecordingSessionActivityUseCaseRaceTests: XCTestCase {
     func testNextSessionStartsNormallyAfterRacedEnd() async throws {
         let harness = makeHarness()
         harness.activity.holdsStart = true
-        harness.useCase.telemetryStateDidChange(harness.state(.loaded, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.loaded, speed: 10))
         await LiveTelemetryBoundedWaiter.waitUntil("開始の保留") { harness.activity.heldStartCount == 1 }
-        harness.useCase.telemetryStateDidChange(harness.state(.idle, speed: 10))
+        harness.useCase.inputDidChange(harness.state(.idle, speed: 10))
         harness.activity.releaseAllHeldStarts()
         await waitForOperations(harness)
 

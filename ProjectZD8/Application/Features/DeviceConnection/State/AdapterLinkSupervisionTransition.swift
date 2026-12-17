@@ -14,7 +14,7 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
     private let recording: AdapterLinkRecordingTransition
 
     /// 手動接続によるアダプター使用の開始・終了の遷移です。
-    private let externalAdapterUse = AdapterLinkExternalAdapterUseTransition()
+    private let externalAdapterUse: AdapterLinkExternalAdapterUseTransition
 
     /// ユーザー切断後の抑止中の見張りの遷移です。
     private let heldWatch: AdapterLinkHeldWatchTransition
@@ -29,6 +29,7 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
     init(timing: AdapterLinkSupervisionTiming = .standard) {
         confirmation = AdapterLinkVehicleConfirmationTransition(timing: timing)
         recording = AdapterLinkRecordingTransition(timing: timing)
+        externalAdapterUse = AdapterLinkExternalAdapterUseTransition(timing: timing)
         heldWatch = AdapterLinkHeldWatchTransition(timing: timing)
         heldLinkWait = AdapterLinkHeldLinkWaitTransition(timing: timing)
     }
@@ -51,23 +52,32 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
             lifecycle.operatingConditionsChanged(from: state, conditions: conditions)
         case let .linkStateChanged(linkState):
             linkStateResult(to: linkState, from: state, conditions: conditions)
-        case .vehicleConfirmationCompleted, .vehicleConfirmationFailed, .vehicleConfirmationIntervalElapsed,
-             .appDidBecomeActive, .recordingEndSettled:
-            if case let .heldAfterUserStop(watch) = state {
-                heldWatchResult(watch, on: event, conditions: conditions)
-            } else {
-                confirmationResult(from: state, on: event, conditions: conditions)
-            }
-        case .adapterInitializationSucceeded, .adapterInitializationFailed, .adapterInitializationRetryElapsed:
-            confirmationResult(from: state, on: event, conditions: conditions)
-        case .vinReadCompleted, .vinReadFailed, .recordingStartSelected, .recordingDidFinish, .finishingDidComplete,
-             .recordingStartConfirmed:
+        case .vehicleConfirmationCompleted, .vehicleConfirmationFailed, .vehicleConfirmationRequiresReinitialization,
+             .vehicleConfirmationIntervalElapsed, .appDidBecomeActive, .recordingEndSettled,
+             .adapterInitializationSucceeded, .adapterInitializationFailed, .adapterInitializationRetryElapsed:
+            confirmationOrHeldWatchResult(from: state, on: event, conditions: conditions)
+        case .vinReadCompleted, .vehicleIdentifierReadCompleted, .vinReadFailed,
+             .recordingStartSelected, .recordingDidFinish, .finishingDidComplete, .recordingStartConfirmed:
             recordingResult(from: state, on: event, conditions: conditions)
         case .externalAdapterUseBegan:
             externalAdapterUseBeganResult(from: state)
         case .externalAdapterUseEnded:
             externalAdapterUseEndedResult(from: state, conditions: conditions)
         }
+    }
+
+    /// 確認・初期化・前面復帰のイベントを、抑止中か否かで担当遷移へ振り分けます。
+    ///
+    /// 責務: `.heldAfterUserStop` なら見張り遷移へ、それ以外は車両確認・初期化遷移へ委譲します。
+    private func confirmationOrHeldWatchResult(
+        from state: AdapterLinkSupervisionState,
+        on event: AdapterLinkSupervisionEvent,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
+        if case let .heldAfterUserStop(watch) = state {
+            return heldWatchResult(watch, on: event, conditions: conditions)
+        }
+        return confirmationResult(from: state, on: event, conditions: conditions)
     }
 
     /// リンク状態の変化を、リンク待ちの保持か稼働条件の遷移へ渡します。
@@ -133,7 +143,7 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
     ) -> AdapterLinkSupervisionTransitionResult {
         switch event {
         case let .adapterInitializationSucceeded(evidence):
-            confirmation.adapterInitializationSucceeded(evidence, from: state)
+            confirmation.adapterInitializationSucceeded(evidence, from: state, conditions: conditions)
         case .adapterInitializationFailed:
             confirmation.adapterInitializationFailed(from: state, conditions: conditions)
         case .adapterInitializationRetryElapsed:
@@ -142,6 +152,8 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
             confirmation.vehicleConfirmationCompleted(outcome, from: state, conditions: conditions)
         case .vehicleConfirmationFailed:
             confirmation.vehicleConfirmationCompleted(.noResponse, from: state, conditions: conditions)
+        case .vehicleConfirmationRequiresReinitialization:
+            confirmation.vehicleConfirmationRequiresReinitialization(from: state, conditions: conditions)
         case .vehicleConfirmationIntervalElapsed:
             confirmation.vehicleConfirmationIntervalElapsed(from: state, conditions: conditions)
         case .appDidBecomeActive:
@@ -153,12 +165,12 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
         }
     }
 
-    /// 抑止中の確認・前面復帰・記録終了後の再開のイベントを見張りの遷移へ渡します。
+    /// 抑止中の確認・再初期化・前面復帰・記録終了後の再開のイベントを見張りの遷移へ渡します。
     ///
     /// 責務: イベントの引数を取り出して委ねます。抑止中の確認失敗は無応答と数えません。
     /// - Parameters:
     ///   - watch: 現在の見張りの進行状況。
-    ///   - event: 確認系・前面復帰・記録終了後の再開のイベント。
+    ///   - event: 確認系・再初期化系・前面復帰・記録終了後の再開のイベント。
     ///   - conditions: 状態以外の現在の条件。
     /// - Returns: 次の状態と作用。
     private func heldWatchResult(
@@ -171,6 +183,14 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
             heldWatch.confirmationCompleted(outcome, watch: watch, conditions: conditions)
         case .vehicleConfirmationFailed:
             heldWatch.confirmationFailed(watch, conditions: conditions)
+        case .vehicleConfirmationRequiresReinitialization:
+            heldWatch.confirmationRequiresReinitialization(watch, conditions: conditions)
+        case .adapterInitializationRetryElapsed:
+            heldWatch.initializationRetryElapsed(watch, conditions: conditions)
+        case .adapterInitializationSucceeded:
+            heldWatch.initializationSucceeded(watch, conditions: conditions)
+        case .adapterInitializationFailed:
+            heldWatch.initializationFailed(watch, conditions: conditions)
         case .vehicleConfirmationIntervalElapsed:
             heldWatch.intervalElapsed(watch, conditions: conditions)
         case .appDidBecomeActive:
@@ -199,6 +219,14 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
         case let .vinReadCompleted(vin, isAutomaticRecordingEnabled):
             recording.vinReadFinished(
                 vin: vin, isAutomaticRecordingEnabled: isAutomaticRecordingEnabled, from: state, conditions: conditions
+            )
+        case let .vehicleIdentifierReadCompleted(identifier, isAutomaticRecordingEnabled):
+            recording.identifierReadFinished(
+                vin: identifier.vin,
+                obdIdentifier: identifier.obdIdentifier,
+                isAutomaticRecordingEnabled: isAutomaticRecordingEnabled,
+                from: state,
+                conditions: conditions
             )
         case let .vinReadFailed(isAutomaticRecordingEnabled):
             recording.vinReadFinished(

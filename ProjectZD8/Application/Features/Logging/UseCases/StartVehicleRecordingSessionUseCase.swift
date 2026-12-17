@@ -23,7 +23,8 @@ struct StartVehicleRecordingSessionUseCase {
     ///
     /// 責務: セッションの開始に続けて、車両ありなら車両確定を、車両なしなら未登録の確定を送ります。
     /// プロセス復帰後に続行可能なセッションがある場合、続けるか新規に始めるかはこの確定で決まるため、
-    /// 進行中になったかどうかは確定を送った後で確かめます。進行中になった時だけ、観測VINがあれば `vinObserved` を送ります。
+    /// 進行中になったかどうかは確定を送った後で確かめます。進行中になった時だけ、観測VINがあれば `vinObserved` を送ります
+    /// (非VINの `observedOBDIdentifier` は観測VINへ流用しません)。
     /// - Parameter request: 記録開始要求。
     /// - Returns: 接続セッションが進行中になったら `true`。アカウント未確定や保存失敗で開始できなかったら `false`。
     func execute(_ request: VehicleRecordingStartRequest) -> Bool {
@@ -34,7 +35,7 @@ struct StartVehicleRecordingSessionUseCase {
             lifecycle.send(.vehicleUnregistered)
         }
         guard lifecycle.activeSession != nil else { return false }
-        if let observedVIN = request.observedVIN {
+        if request.vehicle == nil, let observedVIN = request.observedVIN {
             lifecycle.send(.vinObserved(observedVIN))
         }
         return true

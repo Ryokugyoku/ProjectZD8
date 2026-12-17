@@ -16,6 +16,10 @@ final class RecordingSessionActivityOperationSequencerTests: XCTestCase {
     private var sequencer: RecordingSessionActivityOperationSequencer!
     /// `didStart` が呼ばれた回数です。
     private var didStartCount = 0
+    /// `didFail` が受け取った失敗種別です。
+    private var failedKinds: [RecordingSessionActivityStartFailureKind] = []
+    /// `didSkip` が呼ばれた回数です。
+    private var didSkipCount = 0
     /// `didEnd` が呼ばれた回数です。
     private var didEndCount = 0
 
@@ -26,6 +30,8 @@ final class RecordingSessionActivityOperationSequencerTests: XCTestCase {
         diagnostics = RecordingSessionActivityDiagnosticsSpy()
         sequencer = RecordingSessionActivityOperationSequencer(activity: activity, diagnostics: diagnostics)
         didStartCount = 0
+        failedKinds = []
+        didSkipCount = 0
         didEndCount = 0
     }
 
@@ -47,14 +53,15 @@ final class RecordingSessionActivityOperationSequencerTests: XCTestCase {
     ///   - speed: 車速。
     /// - Returns: 表示内容。
     private func content(startedAt: TimeInterval = 1_000, speed: Double = 10) -> RecordingSessionActivityContent {
-        var telemetry = LiveTelemetryState()
-        telemetry.phase = .loaded
-        telemetry.samples = [OBDPIDSample(
-            request: RecordingSessionActivityContent.vehicleSpeedRequest,
-            nameKey: "speed", value: speed, unit: "km/h", observedAt: Date(timeIntervalSince1970: startedAt)
-        )]
+        let input = RecordingSessionActivityInput(
+            phase: .loaded,
+            samples: [OBDPIDSample(
+                request: RecordingSessionActivityContent.vehicleSpeedRequest,
+                nameKey: "speed", value: speed, unit: "km/h", observedAt: Date(timeIntervalSince1970: startedAt)
+            )]
+        )
         return RecordingSessionActivityContent(
-            telemetry: telemetry, vehicleName: nil, startedAt: Date(timeIntervalSince1970: startedAt), vehiclePhotoFileName: nil
+            input: input, vehicleName: nil, startedAt: Date(timeIntervalSince1970: startedAt), vehiclePhotoFileName: nil
         )
     }
 
@@ -68,9 +75,15 @@ final class RecordingSessionActivityOperationSequencerTests: XCTestCase {
 
     /// 開始を受け付けます。
     ///
-    /// 責務: `didStart` の回数を数える開始を受け付けます。
+    /// 責務: `didStart`/`didFail`/`didSkip` の結果を記録する開始を受け付けます。
     private func enqueueStart(_ content: RecordingSessionActivityContent, generation: Int) {
-        sequencer.enqueueStart(content, generation: generation) { [weak self] in self?.didStartCount += 1 }
+        sequencer.enqueueStart(
+            content,
+            generation: generation,
+            didStart: { [weak self] in self?.didStartCount += 1 },
+            didFail: { [weak self] kind in self?.failedKinds.append(kind) },
+            didSkip: { [weak self] in self?.didSkipCount += 1 }
+        )
     }
 
     /// 終了を受け付けます。
@@ -222,5 +235,78 @@ final class RecordingSessionActivityOperationSequencerTests: XCTestCase {
     func testWaitWithoutOperationsReturns() async {
         await waitForOperations()
         XCTAssertEqual(activity.calls, [])
+    }
+
+    /// 起動時のオーファン掃討完了後は `operationTail` がクリアされ、次の開始が同期即時パスで実行されます。
+    ///
+    /// 責務: `enqueueOrphanCleanup` 完了後に末尾タスクが解放され、`waitForPendingOperations` なしで同期開始が即完了することを確認します。
+    func testStartRunsSynchronouslyAfterOrphanCleanupClearsOperationTail() async {
+        activity.allowsImmediateStart = true
+        sequencer.enqueueOrphanCleanup()
+        await waitForOperations()
+
+        let generation = sequencer.beginSession()
+        let expected = content()
+        enqueueStart(expected, generation: generation)
+
+        XCTAssertEqual(activity.calls, [.endOrphanedPresentations, .startImmediately(expected)])
+        XCTAssertEqual(activity.immediateStartedContents, [expected])
+        XCTAssertTrue(activity.isPresenting)
+        XCTAssertEqual(didStartCount, 1)
+    }
+
+    /// 同期即時開始が失敗を投げた場合は診断へ記録し、失敗種別を `didFail` へ渡します。
+    ///
+    /// 責務: 同期パスでの `.notAuthorized` および一時エラーの分類と診断記録を確認します。
+    func testImmediateStartFailureRecordsDiagnosticsAndReportsFailureKind() {
+        activity.allowsImmediateStart = true
+        activity.startError = SessionActivityPortError.notAuthorized
+        let generation = sequencer.beginSession()
+
+        enqueueStart(content(), generation: generation)
+
+        XCTAssertEqual(diagnostics.failedOperations, [.start])
+        XCTAssertEqual(failedKinds, [.notAuthorized])
+        XCTAssertEqual(didStartCount, 0)
+
+        activity.startError = RecordingSessionActivityTestError(label: "bg-blocked")
+        enqueueStart(content(speed: 20), generation: generation)
+
+        XCTAssertEqual(diagnostics.failedOperations, [.start, .start])
+        XCTAssertEqual(failedKinds, [.notAuthorized, .transientOrBackgroundBlocked])
+    }
+
+    /// 同期即時パス中に世代不一致や表示中の場合は、非同期タスクへ積まず即時に `didSkip` を呼びます。
+    ///
+    /// 責務: `operationTail == nil` で開始条件を満たさない場合に境界呼び出しなしで `didSkip` になることを確認します。
+    func testImmediatePathSkipsWithoutTaskWhenNotLiveOrAlreadyPresenting() {
+        let stale = sequencer.beginSession()
+        _ = sequencer.beginSession()
+        activity.allowsImmediateStart = true
+
+        enqueueStart(content(), generation: stale)
+        XCTAssertEqual(didSkipCount, 1)
+        XCTAssertEqual(activity.calls, [])
+
+        activity.isPresenting = true
+        enqueueStart(content(), generation: sequencer.currentGeneration!)
+        XCTAssertEqual(didSkipCount, 2)
+        XCTAssertEqual(activity.calls, [])
+    }
+
+    /// `isPresenting == false` でもシステムに残留表示がある時の終了は `end()` を呼ばず `endOrphanedPresentations()` で掃討し、エラーを発生させません。
+    ///
+    /// 責務: 残留掃討時に不要な `.notPresenting` 診断エラーが出ないことを確認します。
+    func testEndSweepsOrphanedPresentationsWithoutErrorWhenNotPresenting() async {
+        activity.isPresenting = false
+        activity.hasUnfinishedPresentationsStub = true
+        activity.endError = SessionActivityPortError.notPresenting
+
+        enqueueEnd(content())
+        await waitForOperations()
+
+        XCTAssertEqual(activity.calls, [.endOrphanedPresentations])
+        XCTAssertTrue(diagnostics.failedOperations.isEmpty)
+        XCTAssertEqual(didEndCount, 0)
     }
 }

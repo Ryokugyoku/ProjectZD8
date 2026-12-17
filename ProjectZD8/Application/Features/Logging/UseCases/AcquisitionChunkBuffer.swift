@@ -40,7 +40,7 @@ nonisolated struct AcquisitionChunkBuffer: Equatable, Sendable {
     /// - Parameter batch: 周回開始時の未完了batch。
     /// - Throws: 未完了のbatchが残っている場合は `.invalidInput`。
     mutating func begin(_ batch: AcquisitionBufferedBatch) throws {
-        guard openBatch == nil else { throw LiveTelemetryAcquisitionRecordingError.invalidInput }
+        guard openBatch == nil else { throw AcquisitionRecordingError.invalidInput }
         batches.append(batch)
     }
 
@@ -57,7 +57,7 @@ nonisolated struct AcquisitionChunkBuffer: Equatable, Sendable {
     ) throws {
         guard let index = batches.indices.last, !batches[index].isTerminal,
               batches[index].identity.ordinal == batchOrdinal else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
+            throw AcquisitionRecordingError.invalidInput
         }
         try change(&batches[index])
     }

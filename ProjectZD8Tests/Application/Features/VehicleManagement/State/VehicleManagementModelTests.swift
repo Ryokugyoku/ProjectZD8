@@ -48,10 +48,10 @@ final class VehicleManagementModelTests: XCTestCase {
         XCTAssertEqual(model.state.vehicles.map(\.vin), [expectedVIN])
     }
 
-    /// 未登録車両は識別の時点で車両なしの接続を始め、登録保存の後は取得を切り替えずに登録した車両を現在の接続へ渡します。
+    /// 未登録車両は確認待ち時点では接続を始めず、「登録して保存」で即座に登録済み車両として接続・記録を開始します。
     ///
-    /// 責務: 未登録の接続開始が識別時に1回、登録済み車両としての接続開始は一度も無く、保存後に登録車両の通知が1回だけあることを確認します。
-    func testUnregisteredVehicleStartsWithoutVehicleAndRegistersWithoutRestart() async throws {
+    /// 責務: `.confirmingIdentification` で先行記録しないことと、保存後に `connectionVehicleDidResolve`・`vehicleDidRegister` が呼ばれ一時状態が消えることを確認します。
+    func testUnregisteredVehicleDoesNotStartBeforeConfirmationAndResolvesOnSave() async throws {
         var unregisteredStarts: [OBDConnectionEndpoint] = []
         var resolvedVehicles: [VehicleProfile] = []
         var registeredVehicles: [VehicleProfile] = []
@@ -63,14 +63,15 @@ final class VehicleManagementModelTests: XCTestCase {
             photoImporter: VehiclePhotoImportPortFake(),
             connectionVehicleDidResolve: { vehicle, _, _ in resolvedVehicles.append(vehicle) },
             unregisteredConnectionDidStart: { endpoint, _ in unregisteredStarts.append(endpoint) },
-            unregisteredConnectionVehicleDidRegister: { registeredVehicles.append($0) }
+            vehicleDidRegister: { vehicle, _ in registeredVehicles.append(vehicle) }
         )
         model.send(.accountIdentifierChanged("test-account"))
         try await waitUntil { model.state.hasLoadedVehicles }
 
         model.send(.identifyRequested(endpoint))
         try await waitUntil { model.state.phase == .confirmingIdentification }
-        XCTAssertEqual(unregisteredStarts, [endpoint])
+        XCTAssertTrue(unregisteredStarts.isEmpty)
+        XCTAssertTrue(resolvedVehicles.isEmpty)
         XCTAssertTrue(registeredVehicles.isEmpty)
 
         model.send(.identificationConfirmed)
@@ -79,8 +80,40 @@ final class VehicleManagementModelTests: XCTestCase {
         try await waitUntil { model.state.phase == .idle && registeredVehicles.count == 1 }
 
         XCTAssertEqual(registeredVehicles.map(\.id), [draft.id])
-        XCTAssertEqual(resolvedVehicles, [])
-        XCTAssertEqual(unregisteredStarts.count, 1)
+        XCTAssertEqual(resolvedVehicles.map(\.id), [draft.id])
+        XCTAssertTrue(unregisteredStarts.isEmpty)
+        XCTAssertNil(model.state.connectionEndpoint)
+        XCTAssertNil(model.state.pendingIdentification)
+    }
+
+    /// 未登録確認で「登録せず接続」を選択した時は未登録接続を1回開始し、一時状態を解放します。
+    ///
+    /// 責務: `.unregisteredConnectionConfirmed` で `unregisteredConnectionDidStart` が呼ばれ、確認状態が消去されることを確認します。
+    func testUnregisteredConnectionConfirmedStartsWithoutVehicle() async throws {
+        var unregisteredStarts: [OBDConnectionEndpoint] = []
+        var resolvedVehicles: [VehicleProfile] = []
+        let endpoint = OBDConnectionEndpoint(adapter: DemoOBDAdapter.candidate)
+        let model = VehicleManagementModel(
+            state: VehicleManagementState(),
+            repository: VehicleRepositoryFake(),
+            identifyForConnection: IdentifyVehicleForConnectionUseCase(identification: DemoVehicleIdentificationAdapter()),
+            photoImporter: VehiclePhotoImportPortFake(),
+            connectionVehicleDidResolve: { vehicle, _, _ in resolvedVehicles.append(vehicle) },
+            unregisteredConnectionDidStart: { endpoint, _ in unregisteredStarts.append(endpoint) }
+        )
+        model.send(.accountIdentifierChanged("test-account"))
+        try await waitUntil { model.state.hasLoadedVehicles }
+
+        model.send(.identifyRequested(endpoint))
+        try await waitUntil { model.state.phase == .confirmingIdentification }
+        model.send(.unregisteredConnectionConfirmed)
+
+        XCTAssertEqual(unregisteredStarts, [endpoint])
+        XCTAssertTrue(resolvedVehicles.isEmpty)
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.pendingIdentification)
+        XCTAssertNil(model.state.connectionEndpoint)
+        XCTAssertNil(model.state.connectionVehicle)
     }
 
     /// 未登録車両の登録をキャンセルした場合は、登録済み車両の接続開始も登録車両の通知も行いません。

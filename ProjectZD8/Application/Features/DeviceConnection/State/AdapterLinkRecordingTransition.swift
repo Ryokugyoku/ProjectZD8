@@ -29,10 +29,40 @@ nonisolated struct AdapterLinkRecordingTransition: Sendable {
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
+        identifierReadFinished(
+            vin: vin,
+            obdIdentifier: nil,
+            isAutomaticRecordingEnabled: isAutomaticRecordingEnabled,
+            from: state,
+            conditions: conditions
+        )
+    }
+
+    /// VINおよび非VINのOBD識別子読取の結果に対する遷移を返します。
+    ///
+    /// 責務: 読取中の検知状態へVINと非VIN識別子の双方を保持し、自動記録または開始意思の有無に応じて記録開始または通知待ちへ移します。
+    /// - Parameters:
+    ///   - vin: 読み取ったVIN。
+    ///   - obdIdentifier: 読み取った非VINのOBD由来識別子。
+    ///   - isAutomaticRecordingEnabled: 検知時点の自動記録設定。
+    ///   - state: 現在の監視状態。
+    ///   - conditions: リンクの接続対象を含む条件。
+    /// - Returns: 次の状態と作用。VIN読取中以外では何もしません。
+    func identifierReadFinished(
+        vin: String?,
+        obdIdentifier: String?,
+        isAutomaticRecordingEnabled: Bool,
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
         guard case let .vehicleDetected(detected, .readingVIN) = state else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
-        let vehicle = AdapterLinkDetectedVehicle(adapterProbeEvidence: detected.adapterProbeEvidence, vin: vin)
+        let vehicle = AdapterLinkDetectedVehicle(
+            adapterProbeEvidence: detected.adapterProbeEvidence,
+            vin: vin,
+            obdIdentifier: obdIdentifier
+        )
         guard isAutomaticRecordingEnabled || conditions.hasValidRecordingIntent else {
             return AdapterLinkSupervisionTransitionResult(
                 state: .vehicleDetected(vehicle, phase: .awaitingRecordingStart),
