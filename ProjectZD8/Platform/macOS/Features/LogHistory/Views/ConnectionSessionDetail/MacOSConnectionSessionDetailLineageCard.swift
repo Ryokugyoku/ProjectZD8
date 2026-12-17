@@ -3,28 +3,27 @@ import SwiftUI
 
 /// macOS のセッション詳細で、Raw ログが派生値から独立していることを示します。
 struct MacOSConnectionSessionDetailLineageCard: View {
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
-
     /// 分岐のアイコンと、来歴の見出し・本文を描画します。
     ///
-    /// 責務: Raw ログの来歴の説明を、インディゴの淡い背景のカードとして描画します。
+    /// 責務: Raw ログの来歴の説明を Design System カードとして描画します。
     var body: some View {
-        HStack(spacing: 13 * scale) {
+        HStack(spacing: DesignSpacingTokens.md) {
             Image(systemName: "arrow.triangle.branch")
-                .font(.system(size: 17 * scale, weight: .semibold))
-                .foregroundStyle(.indigo)
-            VStack(alignment: .leading, spacing: 3 * scale) {
+                .font(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
                 Text("history.training.lineage.title")
-                    .font(.system(size: 12 * scale, weight: .bold))
+                    .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Text("history.training.lineage.body")
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.footnote)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
-        .padding(17 * scale)
-        .background(Color.indigo.opacity(0.07), in: RoundedRectangle(cornerRadius: 18 * scale, style: .continuous))
+        .padding(DesignSpacingTokens.lg)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 }
 #endif

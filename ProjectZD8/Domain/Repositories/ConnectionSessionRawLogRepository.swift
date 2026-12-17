@@ -109,6 +109,26 @@ protocol ConnectionSessionRawLogRepository {
     /// - Parameter sessionID: ローカルPayloadを除去するセッションID。
     /// - Throws: セッション状態不正または永続化失敗。
     func removeLocalEntries(for sessionID: ConnectionSessionID) throws
+
+    /// 後付け車両変更など、CloudKitへ再公開が必要なセッションID集合を返します。
+    ///
+    /// 責務: 指定アカウントでローカルメタデータの再公開待ちフラグが立っているセッションIDを収集します。
+    /// - Parameter accountIdentifier: 取得対象のAppleアカウント識別子。
+    /// - Returns: メタデータ再公開待ちの接続セッションID集合。
+    /// - Throws: 永続化情報の読取に失敗した場合の保存先エラー。
+    func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID>
+
+    /// 車両更新日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    ///
+    /// 責務: 公開開始時の `vehicleUpdatedAt` と現在値が一致するセッションだけ再公開待ちフラグを原子的に解除します。
+    /// - Parameters:
+    ///   - sessionID: 解除対象の接続セッションID。
+    ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
+    func clearMetadataPendingPublish(
+        sessionID: ConnectionSessionID,
+        expectedVehicleUpdatedAt: Date?
+    ) throws
 }
 
 /// 既存のRawログRepository実装へ新しいキャッシュ操作の互換動作を提供します。
@@ -135,6 +155,26 @@ extension ConnectionSessionRawLogRepository {
     ///   - date: 使用しない閲覧日時。
     ///   - sessionID: 使用しないセッションID。
     func markRawLogAccessed(at date: Date, sessionID: ConnectionSessionID) throws {}
+
+    /// 互換実装ではメタデータ再公開待ちセッションを空集合として返します。
+    ///
+    /// 責務: 既存テスト実装の再公開待ち照会要求を副作用なしで満たします。
+    /// - Parameter accountIdentifier: 使用しないAppleアカウント識別子。
+    /// - Returns: 常に空集合。
+    func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID> {
+        []
+    }
+
+    /// 互換実装ではメタデータ再公開待ちフラグの解除を変更なしで受け付けます。
+    ///
+    /// 責務: 既存テスト実装の再公開待ち解除要求を副作用なしで満たします。
+    /// - Parameters:
+    ///   - sessionID: 使用しないセッションID。
+    ///   - expectedVehicleUpdatedAt: 使用しない車両更新日時。
+    func clearMetadataPendingPublish(
+        sessionID: ConnectionSessionID,
+        expectedVehicleUpdatedAt: Date?
+    ) throws {}
 }
 
 

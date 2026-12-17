@@ -70,7 +70,58 @@ struct IOSApplicationRoot {
             liveTelemetry: liveTelemetry,
             authentication: authentication
         )
-        let models = ApplicationRootModels(
+        let models = makeApplicationRootModels(
+            foundation: foundation,
+            authentication: authentication,
+            maintenance: maintenance,
+            liveTelemetry: liveTelemetry,
+            vehicleManagement: vehicleManagement,
+            postSessionProcessing: postSessionProcessing
+        )
+        return IOSApplicationRoot(
+            models: models,
+            automaticRecording: IOSApplicationComposition.makeAutomaticRecordingPreferenceModel(),
+            unassignedVINWarning: IOSApplicationComposition.makeUnassignedObservedVINWarningModel(
+                repository: foundation.storage.sessions
+            ),
+            vehicleUnknownSessions: IOSApplicationComposition.makeVehicleUnknownSessionModel(
+                repository: foundation.storage.sessions,
+                historyDidChange: { [weak history = foundation.history] in history?.send(.localDataChanged) },
+                metadataNeedsSync: { [weak history = foundation.history] in history?.send(.refreshRequested) }
+            ),
+            adapterLinkSupervision: makeSupervisionDriver(
+                coordinator: coordinator,
+                authentication: authentication
+            ),
+            sessionActivity: IOSRecordingSessionActivityDriver.make(
+                liveTelemetry: liveTelemetry,
+                connectionSessionLifecycle: foundation.lifecycle,
+                vehicleManagement: vehicleManagement
+            ),
+            routeRecordingSettings: foundation.routeRecordingSettings
+        )
+    }
+
+    /// 共通モデル一式をiOS向けバックグラウンド転送制御コールバック付きで組み立てます。
+    ///
+    /// 責務: `ApplicationRootFoundation` と各OSモデル、および後処理ドレインの境界を `ApplicationRootModels` へ集約します。
+    /// - Parameters:
+    ///   - foundation: 共通の土台。
+    ///   - authentication: 認証セッションのモデル。
+    ///   - maintenance: 整備モデル。
+    ///   - liveTelemetry: PID継続取得モデル。
+    ///   - vehicleManagement: 車両管理モデル。
+    ///   - postSessionProcessing: セッション終了後処理の調停役。
+    /// - Returns: 組み立て済みの共通モデル一式。
+    private static func makeApplicationRootModels(
+        foundation: ApplicationRootFoundation,
+        authentication: AuthenticationSessionModel,
+        maintenance: MaintenanceModel,
+        liveTelemetry: LiveTelemetryModel,
+        vehicleManagement: VehicleManagementModel,
+        postSessionProcessing: IOSPostSessionProcessingComposition
+    ) -> ApplicationRootModels {
+        ApplicationRootModels(
             authentication: authentication,
             accountSettings: IOSApplicationComposition.makeAccountSettingsModel(),
             vehicleManagement: vehicleManagement,
@@ -88,27 +139,6 @@ struct IOSApplicationRoot {
             beginPlatformBackgroundTransferDrain: { postSessionProcessing.beginAccountDeletionDrain() },
             waitForPlatformBackgroundTransferDrain: { await postSessionProcessing.waitUntilDrainedForAccountDeletion() },
             resumePlatformBackgroundTransfers: { postSessionProcessing.resumeAfterAccountDeletion() }
-        )
-        return IOSApplicationRoot(
-            models: models,
-            automaticRecording: IOSApplicationComposition.makeAutomaticRecordingPreferenceModel(),
-            unassignedVINWarning: IOSApplicationComposition.makeUnassignedObservedVINWarningModel(
-                repository: foundation.storage.sessions
-            ),
-            vehicleUnknownSessions: IOSApplicationComposition.makeVehicleUnknownSessionModel(
-                repository: foundation.storage.sessions,
-                historyDidChange: { [history = foundation.history] in history.send(.localDataChanged) }
-            ),
-            adapterLinkSupervision: makeSupervisionDriver(
-                coordinator: coordinator,
-                authentication: authentication
-            ),
-            sessionActivity: IOSRecordingSessionActivityDriver.make(
-                liveTelemetry: liveTelemetry,
-                connectionSessionLifecycle: foundation.lifecycle,
-                vehicleManagement: vehicleManagement
-            ),
-            routeRecordingSettings: foundation.routeRecordingSettings
         )
     }
 
@@ -243,7 +273,8 @@ struct IOSApplicationRoot {
         let lifecycle = foundation.lifecycle
         let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
             repository: foundation.storage.sessions,
-            historyDidChange: { history.send(.localDataChanged) }
+            historyDidChange: { [weak history] in history?.send(.localDataChanged) },
+            metadataNeedsSync: { [weak history] in history?.send(.refreshRequested) }
         )
         return IOSApplicationComposition.makeVehicleManagementModel(
             database: foundation.database,
@@ -252,7 +283,7 @@ struct IOSApplicationRoot {
             performSynchronizedHistoryOperation: {
                 try await foundation.logHistorySynchronizationCoordinator.perform($0)
             },
-            vehicleSessionsDidDelete: { history.send(.refreshRequested) },
+            vehicleSessionsDidDelete: { [weak history] in history?.send(.refreshRequested) },
             vehicleMaintenanceDidDelete: { maintenance.send(.refreshRequested) },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 coordinator.startManualRecording(

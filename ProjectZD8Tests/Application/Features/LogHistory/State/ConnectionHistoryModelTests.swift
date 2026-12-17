@@ -112,7 +112,6 @@ final class ConnectionHistoryModelTests: XCTestCase {
         model.send(.accountIdentifierChanged("account"))
         await transferRepository.waitForDeletionRequest()
         transferRepository.resumeDeletionRequest()
-
         model.send(.sessionUploadRequested(session.id))
         await transferRepository.waitForUploadProgress()
 
@@ -358,13 +357,14 @@ private final class PausingConnectionSessionTransferRepository: ConnectionSessio
         for accountIdentifier: String
     ) async throws -> [(ConnectionSessionID, ConnectionSessionMacImportReceipt)] { [] }
 
-    /// 削除マーカー取得をテストから再開されるまで停止します。
+    /// 初回の削除マーカー取得をテストから再開されるまで停止します。
     ///
-    /// 責務: 1件の削除マーカー取得要求を進行中同期として観測可能にします。
+    /// 責務: 初回同期の削除マーカー取得要求を進行中同期として観測可能にし、手動アップロード時の再照会は即座に通します。
     /// - Parameter accountIdentifier: 使用しないアカウント識別子。
     /// - Returns: 再開後の空セッションID集合。
     func deletedSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
         deletionRequestCount += 1
+        guard deletionRequestCount == 1 else { return [] }
         return await withCheckedContinuation { deletionContinuation = $0 }
     }
 

@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// 接続履歴の集計値を短い見出し付きで示す要約ピルです。履歴一覧と車両別一覧で使います。
+/// 接続履歴の集計値を短い見出し付きで示す要約ピルです。
 struct IOSConnectionHistorySummaryPill: View {
     /// 表示値です。
     let value: String
@@ -12,13 +12,19 @@ struct IOSConnectionHistorySummaryPill: View {
 
     /// 値と見出しを横に並べたピルを描画します。
     ///
-    /// 責務: 1件の集計値を短い見出し付き要約へ配置します。
+    /// 責務: 1件の集計値を等幅数字と見出しの要約ピルへ配置します。
     var body: some View {
-        HStack(spacing: 7) {
-            Text(value).font(.headline.monospacedDigit()).foregroundStyle(color)
-            Text(titleKey).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Text(value)
+                .designNumericFont(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(color)
+            Text(titleKey)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
-            .padding(.horizontal, 13).padding(.vertical, 9).background(Color.primary.opacity(0.055), in: Capsule())
+        .padding(.horizontal, DesignSpacingTokens.md)
+        .padding(.vertical, DesignSpacingTokens.sm)
+        .background(DesignColorTokens.backgroundSecondary, in: Capsule())
     }
 }
 #endif

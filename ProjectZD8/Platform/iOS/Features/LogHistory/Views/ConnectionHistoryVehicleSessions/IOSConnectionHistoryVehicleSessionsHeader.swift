@@ -9,66 +9,75 @@ struct IOSConnectionHistoryVehicleSessionsHeader: View {
     /// 走行時間と走行距離を整形します。
     private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
 
-    /// 幅に応じて1行または2行で集計値を並べます。
+    /// 3列サマリーと任意の中断注意バッジを描画します。
     ///
-    /// 責務: 1件の車両グループを一覧上部の件数と警告の概要へ配置します。
+    /// 責務: 1件の車両グループを等幅数字の件数・総時間・総走行距離と警告表示へ配置します。
     var body: some View {
         if let group {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    totalPill(group)
-                    durationPill(group)
-                    distancePill(group)
-                    if group.interruptedCount > 0 { IOSConnectionHistoryWarningBadge(count: group.interruptedCount) }
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+                HStack(spacing: 0) {
+                    metricColumn(
+                        value: group.sessionCount.formatted(),
+                        titleKey: "history.summary.total",
+                        color: DesignColorTokens.textPrimary
+                    )
+                    Divider().frame(height: 34)
+                    metricColumn(
+                        value: measurementFormatter.durationText(group.totalDuration),
+                        titleKey: "history.summary.duration",
+                        color: DesignColorTokens.textPrimary
+                    )
+                    Divider().frame(height: 34)
+                    metricColumn(
+                        value: distanceDisplayText(for: group),
+                        titleKey: "history.summary.distance",
+                        color: group.totalDistanceKilometers == nil
+                            ? DesignColorTokens.textSecondary
+                            : DesignColorTokens.accentCyan
+                    )
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        totalPill(group)
-                        if group.interruptedCount > 0 { IOSConnectionHistoryWarningBadge(count: group.interruptedCount) }
-                    }
-                    HStack {
-                        durationPill(group)
-                        distancePill(group)
-                    }
+                if group.interruptedCount > 0 {
+                    IOSConnectionHistoryWarningBadge(count: group.interruptedCount)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, DesignSpacingTokens.xs)
         }
     }
 
-    /// 総件数のピルを返します。
+    /// 車両グループの距離表示文字列を返します。全件揃わない場合は `"-"` を返します。
     ///
-    /// 責務: 1件の車両グループのセッション件数を要約ピルへ変換します。
-    /// - Parameter group: 表示する車両別履歴集計。
-    /// - Returns: 総件数の要約ピル。
-    private func totalPill(_ group: ConnectionHistoryVehicleGroup) -> some View {
-        IOSConnectionHistorySummaryPill(value: "\(group.sessionCount)", titleKey: "history.summary.total", color: .primary)
+    /// 責務: 未確定の総走行距離を `0 km` に潰さず `"-"` で表します。
+    /// - Parameter group: 表示対象の車両グループ。
+    /// - Returns: 単位付き距離文字列または `"-"`。
+    private func distanceDisplayText(for group: ConnectionHistoryVehicleGroup) -> String {
+        guard let totalDistance = group.totalDistanceKilometers else { return "-" }
+        return measurementFormatter.distanceText(totalDistance)
     }
 
-    /// 総時間のピルを返します。
+    /// 1列分の見出しと等幅数値を縦に並べます。
     ///
-    /// 責務: 1件の車両グループの総走行時間を要約ピルへ変換します。
-    /// - Parameter group: 表示する車両別履歴集計。
-    /// - Returns: 総時間の要約ピル。
-    private func durationPill(_ group: ConnectionHistoryVehicleGroup) -> some View {
-        IOSConnectionHistorySummaryPill(
-            value: measurementFormatter.durationText(group.totalDuration),
-            titleKey: "history.summary.duration",
-            color: .cyan
-        )
-    }
-
-    /// 総走行距離のピルを返します。
-    ///
-    /// 責務: 1件の車両グループの総走行距離を要約ピルへ変換します。
-    /// - Parameter group: 表示する車両別履歴集計。
-    /// - Returns: 総走行距離の要約ピル。
-    private func distancePill(_ group: ConnectionHistoryVehicleGroup) -> some View {
-        IOSConnectionHistorySummaryPill(
-            value: measurementFormatter.distanceText(group.totalDistanceKilometers),
-            titleKey: "history.summary.distance",
-            color: .mint
-        )
+    /// 責務: 概要グリッドの各セルに統一の余白とフォントを適用します。
+    /// - Parameters:
+    ///   - value: 表示する集計値文字列。
+    ///   - titleKey: 集計項目のローカライズキー。
+    ///   - color: 値の表示色。
+    /// - Returns: 1列分の集計セルビュー。
+    private func metricColumn(value: String, titleKey: LocalizedStringKey, color: Color) -> some View {
+        VStack(spacing: DesignSpacingTokens.xs) {
+            Text(titleKey)
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(value)
+                .designNumericFont(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, DesignSpacingTokens.xs)
+        .accessibilityElement(children: .combine)
     }
 }
 #endif

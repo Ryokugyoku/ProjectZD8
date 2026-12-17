@@ -29,14 +29,13 @@ struct IOSConnectionSessionDetailRouteStatus: View {
     }
 
     /// 読み込み中の表示です。
-    ///
-    /// 責務: 進捗の表示と読み込み中の文言を縦に並べます。
     private var loading: some View {
         VStack(spacing: IOSDrivingRouteDetailMetrics.statusSpacing) {
             ProgressView()
+                .tint(DesignColorTokens.accentCyan)
             Text("history.route.loading")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -52,11 +51,11 @@ struct IOSConnectionSessionDetailRouteStatus: View {
         VStack(spacing: IOSDrivingRouteDetailMetrics.statusSpacing) {
             Image(systemName: content.systemImage)
                 .font(.system(size: IOSDrivingRouteDetailMetrics.statusIconSize))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(content.messageKey))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             IOSConnectionSessionDetailRouteNotices(noticeKeys: noticeKeys)
@@ -72,16 +71,17 @@ struct IOSConnectionSessionDetailRouteStatus: View {
         VStack(spacing: IOSDrivingRouteDetailMetrics.statusSpacing) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: IOSDrivingRouteDetailMetrics.statusIconSize))
-                .foregroundStyle(.red)
+                .foregroundStyle(DesignColorTokens.destructiveRed)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(failure.messageKey))
-                .font(.subheadline)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if failure.isRetryable {
                 Button("history.route.retry", action: onRetry)
                     .buttonStyle(.bordered)
-                    .tint(.cyan)
+                    .tint(DesignColorTokens.accentCyan)
                     .accessibilityIdentifier("ios-history-route-card-retry")
             }
         }

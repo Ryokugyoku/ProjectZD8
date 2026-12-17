@@ -19,6 +19,8 @@ struct UploadConnectionSessionLocationTracksUseCase {
     private let policy: ConnectionSessionLocationTrackSyncStatusPolicy
     /// 送信を記録する時刻を返す処理です。
     private let now: () -> Date
+    /// 削除済みマーカー検出時にローカルセッションの物理削除整合を行う処理です。
+    private let eraseDeletedLocalSession: (@MainActor (ConnectionSessionID, String) throws -> Void)?
 
     /// 依存する保存先・確認処理・判定・時刻を固定して生成します。
     ///
@@ -30,13 +32,15 @@ struct UploadConnectionSessionLocationTracksUseCase {
     ///   - accountDeletionCheck: アカウント削除の確認。削除済みなら投げる。
     ///   - policy: 送信の要否の判定。
     ///   - now: 送信を記録する時刻を返す処理。
+    ///   - eraseDeletedLocalSession: 削除マーカー検出時にローカル整合を行う処理。省略時は何もしません。
     init(
         syncRepository: any ConnectionSessionLocationTrackSyncRepository,
         cloudRepository: any ConnectionSessionLocationTrackCloudRepository,
         deletedSessionIDs: @escaping @MainActor (String) async throws -> Set<ConnectionSessionID>,
         accountDeletionCheck: (@MainActor (String) async throws -> Void)? = nil,
         policy: ConnectionSessionLocationTrackSyncStatusPolicy = .init(),
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        eraseDeletedLocalSession: (@MainActor (ConnectionSessionID, String) throws -> Void)? = nil
     ) {
         self.syncRepository = syncRepository
         self.cloudRepository = cloudRepository
@@ -44,6 +48,7 @@ struct UploadConnectionSessionLocationTracksUseCase {
         self.accountDeletionCheck = accountDeletionCheck
         self.policy = policy
         self.now = now
+        self.eraseDeletedLocalSession = eraseDeletedLocalSession
     }
 
     /// 削除済みの軌跡を掃除し、送信が必要な軌跡をアップロードします。
@@ -70,6 +75,56 @@ struct UploadConnectionSessionLocationTracksUseCase {
             throw firstFailure
         }
         return ConnectionSessionLocationTrackUploadReport(uploadedSessionIDs: uploaded, purgedSessionIDs: purged)
+    }
+
+    /// 指定した1件のセッションの軌跡だけを検証・送信します。
+    ///
+    /// 責務: 削除済み確認とアカウント削除確認の後に、対象セッションが送信要なら軌跡をアップロードします。
+    /// - Parameters:
+    ///   - sessionID: 送信対象の接続セッションID。
+    ///   - accountIdentifier: 対象アカウント。
+    /// - Returns: 軌跡を送信した時は `true`、軌跡が空または送信不要の時は `false`。
+    /// - Throws: 空のアカウントは `.invalidState`、削除済みセッションは `.remotelyDeleted`。
+    ///   削除確認または送信に失敗した場合は対応するエラーを投げます。
+    func execute(sessionID: ConnectionSessionID, accountIdentifier: String) async throws -> Bool {
+        guard !accountIdentifier.isEmpty else {
+            throw ConnectionSessionRepositoryError.invalidState
+        }
+        let deleted = try await deletedSessionIDs(accountIdentifier)
+        if deleted.contains(sessionID) {
+            try await purgeDeletedRemoteTrackIfPresent(sessionID: sessionID, accountIdentifier: accountIdentifier)
+            try? eraseDeletedLocalSession?(sessionID, accountIdentifier)
+            throw ConnectionSessionRepositoryError.remotelyDeleted
+        }
+        try await accountDeletionCheck?(accountIdentifier)
+        let pendingSessionIDs = try sessionIDsNeedingUpload(
+            accountIdentifier: accountIdentifier,
+            excluding: deleted
+        )
+        guard pendingSessionIDs.contains(sessionID) else {
+            return false
+        }
+        return try await uploadSession(sessionID, accountIdentifier: accountIdentifier)
+    }
+
+    /// 他端末で削除済みと判明したセッションのクラウド軌跡残骸の削除を試みます。
+    ///
+    /// 責務: 削除マーカー検出時にクラウド側の軌跡削除を試み、取消以外の削除失敗は送信阻止を優先して無視します。
+    /// - Parameters:
+    ///   - sessionID: 削除対象の接続セッションID。
+    ///   - accountIdentifier: 対象アカウント。
+    /// - Throws: 取消(`CancellationError`)のみを伝播します。
+    private func purgeDeletedRemoteTrackIfPresent(
+        sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) async throws {
+        do {
+            try await cloudRepository.delete(sessionID: sessionID, for: accountIdentifier)
+        } catch let cancellation as CancellationError {
+            throw cancellation
+        } catch {
+            // 送信阻止とローカル整合を優先するため、クラウド軌跡削除失敗では処理を中断しない。
+        }
     }
 
     /// iCloud に残っている削除済みセッションの軌跡を消します。

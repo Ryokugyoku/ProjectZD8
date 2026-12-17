@@ -70,12 +70,15 @@ final class SessionRoadRegulationReviewModel {
             changeAccount(to: identifier)
         case .readinessChanged(let sessionID, let readiness):
             receiveReadiness(readiness, for: sessionID)
+        case .regulationDatasetsChanged:
+            evaluatedRawLog = nil
+            retryIfReady(onlyWhenFailed: false)
         case .filterChanged(let filter):
             changeFilter(to: filter)
         case .rowSelected(let rowID):
             selectRow(rowID)
         case .retryRequested:
-            retry()
+            retryIfReady(onlyWhenFailed: true)
         case .dismissed:
             dismiss()
         }
@@ -176,11 +179,15 @@ final class SessionRoadRegulationReviewModel {
         rebuildOverlays()
     }
 
-    /// 再試行の要求を反映します。
+    /// 準備の段階が `ready` かつ表示中の時だけ、同じ入力で照合をやり直します。
     ///
-    /// 責務: 失敗している時で、最後に受け取った段階が `ready` の時だけ、同じ入力で照合をやり直します。
-    private func retry() {
-        guard state.status == .failed, case .ready(let rawLog)? = lastReadiness, let sessionID = state.sessionID else {
+    /// 責務: 失敗時の再試行と、交通規制データセット変更後の再照合を共通の条件で起動します。
+    /// - Parameter onlyWhenFailed: 失敗している時(`status == .failed`)だけやり直すなら `true`。
+    private func retryIfReady(onlyWhenFailed: Bool) {
+        guard !onlyWhenFailed || state.status == .failed else {
+            return
+        }
+        guard case .ready(let rawLog)? = lastReadiness, let sessionID = state.sessionID else {
             return
         }
         beginEvaluation(sessionID: sessionID, rawLog: rawLog)

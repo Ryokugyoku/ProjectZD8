@@ -14,39 +14,37 @@ struct IOSConnectionSessionDetailStopReviewCard: View {
 
     /// 確認が必要なら確認カードを、承認済みなら承認済みの表示を描画します。
     ///
-    /// 責務: 停止の確認状態に応じて、確認カード・承認済み表示・非表示のいずれかを描画します。
+    /// 責務: 停止の確認状態に応じて、オレンジ警告の確認カードまたは承認済み表示を描画します。
     var body: some View {
         if needsStopReview {
             reviewCard
         } else if isUserAccepted {
             Label("history.stop_review.accepted", systemImage: "checkmark.seal.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.green)
-                .padding(15)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.green.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.connectedGreen)
+                .padding(.vertical, DesignSpacingTokens.xs)
         }
     }
 
-    /// 停止理由の本文と確認ボタンを持つカードです。
+    /// 停止理由の本文と確認ボタンを持つカード内容です。
     private var reviewCard: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 10) {
-                WarningTriangleIcon(size: 19)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            HStack(spacing: DesignSpacingTokens.sm) {
+                WarningTriangleIcon(size: 18)
                 Text("history.stop_review.card.title")
-                    .font(.headline)
+                    .font(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
             }
             Text(LocalizedStringKey(messageKey))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button("history.stop_review.card.action", action: onReview)
                 .buttonStyle(.borderedProminent)
-                .tint(.orange)
+                .tint(DesignColorTokens.warningPeakOrange)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(17)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.orange.opacity(0.22)) }
+        .padding(.vertical, DesignSpacingTokens.xs)
     }
 }
 #endif

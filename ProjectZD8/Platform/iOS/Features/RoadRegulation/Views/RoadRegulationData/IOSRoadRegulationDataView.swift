@@ -18,7 +18,7 @@ struct IOSRoadRegulationDataView: View {
 
     /// 一覧と alert を持つ管理画面を提供します。
     ///
-    /// 責務: 画面を開いた時に `appeared` を送り、削除は確認の alert を経てから Action を送ります。
+    /// 責務: `.insetGrouped` リストを配置し、画面表示時に `appeared` を送り、削除確認とエラーの alert を接続します。
     var body: some View {
         NavigationStack {
             List {
@@ -33,14 +33,23 @@ struct IOSRoadRegulationDataView: View {
                     }
                 }
                 Section {
-                    IOSRoadRegulationDataAttributionSection(attribution: state.attribution, usedOnText: formatter.usedOnText(state.attribution))
+                    IOSRoadRegulationDataAttributionSection(
+                        attribution: state.attribution,
+                        usedOnText: formatter.usedOnText(state.attribution)
+                    )
                 }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
             .navigationTitle("road_regulation.data.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                Button("common.close") { dismiss() }
-                    .accessibilityIdentifier("ios-road-regulation-close")
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("common.close") { dismiss() }
+                        .tint(DesignColorTokens.accentCyan)
+                        .accessibilityIdentifier("ios-road-regulation-close")
+                }
             }
         }
         .onAppear { send(.appeared) }

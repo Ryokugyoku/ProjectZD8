@@ -1,63 +1,80 @@
 #if os(macOS)
 import SwiftUI
 
-/// 1件の終了済みセッションを日時、取得元、保管状態、時間、走行距離、終了理由で示す一覧行です。
+/// 1 件の終了済みセッションを日時、取得元、保管状態、時間、走行距離、終了理由で示す一覧行です。
 struct MacOSConnectionHistoryVehicleSessionsRow: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する終了済みセッションです。
     let session: ConnectionSession
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
 
-    /// 取得元端末、終了理由、短縮IDを整形します。
+    /// 取得元端末、終了理由、短縮 ID を整形します。
     private let textFormatter = ConnectionHistorySessionTextFormatter()
     /// 走行時間と走行距離を整形します。
     private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
 
-    /// 状態アイコン、日時、バッジ、終了理由、計測値、短縮IDを描画します。
+    /// 状態アイコン、日時、バッジ、終了理由、計測値、短縮 ID を描画します。
     ///
-    /// 責務: 1件の終了済みセッションを詳細画面へ遷移可能な一覧行へ配置します。
+    /// 責務: 1 件の終了済みセッションを詳細画面へ遷移可能な一覧行へ配置します。
     var body: some View {
-        HStack(spacing: 14 * scale) {
+        HStack(spacing: DesignSpacingTokens.md) {
             if session.status == .completed {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(.blue)
-                    .font(.system(size: 18 * scale))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .font(DesignTypographyTokens.cardTitle)
             } else {
-                WarningTriangleIcon(size: 18 * scale)
+                WarningTriangleIcon(size: MacOSConnectionHistoryMetrics.warningIconSize, color: DesignColorTokens.warningPeakOrange)
             }
-            VStack(alignment: .leading, spacing: 4 * scale) {
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
-                    .font(.system(size: 12 * scale, weight: .semibold, design: .monospaced))
+                    .designNumericFont(DesignTypographyTokens.callout.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Label(textFormatter.acquisitionDeviceText(session), systemImage: "laptopcomputer.and.iphone")
-                    .font(.system(size: 9.5 * scale, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 7 * scale) {
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                HStack(spacing: DesignSpacingTokens.sm) {
                     MacOSConnectionHistoryVehicleSessionsRawStatusBadge(
-                        badge: ConnectionHistoryRawStatusBadge(cloudState: session.rawLogSummary.cloudState),
-                        scale: scale
+                        badge: ConnectionHistoryRawStatusBadge(cloudState: session.rawLogSummary.cloudState)
                     )
                     MacOSConnectionHistoryVehicleSessionsRawStatusBadge(
-                        badge: ConnectionHistoryRawStatusBadge(localState: session.rawLogSummary.localState),
-                        scale: scale
+                        badge: ConnectionHistoryRawStatusBadge(localState: session.rawLogSummary.localState)
                     )
                 }
             }
-            .frame(minWidth: 190 * scale, alignment: .leading)
+            .frame(minWidth: 190, alignment: .leading)
+
             Text(LocalizedStringKey(textFormatter.endReasonKey(session.endReason)))
-                .font(.system(size: 11 * scale, weight: .semibold))
-                .foregroundStyle(session.status == .completed ? Color.secondary : Color.orange)
+                .font(DesignTypographyTokens.footnote.weight(.semibold))
+                .foregroundStyle(session.status == .completed ? DesignColorTokens.textSecondary : DesignColorTokens.warningPeakOrange)
+
             Spacer()
-            VStack(alignment: .trailing, spacing: 3 * scale) {
+
+            VStack(alignment: .trailing, spacing: 2) {
                 Label(measurementFormatter.durationText(measurementFormatter.sessionDuration(session)), systemImage: "clock")
-                Label(measurementFormatter.distanceText(session.recordedDistanceKilometers), systemImage: "road.lanes")
+                Label(distanceText, systemImage: "road.lanes")
             }
-            .font(.system(size: 10 * scale, weight: .semibold, design: .monospaced))
-            .foregroundStyle(.secondary)
-            Text(textFormatter.shortID(session.id)).font(.system(size: 9 * scale, design: .monospaced)).foregroundStyle(.tertiary)
-            Image(systemName: "chevron.right").font(.system(size: 9 * scale, weight: .bold)).foregroundStyle(.tertiary)
+            .designNumericFont(DesignTypographyTokens.caption)
+            .foregroundStyle(DesignColorTokens.textSecondary)
+
+            Text(textFormatter.shortID(session.id))
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textTertiary)
+
+            Image(systemName: "chevron.right")
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textTertiary)
         }
-        .padding(15 * scale)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 15 * scale, style: .continuous))
+        .padding(DesignSpacingTokens.md)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
+    }
+
+    /// 距離が `nil` の場合に `0 km` にせず未記録表現を返します。
+    private var distanceText: String {
+        guard let kilometers = session.recordedDistanceKilometers else {
+            return String(localized: "history.distance.unrecorded", locale: locale)
+        }
+        return measurementFormatter.distanceText(kilometers)
     }
 }
 #endif

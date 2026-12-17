@@ -2,25 +2,43 @@
 struct ConnectionHistorySessionActionPolicy {
     /// 1件のセッションがiCloudアップロードの対象条件を満たすかを返します。
     ///
-    /// 責務: 終了済み、送信元Raw保持、未アップロードの基本条件を判定します。
-    /// - Parameter session: 判定対象の接続セッション。
+    /// 責務: 終了済み、送信元Raw保持・未アップロード、または位置軌跡の未送信・要再送条件を判定します。
+    /// - Parameters:
+    ///   - session: 判定対象の接続セッション。
+    ///   - pendingLocationTrackSessionIDs: 位置軌跡の送信または再送が必要なセッションID集合。
     /// - Returns: アップロード可能な状態であれば `true`。
-    func isEligibleForUpload(_ session: ConnectionSession) -> Bool {
-        session.endedAt != nil
-            && session.rawLogSummary.localState != .removed
+    func isEligibleForUpload(
+        _ session: ConnectionSession,
+        pendingLocationTrackSessionIDs: Set<ConnectionSessionID> = []
+    ) -> Bool {
+        guard session.endedAt != nil else { return false }
+        let needsRawUpload = session.rawLogSummary.localState != .removed
             && session.rawLogSummary.cloudState != .uploaded
+        return needsRawUpload || pendingLocationTrackSessionIDs.contains(session.id)
     }
 
     /// 1件のセッションへ手動iCloudアップロードを表示するかを返します。
     ///
-    /// 責務: 終了済み、送信元Raw保持、未アップロードの条件と、自動アップロード無効または転送失敗を手動送信可否へ変換します。
+    /// 責務: アップロード対象条件と、自動アップロード無効・Raw転送失敗・軌跡未送信を手動送信可否へ変換します。
     /// - Parameters:
     ///   - session: 判定対象の接続セッション。
     ///   - automaticUploadEnabled: セッション終了時の自動アップロードが有効か。
+    ///   - pendingLocationTrackSessionIDs: 位置軌跡の送信または再送が必要なセッションID集合。
     /// - Returns: 一覧へアップロード操作を表示する場合は `true`。
-    func canUpload(_ session: ConnectionSession, automaticUploadEnabled: Bool) -> Bool {
-        guard isEligibleForUpload(session) else { return false }
-        return !automaticUploadEnabled || session.rawLogSummary.cloudState == .failed
+    func canUpload(
+        _ session: ConnectionSession,
+        automaticUploadEnabled: Bool,
+        pendingLocationTrackSessionIDs: Set<ConnectionSessionID> = []
+    ) -> Bool {
+        guard isEligibleForUpload(
+            session,
+            pendingLocationTrackSessionIDs: pendingLocationTrackSessionIDs
+        ) else {
+            return false
+        }
+        return !automaticUploadEnabled
+            || session.rawLogSummary.cloudState == .failed
+            || pendingLocationTrackSessionIDs.contains(session.id)
     }
 
     /// 1件のセッションで安全な端末容量解放を選択できるかを返します。

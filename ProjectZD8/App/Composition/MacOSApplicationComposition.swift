@@ -224,6 +224,23 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
+    /// Mac向けの手動アップロード時位置軌跡送信と未送信セッションID照会を返します（macOSでは未使用のため常に `nil`）。
+    ///
+    /// 責務: macOSでは走行ルート軌跡の送信を行わないため、双方 `nil` の組を返します。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - sessionErasureRepository: 他端末削除済み検出時にローカル整合を行う削除境界。
+    /// - Returns: `(upload: nil, loadPendingSessionIDs: nil)`。
+    static func makeConnectionHistoryLocationTrackSync(
+        database: ApplicationDatabaseConnection,
+        sessionErasureRepository: any ConnectionSessionErasureRepository
+    ) -> (
+        upload: (@MainActor (ConnectionSessionID, String) async throws -> Void)?,
+        loadPendingSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)?
+    ) {
+        (upload: nil, loadPendingSessionIDs: nil)
+    }
+
     /// iCloud同期とローカル保持を注入したアカウント設定モデルを生成します。
     ///
     /// 責務: macOSの軽量設定保存実装をSettingsユースケースとアカウント設定状態へ結び付けます。

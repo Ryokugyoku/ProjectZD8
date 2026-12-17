@@ -1,0 +1,339 @@
+import Foundation
+
+extension ConnectionHistoryModel {
+    /// 全端末削除・単一アップロードの結果区分です。
+    enum AsyncStepOutcome {
+        case succeeded
+        case cancelled
+        case failed
+        case remotelyDeleted
+    }
+
+    /// 指定セッションの全端末物理削除確認を準備します。
+    ///
+    /// 責務: 1件の終了済みセッションIDを全端末削除警告の表示状態へ変換します。
+    /// - Parameter sessionID: 削除候補の接続セッションID。
+    func prepareSessionDeletion(sessionID: ConnectionSessionID) {
+        guard deleteSessionEverywhere != nil,
+              state.deletingSessionID == nil,
+              let session = state.sessions.first(where: { $0.id == sessionID }),
+              session.endedAt != nil else { return }
+        state.sessionDeletionPrompt = ConnectionSessionDeletionPrompt(
+            sessionID: sessionID,
+            recordCount: session.rawLogSummary.recordCount,
+            byteCount: session.rawLogSummary.byteCount
+        )
+    }
+
+    /// 確認済みセッションを全端末削除処理へ渡します。
+    ///
+    /// 責務: 現在の削除確認状態を先行同期・アップロード停止後の排他的なCloudKit削除伝播とローカル物理削除へ変換します。
+    func confirmSessionDeletion() {
+        guard let prompt = state.sessionDeletionPrompt,
+              let session = state.sessions.first(where: { $0.id == prompt.sessionID }),
+              let deleteSessionEverywhere,
+              state.deletingSessionID == nil else { return }
+        uploadQueue.remove(session.id)
+        if state.uploadFailureSessionID == session.id {
+            state.uploadFailureSessionID = nil
+        }
+        state.sessionDeletionPrompt = nil
+        state.sessionDeletionFailureKey = nil
+        state.deletingSessionID = session.id
+        // 別セッションの大容量アップロード完了を待たずユーザー操作の削除即時性を優先するため、進行中の sync/upload は中断する。
+        // 中断された未アップロードセッションは次回同期または BGProcessingTask で自動補完される。
+        let precedingSyncTask = syncTask
+        let precedingUploadTask = uploadTask
+        needsFollowUpSync = false
+        syncTask?.cancel()
+        syncTask = nil
+        uploadTask?.cancel()
+        uploadTask = nil
+        syncGeneration &+= 1
+        uploadGeneration &+= 1
+        deletionGeneration &+= 1
+        let generation = deletionGeneration
+        let expectedAccount = accountIdentifier
+        let coordinator = synchronizationCoordinator
+        state.syncPhase = .idle
+        state.uploadingSessionID = nil
+        state.uploadProgress = nil
+        deletionTask = Task { [weak self] in
+            await precedingSyncTask?.value
+            await precedingUploadTask?.value
+            do {
+                try await coordinator.perform {
+                    try await deleteSessionEverywhere.execute(session: session)
+                }
+                self?.finishDeletion(generation: generation, accountIdentifier: expectedAccount, outcome: .succeeded)
+            } catch is CancellationError {
+                self?.finishDeletion(generation: generation, accountIdentifier: expectedAccount, outcome: .cancelled)
+            } catch {
+                self?.finishDeletion(generation: generation, accountIdentifier: expectedAccount, outcome: .failed)
+            }
+        }
+    }
+
+    /// 全端末削除の完了・失敗・キャンセル状態を現在世代へ安全に反映します。
+    ///
+    /// 責務: 削除タスク参照と削除中表示を解放し、非キャンセル終了時は待機中の次アップロードを消化します。
+    /// - Parameters:
+    ///   - generation: 削除開始時の世代番号。
+    ///   - accountIdentifier: 削除開始時のアカウント識別子。
+    ///   - outcome: 削除タスクの終了結果。
+    func finishDeletion(generation: UInt, accountIdentifier: String?, outcome: AsyncStepOutcome) {
+        guard deletionGeneration == generation, self.accountIdentifier == accountIdentifier else { return }
+        deletionTask = nil
+        state.deletingSessionID = nil
+        switch outcome {
+        case .succeeded:
+            loadSessions()
+            startNextQueuedUploadIfNeeded()
+        case .failed:
+            state.sessionDeletionFailureKey = "history.delete.error"
+            startNextQueuedUploadIfNeeded()
+        case .cancelled, .remotelyDeleted:
+            break
+        }
+    }
+
+    /// ローカル履歴を即時反映してからCloudKit同期と期限切れRaw退避を開始します。
+    ///
+    /// 責務: 現在アカウントの更新要求をローカル表示と排他直列化された最新世代の端末間同期へ変換します。
+    func refreshSessions() {
+        state.rawEvictionFailureKey = nil
+        loadSessions()
+        guard let accountIdentifier, let synchronizeSessions else { return }
+        if syncTask != nil {
+            needsFollowUpSync = true
+            return
+        }
+        syncGeneration &+= 1
+        let generation = syncGeneration
+        state.syncPhase = .syncing
+        syncTask = Task { [weak self] in
+            await self?.runSynchronizationTask(
+                generation: generation,
+                accountIdentifier: accountIdentifier,
+                synchronizeSessions: synchronizeSessions
+            )
+        }
+    }
+
+    /// 排他コーディネータ経由でCloudKit同期と独立した自動退避を実行します。
+    ///
+    /// 責務: 同期本体成功後に期限切れRaw自動退避を独立した `do/catch` で実行し、同期成否と退避失敗を分離して反映します。
+    /// - Parameters:
+    ///   - generation: 同期開始時の世代番号。
+    ///   - accountIdentifier: 同期対象のアカウント識別子。
+    ///   - synchronizeSessions: セッション同期ユースケース。
+    private func runSynchronizationTask(
+        generation: UInt,
+        accountIdentifier: String,
+        synchronizeSessions: SynchronizeConnectionSessionsUseCase
+    ) async {
+        let evictStaleRawLogs = evictStaleRawLogs
+        do {
+            let evictionFailureKey: String? = try await synchronizationCoordinator.perform {
+                try await synchronizeSessions.execute(
+                    accountIdentifier: accountIdentifier,
+                    uploadsPendingSessions: false
+                )
+                guard let evictStaleRawLogs else { return nil }
+                do {
+                    try evictStaleRawLogs.execute(accountIdentifier: accountIdentifier)
+                    return nil
+                } catch let cancellation as CancellationError {
+                    throw cancellation
+                } catch {
+                    return "history.error.raw_eviction"
+                }
+            }
+            finishSync(
+                generation: generation,
+                accountIdentifier: accountIdentifier,
+                phase: .synchronized,
+                reloads: true,
+                rawEvictionFailureKey: evictionFailureKey
+            )
+        } catch is CancellationError {
+            finishSync(generation: generation, accountIdentifier: accountIdentifier, phase: .idle, reloads: false)
+        } catch {
+            finishSync(generation: generation, accountIdentifier: accountIdentifier, phase: .failed, reloads: false)
+        }
+    }
+
+    /// CloudKit 同期タスクの終了結果を現在世代へ反映し、保留中の追従同期があれば起動します。
+    ///
+    /// 責務: 世代・アカウント一致時のみタスク参照を解放し、成功時の再読込・退避失敗反映・キャンセル復帰・追従同期を行います。
+    /// - Parameters:
+    ///   - generation: 同期開始時の世代番号。
+    ///   - accountIdentifier: 同期対象のアカウント識別子。
+    ///   - phase: 同期終了後に設定する同期表示段階。
+    ///   - reloads: ローカル一覧を再読込するか。
+    ///   - rawEvictionFailureKey: 自動退避が失敗した場合のエラーキー。
+    private func finishSync(
+        generation: UInt,
+        accountIdentifier: String,
+        phase: ConnectionHistorySyncPhase,
+        reloads: Bool,
+        rawEvictionFailureKey: String? = nil
+    ) {
+        guard syncGeneration == generation, self.accountIdentifier == accountIdentifier else { return }
+        syncTask = nil
+        if reloads { loadSessions() }
+        state.syncPhase = phase
+        if let rawEvictionFailureKey {
+            state.rawEvictionFailureKey = rawEvictionFailureKey
+        }
+        let shouldFollowUp = needsFollowUpSync && phase != .idle
+        needsFollowUpSync = false
+        if shouldFollowUp {
+            refreshSessions()
+        }
+    }
+
+    /// 指定された未送信セッションのiCloudアップロードを開始または待機キューへ積みます。
+    ///
+    /// 責務: 1件の送信可能な終了済みセッションを重複排除の上、実行中ならFIFO待機列へ積み、空いていれば即開始します。
+    /// - Parameter sessionID: アップロード対象の接続セッションID。
+    func uploadSession(_ sessionID: ConnectionSessionID) {
+        guard let accountIdentifier, synchronizeSessions != nil || uploadLocationTrack != nil else { return }
+        guard state.deletingSessionID != sessionID,
+              let session = state.sessions.first(where: { $0.id == sessionID }),
+              ConnectionHistorySessionActionPolicy().isEligibleForUpload(
+                  session,
+                  pendingLocationTrackSessionIDs: state.pendingLocationTrackSessionIDs
+              ) else { return }
+        if uploadTask != nil || deletionTask != nil {
+            _ = uploadQueue.enqueue(sessionID, currentlyUploadingID: state.uploadingSessionID)
+            return
+        }
+        startUpload(session, accountIdentifier: accountIdentifier, clearsPreviousFailure: true)
+    }
+
+    /// 個別セッションのアップロードタスクを排他コーディネータ経由で起動します。
+    ///
+    /// 責務: 世代管理付きアップロードを実行し、完了・他端末削除・失敗・キャンセル時の状態片付けと次キュー消化へ繋ぎます。
+    /// - Parameters:
+    ///   - session: アップロード開始時点の対象セッション。
+    ///   - accountIdentifier: 対象アカウント識別子。
+    ///   - clearsPreviousFailure: 開始時に既存の失敗セッション表示を消去するか。
+    private func startUpload(
+        _ session: ConnectionSession,
+        accountIdentifier: String,
+        clearsPreviousFailure: Bool
+    ) {
+        uploadGeneration &+= 1
+        let generation = uploadGeneration
+        state.uploadingSessionID = session.id
+        state.uploadProgress = 0
+        if clearsPreviousFailure { state.uploadFailureSessionID = nil }
+        uploadTask = Task { [weak self] in
+            await self?.runSingleUploadTask(
+                session: session,
+                generation: generation,
+                accountIdentifier: accountIdentifier
+            )
+        }
+    }
+
+    /// 排他コーディネータ経由でRawアップロード（未完了時のみ）と位置軌跡アップロードを実行します。
+    ///
+    /// 責務: Raw完了済みセッションではRaw送信をスキップして位置軌跡のみ送信し、結果を `finishUpload` へ引き渡します。
+    /// - Parameters:
+    ///   - session: 送信対象のセッション。
+    ///   - generation: アップロード開始時の世代番号。
+    ///   - accountIdentifier: 対象アカウント識別子。
+    private func runSingleUploadTask(
+        session: ConnectionSession,
+        generation: UInt,
+        accountIdentifier: String
+    ) async {
+        let synchronizeSessions = synchronizeSessions
+        let uploadLocationTrack = uploadLocationTrack
+        let needsRawUpload = session.rawLogSummary.cloudState != .uploaded
+            && session.rawLogSummary.localState != .removed
+        do {
+            try await synchronizationCoordinator.perform {
+                if needsRawUpload, let synchronizeSessions {
+                    try await synchronizeSessions.upload(
+                        sessionID: session.id,
+                        accountIdentifier: accountIdentifier,
+                        progress: { [weak self] progress in
+                            guard let self,
+                                  self.uploadGeneration == generation,
+                                  self.accountIdentifier == accountIdentifier else { return }
+                            self.state.uploadProgress = min(max(progress, 0), 1)
+                        }
+                    )
+                }
+                try await uploadLocationTrack?(session.id, accountIdentifier)
+            }
+            finishUpload(sessionID: session.id, generation: generation, accountIdentifier: accountIdentifier, outcome: .succeeded)
+        } catch is CancellationError {
+            finishUpload(sessionID: session.id, generation: generation, accountIdentifier: accountIdentifier, outcome: .cancelled)
+        } catch ConnectionSessionRepositoryError.remotelyDeleted {
+            finishUpload(sessionID: session.id, generation: generation, accountIdentifier: accountIdentifier, outcome: .remotelyDeleted)
+        } catch {
+            finishUpload(sessionID: session.id, generation: generation, accountIdentifier: accountIdentifier, outcome: .failed)
+        }
+    }
+
+    /// 個別セッションアップロードの終了結果を現在世代へ反映し、必要なら次の待機アイテムを開始します。
+    ///
+    /// 責務: タスク参照と進捗表示を解放し、他端末削除済みまたは一覧消失時は汎用再試行アラートを出さず次キューへ進みます。
+    /// - Parameters:
+    ///   - sessionID: 対象セッションID。
+    ///   - generation: 開始時の世代番号。
+    ///   - accountIdentifier: 開始時のアカウント識別子。
+    ///   - outcome: アップロード終了結果。
+    private func finishUpload(
+        sessionID: ConnectionSessionID,
+        generation: UInt,
+        accountIdentifier: String,
+        outcome: AsyncStepOutcome
+    ) {
+        guard uploadGeneration == generation, self.accountIdentifier == accountIdentifier else { return }
+        uploadTask = nil
+        state.uploadingSessionID = nil
+        state.uploadProgress = nil
+        switch outcome {
+        case .succeeded, .remotelyDeleted:
+            if state.uploadFailureSessionID == sessionID { state.uploadFailureSessionID = nil }
+            loadSessions()
+            startNextQueuedUploadIfNeeded()
+        case .failed:
+            loadSessions()
+            if state.sessions.contains(where: { $0.id == sessionID }) {
+                state.uploadFailureSessionID = sessionID
+            } else if state.uploadFailureSessionID == sessionID {
+                state.uploadFailureSessionID = nil
+            }
+            startNextQueuedUploadIfNeeded()
+        case .cancelled:
+            break
+        }
+    }
+
+    /// 待機キューから送信可能な次のセッションを取り出してアップロードを開始します。
+    ///
+    /// 責務: 削除済み・送信不要となった項目を読み飛ばしつつ、FIFO順で次件を起動します。
+    private func startNextQueuedUploadIfNeeded() {
+        guard uploadTask == nil,
+              deletionTask == nil,
+              let accountIdentifier,
+              synchronizeSessions != nil || uploadLocationTrack != nil else { return }
+        let policy = ConnectionHistorySessionActionPolicy()
+        while let nextID = uploadQueue.dequeueNext() {
+            guard state.deletingSessionID != nextID,
+                  let session = state.sessions.first(where: { $0.id == nextID }),
+                  policy.isEligibleForUpload(
+                      session,
+                      pendingLocationTrackSessionIDs: state.pendingLocationTrackSessionIDs
+                  ) else { continue }
+            startUpload(session, accountIdentifier: accountIdentifier, clearsPreviousFailure: false)
+            return
+        }
+    }
+}

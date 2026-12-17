@@ -10,13 +10,20 @@ struct IOSConnectionHistoryFailureState: View {
     ///
     /// 責務: 保存先を利用できないことを再試行操作付きの表示へ配置します。
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "externaldrive.badge.exclamationmark").font(.system(size: 32)).foregroundStyle(.orange)
-            Text("history.error.storage").font(.headline).multilineTextAlignment(.center)
-            Button("history.error.retry") { retry() }.buttonStyle(.borderedProminent)
+        VStack(spacing: DesignSpacingTokens.md) {
+            Image(systemName: "externaldrive.badge.exclamationmark")
+                .font(.largeTitle)
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
+            Text("history.error.storage")
+                .font(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .multilineTextAlignment(.center)
+            Button("history.error.retry", action: retry)
+                .buttonStyle(.borderedProminent)
+                .tint(DesignColorTokens.accentCyan)
         }
-        .padding(28).frame(maxWidth: .infinity)
-        .background(Color.orange.opacity(0.07), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.vertical, DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity)
     }
 }
 #endif

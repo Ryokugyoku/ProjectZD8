@@ -26,6 +26,8 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     var stopReviewDecision: ConnectionSessionStopReviewDecision?
     /// 接続時点の登録車両表示情報です。
     var vehicle: ConnectionSessionVehicle?
+    /// 接続車両情報が最後に更新された日時です。後付け車両紐付け時の端末間競合解決に用います。
+    var vehicleUpdatedAt: Date?
     /// 車両未確定のまま記録したセッションが観測したVINです。
     ///
     /// 前後の空白を除いた非空文字列か `nil` だけを保持します。代入値は同じ規則で正規化します。
@@ -83,13 +85,15 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     ///   - vehicle: 開始時点で確定済みの場合に保持する車両情報。
     ///   - acquisitionDevice: ログ取得を開始した端末の表示情報。
     ///   - observedVIN: 車両未確定のまま観測したVIN。前後の空白を除き、空なら `nil` として保持します。
+    ///   - vehicleUpdatedAt: 接続車両情報の最終更新日時。後付け紐付け時以外は `nil`。
     init(
         id: ConnectionSessionID = ConnectionSessionID(),
         accountIdentifier: String,
         startedAt: Date = Date(),
         vehicle: ConnectionSessionVehicle? = nil,
         acquisitionDevice: ConnectionSessionAcquisitionDevice? = nil,
-        observedVIN: String? = nil
+        observedVIN: String? = nil,
+        vehicleUpdatedAt: Date? = nil
     ) {
         self.id = id
         self.accountIdentifier = accountIdentifier
@@ -98,6 +102,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         endReason = nil
         stopReviewDecision = nil
         self.vehicle = vehicle
+        self.vehicleUpdatedAt = vehicleUpdatedAt
         self.observedVIN = Self.normalizedObservedVIN(observedVIN)
         self.acquisitionDevice = acquisitionDevice
         startingOdometerKilometers = nil
@@ -122,6 +127,8 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         case stopReviewDecision
         /// 接続時点の登録車両表示情報のキーです。
         case vehicle
+        /// 接続車両情報の最終更新日時のキーです。旧データには存在しません。
+        case vehicleUpdatedAt
         /// 車両未割当のまま観測したVINのキーです。旧データには存在しません。
         case observedVIN
         /// ログ取得端末の表示情報のキーです。
@@ -150,6 +157,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         endReason = try container.decodeIfPresent(ConnectionSessionEndReason.self, forKey: .endReason)
         stopReviewDecision = try container.decodeIfPresent(ConnectionSessionStopReviewDecision.self, forKey: .stopReviewDecision)
         vehicle = try container.decodeIfPresent(ConnectionSessionVehicle.self, forKey: .vehicle)
+        vehicleUpdatedAt = try container.decodeIfPresent(Date.self, forKey: .vehicleUpdatedAt)
         observedVIN = Self.normalizedObservedVIN(try container.decodeIfPresent(String.self, forKey: .observedVIN))
         acquisitionDevice = try container.decodeIfPresent(ConnectionSessionAcquisitionDevice.self, forKey: .acquisitionDevice)
         startingOdometerKilometers = try container.decodeIfPresent(Double.self, forKey: .startingOdometerKilometers)

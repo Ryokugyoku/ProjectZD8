@@ -7,9 +7,13 @@ struct IOSConnectionHistoryEmptyState: View {
     ///
     /// 責務: 履歴が無いことを説明付きの空表示へ配置します。
     var body: some View {
-        ContentUnavailableView("history.empty.title", systemImage: "road.lanes", description: Text("history.empty.body"))
-            .padding(30).frame(maxWidth: .infinity)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        ContentUnavailableView(
+            "history.empty.title",
+            systemImage: "road.lanes",
+            description: Text("history.empty.body")
+        )
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, DesignSpacingTokens.xl)
     }
 }
 #endif

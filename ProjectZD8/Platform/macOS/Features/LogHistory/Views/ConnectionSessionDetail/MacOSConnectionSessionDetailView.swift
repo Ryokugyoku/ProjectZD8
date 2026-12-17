@@ -1,100 +1,90 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOS向けに選択セッションのRawログと学習準備状態を描画します。
+/// macOS 向けに選択セッションの走行ルート・実在 LogHistory 指標・学習準備状態を描画します。
 struct MacOSConnectionSessionDetailView: View {
     /// 表示対象の接続セッションです。
     let session: ConnectionSession
-    /// 現在のウインドウサイズに対応する表示寸法です。
+    /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
-    /// LogHistoryの型付き操作をApplicationへ通知します。
+    /// LogHistory の型付き操作を Application へ通知します。
     let send: (ConnectionHistoryAction) -> Void
-    /// 現在表示中のPID時系列解析状態です。
+    /// 現在表示中の PID 時系列解析状態です。
     let analysisState: SessionLogAnalysisState
-    /// PID時系列解析操作をApplicationへ通知します。
+    /// PID 時系列解析操作を Application へ通知します。
     let sendAnalysis: (SessionLogAnalysisAction) -> Void
-    /// 走行ルート(地図)の表示状態です。
+    /// 走行ルート（地図）の表示状態です。
     let drivingRouteState: DrivingRouteDetailState
-    /// 走行ルートの操作をApplicationへ通知します。
+    /// 走行ルートの操作を Application へ通知します。
     let sendDrivingRoute: (DrivingRouteDetailAction) -> Void
-    /// PID解析画面の走行ルート(色分けとグラフ連動)の表示状態です。
+    /// PID 解析画面の走行ルート（色分けとグラフ連動）の表示状態です。
     let routeAnalysisState: RouteAnalysisState
-    /// 解析画面の走行ルートの操作をApplicationへ通知します。
+    /// 解析画面の走行ルートの操作を Application へ通知します。
     let sendRouteAnalysis: (RouteAnalysisAction) -> Void
-    /// PID解析画面の交通規制の照合の表示状態です。
+    /// PID 解析画面の交通規制の照合の表示状態です。
     let roadRegulationReviewState: SessionRoadRegulationReviewState
-    /// 解析画面の交通規制の照合の操作をApplicationへ通知します。
+    /// 解析画面の交通規制の照合の操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 表示対象を全端末から削除している途中かを示します。
     let isDeleting: Bool
+    /// 戻るボタンを表示するかを示します（2 ペイン埋め込み時は `false`、ドリルダウン時は `true`）。
+    var showsBackButton = false
     /// 車両セッション一覧へ戻る一時的な画面遷移操作です。
     let back: () -> Void
-    /// PID時系列解析画面を表示しているかを示す一時的なナビゲーション状態です。
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
+    /// PID 時系列解析画面を表示しているかを示す一時的なナビゲーション状態です。
     @State private var isAnalysisPresented = false
     /// 走行ルートの地図を大きく表示しているかを示す一時的な表示状態です。
     @State private var isRouteMapPresented = false
     /// 詳細画面の判定・整形・文言キーの選択です。
     private let formatter = ConnectionSessionDetailTextFormatter()
+    /// 車両名整形です。
+    private let textFormatter = ConnectionHistorySessionTextFormatter()
 
-    /// 車両別学習データの来歴と保管状態を提供します。
+    /// 車両別学習データの来歴・保管状態・走行ルート・解析導線を提供します。
     ///
-    /// 責務: 1件の接続セッションをMac保管済みRawログと車両別学習準備へ分けて描画します。
+    /// 責務: 1 件の接続セッションを固定上部バーとスクロール可能な実在指標カード群で描画します。
     var body: some View {
-        // 戻る・削除操作は固定し、詳細カードだけをスクロールさせる。
         VStack(alignment: .leading, spacing: 0) {
             MacOSConnectionSessionDetailActions(
-                scale: metrics.scale,
+                showsBackButton: showsBackButton,
+                vehicleTitle: textFormatter.vehicleName(session),
+                startedAt: session.startedAt,
                 canDelete: session.endedAt != nil,
                 isDeleting: isDeleting,
                 onBack: back,
+                onOpenAnalysis: openAnalysis,
                 onDelete: { send(.sessionDeletionRequested(session.id)) }
             )
-            .padding([.horizontal, .top], 28 * metrics.scale)
-            .padding(.bottom, 16 * metrics.scale)
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
             ScrollView {
                 detailContent
-                    .padding([.horizontal, .bottom], 28 * metrics.scale)
+                    .padding(DesignSpacingTokens.xl)
+                    .frame(maxWidth: MacOSConnectionHistoryMetrics.detailMaxWidth, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .top)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(MacOSConnectionSessionDetailBackground(scale: metrics.scale))
+        .background(DesignColorTokens.backgroundGrouped)
         .navigationTitle("history.detail.title")
-        .navigationDestination(isPresented: $isAnalysisPresented) {
-            MacOSSessionLogAnalysisView(
-                session: session,
-                state: analysisState,
-                send: sendAnalysis,
-                routeAnalysisState: routeAnalysisState,
-                sendRouteAnalysis: sendRouteAnalysis,
-                roadRegulationReviewState: roadRegulationReviewState,
-                sendRoadRegulationReview: sendRoadRegulationReview,
-                metrics: metrics
-            )
-        }
+        .navigationBarBackButtonHidden(showsBackButton)
+        .navigationDestination(isPresented: $isAnalysisPresented) { analysisDestination }
         .onChange(of: isAnalysisPresented) { wasPresented, isPresented in
             guard wasPresented, !isPresented else { return }
             send(.localDataChanged)
         }
-        .sheet(isPresented: routeMapSheetBinding) {
-            if let content = loadedRouteContent {
-                MacOSConnectionSessionDetailRouteMapSheet(content: content, scale: metrics.scale) {
-                    isRouteMapPresented = false
-                }
-            }
-        }
+        .sheet(isPresented: routeMapSheetBinding) { routeMapSheet }
         .task(id: session.id) { sendDrivingRoute(.sessionShown(session)) }
         .onDisappear { sendDrivingRoute(.sessionHidden(session.id)) }
         .alert(
             "analysis.download.confirm.title",
-            isPresented: Binding(
-                get: { analysisState.downloadPrompt?.sessionID == session.id },
-                set: { if !$0 { sendAnalysis(.downloadCancelled) } }
-            ),
+            isPresented: downloadPromptBinding,
             presenting: analysisState.downloadPrompt
         ) { _ in
-            Button("analysis.download.cancel", role: .cancel) {
-                sendAnalysis(.downloadCancelled)
-            }
+            Button("analysis.download.cancel", role: .cancel) { sendAnalysis(.downloadCancelled) }
             Button("analysis.download.confirm") {
                 sendAnalysis(.downloadConfirmed)
                 isAnalysisPresented = true
@@ -102,20 +92,19 @@ struct MacOSConnectionSessionDetailView: View {
         } message: { prompt in
             Text(downloadConfirmationMessage(prompt))
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-connection-session-detail")
     }
 
-    /// 固定した操作列の下でスクロールするセッション詳細カード群です。
+    /// 固定した操作バーの下でスクロールするセッション詳細カード群です。
     private var detailContent: some View {
-        VStack(alignment: .leading, spacing: 20 * metrics.scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
             MacOSConnectionSessionDetailHero(
                 session: session,
-                scale: metrics.scale,
                 acquisitionDeviceText: formatter.acquisitionDeviceText(session),
                 statusKey: formatter.sessionStatusKey(session)
             )
             MacOSConnectionSessionDetailStopReviewCard(
-                scale: metrics.scale,
                 needsStopReview: session.needsStopReview,
                 isUserAccepted: session.stopReviewDecision == .userInitiated,
                 messageKey: formatter.stopReviewMessageKey(session),
@@ -123,22 +112,61 @@ struct MacOSConnectionSessionDetailView: View {
             )
             MacOSConnectionSessionDetailRouteCard(
                 phase: drivingRouteState.phase,
-                scale: metrics.scale,
                 onExpand: { isRouteMapPresented = true },
                 onRetry: { sendDrivingRoute(.retryRequested) }
             )
-            HStack(alignment: .top, spacing: 16 * metrics.scale) {
-                rawDataCard
-                analysisCard
-                integrityCard
-            }
+            storageMetricsGrid
             MacOSConnectionSessionDetailTrainingCard(
-                scale: metrics.scale,
                 isTrainingReady: formatter.isTrainingReady(session),
                 hasVehicle: session.vehicle != nil
             )
-            MacOSConnectionSessionDetailLineageCard(scale: metrics.scale)
+            MacOSConnectionSessionDetailLineageCard()
         }
+    }
+
+    /// 実在する LogHistory 指標（Raw サンプル・容量・保管状態・判定）の 4 カラムグリッドです。
+    private var storageMetricsGrid: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 180), spacing: DesignSpacingTokens.md)],
+            spacing: DesignSpacingTokens.md
+        ) {
+            rawDataCard
+            localStorageCard
+            cloudStorageCard
+            dispositionCard
+        }
+    }
+
+    /// PID 時系列解析の遷移先画面です。
+    private var analysisDestination: some View {
+        MacOSSessionLogAnalysisView(
+            session: session,
+            state: analysisState,
+            send: sendAnalysis,
+            routeAnalysisState: routeAnalysisState,
+            sendRouteAnalysis: sendRouteAnalysis,
+            roadRegulationReviewState: roadRegulationReviewState,
+            sendRoadRegulationReview: sendRoadRegulationReview,
+            metrics: metrics
+        )
+    }
+
+    /// 地図拡大シートの中身です。
+    @ViewBuilder
+    private var routeMapSheet: some View {
+        if let content = loadedRouteContent {
+            MacOSConnectionSessionDetailRouteMapSheet(content: content) {
+                isRouteMapPresented = false
+            }
+        }
+    }
+
+    /// ダウンロード確認アラートの表示状態 Binding です。
+    private var downloadPromptBinding: Binding<Bool> {
+        Binding(
+            get: { analysisState.downloadPrompt?.sessionID == session.id },
+            set: { if !$0 { sendAnalysis(.downloadCancelled) } }
+        )
     }
 
     /// 地図に描ける走行ルートの内容です。描ける段階でなければ `nil` です。
@@ -147,7 +175,7 @@ struct MacOSConnectionSessionDetailView: View {
         return content
     }
 
-    /// 地図を大きく表示するシートの表示状態です。描ける内容が無くなった時はシートを閉じた扱いにします。
+    /// 地図を大きく表示するシートの表示状態です。
     private var routeMapSheetBinding: Binding<Bool> {
         Binding(
             get: { isRouteMapPresented && loadedRouteContent != nil },
@@ -155,59 +183,59 @@ struct MacOSConnectionSessionDetailView: View {
         )
     }
 
-    /// 未デコードRawログの件数と容量を表示します。
+    /// 未デコード Raw ログの件数と容量を表示します。
     private var rawDataCard: some View {
         MacOSConnectionSessionDetailStatusCard(
-            scale: metrics.scale,
             titleKey: "history.training.raw.title",
             value: session.rawLogSummary.recordCount.formatted(),
             caption: formatter.byteCountText(session.rawLogSummary.byteCount),
             systemImage: "cylinder.split.1x2.fill",
-            color: .cyan
+            color: DesignColorTokens.accentCyan
         )
     }
 
-    /// 車両スコープ枠を置き換える静的性能解析カードです。
-    private var analysisCard: some View {
-        Button(action: openAnalysis) {
-            VStack(spacing: 8 * metrics.scale) {
-                MacOSConnectionSessionDetailStatusCard(
-                    scale: metrics.scale,
-                    titleKey: "analysis.open",
-                    value: String(localized: "analysis.card.value"),
-                    caption: formatter.analysisCardCaption(session),
-                    systemImage: "chart.xyaxis.line",
-                    color: .indigo
-                )
-                HStack {
-                    Text("analysis.open.hint")
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                }
-                .font(.system(size: 10 * metrics.scale, weight: .bold))
-                .foregroundStyle(.indigo)
-                .padding(.horizontal, 4 * metrics.scale)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("macos-history-open-analysis")
+    /// 端末内ローカル Raw 保管状態を表示します。
+    private var localStorageCard: some View {
+        let badge = ConnectionHistoryRawStatusBadge(localState: session.rawLogSummary.localState)
+        return MacOSConnectionSessionDetailStatusCard(
+            titleKey: "history.detail.local_storage.title",
+            value: String(localized: String.LocalizationValue(badge.titleKey), locale: locale),
+            caption: formatter.byteCountText(session.rawLogSummary.byteCount),
+            systemImage: badge.systemImage,
+            color: badge.tone.designColor
+        )
     }
 
-    /// ManifestとMac取込受領証の一致状態を表示します。
-    private var integrityCard: some View {
-        MacOSConnectionSessionDetailStatusCard(
-            scale: metrics.scale,
+    /// iCloud 保管および Mac 取込受領証の状態を表示します。
+    private var cloudStorageCard: some View {
+        let badge = ConnectionHistoryRawStatusBadge(cloudState: session.rawLogSummary.cloudState)
+        let macStatusKey = session.rawLogSummary.isDurablyImportedByMac
+            ? "history.raw.mac.verified"
+            : "history.raw.mac.pending"
+        return MacOSConnectionSessionDetailStatusCard(
+            titleKey: "history.raw.storage.cloud",
+            value: String(localized: String.LocalizationValue(badge.titleKey), locale: locale),
+            caption: String(localized: String.LocalizationValue(macStatusKey), locale: locale),
+            systemImage: badge.systemImage,
+            color: badge.tone.designColor
+        )
+    }
+
+    /// セッションの判定と観測された終了理由を表示します。
+    private var dispositionCard: some View {
+        let isCompleted = session.status == .completed
+        return MacOSConnectionSessionDetailStatusCard(
             titleKey: "history.detail.disposition.title",
             value: formatter.dispositionText(session),
             caption: formatter.observedEndReasonText(session),
-            systemImage: session.status == .completed ? "checkmark.shield.fill" : "shield.lefthalf.filled",
-            color: session.status == .completed ? .green : .orange
+            systemImage: isCompleted ? "checkmark.shield.fill" : "shield.lefthalf.filled",
+            color: isCompleted ? DesignColorTokens.connectedGreen : DesignColorTokens.warningPeakOrange
         )
     }
 
-    /// 解析の対象を選び、ローカルにRawログが残っていれば解析画面を開きます。
+    /// 解析の対象を選び、ローカルに Raw ログが残っていれば解析画面を開きます。
     ///
-    /// 責務: 解析の選択を送出し、ローカルのRawログが除去済みでない時だけ解析画面への遷移状態を立てます。
+    /// 責務: 解析の選択を送出し、ローカルの Raw ログが除去済みでない時だけ解析画面への遷移状態を立てます。
     private func openAnalysis() {
         sendAnalysis(.sessionSelected(session))
         if session.rawLogSummary.localState != .removed {
@@ -215,14 +243,15 @@ struct MacOSConnectionSessionDetailView: View {
         }
     }
 
-    /// iCloud取得確認用に予定容量を含む本文を返します。
+    /// iCloud 取得確認用に予定容量を含む本文を返します。
     ///
-    /// 責務: 1件のRaw取得確認情報をローカライズ済み容量付き本文へ変換します。
-    /// - Parameter prompt: 取得対象IDと予定バイト数を保持する確認情報。
-    /// - Returns: 現在Locale向けの容量を含む確認本文。
+    /// 責務: 1 件の Raw 取得確認情報をローカライズ済み容量付き本文へ変換します。
+    /// - Parameter prompt: 取得対象 ID と予定バイト数を保持する確認情報。
+    /// - Returns: 現在 Locale 向けの容量を含む確認本文。
     private func downloadConfirmationMessage(_ prompt: SessionLogAnalysisState.DownloadPrompt) -> String {
         String(
-            format: String(localized: "analysis.download.confirm.message"),
+            format: String(localized: "analysis.download.confirm.message", locale: locale),
+            locale: locale,
             formatter.byteCountText(prompt.byteCount)
         )
     }

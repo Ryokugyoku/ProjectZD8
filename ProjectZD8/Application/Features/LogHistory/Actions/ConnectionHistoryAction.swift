@@ -1,7 +1,7 @@
 import Foundation
 
 /// 接続履歴の読込範囲、絞り込み、更新、削除をLogHistoryへ通知します。
-enum ConnectionHistoryAction: Equatable {
+enum ConnectionHistoryAction: Equatable, Sendable {
     /// 現在の認証アカウントへ読込範囲を切り替えます。
     case accountIdentifierChanged(String?)
     /// 現在アカウントの履歴再読込を要求します。
@@ -38,6 +38,12 @@ enum ConnectionHistoryAction: Equatable {
     case localRawRemovalConfirmed
     /// ローカルRawログ除去の確認を取り消します。
     case localRawRemovalCancelled
+    /// ローカルRawログ除去の失敗通知を閉じます。
+    case rawRemovalFailureDismissed
+    /// 期限切れRawログ自動退避の失敗通知を閉じます。
+    case rawEvictionFailureDismissed
+    /// iCloud同期失敗バナーを閉じます。
+    case syncFailureDismissed
     /// 指定セッションを全端末から物理削除する前の確認を要求します。
     case sessionDeletionRequested(ConnectionSessionID)
     /// 表示中の警告を承知して全端末削除を確定します。

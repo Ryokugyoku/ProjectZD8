@@ -10,14 +10,17 @@ struct IOSConnectionHistoryWarningBadge: View {
     ///
     /// 責務: 1件の中断件数を色とシンボルを併用した警告へ配置します。
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: DesignSpacingTokens.xs) {
             WarningTriangleIcon(size: 11)
-            Text("\(count)")
+            Text(count, format: .number)
+                .designNumericFont(DesignTypographyTokens.caption.weight(.bold))
         }
-            .font(.caption.weight(.bold)).foregroundStyle(.orange)
-            .padding(.horizontal, 9).padding(.vertical, 6).background(.orange.opacity(0.11), in: Capsule())
-            .accessibilityLabel(Text("history.warning.interrupted"))
-            .accessibilityValue(Text(count, format: .number))
+        .foregroundStyle(DesignColorTokens.warningPeakOrange)
+        .padding(.horizontal, DesignSpacingTokens.sm)
+        .padding(.vertical, DesignSpacingTokens.xs)
+        .background(DesignColorTokens.warningPeakOrange.opacity(0.12), in: Capsule())
+        .accessibilityLabel(Text("history.warning.interrupted"))
+        .accessibilityValue(Text(count, format: .number))
     }
 }
 #endif

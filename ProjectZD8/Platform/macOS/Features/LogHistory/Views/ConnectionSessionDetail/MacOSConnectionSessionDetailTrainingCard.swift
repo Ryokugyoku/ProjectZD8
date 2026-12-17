@@ -1,10 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOS のセッション詳細で、車両単位の学習データ抽出の準備状態を大きなカードで表示します。
+/// macOS のセッション詳細で、車両単位の学習データ抽出の準備状態を表示します。
 struct MacOSConnectionSessionDetailTrainingCard: View {
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 車両別の学習抽出へ使用できるかを示します。
     let isTrainingReady: Bool
     /// セッションの車両が確定しているかを示します。
@@ -14,49 +12,53 @@ struct MacOSConnectionSessionDetailTrainingCard: View {
     ///
     /// 責務: 学習準備の可否に応じた色と本文で、学習準備のカードを描画します。
     var body: some View {
-        HStack(spacing: 20 * scale) {
+        HStack(spacing: DesignSpacingTokens.lg) {
             ZStack {
-                RoundedRectangle(cornerRadius: 22 * scale, style: .continuous)
-                    .fill(readinessColor.opacity(0.13))
+                DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                    .fill(readinessColor.opacity(0.14))
                 Image(systemName: "brain.head.profile.fill")
-                    .font(.system(size: 35 * scale, weight: .semibold))
+                    .font(DesignTypographyTokens.sectionTitle)
                     .foregroundStyle(readinessColor)
             }
-            .frame(width: 76 * scale, height: 76 * scale)
-            VStack(alignment: .leading, spacing: 7 * scale) {
+            .frame(
+                width: MacOSConnectionHistoryMetrics.trainingIconSize,
+                height: MacOSConnectionHistoryMetrics.trainingIconSize
+            )
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 Text("history.training.title")
-                    .font(.system(size: 20 * scale, weight: .bold, design: .rounded))
+                    .font(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Text(isTrainingReady ? "history.training.ready.body" : "history.training.pending.body")
-                    .font(.system(size: 13 * scale, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.footnote)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 12 * scale)
+
+            Spacer(minLength: DesignSpacingTokens.md)
+
             scopeColumn
         }
-        .padding(22 * scale)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24 * scale, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 24 * scale, style: .continuous)
-                .stroke(readinessColor.opacity(0.22))
-        }
+        .padding(DesignSpacingTokens.lg)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 
     /// 学習抽出の単位を示す右端の列です。
     private var scopeColumn: some View {
-        VStack(alignment: .trailing, spacing: 5 * scale) {
+        VStack(alignment: .trailing, spacing: DesignSpacingTokens.xs) {
             Text("history.training.scope")
-                .font(.system(size: 9 * scale, weight: .bold))
-                .foregroundStyle(.tertiary)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textTertiary)
             Text(hasVehicle ? "VEHICLE / SESSION / SEQUENCE" : "—")
-                .font(.system(size: 10 * scale, weight: .bold, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 
-    /// 学習準備の可否に対応するアクセント色です。準備済みは緑、未準備はオレンジです。
+    /// 学習準備の可否に対応するアクセント色です。準備済みはシアン、未準備はオレンジです。
     private var readinessColor: Color {
-        isTrainingReady ? Color.green : Color.orange
+        isTrainingReady ? DesignColorTokens.accentCyan : DesignColorTokens.warningPeakOrange
     }
 }
 #endif

@@ -13,5 +13,16 @@ extension ConnectionHistoryStatusTone {
         case .informative: .blue
         }
     }
+
+    /// Design System トークンに準拠した iOS 接続履歴の表示色です。
+    var designColor: Color {
+        switch self {
+        case .neutral: DesignColorTokens.textSecondary
+        case .caution: DesignColorTokens.warningPeakOrange
+        case .positive: DesignColorTokens.connectedGreen
+        case .critical: DesignColorTokens.destructiveRed
+        case .informative: DesignColorTokens.accentCyan
+        }
+    }
 }
 #endif

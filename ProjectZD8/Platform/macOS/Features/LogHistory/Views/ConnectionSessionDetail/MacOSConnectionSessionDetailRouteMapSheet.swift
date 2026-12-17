@@ -3,10 +3,8 @@ import SwiftUI
 
 /// macOS のセッション詳細で、走行ルートの地図を大きく表示するシートです。地図は移動と拡大縮小ができます。
 struct MacOSConnectionSessionDetailRouteMapSheet: View {
-    /// 地図に描く内容(形・要約・注記)です。
+    /// 地図に描く内容（形・要約・注記）です。
     let content: DrivingRouteMapContent
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// シートを閉じる操作です。
     let onClose: () -> Void
 
@@ -16,7 +14,7 @@ struct MacOSConnectionSessionDetailRouteMapSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            Rectangle().fill(DesignColorTokens.separator).frame(height: 1)
             RouteMapView(
                 lines: content.geometry.polylines,
                 markers: content.geometry.markers,
@@ -25,12 +23,12 @@ struct MacOSConnectionSessionDetailRouteMapSheet: View {
                 interaction: .explorable,
                 accessibilityLabelKey: "history.route.map.accessibility"
             )
-            Divider()
+            Rectangle().fill(DesignColorTokens.separator).frame(height: 1)
             footer
         }
         .frame(
-            width: MacOSDrivingRouteDetailMetrics.sheetWidth * scale,
-            height: MacOSDrivingRouteDetailMetrics.sheetHeight * scale
+            width: MacOSDrivingRouteDetailMetrics.sheetWidth,
+            height: MacOSDrivingRouteDetailMetrics.sheetHeight
         )
     }
 
@@ -38,23 +36,24 @@ struct MacOSConnectionSessionDetailRouteMapSheet: View {
     private var header: some View {
         HStack {
             Label("history.route.title", systemImage: "map")
-                .font(.system(size: MacOSDrivingRouteDetailMetrics.titleFontSize * scale, weight: .bold, design: .rounded))
+                .font(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Spacer()
             Button("history.route.close", action: onClose)
                 .keyboardShortcut(.cancelAction)
         }
-        .padding(MacOSDrivingRouteDetailMetrics.sheetBarPadding * scale)
+        .padding(DesignSpacingTokens.lg)
     }
 
     /// 要約を横に並べ、注記を添えた下端の帯です。
     private var footer: some View {
-        HStack(alignment: .top, spacing: MacOSDrivingRouteDetailMetrics.cardSpacing * scale) {
-            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, scale: scale, isHorizontal: true)
-            Spacer(minLength: MacOSDrivingRouteDetailMetrics.cardSpacing * scale)
-            MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys, scale: scale)
-                .frame(maxWidth: MacOSDrivingRouteDetailMetrics.sheetNoticeMaxWidth * scale, alignment: .leading)
+        HStack(alignment: .top, spacing: DesignSpacingTokens.lg) {
+            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, isHorizontal: true)
+            Spacer(minLength: DesignSpacingTokens.lg)
+            MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys)
+                .frame(maxWidth: MacOSDrivingRouteDetailMetrics.sheetNoticeMaxWidth, alignment: .leading)
         }
-        .padding(MacOSDrivingRouteDetailMetrics.sheetBarPadding * scale)
+        .padding(DesignSpacingTokens.lg)
     }
 }
 #endif

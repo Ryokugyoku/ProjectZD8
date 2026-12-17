@@ -16,29 +16,26 @@ struct IOSConnectionHistoryVehicleSessionsListItem: View {
     /// 項目の操作をApplicationへ通知します。
     let send: (ConnectionHistoryAction) -> Void
 
-    /// 詳細導線と、表示条件を満たす操作を区切り線付きで並べます。
+    /// 詳細導線と、表示条件を満たす操作を `.insetGrouped` の行として並べます。
     ///
-    /// 責務: 1件の終了済みセッションを詳細遷移と現在の保管状態に必要な操作へ配置します。
+    /// 責務: 1件の終了済みセッションを `IOSConnectionHistoryRoute.sessionDetail` への遷移行と保管操作行へ配置します。
+    @ViewBuilder
     var body: some View {
-        VStack(spacing: 0) {
-            NavigationLink(value: session.id) { IOSConnectionHistoryVehicleSessionsRow(session: session) }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("ios-history-session-\(session.id.rawValue.uuidString)")
-            if canUpload {
-                Divider().padding(.horizontal, 15)
-                IOSConnectionHistoryVehicleSessionsUploadAction(
-                    session: session,
-                    uploadingSessionID: uploadingSessionID,
-                    uploadProgress: uploadProgress,
-                    send: send
-                )
-            }
-            if canReleaseRawCache {
-                Divider().padding(.horizontal, 15)
-                releaseRawButton
-            }
+        NavigationLink(value: IOSConnectionHistoryRoute.sessionDetail(session.id)) {
+            IOSConnectionHistoryVehicleSessionsRow(session: session)
         }
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityIdentifier("ios-history-session-\(session.id.rawValue.uuidString)")
+        if canUpload {
+            IOSConnectionHistoryVehicleSessionsUploadAction(
+                session: session,
+                uploadingSessionID: uploadingSessionID,
+                uploadProgress: uploadProgress,
+                send: send
+            )
+        }
+        if canReleaseRawCache {
+            releaseRawButton
+        }
     }
 
     /// 端末のRawを削除して容量を解放する操作です。
@@ -47,12 +44,10 @@ struct IOSConnectionHistoryVehicleSessionsListItem: View {
             send(.localRawRemovalRequested(session.id))
         } label: {
             Label("history.raw.remove.button", systemImage: "externaldrive.badge.minus")
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.orange)
         .accessibilityIdentifier("ios-history-release-raw-\(session.id.rawValue.uuidString)")
     }
 }

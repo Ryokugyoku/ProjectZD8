@@ -107,14 +107,13 @@ final class GRDBConnectionSessionRepositoryTransferTests: XCTestCase {
 
     /// 既存セッションと必須項目または両側にある任意項目が矛盾する概要は `integrityConflict` です。
     ///
-    /// 責務: アカウント・日時・終了原因・車両・端末・走行距離・型式の各矛盾を拒否し保存済み行を変えないことを確認します。
+    /// 責務: アカウント・日時・終了原因・端末・走行距離・型式の各矛盾を拒否し保存済み行を変えないことを確認します。
     func testImportCloudMetadataRejectsEachIncompatibleField() throws {
         let cases: [(String, (inout ConnectionSession) -> Void)] = [
             ("account", { $0 = ConnectionSession(copying: $0, account: "other") }),
             ("startedAt", { $0 = ConnectionSession(copying: $0, startedAt: $0.startedAt.addingTimeInterval(0.002)) }),
             ("endedAt", { $0.endedAt = $0.endedAt?.addingTimeInterval(0.002) }),
             ("endReason", { $0.endReason = .connectionLost }),
-            ("vehicle", { $0.vehicle = ConnectionSessionVehicle(id: VehicleID(), name: "X", displayIdentifier: "Y") }),
             ("device", { $0.acquisitionDevice = ConnectionSessionAcquisitionDevice(platform: .macOS, name: "Mac") }),
             ("startingOdometer", { $0.startingOdometerKilometers = 101 }),
             ("endingOdometer", { $0.endingOdometerKilometers = 111 }),

@@ -15,16 +15,19 @@ struct IOSVehicleUnknownSessionAssignmentVehicleRow: View {
     /// 責務: 1台の車両を描画し、タップで選んだことを通知します。
     var body: some View {
         Button(action: select) {
-            HStack {
+            HStack(spacing: DesignSpacingTokens.md) {
                 VStack(alignment: .leading, spacing: IOSVehicleUnknownSessionMetrics.rowSpacing) {
-                    Text(vehicle.name).font(.body)
+                    Text(vehicle.name)
+                        .font(DesignTypographyTokens.body)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text(vehicle.displayIdentifier)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 if isSelected {
-                    Image(systemName: "checkmark").foregroundStyle(Color.cyan)
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(DesignColorTokens.accentCyan)
                 }
             }
         }

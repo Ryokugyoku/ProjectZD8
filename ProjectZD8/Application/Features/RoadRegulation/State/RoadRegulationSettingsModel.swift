@@ -25,6 +25,8 @@ final class RoadRegulationSettingsModel {
     @ObservationIgnored private let purge: PurgeRoadRegulationLeftoversUseCase
     /// 現在時刻。
     @ObservationIgnored private let now: () -> Date
+    /// 有効な版の更新・削除が確定した時の通知。
+    @ObservationIgnored private let datasetsDidChange: @MainActor () -> Void
     /// 失敗の分類。
     @ObservationIgnored private let classifier = RoadRegulationImportErrorClassifier()
     /// 実行中の取り込み。
@@ -35,10 +37,14 @@ final class RoadRegulationSettingsModel {
     @ObservationIgnored private var removalTask: Task<Void, Never>?
     /// 実行中の掃除。
     @ObservationIgnored private var purgeTask: Task<Void, Never>?
+    /// 掃除タスクの世代番号。
+    @ObservationIgnored private var purgeGeneration: UInt = 0
+    /// 削除タスクの世代番号。
+    @ObservationIgnored private var removalGeneration: UInt = 0
 
     /// ユースケースを受け取り、版を読む前の状態で始めます。
     ///
-    /// 責務: 画面の操作に使うユースケースと時刻を保持します(版は `appeared` で読みます)。
+    /// 責務: 画面の操作に使うユースケース・時刻・変更通知を保持します(版は `appeared` で読みます)。
     /// - Parameters:
     ///   - list: 有効な版の読み取り。
     ///   - importer: 取り込み。
@@ -46,13 +52,15 @@ final class RoadRegulationSettingsModel {
     ///   - catalog: 一覧の取得。
     ///   - purge: 残骸の掃除。
     ///   - now: 現在時刻。
+    ///   - datasetsDidChange: 取り込み完了・削除完了で有効な版が変わった時の通知。
     init(
         list: ListRoadRegulationDatasetsUseCase,
         importer: ImportRoadRegulationDatasetUseCase,
         remover: RemoveRoadRegulationDatasetUseCase,
         catalog: FetchRoadRegulationCatalogUseCase,
         purge: PurgeRoadRegulationLeftoversUseCase,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        datasetsDidChange: @escaping @MainActor () -> Void = {}
     ) {
         self.list = list
         self.importer = importer
@@ -60,6 +68,7 @@ final class RoadRegulationSettingsModel {
         self.catalog = catalog
         self.purge = purge
         self.now = now
+        self.datasetsDidChange = datasetsDidChange
         state = .initial(datasets: [])
     }
 
@@ -95,13 +104,17 @@ final class RoadRegulationSettingsModel {
         reloadDatasets()
         guard state.importingPrefecture == nil, purgeTask == nil else { return }
         let purge = purge
+        purgeGeneration &+= 1
+        let generation = purgeGeneration
         purgeTask = Task { [weak self] in
             do {
                 try await purge.execute()
             } catch {
                 self?.present(error)
             }
-            self?.purgeTask = nil
+            if self?.purgeGeneration == generation {
+                self?.purgeTask = nil
+            }
         }
     }
 
@@ -129,13 +142,27 @@ final class RoadRegulationSettingsModel {
     private func startImport(of prefecture: JapanesePrefectureCode) {
         guard state.beginImport(of: prefecture) else { return }
         let precedingTasks = [purgeTask, removalTask].compactMap { $0 }
-        let events = { [importer, catalog = state.catalogStatus.catalog] in importer.events(for: prefecture, catalog: catalog) }
+        let importer = importer
+        let catalog = state.catalogStatus.catalog
         importTask = Task { [weak self] in
             for task in precedingTasks {
                 await task.value
             }
-            guard !Task.isCancelled else { return }
-            await self?.consume(events())
+            guard !Task.isCancelled, let self else { return }
+            let execution = importer.start(for: prefecture, catalog: catalog)
+            await self.consume(execution)
+        }
+    }
+
+    /// 取り込みの事象の流れを最後まで読み、裏の取り込みタスクの終了まで待ってから終えます。
+    ///
+    /// 責務: 正常終了・失敗・取り消しのいずれでも `waitUntilFinished` を必ず待ち、未取り消し時だけ `importTask` を解放します。
+    /// - Parameter execution: 取り込みの事象の流れと完了待機の組。
+    private func consume(_ execution: RoadRegulationImportStream) async {
+        await consumeEvents(execution.events)
+        await execution.waitUntilFinished()
+        if !Task.isCancelled {
+            importTask = nil
         }
     }
 
@@ -143,7 +170,7 @@ final class RoadRegulationSettingsModel {
     ///
     /// 責務: 進捗と完了を反映し、失敗と途中で終わった流れを状態へ反映します。取り消された後は何も反映しません。
     /// - Parameter events: 取り込みの事象の流れ。
-    private func consume(_ events: AsyncThrowingStream<RoadRegulationImportEvent, any Error>) async {
+    private func consumeEvents(_ events: AsyncThrowingStream<RoadRegulationImportEvent, any Error>) async {
         do {
             for try await event in events {
                 guard !Task.isCancelled else { return }
@@ -155,12 +182,11 @@ final class RoadRegulationSettingsModel {
             guard !Task.isCancelled else { return }
             importFailed(error)
         }
-        importTask = nil
     }
 
     /// 取り込みの事象を1件反映します。
     ///
-    /// 責務: 進捗なら段階を、完了なら新しい版を状態へ反映します。
+    /// 責務: 進捗なら段階を、完了なら新しい版を状態へ反映して変更を通知します。
     /// - Parameter event: 取り込みの事象。
     private func apply(_ event: RoadRegulationImportEvent) {
         switch event {
@@ -168,42 +194,74 @@ final class RoadRegulationSettingsModel {
             state.updateImport(phase)
         case let .completed(dataset):
             state.completeImport(with: dataset)
+            datasetsDidChange()
         }
     }
 
     /// 取り込みを中止します。
     ///
-    /// 責務: 実行中の取り込みを取り消し、状態をすぐ取り込み前の表示へ戻します(後始末は取り込み側が行います)。
+    /// 責務: 実行中の取り込みを取り消して状態をすぐ取り込み前の表示へ戻し、実タスク完了を待ってから残骸を掃除します。
     private func cancelImport() {
-        importTask?.cancel()
+        guard let runningTask = importTask else {
+            state.cancelImport()
+            return
+        }
+        runningTask.cancel()
         importTask = nil
         state.cancelImport()
+        let previousPurge = purgeTask
+        let purge = purge
+        purgeGeneration &+= 1
+        let generation = purgeGeneration
+        purgeTask = Task { [weak self] in
+            await previousPurge?.value
+            await runningTask.value
+            try? await purge.execute()
+            if self?.purgeGeneration == generation {
+                self?.purgeTask = nil
+            }
+        }
     }
 
-    /// 削除の確認を受けて、削除を走らせます。
+    /// 削除の確認を受けて、先行する掃除と削除を待ってから削除を走らせます。
     ///
-    /// 責務: 削除する県が決まれば、メインスレッドの外で削除し、結果を状態へ反映します。
+    /// 責務: 削除する県が決まれば、進行中の掃除・削除の完了後にメインスレッドの外で削除し、結果を状態へ反映します。
     private func confirmRemoval() {
         guard let prefecture = state.confirmRemoval() else { return }
+        let precedingTasks = [purgeTask, removalTask].compactMap { $0 }
         let remover = remover
+        removalGeneration &+= 1
+        let generation = removalGeneration
         removalTask = Task { [weak self] in
+            for task in precedingTasks {
+                await task.value
+            }
+            guard !Task.isCancelled else {
+                if self?.removalGeneration == generation {
+                    self?.removalTask = nil
+                }
+                return
+            }
             do {
                 try await remover.execute(prefecture: prefecture)
                 self?.removalCompleted(prefecture)
             } catch {
                 self?.present(error)
             }
-            self?.removalTask = nil
+            if self?.removalGeneration == generation {
+                self?.removalTask = nil
+            }
         }
     }
 
     /// 削除の完了を反映します。
     ///
-    /// 責務: 行を未取得に戻し、手元の版を読み直します。
+    /// 責務: 行を未取得に戻し、手元の版を読み直した上で変更を通知します。
     /// - Parameter prefecture: 削除した県。
     private func removalCompleted(_ prefecture: JapanesePrefectureCode) {
         state.completeRemoval(of: prefecture)
         reloadDatasets()
+        datasetsDidChange()
     }
 
     /// 手元の有効な版を読み直します。

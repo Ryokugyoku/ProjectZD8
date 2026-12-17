@@ -1,43 +1,64 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone のセッション詳細で、Raw ログの件数・容量・時刻精度を横に並べて表示します。
+/// iPhone のセッション詳細で、実在する LogHistory 指標（経過時間・距離・Raw件数・容量・判定・終了理由）を表示します。
 struct IOSConnectionSessionDetailRawMetrics: View {
+    /// 経過時間の整形済み文字列です。
+    let elapsedText: String
+    /// 走行距離の整形済み文字列です。未記録時は `"-"`。
+    let distanceText: String
     /// Raw ログの記録件数の表示文字列です。
     let recordCountText: String
     /// Raw ログの容量の表示文字列です。
     let byteCountText: String
+    /// セッションの正式データ判定表示文字列です。
+    let dispositionText: String
+    /// 観測済み終了理由の表示文字列です。
+    let endReasonText: String
 
-    /// 3つの集計カードを等幅で描画します。
+    /// 数値指標グリッドと判定・終了理由の行を描画します。
     ///
-    /// 責務: 件数・容量・時刻精度を、それぞれの見出しと色を持つカードとして並べます。
+    /// 責務: LogHistory が保持する実在指標のみを等幅数字で並べ、未実装操作やデコード済み値は扱いません。
+    @ViewBuilder
     var body: some View {
-        HStack(spacing: 10) {
-            metric(value: recordCountText, titleKey: "history.raw.records", systemImage: "number", color: .cyan)
-            metric(value: byteCountText, titleKey: "history.raw.bytes", systemImage: "externaldrive.fill", color: .blue)
-            metric(value: "ms", titleKey: "history.raw.precision", systemImage: "timer", color: .indigo)
-        }
+        metricRow(titleKey: "history.detail.elapsed", value: elapsedText, systemImage: "timer", tint: DesignColorTokens.accentCyan)
+        metricRow(titleKey: "history.detail.distance", value: distanceText, systemImage: "road.lanes", tint: DesignColorTokens.accentCyan)
+        metricRow(titleKey: "history.raw.records", value: recordCountText, systemImage: "number", tint: DesignColorTokens.textSecondary)
+        metricRow(titleKey: "history.raw.bytes", value: byteCountText, systemImage: "externaldrive.fill", tint: DesignColorTokens.textSecondary)
+        metricRow(titleKey: "history.detail.disposition.title", value: dispositionText, systemImage: "checkmark.seal", tint: DesignColorTokens.textSecondary)
+        metricRow(titleKey: "history.detail.end_reason", value: endReasonText, systemImage: "flag", tint: DesignColorTokens.textSecondary)
     }
 
-    /// 1件の Raw ログ集計値をコンパクトなカードとして描画します。
+    /// 1件の指標行を構築します。
     ///
-    /// 責務: 1件の集計値をアイコン、値、見出しを持つ iPhone カードへ変換します。
+    /// 責務: アイコン・見出し・等幅数字の値を `.insetGrouped` 内の1行として配置します。
     /// - Parameters:
-    ///   - value: 強調表示する集計値。
-    ///   - titleKey: ローカライズ済み見出しキー。
-    ///   - systemImage: 集計概念を示す SF Symbol。
-    ///   - color: 集計カードのアクセント色。
-    /// - Returns: 固定幅を共有する集計カード。
-    private func metric(value: String, titleKey: LocalizedStringKey, systemImage: String, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: systemImage).foregroundStyle(color)
-            Text(value).font(.system(.headline, design: .rounded, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(titleKey).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+    ///   - titleKey: 指標見出しのローカライズキー。
+    ///   - value: 表示する値文字列。
+    ///   - systemImage: 指標のアイコン名。
+    ///   - tint: アイコンの表示色。
+    /// - Returns: 指標の1行ビュー。
+    private func metricRow(
+        titleKey: LocalizedStringKey,
+        value: String,
+        systemImage: String,
+        tint: Color
+    ) -> some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Label {
+                Text(titleKey)
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(tint)
+            }
+            Spacer(minLength: DesignSpacingTokens.sm)
+            Text(value)
+                .designNumericFont(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .multilineTextAlignment(.trailing)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(color.opacity(0.16)) }
     }
 }
 #endif

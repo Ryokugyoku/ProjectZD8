@@ -16,23 +16,27 @@ struct IOSRoadRegulationDataAttributionSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: IOSRoadRegulationDataMetrics.attributionSpacing) {
             Text(LocalizedStringKey(RoadRegulationAttribution.sourceKey))
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let url = URL(string: RoadRegulationAttribution.sourceURLString) {
                 Link(destination: url) {
                     Text(verbatim: RoadRegulationAttribution.sourceURLString)
+                        .foregroundStyle(DesignColorTokens.accentCyan)
                 }
                 .accessibilityIdentifier("ios-road-regulation-source-link")
             }
             if let usedOnText {
                 Text(verbatim: usedOnText)
-                    .foregroundStyle(.secondary)
+                    .designNumericFont(DesignTypographyTokens.footnote)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
             Text(LocalizedStringKey(RoadRegulationAttribution.processedKey))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             disclaimer
         }
-        .font(.footnote)
+        .font(DesignTypographyTokens.footnote)
+        .padding(.vertical, DesignSpacingTokens.xs)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-road-regulation-attribution")
     }
@@ -41,10 +45,11 @@ struct IOSRoadRegulationDataAttributionSection: View {
     private var disclaimer: some View {
         Label {
             Text(LocalizedStringKey(RoadRegulationAttribution.disclaimerKey))
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
         }
         .accessibilityIdentifier("ios-road-regulation-disclaimer")
     }

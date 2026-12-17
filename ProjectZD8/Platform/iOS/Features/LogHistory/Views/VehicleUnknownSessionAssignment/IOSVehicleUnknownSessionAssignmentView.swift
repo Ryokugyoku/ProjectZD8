@@ -12,16 +12,28 @@ struct IOSVehicleUnknownSessionAssignmentView: View {
 
     /// ログの一覧・車両の一覧・失敗の表示と、閉じる・紐付けの操作を提供します。
     ///
-    /// 責務: 部品を配置し、選択と紐付けと閉じる操作を型付き操作として通知します。
+    /// 責務: `.insetGrouped` リストへ部品を配置し、選択・紐付け・閉じる操作を型付き操作として通知します。
     var body: some View {
         NavigationStack {
             List {
+                if let failureKey = state.failureKey {
+                    Section {
+                        Label {
+                            Text(LocalizedStringKey(failureKey))
+                                .font(DesignTypographyTokens.footnote.weight(.medium))
+                                .foregroundStyle(DesignColorTokens.textPrimary)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(DesignColorTokens.warningPeakOrange)
+                        }
+                    }
+                }
                 sessionsSection
                 vehiclesSection
-                if let failureKey = state.failureKey {
-                    Text(LocalizedStringKey(failureKey)).foregroundStyle(.orange)
-                }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
             .navigationTitle(Text("vehicle_unknown.assignment.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -31,6 +43,7 @@ struct IOSVehicleUnknownSessionAssignmentView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("vehicle_unknown.assignment.assign") { send(.assignRequested(vehicles: vehicles)) }
                         .disabled(!state.canAssign(among: vehicles))
+                        .tint(DesignColorTokens.accentCyan)
                 }
             }
         }
@@ -54,7 +67,9 @@ struct IOSVehicleUnknownSessionAssignmentView: View {
     private var vehiclesSection: some View {
         Section("vehicle_unknown.assignment.vehicles.header") {
             if let messageKey = state.noVehicleMessageKey(among: vehicles) {
-                Text(LocalizedStringKey(messageKey)).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(messageKey))
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
             ForEach(vehicles) { vehicle in
                 IOSVehicleUnknownSessionAssignmentVehicleRow(

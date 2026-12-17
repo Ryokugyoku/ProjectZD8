@@ -102,6 +102,49 @@ final class ConnectionHistorySessionActionPolicyTests: XCTestCase {
         }
     }
 
+    /// Raw転送済みまたはローカル除去済みでも位置軌跡が未送信ならアップロード・手動再試行が可能です。
+    ///
+    /// 責務: `pendingLocationTrackSessionIDs` に含まれる終了済みセッションが自動送信設定によらず送信可能になることを確認します。
+    func testPendingLocationTrackKeepsSessionEligibleAndManuallyUploadable() {
+        let uploaded = makeSession(localState: .available, cloudState: .uploaded)
+        let removed = makeSession(localState: .removed, cloudState: .uploaded)
+        let pendingIDs: Set<ConnectionSessionID> = [uploaded.id, removed.id]
+
+        for session in [uploaded, removed] {
+            XCTAssertTrue(policy.isEligibleForUpload(session, pendingLocationTrackSessionIDs: pendingIDs))
+            XCTAssertTrue(policy.canUpload(session, automaticUploadEnabled: false, pendingLocationTrackSessionIDs: pendingIDs))
+            XCTAssertTrue(policy.canUpload(session, automaticUploadEnabled: true, pendingLocationTrackSessionIDs: pendingIDs))
+        }
+    }
+
+    /// 他セッションの軌跡だけが未送信でも、軌跡送信済みかつRaw完了済みのセッションはアップロード不可です。
+    ///
+    /// 責務: `pendingLocationTrackSessionIDs` に含まれない完了済みセッションと未終了セッションが確実に除外されることを確認します。
+    func testOtherPendingTracksAndUnfinishedSessionsDoNotEnableUpload() {
+        let uploaded = makeSession(localState: .available, cloudState: .uploaded)
+        let removed = makeSession(localState: .removed, cloudState: .notUploaded)
+        let unfinished = makeSession(ended: false, localState: .available, cloudState: .notUploaded)
+        let otherPendingIDs: Set<ConnectionSessionID> = [ConnectionSessionID(), unfinished.id]
+
+        for session in [uploaded, removed, unfinished] {
+            XCTAssertFalse(policy.isEligibleForUpload(session, pendingLocationTrackSessionIDs: otherPendingIDs))
+            XCTAssertFalse(policy.canUpload(session, automaticUploadEnabled: false, pendingLocationTrackSessionIDs: otherPendingIDs))
+            XCTAssertFalse(policy.canUpload(session, automaticUploadEnabled: true, pendingLocationTrackSessionIDs: otherPendingIDs))
+        }
+    }
+
+    /// 履歴状態側の手動アップロード判定も `pendingLocationTrackSessionIDs` を反映します。
+    ///
+    /// 責務: `ConnectionHistoryState.isManualUploadAvailable(for:)` が軌跡未送信ID集合をポリシーへ渡すことを確認します。
+    func testStateManualUploadAvailabilityReflectsPendingLocationTracks() {
+        let uploaded = makeSession(localState: .available, cloudState: .uploaded)
+        var state = ConnectionHistoryState(automaticUploadEnabled: true)
+
+        XCTAssertFalse(state.isManualUploadAvailable(for: uploaded))
+        state.pendingLocationTrackSessionIDs = [uploaded.id]
+        XCTAssertTrue(state.isManualUploadAvailable(for: uploaded))
+    }
+
     /// 検証用の接続セッションを生成します。
     ///
     /// 責務: 終了有無とRaw保管状態だけを変えたセッションを返します。

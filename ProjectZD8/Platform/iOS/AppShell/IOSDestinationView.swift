@@ -120,12 +120,21 @@ struct IOSDestinationView: View {
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
+    /// 接続履歴タブの階層遷移パスを保持します。
+    @Binding var historyNavigationState: IOSConnectionHistoryNavigationState
+
     /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
-    /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、iOS専用のFeature画面へ振り分けます。
+    /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブはパス同期可能な `NavigationStack` を使用します。
     var body: some View {
-        NavigationStack {
-            destinationContent
+        if destination == .history {
+            NavigationStack(path: $historyNavigationState.path) {
+                historyContent
+            }
+        } else {
+            NavigationStack {
+                destinationContent
+            }
         }
     }
 
@@ -152,6 +161,9 @@ struct IOSDestinationView: View {
         IOSConnectionHistoryView(
             state: connectionHistoryState,
             send: sendConnectionHistoryAction,
+            navigationState: $historyNavigationState,
+            vehicleUnknownSessionWarning: vehicleUnknownSessionWarning,
+            sendVehicleUnknownSessionWarningAction: sendVehicleUnknownSessionWarningAction,
             analysisState: sessionLogAnalysisState,
             sendAnalysis: sendSessionLogAnalysisAction,
             drivingRouteState: drivingRouteDetailState,

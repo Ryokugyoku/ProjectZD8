@@ -1,55 +1,78 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOS向けに進行中セッションと車両別アーカイブをコックピット調で描画します。
+/// macOS 向けに左一覧ペインと右詳細ペインからなる 2 カラム接続履歴を描画します。
 struct MacOSConnectionHistoryView: View {
-    /// 接続履歴内の車両一覧とセッション詳細を結ぶ一時的な画面遷移経路です。
+    /// 接続履歴内の 2 ペイン選択状態と階層遷移経路です。
     @State private var navigationState = MacOSConnectionHistoryNavigationState()
+    /// 左ペインの検索入力文字列です。
+    @State private var searchQuery = ""
 
-    /// LogHistoryが提供する現在の履歴状態です。
+    /// LogHistory が提供する現在の履歴状態です。
     let state: ConnectionHistoryState
-    /// 履歴の型付き操作をApplicationへ通知します。
+    /// 履歴の型付き操作を Application へ通知します。
     let send: (ConnectionHistoryAction) -> Void
-    /// 現在表示中のPID時系列解析状態です。
+    /// 現在表示中の PID 時系列解析状態です。
     let analysisState: SessionLogAnalysisState
-    /// PID時系列解析操作をApplicationへ通知します。
+    /// PID 時系列解析操作を Application へ通知します。
     let sendAnalysis: (SessionLogAnalysisAction) -> Void
-    /// セッション詳細の走行ルート(地図)の表示状態です。
+    /// セッション詳細の走行ルート（地図）の表示状態です。
     let drivingRouteState: DrivingRouteDetailState
-    /// 走行ルートの操作をApplicationへ通知します。
+    /// 走行ルートの操作を Application へ通知します。
     let sendDrivingRoute: (DrivingRouteDetailAction) -> Void
-    /// PID解析画面の走行ルート(色分けとグラフ連動)の表示状態です。
+    /// PID 解析画面の走行ルート（色分けとグラフ連動）の表示状態です。
     let routeAnalysisState: RouteAnalysisState
-    /// 解析画面の走行ルートの操作をApplicationへ通知します。
+    /// 解析画面の走行ルートの操作を Application へ通知します。
     let sendRouteAnalysis: (RouteAnalysisAction) -> Void
-    /// PID解析画面の交通規制の照合の表示状態です。
+    /// PID 解析画面の交通規制の照合の表示状態です。
     let roadRegulationReviewState: SessionRoadRegulationReviewState
-    /// 解析画面の交通規制の照合の操作をApplicationへ通知します。
+    /// 解析画面の交通規制の照合の操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
-    /// 現在のウインドウサイズに対応する表示寸法です。
+    /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
 
-    /// macOSの alert 構成です。アップロード失敗には再試行ボタンを置きません。
+    /// macOS の alert 構成です。
     private let alertFactory = ConnectionHistoryAlertFactory()
-    /// alert 本文のRaw件数と容量を整形します。
+    /// alert 本文の Raw 件数と容量を整形します。
     private let rawSummaryFormatter = ConnectionHistoryRawSummaryMessageFormatter()
 
-    /// macOS向けの階層化された接続履歴と詳細導線を提供します。
+    /// macOS 向けの 2 ペイン接続履歴と車両別一覧・詳細への遷移を提供します。
     ///
-    /// 責務: 接続履歴の部品配置、画面遷移、alert をルート画面へ接続します。
+    /// 責務: 外側 `NavigationSplitView` と二重ネストしない `HSplitView` 構成で 2 ペインを描画し、選択整合と alert を管理します。
     var body: some View {
+        let activeSessions = MacOSConnectionHistoryNavigationState.filteredActiveSessions(
+            in: state,
+            query: searchQuery
+        )
+        let vehicleGroups = MacOSConnectionHistoryNavigationState.filteredVehicleGroups(
+            in: state,
+            query: searchQuery
+        )
+        let visibleSessions = MacOSConnectionHistoryNavigationState.visibleSessions(
+            activeSessions: activeSessions,
+            vehicleGroups: vehicleGroups
+        )
+        let selectedSession = navigationState.resolvedSelectedSession(in: visibleSessions)
+
         NavigationStack(path: $navigationState.path) {
-            ScrollView {
-                content.padding(26 * metrics.scale)
-            }
-            .background(MacOSConnectionHistoryBackground(scale: metrics.scale))
+            splitWorkspace(
+                activeSessions: activeSessions,
+                vehicleGroups: vehicleGroups,
+                selectedSession: selectedSession
+            )
+            .navigationTitle("history.title")
+            .toolbar { historyToolbar }
             .navigationDestination(for: MacOSConnectionHistoryRoute.self, destination: destination)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("macos-connection-history")
         }
-        .onAppear { send(.refreshRequested) }
-        .onChange(of: Set(state.sessions.map(\.id))) { _, availableSessionIDs in
-            navigationState.returnFromDeletedSession(availableSessionIDs: availableSessionIDs)
+        .onAppear {
+            send(.refreshRequested)
+            synchronizeSelection()
         }
+        .onChange(of: state.sessions) { _, _ in synchronizeSelection() }
+        .onChange(of: Set(state.vehicleGroups.map(\.id))) { _, _ in synchronizeSelection() }
+        .onChange(of: searchQuery) { _, _ in synchronizeSelection() }
         .actionAlerts(
             ConnectionHistoryAlertKind.allCases.map { alertFactory.alert($0, in: state) },
             send: send,
@@ -57,38 +80,108 @@ struct MacOSConnectionHistoryView: View {
         )
     }
 
-    /// 履歴状態に応じたヒーロー、失敗、空、進行中、アーカイブの配置です。
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 20 * metrics.scale) {
-            MacOSConnectionHistoryHeroCard(
-                sessionCount: state.sessions.count,
-                totalRecordedDuration: state.totalRecordedDuration,
-                scale: metrics.scale
+    /// 左ペインと右詳細ペインを並べる `HSplitView` ワークスペースです。
+    ///
+    /// 責務: 検索結果と選択セッションを左一覧ペイン・右詳細ペインへ割り当て、ペイン幅制約を設定します。
+    private func splitWorkspace(
+        activeSessions: [ConnectionSession],
+        vehicleGroups: [ConnectionHistoryVehicleGroup],
+        selectedSession: ConnectionSession?
+    ) -> some View {
+        HSplitView {
+            MacOSConnectionHistorySidebarPane(
+                state: state,
+                filteredActiveSessions: activeSessions,
+                filteredGroups: vehicleGroups,
+                selectedSessionID: selectedSession?.id,
+                searchQuery: $searchQuery,
+                send: send,
+                onSelectSession: { navigationState.selectSession($0) }
             )
-            if state.phase == .failed {
-                MacOSConnectionHistoryFailureState(scale: metrics.scale) { send(.refreshRequested) }
-            } else if state.sessions.isEmpty {
-                MacOSConnectionHistoryEmptyState(scale: metrics.scale)
-            } else {
-                MacOSConnectionHistoryActiveSection(sessions: state.activeSessions, scale: metrics.scale)
-                MacOSConnectionHistoryArchiveSection(groups: state.vehicleGroups, scale: metrics.scale)
-            }
+            .frame(
+                minWidth: MacOSConnectionHistoryMetrics.sidebarMinWidth,
+                idealWidth: MacOSConnectionHistoryMetrics.sidebarIdealWidth,
+                maxWidth: MacOSConnectionHistoryMetrics.sidebarMaxWidth
+            )
+
+            MacOSConnectionHistoryDetailPane(
+                selectedSession: selectedSession,
+                state: state,
+                send: send,
+                analysisState: analysisState,
+                sendAnalysis: sendAnalysis,
+                drivingRouteState: drivingRouteState,
+                sendDrivingRoute: sendDrivingRoute,
+                routeAnalysisState: routeAnalysisState,
+                sendRouteAnalysis: sendRouteAnalysis,
+                roadRegulationReviewState: roadRegulationReviewState,
+                sendRoadRegulationReview: sendRoadRegulationReview,
+                metrics: metrics
+            )
+            .frame(
+                minWidth: MacOSConnectionHistoryMetrics.detailMinWidth,
+                maxWidth: .infinity,
+                maxHeight: .infinity
+            )
         }
+    }
+
+    /// 統合ツールバーに配置する履歴更新操作です。
+    @ToolbarContentBuilder
+    private var historyToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                send(.refreshRequested)
+            } label: {
+                if state.syncPhase == .syncing {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Label("history.refresh", systemImage: "arrow.clockwise")
+                }
+            }
+            .disabled(state.syncPhase == .syncing)
+            .accessibilityLabel(Text("history.refresh"))
+            .accessibilityIdentifier("macos-history-refresh")
+        }
+    }
+
+    /// 現在の表示中セッション列と存在 ID 集合に基づいて選択状態と遷移スタックを同期します。
+    ///
+    /// 責務: 絞り込み結果と最新のセッション・車両グループ集合を `navigationState.reconcile` へ渡して状態を整合させます。
+    private func synchronizeSelection() {
+        let activeSessions = MacOSConnectionHistoryNavigationState.filteredActiveSessions(
+            in: state,
+            query: searchQuery
+        )
+        let vehicleGroups = MacOSConnectionHistoryNavigationState.filteredVehicleGroups(
+            in: state,
+            query: searchQuery
+        )
+        let visibleIDs = MacOSConnectionHistoryNavigationState.visibleSessions(
+            activeSessions: activeSessions,
+            vehicleGroups: vehicleGroups
+        ).map(\.id)
+        navigationState.reconcile(
+            visibleSessionIDs: visibleIDs,
+            availableSessionIDs: Set(state.sessions.map(\.id)),
+            availableGroupIDs: Set(state.vehicleGroups.map(\.id))
+        )
     }
 
     /// 接続履歴内の遷移先画面を返します。
     ///
-    /// 責務: 1件の遷移経路を車両別セッション一覧またはセッション詳細の画面へ変換します。
+    /// 責務: 1 件の遷移経路を車両別セッション一覧またはセッション詳細の画面へ変換します。
     /// - Parameter route: 表示する遷移経路。
     /// - Returns: 遷移先の画面。対象セッションが見つからない場合は空。
-    @ViewBuilder private func destination(_ route: MacOSConnectionHistoryRoute) -> some View {
+    @ViewBuilder
+    private func destination(_ route: MacOSConnectionHistoryRoute) -> some View {
         switch route {
         case let .vehicleSessions(id):
             MacOSConnectionHistoryVehicleSessionsView(
                 groupID: id,
                 state: state,
                 send: send,
-                metrics: metrics,
                 back: { navigationState.returnToVehicleArchive() }
             )
         case let .sessionDetail(id):
@@ -106,6 +199,7 @@ struct MacOSConnectionHistoryView: View {
                     roadRegulationReviewState: roadRegulationReviewState,
                     sendRoadRegulationReview: sendRoadRegulationReview,
                     isDeleting: state.deletingSessionID == session.id,
+                    showsBackButton: true,
                     back: { navigationState.returnToVehicleSessionList() }
                 )
             }
@@ -114,8 +208,8 @@ struct MacOSConnectionHistoryView: View {
 
     /// alert 本文の表示元を `Text` へ変換します。
     ///
-    /// 責務: 1件の alert 本文をローカライズ文言またはRaw集計入りの警告文へ変換します。
-    /// - Parameter message: Applicationが準備した alert 本文。
+    /// 責務: 1 件の alert 本文をローカライズ文言または Raw 集計入りの警告文へ変換します。
+    /// - Parameter message: Application が準備した alert 本文。
     /// - Returns: alert に表示する本文。
     private func alertMessage(_ message: ConnectionHistoryAlertMessage) -> Text {
         switch message {
