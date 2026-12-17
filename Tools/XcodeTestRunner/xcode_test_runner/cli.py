@@ -2,7 +2,7 @@
 
 import os
 import sys
-from typing import Optional, Sequence
+from typing import Mapping, Optional, Sequence
 
 from .command_runner import (
     SIGNAL_EXIT_BASE, CommandLaunchError, start_command, stop_command, wait_with_limit,
@@ -21,12 +21,17 @@ EXIT_LOCK_TIMEOUT = 125
 EXIT_LAUNCH_FAILED = 127
 
 
-def run_command(options: RunOptions, settings: TimingSettings, guard: SignalGuard) -> int:
+def run_command(
+    options: RunOptions,
+    settings: TimingSettings,
+    guard: SignalGuard,
+    env: Optional[Mapping[str, str]] = None,
+) -> int:
     """責務: コマンドを起動して上限まで待ち、超過・中断・例外の時はグループと一致プロセスを止める。"""
     process = None
     try:
         with guard.deferred():
-            process = start_command(options.command)
+            process = start_command(options.command, env=env)
         exit_code = wait_with_limit(process, options.limit_seconds)
     except CommandLaunchError as error:
         report_note(str(error))
@@ -45,21 +50,31 @@ def run_command(options: RunOptions, settings: TimingSettings, guard: SignalGuar
     return EXIT_TIMEOUT
 
 
-def acquire_and_run(lock: DirectoryLock, options: RunOptions, settings: TimingSettings, guard: SignalGuard) -> int:
+def acquire_and_run(
+    lock: DirectoryLock,
+    options: RunOptions,
+    settings: TimingSettings,
+    guard: SignalGuard,
+    env: Optional[Mapping[str, str]] = None,
+) -> int:
     """責務: ロックを待って取り、取れたらコマンドを実行する。待ち時間を過ぎたら 125 を返す。"""
     if not acquire_with_wait(lock, options.lock_wait_seconds, settings.poll_seconds):
         report_line("LOCK_TIMEOUT: ロック {} を --lock-wait {} 秒以内に取れませんでした (持ち主 pid: {})".format(
             lock.path, options.lock_wait_seconds, lock.holder_pid()))
         return EXIT_LOCK_TIMEOUT
-    return run_command(options, settings, guard)
+    return run_command(options, settings, guard, env=env)
 
 
-def run_with_lock(options: RunOptions, settings: TimingSettings) -> int:
+def run_with_lock(
+    options: RunOptions,
+    settings: TimingSettings,
+    env: Optional[Mapping[str, str]] = None,
+) -> int:
     """責務: シグナルを例外に変える範囲で実行し、どの経路でも自分が取ったロックを解放する。"""
     lock = DirectoryLock(settings.lock_path, settings.stale_seconds)
     with SignalGuard() as guard:
         try:
-            return acquire_and_run(lock, options, settings, guard)
+            return acquire_and_run(lock, options, settings, guard, env=env)
         except ReceivedSignal as received:
             guard.disarm()
             report_note("シグナル {} を受けたため終了します".format(received.signum))

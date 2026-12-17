@@ -24,7 +24,7 @@ class RunOptions:
     command: List[str]
 
 
-class _RaisingParser(argparse.ArgumentParser):
+class RaisingParser(argparse.ArgumentParser):
     """エラー時に終了せず `UsageError` を投げる引数パーサー。"""
 
     def error(self, message: str) -> None:  # type: ignore[override]
@@ -32,7 +32,10 @@ class _RaisingParser(argparse.ArgumentParser):
         raise UsageError(message)
 
 
-def _parse_int(text: str, minimum: int) -> int:
+_RaisingParser = RaisingParser
+
+
+def parse_int_at_least(text: str, minimum: int) -> int:
     """責務: 10進数字だけの文字列を整数にし、下限未満なら型エラーにする。"""
     if not _DIGITS.fullmatch(text):
         raise argparse.ArgumentTypeError("整数ではありません: {!r}".format(text))
@@ -42,14 +45,14 @@ def _parse_int(text: str, minimum: int) -> int:
     return value
 
 
-def _limit_seconds(text: str) -> int:
-    """責務: `--limit` の値を 1 以上の整数として解釈する。"""
-    return _parse_int(text, 1)
+def parse_limit_seconds(text: str) -> int:
+    """責務: 秒数上限の値を 1 以上の整数として解釈する。"""
+    return parse_int_at_least(text, 1)
 
 
 def _lock_wait_seconds(text: str) -> int:
     """責務: `--lock-wait` の値を 0 以上の整数として解釈する。"""
-    return _parse_int(text, 0)
+    return parse_int_at_least(text, 0)
 
 
 def _kill_pattern(text: str) -> Pattern[str]:
@@ -62,12 +65,12 @@ def _kill_pattern(text: str) -> Pattern[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     """責務: `--` より前のオプションの定義を作る。"""
-    parser = _RaisingParser(
+    parser = RaisingParser(
         prog="run_xcodebuild.py",
         description="xcodebuild を直列・時間上限つきで実行する",
         allow_abbrev=False,
     )
-    parser.add_argument("--limit", type=_limit_seconds, required=True, metavar="SECONDS")
+    parser.add_argument("--limit", type=parse_limit_seconds, required=True, metavar="SECONDS")
     parser.add_argument(
         "--lock-wait", type=_lock_wait_seconds, default=DEFAULT_LOCK_WAIT_SECONDS, metavar="SECONDS",
     )

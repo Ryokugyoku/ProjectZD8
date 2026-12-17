@@ -1,7 +1,7 @@
 """コマンドを新しいプロセスグループで起動し、時間上限まで終了を待つ。上限超過・中断時に止める。"""
 
 import subprocess
-from typing import List, Optional, Pattern, Sequence
+from typing import List, Mapping, Optional, Pattern, Sequence
 
 from .diagnostics import report_note
 from .process_stopper import stop_pids, stop_process_group
@@ -21,10 +21,14 @@ def exit_code_from_returncode(returncode: int) -> int:
     return returncode
 
 
-def start_command(command: Sequence[str]) -> "subprocess.Popen[bytes]":
+def start_command(
+    command: Sequence[str],
+    env: Optional[Mapping[str, str]] = None,
+) -> "subprocess.Popen[bytes]":
     """責務: シェルを通さず、新しいセッション(プロセスグループ)でコマンドを起動する。"""
     try:
-        return subprocess.Popen(list(command), start_new_session=True)
+        run_env = None if env is None else dict(env)
+        return subprocess.Popen(list(command), start_new_session=True, env=run_env)
     except OSError as error:
         raise CommandLaunchError("コマンドを実行できません: {!r} ({})".format(command[0], error))
 

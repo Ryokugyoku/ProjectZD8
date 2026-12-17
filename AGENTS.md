@@ -16,6 +16,7 @@ filesystem-synchronized group を採用しているため、ファイル追加�
 xcodebuild -project ProjectZD8.xcodeproj -scheme ProjectZD8 -destination 'platform=macOS' build
 python3 Tools/XcodeTestRunner/run_xcodebuild.py --limit 600 --kill-pattern 'Build/Products/.*/RevTorque Insight' -- \
   xcodebuild -project ProjectZD8.xcodeproj -scheme ProjectZD8 -destination 'platform=macOS' -enableCodeCoverage NO test -only-testing:ProjectZD8Tests/<TestClass>
+python3 Tools/XcodeTestRunner/measure_coverage.py --only-testing ProjectZD8Tests/<TestClass> --files ProjectZD8/<TargetFile>.swift
 xcodebuild -project ProjectZD8.xcodeproj -scheme ProjectZD8 -destination 'generic/platform=iOS Simulator' build
 PYTHONPATH=Tools/VehicleChangeDataQuality python3 -m unittest discover -s Tools/VehicleChangeDataQuality/Tests -v
 ruby .github/testflight_build_publisher_test.rb
@@ -27,6 +28,7 @@ python3 -m unittest discover -s Tools/XcodeTestRunner/Tests -v
 - **ローカル `xcodebuild test` の実行ルール**:
   - 必ず上記ラッパー形式（`Tools/XcodeTestRunner/` が1本ずつ・時間上限つきで実行。仕様は同 README）で、前面で1回ずつ呼ぶ。サブエージェントへ委譲する場合のプロンプトにもこの形式を明記する。
   - `-enableCodeCoverage NO` を外さない（外すとテスト後のカバレッジ回収で約80分停止する）。CI のカバレッジ設定は変えない。
+  - ローカルで実測カバレッジを計測する場合は `xcodebuild test -enableCodeCoverage YES` を直接使わず、`python3 Tools/XcodeTestRunner/measure_coverage.py --only-testing ... --files ...`（2 段階分離方式: `build-for-testing` 時のみ計装有効、`test-without-building` 時は `-enableCodeCoverage NO` + `TEST_RUNNER_LLVM_PROFILE_FILE` 出力後に `llvm-profdata` / `llvm-cov` で集計）を使う。
   - `--limit`（秒）は対象を絞った実行で 600 が目安。実装を壊しての確認は対象クラスを絞る。終了コード 124（時間上限）・125（ロック待ち超過）は再試行せず報告する。
   - バックグラウンドで起動して `pgrep` で終了を待つループを作らない（自分のコマンド行に一致して回り続ける）。
 - **複雑さチェック（`Tools/CodeMetrics/`）**:

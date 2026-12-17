@@ -3,7 +3,7 @@
 ローカルの `xcodebuild test` を、同じマシンで同時に1本だけ、時間上限つきで走らせるためのラッパー。この文書が仕様の正。
 
 - 実行環境: Python 3.9 以上、標準ライブラリのみ。macOS で使う。
-- 置き場所: `Tools/XcodeTestRunner/`(パッケージ `xcode_test_runner/`、入口 `run_xcodebuild.py`、テスト `Tests/`)。
+- 置き場所: `Tools/XcodeTestRunner/`(パッケージ `xcode_test_runner/`、入口 `run_xcodebuild.py` と `measure_coverage.py`、テスト `Tests/`)。
 - 製品コードに依存しない。渡されたコマンドの中身は解釈しない(`xcodebuild` 以外でも動く)。
 
 ## 1. 解決する問題
@@ -78,3 +78,38 @@ python3 Tools/XcodeTestRunner/run_xcodebuild.py --limit SECONDS [--lock-wait SEC
 - 日本語の docstring を付け、関数には `責務:` の一文を書く。
 - 待ちとポーリングには必ず上限を付ける。`pgrep` / `pkill` は使わない。
 - テストは実際の `xcodebuild` を呼ばない。`sys.executable -c ...` などの短いコマンドと、上の環境変数で短くした待ち時間を使い、どのテストも数秒で終わるようにする。
+
+## 7. ローカル実測カバレッジ計測 (`measure_coverage.py`)
+
+`xcodebuild test -enableCodeCoverage YES` を一括実行するとテスト後の Xcode カバレッジ自動回収で約 80 分停止する問題を避けるため、ビルド計装とテスト実行を分離して実測カバレッジを集計する入口。既存の `xcode_test_runner/cli.py`（直列ロック・時間上限・`--kill-pattern` 制御）を再利用する。
+
+### 使い方
+
+```sh
+python3 Tools/XcodeTestRunner/measure_coverage.py \
+  --only-testing ProjectZD8Tests/<TestClass> \
+  --files ProjectZD8/<TargetFile>.swift
+```
+
+### オプション
+
+| オプション | 必須 | 既定値 | 説明 |
+| --- | --- | --- | --- |
+| `--only-testing TARGET...` | 必須(1回以上) | - | 実行するテスト対象（複数回・複数指定可） |
+| `--files FILE...` | 任意 | なし | `llvm-cov report` / `export` の末尾に渡す対象ソースファイル群 |
+| `--destination DEST` | 任意 | `'platform=macOS'` | `xcodebuild -destination` の値 |
+| `--derived-data PATH` | 任意 | `<HOME>/Library/Caches/ProjectZD8/coverage-dd` | 計装ビルドと `.profdata` 出力先の DerivedData |
+| `--lcov-output PATH` | 任意 | なし | 指定時は `xcrun llvm-cov export -format=lcov` で LCOV を出力 |
+| `--skip-build` | 任意 | 無効 | 既に計装ビルド済みの場合にステップ 1 を省略 |
+| `--build-limit SECONDS` | 任意 | `600` | ビルドの時間上限（1 以上の整数） |
+| `--test-limit SECONDS` | 任意 | `600` | テスト実行の時間上限（1 以上の整数） |
+| `--project PATH` | 任意 | `ProjectZD8.xcodeproj` | Xcode プロジェクトパス |
+| `--scheme NAME` | 任意 | `ProjectZD8` | ビルド・テスト対象スキーム名 |
+
+### 2 段階分離方式の仕組み
+
+1. **計装ビルド**（`--skip-build` 未指定時）: `xcodebuild ... -enableCodeCoverage YES CODE_SIGNING_ALLOWED=NO build-for-testing` をロック・上限つきで実行。
+2. **プロファイル収集テスト**: `<derived-data>/profraw` を初期化した上で `TEST_RUNNER_LLVM_PROFILE_FILE=<derived-data>/profraw/pzd8-%p.profraw` を環境変数に設定し、`xcodebuild ... -enableCodeCoverage NO CODE_SIGNING_ALLOWED=NO test-without-building -only-testing:...` をロック・上限・`--kill-pattern` つきで実行（Xcode の後続自動回収を走らせず、ランタイムプロファイルのみを書き出す）。
+3. **プロファイル結合**: 生成された `*.profraw` を `xcrun llvm-profdata merge -sparse ... -o <derived-data>/coverage.profdata` で結合（0 件時はエラー終了）。
+4. **カバレッジ集計表示**: `.debug.dylib` 優先でアプリ本体バイナリを探索し、`xcrun llvm-cov report -instr-profile=<profdata> <binary> [<files>...]` の結果を標準出力へ表示。
+5. **LCOV 出力**（`--lcov-output` 指定時）: `xcrun llvm-cov export -format=lcov -instr-profile=<profdata> -ignore-filename-regex='/(DerivedData|SourcePackages|ProjectZD8Tests)/' <binary> [<files>...]` を指定パスへ書き出す。
