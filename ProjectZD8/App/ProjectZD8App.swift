@@ -205,6 +205,7 @@ struct ProjectZD8App: App {
             vehicleManagementModel: vehicleManagementModel,
             maintenanceModel: maintenanceModel,
             liveTelemetryModel: liveTelemetryModel,
+            supervisionState: adapterLinkSupervision.currentState,
             connectionHistoryModel: connectionHistoryModel,
             connectionSessionLifecycleModel: connectionSessionLifecycleModel,
             sessionLogAnalysisModel: sessionLogAnalysisModel,

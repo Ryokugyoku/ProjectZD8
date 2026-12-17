@@ -2,20 +2,23 @@
 ///
 /// iOSとmacOSで共通の対応表です。
 enum LiveTelemetrySampleSymbols {
-    /// 回転数(Service 01 / PID 0C)の要求です。
-    private static let engineSpeedRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
-    /// 車速(Service 01 / PID 0D)の要求です。
-    private static let vehicleSpeedRequest = OBDPIDRequest(service: 0x01, pid: 0x0D)
+    /// 主要 KPI の PID 要求に対応する SF Symbol 名の対応表です。
+    private static let primarySymbolMap: [OBDPIDRequest: String] = [
+        OBDPIDRequest(service: 0x01, pid: 0x0C): "gauge.with.dots.needle.67percent",
+        OBDPIDRequest(service: 0x01, pid: 0x0D): "road.lanes",
+        OBDPIDRequest(service: 0x01, pid: 0x05): "thermometer.medium",
+        OBDPIDRequest(service: 0x01, pid: 0x5C): "oilcan.fill",
+        OBDPIDRequest(service: 0x01, pid: 0x11): "slider.horizontal.3",
+        OBDPIDRequest(service: 0x01, pid: 0x42): "battery.100percent",
+    ]
 
     /// 主要値カードのシンボルを返します。
     ///
-    /// 責務: 1件のPID要求を回転数・車速・その他を区別するSF Symbol名へ変換します。
+    /// 責務: 1件のPID要求を主要KPI（回転数・車速・水温・油温・スロットル開度・バッテリー電圧）または汎用のSF Symbol名へ変換します。
     /// - Parameter request: シンボルを選ぶPID要求。
-    /// - Returns: 回転数なら `gauge.with.dots.needle.67percent`、車速なら `road.lanes`、それ以外は `waveform.path.ecg`。
+    /// - Returns: 対応する標準 SF Symbol 名。該当しない場合は `waveform.path.ecg`。
     static func primarySymbol(for request: OBDPIDRequest) -> String {
-        if request == engineSpeedRequest { return "gauge.with.dots.needle.67percent" }
-        if request == vehicleSpeedRequest { return "road.lanes" }
-        return "waveform.path.ecg"
+        primarySymbolMap[request] ?? "waveform.path.ecg"
     }
 
     /// 分類のシンボルを返します。

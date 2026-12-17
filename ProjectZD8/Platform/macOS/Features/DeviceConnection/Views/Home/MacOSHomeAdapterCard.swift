@@ -1,14 +1,13 @@
 #if os(macOS)
 import SwiftUI
 
-/// 未接続時のmacOSホームで、デフォルトアダプターの状態と接続・設定の主要操作をまとめたカードです。
+/// 未接続時の macOS ホームで、デフォルトアダプターの状態と接続・設定の主要操作をまとめたカードです。
 struct MacOSHomeAdapterCard: View {
+    /// アダプターアイコン枠の寸法（pt）です。
+    private static let symbolFrameSize: CGFloat = 64
+
     /// 表示するアダプターカードの内容です。
     let content: HomeAdapterCardContent
-    /// カード内部を縦方向へ並べる必要があるかどうかです。
-    let isCompact: Bool
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 接続先を添えて接続開始を通知するクロージャです。
     let onConnect: (OBDConnectionEndpoint) -> Void
     /// アダプター設定の開始を通知するクロージャです。
@@ -16,59 +15,55 @@ struct MacOSHomeAdapterCard: View {
 
     /// ウインドウ幅に応じて、アダプターの情報と主要操作を横並びまたは縦並びで描画します。
     ///
-    /// 責務: 1件のアダプターカード内容を枠付きのカードへ描画します。
+    /// 責務: 1件のアダプターカード内容をシステム背景カードへ描画します。
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-        Group {
-            if isCompact {
-                VStack(alignment: .leading, spacing: 24 * scale) {
-                    adapterIdentity
-                    primaryAction
-                }
-            } else {
-                HStack(alignment: .center, spacing: 34 * scale) {
-                    adapterIdentity
-                    Spacer(minLength: 20 * scale)
-                    primaryAction
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: DesignSpacingTokens.xl) {
+                adapterIdentity
+                Spacer(minLength: DesignSpacingTokens.lg)
+                primaryAction
+            }
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+                adapterIdentity
+                primaryAction
             }
         }
-        .padding(28 * scale)
-        .frame(maxWidth: .infinity, minHeight: 220 * scale, alignment: .leading)
-        .background(.regularMaterial, in: shape)
-        .overlay { shape.stroke(Color.accentColor.opacity(0.18), lineWidth: 1) }
-        .shadow(color: Color.black.opacity(0.08), radius: 22 * scale, y: 12 * scale)
+        .padding(DesignSpacingTokens.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 
-    /// デフォルトアダプターの記号、名称、検出状態です。
+    /// デフォルトアダプターの記号、名称、状態表示です。
     private var adapterIdentity: some View {
-        HStack(alignment: .center, spacing: 20 * scale) {
+        HStack(alignment: .center, spacing: DesignSpacingTokens.lg) {
             adapterSymbol
-            VStack(alignment: .leading, spacing: 8 * scale) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 Text("home.adapter.eyebrow")
-                    .font(.system(size: 10 * scale, weight: .bold, design: .rounded))
-                    .tracking(1.3 * scale)
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.caption.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                 adapterTitle
-                    .font(.system(size: 24 * scale, weight: .bold, design: .rounded))
+                    .font(DesignTypographyTokens.screenTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                     .lineLimit(2)
                 Label(LocalizedStringKey(content.statusKey), systemImage: content.statusSymbol)
-                    .font(.system(size: 12 * scale, weight: .semibold))
-                    .foregroundStyle(content.isDetected ? Color.green : Color.secondary)
+                    .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                    .foregroundStyle(content.statusTone.color)
             }
         }
     }
 
     /// デフォルトアダプターの検出可否を示す記号です。
     private var adapterSymbol: some View {
-        ZStack {
-            Circle().fill(Color.accentColor.opacity(0.13))
-            Circle().stroke(Color.accentColor.opacity(0.28), lineWidth: 1)
+        let accent = content.isDetected ? DesignColorTokens.accentCyan : content.statusTone.color
+        return ZStack {
+            Circle().fill(accent.opacity(0.12))
+            Circle().strokeBorder(accent.opacity(0.28), lineWidth: 1)
             Image(systemName: content.adapterSymbol)
-                .font(.system(size: 32 * scale, weight: .semibold))
-                .foregroundStyle(.tint)
+                .font(DesignTypographyTokens.screenTitle)
+                .foregroundStyle(accent)
         }
-        .frame(width: 82 * scale, height: 82 * scale)
+        .frame(width: Self.symbolFrameSize, height: Self.symbolFrameSize)
         .accessibilityHidden(true)
     }
 
@@ -102,6 +97,7 @@ struct MacOSHomeAdapterCard: View {
             if let endpoint { onConnect(endpoint) }
         }
         .buttonStyle(.borderedProminent)
+        .tint(DesignColorTokens.accentCyan)
         .controlSize(.large)
         .disabled(endpoint == nil)
         .accessibilityIdentifier("macos-home-connect")
@@ -109,19 +105,19 @@ struct MacOSHomeAdapterCard: View {
 
     /// アダプター設定へ進むボタンと補足です。
     private var setupAdapterButton: some View {
-        VStack(alignment: .leading, spacing: 9 * scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             Button(action: onSetupAdapter) {
                 Label("home.action.setup_adapter", systemImage: "arrow.right.circle.fill")
-                    .font(.system(size: 13 * scale, weight: .bold, design: .rounded))
-                    .frame(minWidth: 190 * scale, minHeight: 30 * scale)
+                    .font(DesignTypographyTokens.callout.weight(.semibold))
             }
             .buttonStyle(.borderedProminent)
+            .tint(DesignColorTokens.accentCyan)
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("macos-home-setup-adapter")
             Text("home.action.setup_hint")
-                .font(.system(size: 10.5 * scale, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.footnote)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 }

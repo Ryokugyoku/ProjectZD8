@@ -130,6 +130,111 @@ final class MacOSHomeStateTests: XCTestCase {
         XCTAssertNil(state.screen.sessionHeader)
     }
 
+    /// `connectionStatus.isVerifiedConnected` は `.loaded` の時だけ真になり、未接続時は設定状態と常駐監視指定を反映します。
+    ///
+    /// 責務: macOS の既定 `supervisionState == nil` による接続ステータス判定と `.loaded` のみ確認済みとなる規則を確認します。
+    func testConnectionStatusReflectsTelemetryVerificationAndSupervision() {
+        let loaded = MacOSHomeState(
+            settingsState: MacOSSettingsState(),
+            liveTelemetryState: Fixture.telemetry(phase: .loaded)
+        )
+        XCTAssertEqual(loaded.connectionStatus.kind, .connected)
+        XCTAssertEqual(loaded.connectionStatus.tone, .connected)
+        XCTAssertTrue(loaded.connectionStatus.isVerifiedConnected)
+
+        for phase in [LiveTelemetryState.Phase.reading, .paused, .stopping] {
+            let state = MacOSHomeState(
+                settingsState: MacOSSettingsState(),
+                liveTelemetryState: Fixture.telemetry(phase: phase)
+            )
+            XCTAssertFalse(state.connectionStatus.isVerifiedConnected, "\(phase)")
+        }
+
+        let held = MacOSHomeState(
+            settingsState: MacOSSettingsState(),
+            liveTelemetryState: Fixture.telemetry(phase: .idle),
+            supervisionState: .heldAfterUserStop(.awaitingStart)
+        )
+        XCTAssertEqual(held.connectionStatus.kind, .heldAfterUserStop)
+        XCTAssertFalse(held.connectionStatus.isVerifiedConnected)
+        XCTAssertEqual(held.screen.adapterCard.connectionKind, .heldAfterUserStop)
+    }
+
+    /// 統合ツールバーの主要アクションが接続状態および macOS の USB 限定規則に従うことを検証します。
+    ///
+    /// 責務: 接続中・切断中・USB検出済み・Bluetooth検出済み（接続先なし無効）・未設定の全ケースで `toolbarItem` を確認します。
+    func testToolbarItemReflectsConnectionAndUSBEndpointRules() {
+        let connected = MacOSHomeState(
+            settingsState: MacOSSettingsState(),
+            liveTelemetryState: Fixture.telemetry(phase: .loaded)
+        )
+        XCTAssertEqual(
+            connected.toolbarItem,
+            MacOSHomeState.ToolbarItemContent(
+                titleKey: "home.toolbar.disconnect",
+                symbolName: "stop.circle.fill",
+                isDestructive: true,
+                isEnabled: true,
+                accessibilityIdentifier: "macos-home-disconnect",
+                action: .vehicleDisconnectionRequested
+            )
+        )
+
+        let stopping = MacOSHomeState(
+            settingsState: MacOSSettingsState(),
+            liveTelemetryState: Fixture.telemetry(phase: .stopping)
+        )
+        XCTAssertEqual(stopping.toolbarItem.accessibilityIdentifier, "macos-home-disconnect")
+        XCTAssertFalse(stopping.toolbarItem.isEnabled)
+        XCTAssertNil(stopping.toolbarItem.action)
+
+        let usbAdapter = DiscoveredAdapter(
+            id: "usb",
+            transportMode: .usb,
+            displayName: "USB Adapter",
+            systemIdentifier: "/dev/cu.usb",
+            isConnected: false
+        )
+        let usbReady = MacOSHomeState(settingsState: settings(saved: usbAdapter, detected: usbAdapter))
+        XCTAssertEqual(
+            usbReady.toolbarItem,
+            MacOSHomeState.ToolbarItemContent(
+                titleKey: "home.toolbar.connect",
+                symbolName: "antenna.radiowaves.left.and.right",
+                isDestructive: false,
+                isEnabled: true,
+                accessibilityIdentifier: "macos-home-toolbar-action",
+                action: .vehicleConnectionRequested(OBDConnectionEndpoint(adapter: usbAdapter))
+            )
+        )
+
+        let btAdapter = DiscoveredAdapter(
+            id: "bt",
+            transportMode: .bluetooth,
+            displayName: "BT Adapter",
+            systemIdentifier: "bt-1",
+            isConnected: false
+        )
+        let btDetected = MacOSHomeState(settingsState: settings(saved: btAdapter, detected: btAdapter))
+        XCTAssertEqual(btDetected.toolbarItem.accessibilityIdentifier, "macos-home-toolbar-action")
+        XCTAssertEqual(btDetected.toolbarItem.titleKey, "home.toolbar.connect")
+        XCTAssertFalse(btDetected.toolbarItem.isEnabled)
+        XCTAssertNil(btDetected.toolbarItem.action)
+
+        let notConfigured = MacOSHomeState(settingsState: MacOSSettingsState())
+        XCTAssertEqual(
+            notConfigured.toolbarItem,
+            MacOSHomeState.ToolbarItemContent(
+                titleKey: "home.toolbar.setup_adapter",
+                symbolName: "slider.horizontal.3",
+                isDestructive: false,
+                isEnabled: true,
+                accessibilityIdentifier: "macos-home-toolbar-action",
+                action: .adapterSetupRequested
+            )
+        )
+    }
+
     /// 保存済みと検出済みのアダプターを指定したmacOS設定状態を作ります。
     ///
     /// 責務: デフォルト設定とプライマリーの検出結果を揃えた設定状態を返します。

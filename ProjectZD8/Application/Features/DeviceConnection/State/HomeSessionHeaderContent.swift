@@ -1,6 +1,6 @@
 import Foundation
 
-/// 接続中のホームに出すセッション見出し(車両名・記録状態・切断操作)の表示内容です。
+/// 接続中のホームに出すセッション見出し(車両名・記録状態・接続ステータス・切断操作)の表示内容です。
 ///
 /// iOSとmacOSで共通の判定です。
 struct HomeSessionHeaderContent: Equatable {
@@ -10,18 +10,38 @@ struct HomeSessionHeaderContent: Equatable {
     let recording: HomeRecordingStatus
     /// 切断操作を押せるかどうかです。切断処理の完了を待つ間は `false` です。
     let isDisconnectEnabled: Bool
+    /// 接続中アダプターの表示名です。未設定時は `nil` です。
+    let adapterName: String?
+    /// state 裏付けに基づく統一接続ステータスです。
+    let connectionStatus: HomeConnectionStatus
 
     /// リアルタイム表示の状態・記録中のセッション・登録車両から見出しの内容を生成します。
     ///
-    /// 責務: 接続中の車両名・記録状態・切断可否を見出しの表示内容へ変換します。
+    /// 責務: 接続中の車両名・記録状態・切断可否・アダプター名・統一接続ステータスを見出しの表示内容へ変換します。
     /// - Parameters:
     ///   - telemetry: 現在のリアルタイム表示状態。
     ///   - activeSession: 記録中の接続セッション。なければ `nil`。
     ///   - vehicles: 登録済み車両の一覧。
-    init(telemetry: LiveTelemetryState, activeSession: ConnectionSession?, vehicles: [VehicleProfile]) {
+    ///   - adapterName: 接続先アダプターの表示名。省略時は `connectionStatus` の名前を参照します。
+    ///   - connectionStatus: 統一接続ステータス。省略時は `telemetry` と `adapterName` から生成します。
+    init(
+        telemetry: LiveTelemetryState,
+        activeSession: ConnectionSession?,
+        vehicles: [VehicleProfile],
+        adapterName: String? = nil,
+        connectionStatus: HomeConnectionStatus? = nil
+    ) {
         vehicle = Self.vehicleLabel(context: telemetry.vehicle, activeSession: activeSession, vehicles: vehicles)
         recording = Self.recordingStatus(activeSession: activeSession)
         isDisconnectEnabled = !telemetry.isDisconnecting
+        let resolvedAdapterName = adapterName ?? connectionStatus?.adapterName
+        self.adapterName = resolvedAdapterName
+        self.connectionStatus = connectionStatus ?? HomeConnectionStatus(
+            telemetry: telemetry,
+            defaultAdapterAvailability: resolvedAdapterName.map { .notDetected(displayName: $0) } ?? .notConfigured,
+            connectionEndpoint: telemetry.endpoint,
+            supervisionState: nil
+        )
     }
 
     /// 車両の表し方を決めます。

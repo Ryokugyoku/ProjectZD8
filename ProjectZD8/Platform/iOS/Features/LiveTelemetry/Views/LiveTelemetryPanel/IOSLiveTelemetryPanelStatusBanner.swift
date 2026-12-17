@@ -1,32 +1,38 @@
 #if os(iOS)
 import SwiftUI
 
-/// リアルタイム表示パネルの取得状態を1行のバナーで示します。
+/// リアルタイム表示パネルの取得状態を 1 行のバナーで示します。
 struct IOSLiveTelemetryPanelStatusBanner: View {
     /// 表示する状態バナーの内容です。
     let banner: LiveTelemetryStatusBanner
 
-    /// 状態の文言、記号または進捗、トーンの色を横に並べます。
+    /// 状態の文言、記号または進捗、トーンのアクセント枠を横に並べます。
     ///
-    /// 責務: 1件の状態バナーの内容を色付きの横長バナーへ描画します。
+    /// 責務: 1件の状態バナーの内容を `DesignSurfaceStyle.contentCard` ベースの横長バナーへ描画します。
     var body: some View {
         let color = banner.tone.color
-        let shape = RoundedRectangle(cornerRadius: IOSLiveTelemetryPanelMetrics.bannerCornerRadius, style: .continuous)
-        HStack(spacing: 12) {
+        let shape = DesignRadiusTokens.shape(IOSLiveTelemetryPanelMetrics.bannerCornerRadius)
+        HStack(spacing: DesignSpacingTokens.md) {
             if banner.showsProgress {
-                ProgressView().tint(color)
+                ProgressView()
+                    .tint(color)
             } else {
-                Image(systemName: banner.symbol).foregroundStyle(color)
+                Image(systemName: banner.symbol)
+                    .foregroundStyle(color)
             }
             Text(LocalizedStringKey(banner.key))
-                .font(.subheadline.weight(.semibold))
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, IOSLiveTelemetryPanelMetrics.bannerHorizontalPadding)
+        .padding(.vertical, IOSLiveTelemetryPanelMetrics.bannerVerticalPadding)
         .frame(minHeight: IOSLiveTelemetryPanelMetrics.bannerMinHeight)
-        .background(color.opacity(IOSLiveTelemetryPanelMetrics.bannerFillOpacity), in: shape)
-        .overlay { shape.stroke(color.opacity(IOSLiveTelemetryPanelMetrics.bannerStrokeOpacity)) }
+        .designSurface(.contentCard(cornerRadius: IOSLiveTelemetryPanelMetrics.bannerCornerRadius))
+        .overlay {
+            shape.strokeBorder(color.opacity(0.45), lineWidth: 1)
+        }
         .accessibilityElement(children: .combine)
     }
 }

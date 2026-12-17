@@ -133,7 +133,7 @@ flowchart TD
 - [x] **Phase 1**: AppShell 標準化 ＋ Login / Settings UI 刷新（#42 残、パイロット＋マニュアル初版）
 - [x] **Phase 2A**: BLE 自動接続・Live Activity・運転セッション統合（#38, #39, #40 基盤）
 - [x] **Phase 2B**: 位置情報記録・BGTask 後処理の排他制御と再予約ループ修正（#45 項目 1〜5）
-- [ ] **Phase 3**: Home & LiveTelemetry UI 刷新（#40 UI 状態源統合＋マニュアル追記）
+- [x] **Phase 3**: Home & LiveTelemetry UI 刷新（#40 UI 状態源統合＋マニュアル追記）
 - [ ] **Phase 4**: Garage 不具合修正（#41）＋ UI 刷新（＋マニュアル追記）
 - [ ] **Phase 5**: Maintenance 不具合修正（#44）＋ UI 刷新（＋マニュアル追記）
 - [ ] **Phase 6**: LogHistory & RoadRegulation 不具合修正（#43 本体, #45 項目 6）＋ UI 刷新（＋マニュアル追記）

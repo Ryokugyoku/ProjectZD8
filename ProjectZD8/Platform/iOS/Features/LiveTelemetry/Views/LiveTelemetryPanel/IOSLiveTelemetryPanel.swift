@@ -1,13 +1,13 @@
 #if os(iOS)
 import SwiftUI
 
-/// iOSホームへ差し込むリアルタイム表示パネルです。状態バナー、再試行、主要値、車種専用値、分類一覧の順に並べます。
+/// iOS ホームへ差し込むリアルタイム表示パネルです。状態バナー、再試行、主要 KPI、車種専用値、テレメトリ詳細一覧を並べます。
 struct IOSLiveTelemetryPanel: View {
-    /// Applicationが公開するPID読取状態です。
+    /// Application が公開する PID 読取状態です。
     let state: LiveTelemetryState
-    /// PID読取操作の通知先です。
+    /// PID 読取操作の通知先です。
     let send: (LiveTelemetryAction) -> Void
-    /// 説明シートへ表示する現在のPIDです。
+    /// 説明シートへ表示する現在の PID です。
     @State private var helpSample: OBDPIDSample?
 
     /// 表示する内容がある時だけパネルを描画します。
@@ -43,14 +43,16 @@ struct IOSLiveTelemetryPanel: View {
             send(.retryRequested)
         } label: {
             Label("telemetry.retry", systemImage: "arrow.clockwise")
+                .font(DesignTypographyTokens.cardTitle)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
+        .tint(DesignColorTokens.accentCyan)
         .controlSize(.large)
         .accessibilityIdentifier("ios-live-telemetry-retry")
     }
 
-    /// 取得中の値を主要値、車種専用値、分類一覧の順に並べます。
+    /// 取得中の値を主要 KPI、車種専用値、テレメトリ詳細一覧の順に並べます。
     ///
     /// 責務: 1件の表示内容を、値の区画の部品へ振り分けます。
     /// - Parameter content: 現在のパネル表示内容。
@@ -60,22 +62,24 @@ struct IOSLiveTelemetryPanel: View {
         IOSLiveTelemetryPanelPrimaryDashboard(
             samples: content.groups.primarySamples,
             respondingPIDCount: content.respondingPIDCount,
+            emphasisForSample: content.emphasis(for:),
             onHelp: showHelp
         )
         if !content.groups.vehicleSpecificSamples.isEmpty {
             IOSLiveTelemetryPanelVehicleSpecificSection(
                 samples: content.groups.vehicleSpecificSamples,
                 modelCode: content.groups.vehicleSpecificModelCode,
+                emphasisForSample: content.emphasis(for:),
                 onHelp: showHelp
             )
         }
         IOSLiveTelemetryPanelCategoryList(groups: content.groups)
     }
 
-    /// 指定したPIDの説明シートを開きます。
+    /// 指定した PID の説明シートを開きます。
     ///
-    /// 責務: 部品から通知された1件のPIDを説明シートの表示対象にします。
-    /// - Parameter sample: 説明するPIDサンプル。
+    /// 責務: 部品から通知された1件の PID を説明シートの表示対象にします。
+    /// - Parameter sample: 説明する PID サンプル。
     private func showHelp(_ sample: OBDPIDSample) {
         helpSample = sample
     }

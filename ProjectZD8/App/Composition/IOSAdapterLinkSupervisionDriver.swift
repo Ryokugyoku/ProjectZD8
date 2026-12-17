@@ -6,7 +6,11 @@ import Observation
 /// 稼働条件の判断は `AdapterLinkSupervisionUseCase` に任せ、この型は事実を対応する入力へ写すだけです。
 /// 認証状態は画面の表示を待たずに観測するため、バックグラウンド起動・状態復元でも伝わります。
 @MainActor
+@Observable
 final class IOSAdapterLinkSupervisionDriver {
+    /// 常駐リンク監視の現在状態です。画面側の表示状態源として観測できます。
+    private(set) var currentState: AdapterLinkSupervisionState
+
     /// 常駐リンク監視です。
     private let supervision: AdapterLinkSupervisionUseCase
 
@@ -18,7 +22,8 @@ final class IOSAdapterLinkSupervisionDriver {
 
     /// 常駐リンク監視と認証状態の持ち主を固定して生成します。
     ///
-    /// 責務: 監視の送り先と観測元を結び付けます。アカウントスコープ配布は `AccountScopeDriver` が担い、この型は常駐リンク監視専用です。
+    /// 責務: 監視の送り先と観測元を結び付け、監視状態の変化を `currentState` へ安全に反映します。
+    /// アカウントスコープ配布は `AccountScopeDriver` が担い、この型は常駐リンク監視専用です。
     /// - Parameters:
     ///   - supervision: 常駐リンク監視。
     ///   - authentication: 認証状態の持ち主。
@@ -28,6 +33,13 @@ final class IOSAdapterLinkSupervisionDriver {
     ) {
         self.supervision = supervision
         self.authentication = authentication
+        self.currentState = supervision.state
+        let previousStateDidChange = supervision.stateDidChange
+        supervision.stateDidChange = { [weak self] newState in
+            previousStateDidChange?(newState)
+            guard let self, self.currentState != newState else { return }
+            self.currentState = newState
+        }
     }
 
     /// アプリ起動時に監視を始めます。画面の表示を待たない場所(App の生成時)で1回だけ呼びます。

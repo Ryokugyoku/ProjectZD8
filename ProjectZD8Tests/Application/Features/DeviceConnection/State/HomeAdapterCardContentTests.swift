@@ -25,6 +25,8 @@ final class HomeAdapterCardContentTests: XCTestCase {
         XCTAssertEqual(content.adapterName, "My Adapter")
         XCTAssertEqual(content.statusKey, "home.adapter.detected")
         XCTAssertEqual(content.statusSymbol, "checkmark.circle.fill")
+        XCTAssertEqual(content.statusTone, .neutral)
+        XCTAssertEqual(content.connectionKind, .readyToConnect)
         XCTAssertEqual(content.adapterSymbol, "cable.connector.horizontal")
         XCTAssertTrue(content.isDetected)
         XCTAssertEqual(content.primaryAction, .connect(Fixture.endpoint))
@@ -67,6 +69,8 @@ final class HomeAdapterCardContentTests: XCTestCase {
         XCTAssertEqual(content.adapterName, "My Adapter")
         XCTAssertEqual(content.statusKey, "home.adapter.not_detected")
         XCTAssertEqual(content.statusSymbol, "exclamationmark.circle.fill")
+        XCTAssertEqual(content.statusTone, .neutral)
+        XCTAssertEqual(content.connectionKind, .adapterNotDetected)
         XCTAssertEqual(content.adapterSymbol, "cable.connector.slash")
         XCTAssertFalse(content.isDetected)
         XCTAssertEqual(content.primaryAction, .setupAdapter)
@@ -81,8 +85,103 @@ final class HomeAdapterCardContentTests: XCTestCase {
         XCTAssertNil(content.adapterName)
         XCTAssertEqual(content.statusKey, "home.adapter.setup_required")
         XCTAssertEqual(content.statusSymbol, "exclamationmark.circle.fill")
+        XCTAssertEqual(content.statusTone, .neutral)
+        XCTAssertEqual(content.connectionKind, .adapterNotConfigured)
         XCTAssertEqual(content.adapterSymbol, "cable.connector.slash")
         XCTAssertFalse(content.isDetected)
         XCTAssertEqual(content.primaryAction, .setupAdapter)
+    }
+
+    /// 常駐リンク監視の待機状態 `.standby` では、既定アダプター可否に基づく通常カード表示にフォールバックします。
+    ///
+    /// 責務: `supervisionState: .standby` が `nil` と同じ表示内容になることを確かめます。
+    func testStandbySupervisionFallsBackToAvailability() {
+        let availability = DefaultAdapterAvailability.detected(displayName: "My Adapter", endpoint: Fixture.endpoint)
+        let withNil = HomeAdapterCardContent(availability: availability, connectionEndpoint: Fixture.endpoint, supervisionState: nil)
+        let withStandby = HomeAdapterCardContent(availability: availability, connectionEndpoint: Fixture.endpoint, supervisionState: .standby)
+
+        XCTAssertEqual(withStandby, withNil)
+    }
+
+    /// 常駐リンク監視が進行中または停止保持中の時は、その段階に応じた文言キー・記号・色調・種別を表示します。
+    ///
+    /// 責務: `AdapterLinkSupervisionState` 全非待機ケースがカード表示へ反映され、主操作と検出可否は維持されることを確かめます。
+    func testSupervisionStatesUpdateStatusWhilePreservingAdapterAction() {
+        let supervisionFixture = AdapterLinkSupervisionFixtures.self
+        let cases: [(AdapterLinkSupervisionState, HomeConnectionStatus.Kind, String, String, HomeConnectionStatus.Tone)] = [
+            (
+                .initializing(linkReadyAt: supervisionFixture.referenceDate),
+                .initializing,
+                "home.connection_status.initializing",
+                "antenna.radiowaves.left.and.right",
+                .accent
+            ),
+            (
+                .confirmingVehicle(supervisionFixture.confirmation(phase: .probing)),
+                .confirmingVehicle,
+                "home.connection_status.confirming_vehicle",
+                "magnifyingglass",
+                .accent
+            ),
+            (
+                .confirmingVehicle(supervisionFixture.confirmation(phase: .paused)),
+                .confirmationPaused,
+                "home.connection_status.confirmation_paused",
+                "pause.circle.fill",
+                .warning
+            ),
+            (
+                .vehicleDetected(supervisionFixture.detectedVehicle, phase: .readingVIN),
+                .readingVIN,
+                "home.connection_status.reading_vin",
+                "car.side.fill",
+                .accent
+            ),
+            (
+                .vehicleDetected(supervisionFixture.detectedVehicle, phase: .awaitingRecordingStart),
+                .awaitingRecordingStart,
+                "home.connection_status.awaiting_recording_start",
+                "car.side.fill",
+                .accent
+            ),
+            (
+                .recording(supervisionFixture.detectedVehicle),
+                .connecting,
+                "home.connection_status.connecting",
+                "dot.radiowaves.left.and.right",
+                .accent
+            ),
+            (
+                .finishing,
+                .disconnecting,
+                "home.connection_status.disconnecting",
+                "stop.circle.fill",
+                .warning
+            ),
+            (
+                .heldAfterUserStop(.awaitingStart),
+                .heldAfterUserStop,
+                "home.connection_status.held_after_user_stop",
+                "hand.raised.fill",
+                .warning
+            )
+        ]
+
+        for (supervisionState, expectedKind, expectedKey, expectedSymbol, expectedTone) in cases {
+            let content = HomeAdapterCardContent(
+                availability: .detected(displayName: "BLE Adapter", endpoint: Fixture.endpoint),
+                connectionEndpoint: Fixture.endpoint,
+                supervisionState: supervisionState
+            )
+
+            XCTAssertEqual(content.connectionKind, expectedKind, "\(supervisionState)")
+            XCTAssertEqual(content.statusKey, expectedKey, "\(supervisionState)")
+            XCTAssertEqual(content.statusSymbol, expectedSymbol, "\(supervisionState)")
+            XCTAssertEqual(content.statusTone, expectedTone, "\(supervisionState)")
+            XCTAssertEqual(content.adapterName, "BLE Adapter", "\(supervisionState)")
+            XCTAssertEqual(content.adapterSymbol, "cable.connector.horizontal", "\(supervisionState)")
+            XCTAssertTrue(content.isDetected, "\(supervisionState)")
+            XCTAssertEqual(content.primaryAction, .connect(Fixture.endpoint), "\(supervisionState)")
+        }
     }
 }

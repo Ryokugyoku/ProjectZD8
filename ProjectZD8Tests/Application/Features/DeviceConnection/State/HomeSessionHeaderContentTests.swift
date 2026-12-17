@@ -173,4 +173,62 @@ final class HomeSessionHeaderContentTests: XCTestCase {
             XCTAssertEqual(content.isDisconnectEnabled, phase != .stopping, "\(phase)")
         }
     }
+
+    /// `connectionStatus` 省略時は `telemetry` と `adapterName` から state 裏付けに基づく接続ステータスを生成します。
+    ///
+    /// 責務: `.loaded` のみ `isVerifiedConnected == true` となり、`adapterName` の有無がフォールバックへ引き継がれることを確かめます。
+    func testFallbackConnectionStatusUsesTelemetryAndAdapterName() {
+        var loaded = registeredTelemetry(phase: .loaded)
+        loaded.endpoint = Fixture.endpoint
+        let withAdapter = HomeSessionHeaderContent(
+            telemetry: loaded,
+            activeSession: Fixture.session(),
+            vehicles: [Fixture.vehicle(id: vehicleID, name: "BRZ")],
+            adapterName: "OBDLink"
+        )
+        XCTAssertEqual(withAdapter.adapterName, "OBDLink")
+        XCTAssertEqual(withAdapter.connectionStatus.kind, .connected)
+        XCTAssertTrue(withAdapter.connectionStatus.isVerifiedConnected)
+        XCTAssertEqual(withAdapter.connectionStatus.adapterName, "OBDLink")
+
+        let readingWithoutAdapter = HomeSessionHeaderContent(
+            telemetry: registeredTelemetry(phase: .reading),
+            activeSession: nil,
+            vehicles: []
+        )
+        XCTAssertNil(readingWithoutAdapter.adapterName)
+        XCTAssertEqual(readingWithoutAdapter.connectionStatus.kind, .connecting)
+        XCTAssertFalse(readingWithoutAdapter.connectionStatus.isVerifiedConnected)
+        XCTAssertNil(readingWithoutAdapter.connectionStatus.adapterName)
+    }
+
+    /// 明示の `connectionStatus` を渡した時は、その接続ステータスとアダプター名をフォールバック参照します。
+    ///
+    /// 責務: `adapterName` 省略時に `connectionStatus.adapterName` が引き継がれ、明示指定時は明示値が優先されることを確かめます。
+    func testExplicitConnectionStatusAndAdapterNameResolution() {
+        let status = HomeConnectionStatus(
+            telemetry: registeredTelemetry(phase: .loaded),
+            defaultAdapterAvailability: .detected(displayName: "Status Adapter", endpoint: Fixture.endpoint),
+            connectionEndpoint: Fixture.endpoint
+        )
+
+        let inherited = HomeSessionHeaderContent(
+            telemetry: registeredTelemetry(phase: .loaded),
+            activeSession: nil,
+            vehicles: [],
+            connectionStatus: status
+        )
+        XCTAssertEqual(inherited.adapterName, "Status Adapter")
+        XCTAssertEqual(inherited.connectionStatus, status)
+
+        let overridden = HomeSessionHeaderContent(
+            telemetry: registeredTelemetry(phase: .loaded),
+            activeSession: nil,
+            vehicles: [],
+            adapterName: "Explicit Adapter",
+            connectionStatus: status
+        )
+        XCTAssertEqual(overridden.adapterName, "Explicit Adapter")
+        XCTAssertEqual(overridden.connectionStatus, status)
+    }
 }

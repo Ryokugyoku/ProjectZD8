@@ -1,38 +1,38 @@
 #if os(macOS)
 import SwiftUI
 
-/// 回転数と車速を優先した主要値を大きなカードで並べる区画です。
+/// 優先 6 PID を含む主要テレメトリ KPI カードを adaptive 2〜3 列グリッドで並べる区画です。
 struct MacOSLiveTelemetryPanelPrimaryDashboard: View {
-    /// 表示する主要PIDサンプル(最大2件)です。
+    /// 表示する主要 PID サンプル（最大 6 件）です。
     let samples: [OBDPIDSample]
-    /// 応答中のPID数です。接続中で1件以上ある時だけ値を持ちます。
+    /// 応答中の PID 数です。接続中で 1 件以上ある時だけ値を持ちます。
     let respondingPIDCount: Int?
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
-    /// PID説明を表示中のPIDです。表示していなければ `nil` です。
+    /// PID 説明を表示中の PID です。表示していなければ `nil` です。
     let helpSampleID: OBDPIDSample.ID?
-    /// PID説明の表示要求を通知するクロージャです。
+    /// PID 説明の表示要求を通知するクロージャです。
     let onHelpRequested: (OBDPIDSample) -> Void
-    /// PID説明を閉じたことを通知するクロージャです。
+    /// PID 説明を閉じたことを通知するクロージャです。
     let onHelpDismissed: (OBDPIDSample) -> Void
 
-    /// 見出し、応答中のPID数、主要値カードを描画します。
+    /// 見出し、応答中の PID 数ピル、主要値 KPI カードグリッドを描画します。
     ///
-    /// 責務: 主要PIDサンプルを見出し付きのカードの格子へ配置します。
+    /// 責務: 主要 PID サンプルを見出し付きの adaptive グリッドへ配置します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 12 * scale) {
-            HStack(alignment: .firstTextBaseline) {
-                MacOSLiveTelemetryPanelSectionHeader(titleKey: "telemetry.section.now", symbol: "speedometer", scale: scale)
-                Spacer(minLength: 8 * scale)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.sm) {
+                MacOSLiveTelemetryPanelSectionHeader(
+                    titleKey: "telemetry.section.now",
+                    symbol: "speedometer"
+                )
+                Spacer(minLength: DesignSpacingTokens.sm)
                 if let respondingPIDCount {
-                    respondingCount(respondingPIDCount)
+                    respondingCountPill(respondingPIDCount)
                 }
             }
-            LazyVGrid(columns: columns, spacing: 16 * scale) {
+            LazyVGrid(columns: columns, spacing: DesignSpacingTokens.lg) {
                 ForEach(samples) { sample in
                     MacOSLiveTelemetryPanelPrimaryCard(
                         sample: sample,
-                        scale: scale,
                         isShowingHelp: helpSampleID == sample.id,
                         onHelpRequested: { onHelpRequested(sample) },
                         onHelpDismissed: { onHelpDismissed(sample) }
@@ -42,26 +42,37 @@ struct MacOSLiveTelemetryPanelPrimaryDashboard: View {
         }
     }
 
-    /// 主要値カードをウインドウ幅に合わせて並べる列です。
+    /// 主要値カードをウインドウ幅に合わせて 2〜3 列へ並べる列定義です。
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: 300 * scale), spacing: 16 * scale)]
+        [GridItem(.adaptive(minimum: 240), spacing: DesignSpacingTokens.lg)]
     }
 
-    /// 応答中のPID数を小さく示します。
+    /// 応答中の PID 数をピル形式で表示します。
     ///
-    /// 責務: 1件のPID数を数値と説明の短い表示へ変換します。
-    /// - Parameter count: 応答中のPID数。
-    /// - Returns: 見出しの右に置く小さな表示。
-    private func respondingCount(_ count: Int) -> some View {
-        HStack(spacing: 5 * scale) {
+    /// 責務: 1件の PID 数を等幅数字とラベルのカプセルピルへ変換します。
+    /// - Parameter count: 応答中の PID 数。
+    /// - Returns: 見出しの右に置くピル表示。
+    private func respondingCountPill(_ count: Int) -> some View {
+        HStack(spacing: DesignSpacingTokens.xs) {
             Image(systemName: "sensor.tag.radiowaves.forward.fill")
-                .foregroundStyle(.cyan)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             Text(count, format: .number)
-                .font(.system(size: 15 * scale, weight: .bold, design: .rounded).monospacedDigit())
+                .designNumericFont(DesignTypographyTokens.footnote.weight(.bold))
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Text("telemetry.status.responding_count")
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.footnote.weight(.medium))
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
-        .font(.system(size: 11 * scale, weight: .semibold))
+        .padding(.horizontal, DesignSpacingTokens.md)
+        .padding(.vertical, DesignSpacingTokens.xs)
+        .background(
+            DesignColorTokens.backgroundElevated,
+            in: Capsule(style: DesignRadiusTokens.cornerStyle)
+        )
+        .overlay {
+            Capsule(style: DesignRadiusTokens.cornerStyle)
+                .strokeBorder(DesignColorTokens.separator, lineWidth: 1)
+        }
         .lineLimit(1)
         .accessibilityElement(children: .combine)
     }

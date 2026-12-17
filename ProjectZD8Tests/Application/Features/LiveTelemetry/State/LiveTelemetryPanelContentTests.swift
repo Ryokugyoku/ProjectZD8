@@ -102,7 +102,7 @@ final class LiveTelemetryPanelContentTests: XCTestCase {
         XCTAssertNil(LiveTelemetryPanelContent(state: Fixture.state(phase: .idle)).banner)
     }
 
-    /// 分類はサンプルから作った分類で、主要2値などをそのまま持ちます。
+    /// 分類はサンプルから作った分類で、主要6値などをそのまま持ちます。
     ///
     /// 責務: `groups` が表示状態のサンプルから作られることを確かめます。
     func testGroupsAreBuiltFromSamples() {
@@ -132,5 +132,76 @@ final class LiveTelemetryPanelContentTests: XCTestCase {
         XCTAssertFalse(LiveTelemetryPanelContent(state: bannerOnly).isEmpty)
         XCTAssertFalse(LiveTelemetryPanelContent(state: samplesOnly).isEmpty)
         XCTAssertFalse(LiveTelemetryPanelContent(state: retry).isEmpty)
+    }
+
+    /// `emphasis(for:)` はインスタンスメソッド・静的メソッドともに `LiveTelemetrySampleEmphasis` に委譲します。
+    ///
+    /// 責務: 通常値と注意値双方で `emphasis(for:)` の判定一致を確かめます。
+    func testEmphasisDelegatesToSampleEmphasisPolicy() {
+        let content = LiveTelemetryPanelContent(state: Fixture.state(phase: .loaded))
+        let normalCoolant = Fixture.sample(pid: 0x05, value: 90.0)
+        let cautionCoolant = Fixture.sample(pid: 0x05, value: 105.0)
+        let lowVoltage = Fixture.sample(pid: 0x42, value: 11.7)
+
+        XCTAssertEqual(content.emphasis(for: normalCoolant), .normal)
+        XCTAssertEqual(content.emphasis(for: cautionCoolant), .caution)
+        XCTAssertEqual(content.emphasis(for: lowVoltage), .caution)
+        XCTAssertEqual(LiveTelemetryPanelContent.emphasis(for: normalCoolant), .normal)
+        XCTAssertEqual(LiveTelemetryPanelContent.emphasis(for: cautionCoolant), .caution)
+    }
+
+    /// `cautionCount` は値を表示している間のみ注意件数を数え、非表示時は 0 を返します。
+    ///
+    /// 責務: 車種専用 PID（`21 17`）を含む注意サンプル数と、`idle`/`failed`/空サンプル時の 0 戻りを確かめます。
+    func testCautionCountCountsOnlyWhileSamplesAreShown() {
+        let mixedSamples = [
+            Fixture.sample(pid: 0x0C, value: 6_500.0),
+            Fixture.sample(pid: 0x05, value: 95.0),
+            Fixture.sample(pid: 0x42, value: 11.5),
+            Fixture.sample(pid: 0x17, service: 0x21, value: 120.0, modelCode: "ZD8")
+        ]
+
+        for phase in connectedPhases {
+            let content = LiveTelemetryPanelContent(state: Fixture.state(phase: phase, samples: mixedSamples))
+            XCTAssertEqual(content.cautionCount, 3, "\(phase)")
+        }
+        for phase in [LiveTelemetryState.Phase.idle, .failed] {
+            let content = LiveTelemetryPanelContent(state: Fixture.state(phase: phase, samples: mixedSamples))
+            XCTAssertEqual(content.cautionCount, 0, "\(phase)")
+        }
+        XCTAssertEqual(LiveTelemetryPanelContent(state: Fixture.state(phase: .loaded, samples: [])).cautionCount, 0)
+    }
+
+    /// 応答 PID 数・状態バナー・サンプル表示の整合性をフェーズ横断で確認します。
+    ///
+    /// 責務: `reading`/`loaded`/`paused`/`failed` でのバナーキーと応答件数・表示可否の組を確かめます。
+    func testBannerAndRespondingPIDCountAlignWithPhase() {
+        let loaded = LiveTelemetryPanelContent(
+            state: Fixture.state(phase: .loaded, samples: samples, supportedPIDCount: 18)
+        )
+        XCTAssertEqual(loaded.banner?.key, "telemetry.status.polling")
+        XCTAssertEqual(loaded.banner?.tone, .healthy)
+        XCTAssertEqual(loaded.banner?.showsProgress, false)
+        XCTAssertTrue(loaded.showsSamples)
+        XCTAssertEqual(loaded.respondingPIDCount, 18)
+
+        let paused = LiveTelemetryPanelContent(
+            state: Fixture.state(
+                phase: .paused,
+                samples: samples,
+                pauseStatus: LiveTelemetryPauseStatus(.paused(cause: .linkLost)),
+                supportedPIDCount: 18
+            )
+        )
+        XCTAssertEqual(paused.banner?.key, "telemetry.status.paused.link_lost")
+        XCTAssertTrue(paused.showsSamples)
+        XCTAssertEqual(paused.respondingPIDCount, 18)
+
+        let failed = LiveTelemetryPanelContent(
+            state: Fixture.state(phase: .failed, samples: samples, failureKey: "telemetry.failed", supportedPIDCount: 18)
+        )
+        XCTAssertEqual(failed.banner?.key, "telemetry.failed")
+        XCTAssertFalse(failed.showsSamples)
+        XCTAssertNil(failed.respondingPIDCount)
     }
 }

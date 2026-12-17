@@ -2,17 +2,21 @@
 ///
 /// iOSとmacOSで共通の判定です。どの一覧も取得順を保ちます。
 struct LiveTelemetrySampleGroups: Equatable {
-    /// 主要値として優先する要求です。回転数(01 0C)、車速(01 0D)の順です。
+    /// 主要値として優先する要求です。回転数(01 0C)、車速(01 0D)、水温(01 05)、油温(01 5C)、スロットル開度(01 11)、バッテリー電圧(01 42)の順です。
     private static let preferredPrimaryRequests = [
         OBDPIDRequest(service: 0x01, pid: 0x0C),
         OBDPIDRequest(service: 0x01, pid: 0x0D),
+        OBDPIDRequest(service: 0x01, pid: 0x05),
+        OBDPIDRequest(service: 0x01, pid: 0x5C),
+        OBDPIDRequest(service: 0x01, pid: 0x11),
+        OBDPIDRequest(service: 0x01, pid: 0x42),
     ]
     /// 主要値の最大件数です。
-    private static let primaryLimit = 2
+    private static let primaryLimit = 6
 
     /// 振り分け元の取得順のサンプルです。
     let samples: [OBDPIDSample]
-    /// 主要値です。回転数・車速を先に置き、残りを取得順で補った最大2件で、重複を含みません。
+    /// 主要値です。優先6項目を先に置き、残りを取得順で補った最大6件で、重複を含みません。
     let primarySamples: [OBDPIDSample]
     /// 型式コードを持つ車種専用のサンプルです。取得順を保ちます。
     let vehicleSpecificSamples: [OBDPIDSample]
@@ -76,15 +80,15 @@ struct LiveTelemetrySampleGroups: Equatable {
 
     /// 主要値を選びます。
     ///
-    /// 責務: 回転数・車速を優先し、残りを取得順で補って重複のない最大2件を返します。
+    /// 責務: 優先6項目を順に残し、残りを取得順で補って重複のない最大6件を返します。
     /// - Parameter samples: 取得順のPIDサンプル。
     /// - Returns: 主要値として表示するサンプル。
     private static func primarySamples(from samples: [OBDPIDSample]) -> [OBDPIDSample] {
         let preferred = preferredPrimaryRequests.compactMap { request in
             samples.first { $0.request == request }
         }
-        let preferredRequests = Set(preferred.map(\.request))
-        let others = samples.filter { !preferredRequests.contains($0.request) }
+        var seen = Set(preferred.map(\.request))
+        let others = samples.filter { seen.insert($0.request).inserted }
         return Array((preferred + others).prefix(primaryLimit))
     }
 }
