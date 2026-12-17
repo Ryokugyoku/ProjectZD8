@@ -27,12 +27,23 @@ final class IOSBackgroundTaskPostSessionProcessingScheduler: PostSessionProcessi
     /// 起動ハンドラの登録失敗を記録するロガーです。
     private let logger = Logger(subsystem: DiagnosticsLogSubsystem.identifier, category: "PostSessionProcessing")
 
+    /// 現在 OS から起動されて実行中の後処理タスクです。
+    private var activeWorkTask: Task<Void, Never>?
+
+    /// 実行中の後処理タスク完了を安全に識別するための世代番号です。
+    private var activeWorkGeneration: UInt = 0
+
     /// システム境界を固定して生成します。
     ///
     /// 責務: 予約と登録の送り先を受け取ります。
     /// - Parameter scheduler: 予約と登録を受け付けるシステム境界。
     init(scheduler: BGTaskScheduler = .shared) {
         self.scheduler = scheduler
+    }
+
+    /// 破棄時に実行中のタスクがあればキャンセルします。
+    isolated deinit {
+        activeWorkTask?.cancel()
     }
 
     /// 後処理を `BGProcessingTaskRequest` として予約します。同じ識別子の予約済み要求は置き換わります。
@@ -47,6 +58,29 @@ final class IOSBackgroundTaskPostSessionProcessingScheduler: PostSessionProcessi
         try scheduler.submit(request)
     }
 
+    /// 予約済みの後処理実行要求を OS のスケジューラから取り消します。
+    ///
+    /// 責務: 同一タスク識別子の待機中 `BGProcessingTaskRequest` を破棄します。
+    func cancelScheduled() {
+        scheduler.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
+    }
+
+    /// 現在実行中の後処理タスクへキャンセルを発行します。
+    ///
+    /// 責務: アカウント削除や遠隔失効ドレイン時に、実行中のバックグラウンド後処理を即座に中断します。
+    func cancelActiveTask() {
+        activeWorkTask?.cancel()
+    }
+
+    /// 現在実行中の後処理タスクが終了するまで待ちます。
+    ///
+    /// 責務: ドレイン時に `RunPostSessionProcessingUseCase` の実行中タスクが残存しない状態を保証します。
+    func waitUntilActiveTaskFinished() async {
+        while let task = activeWorkTask {
+            await task.value
+        }
+    }
+
     /// 後処理の起動ハンドラを登録します。アプリの起動完了より前に1回だけ呼びます(2回目以降は何もしません)。
     ///
     /// 責務: OSが後処理を起動したとき `run` を `Task` で走らせ、期限切れでその `Task` をキャンセルし、
@@ -56,9 +90,13 @@ final class IOSBackgroundTaskPostSessionProcessingScheduler: PostSessionProcessi
     func registerLaunchHandler(run: @escaping @MainActor () async -> Bool) {
         guard !Self.hasRegisteredLaunchHandler else { return }
         Self.hasRegisteredLaunchHandler = true
-        let registered = scheduler.register(forTaskWithIdentifier: Self.taskIdentifier, using: .main) { task in
+        let registered = scheduler.register(forTaskWithIdentifier: Self.taskIdentifier, using: .main) { [weak self] task in
             MainActor.assumeIsolated {
-                Self.handle(task, run: run)
+                guard let self else {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
+                self.handle(task, run: run)
             }
         }
         if !registered {
@@ -68,15 +106,22 @@ final class IOSBackgroundTaskPostSessionProcessingScheduler: PostSessionProcessi
 
     /// OSが起動した1件のタスクを処理します。
     ///
-    /// 責務: 実行の `Task` を始め、期限切れをキャンセルへ、実行結果を完了報告へ写します。
+    /// 責務: 実行の `Task` を始め、期限切れと外部停止要求をキャンセルへ、実行結果を完了報告へ写します。
     /// - Parameters:
     ///   - task: OSが起動したタスク。
     ///   - run: 後処理を1回実行し、completed なら `true` を返す処理。
-    private static func handle(_ task: BGTask, run: @escaping @MainActor () async -> Bool) {
-        let work = Task { @MainActor in
+    private func handle(_ task: BGTask, run: @escaping @MainActor () async -> Bool) {
+        activeWorkTask?.cancel()
+        activeWorkGeneration &+= 1
+        let generation = activeWorkGeneration
+        let work = Task { @MainActor [weak self] in
             let completed = await run()
+            if let self, self.activeWorkGeneration == generation {
+                self.activeWorkTask = nil
+            }
             task.setTaskCompleted(success: completed)
         }
+        activeWorkTask = work
         task.expirationHandler = {
             work.cancel()
         }

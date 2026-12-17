@@ -15,6 +15,8 @@ final class ConnectionSessionLocationTrackUploadTrigger {
     private var runningTask: Task<Void, Never>?
     /// 実行中に要求された時の再実行の対象アカウントです。印が無ければ `nil`。
     private var pendingAccountIdentifier: String?
+    /// アカウント削除ドレイン等により即時アップロードを停止しているかどうかです。
+    private var isSuspended = false
 
     /// 診断を固定して生成します。
     ///
@@ -37,14 +39,38 @@ final class ConnectionSessionLocationTrackUploadTrigger {
         self.upload = upload
     }
 
+    /// 同期的に停止ゲートを閉じ、保留中の再実行印を破棄して実行中のタスクをキャンセルします。
+    ///
+    /// 責務: アカウント削除開始直後から新規・再実行の軌跡アップロードがすり抜けないように即時停止します。
+    func beginSuspension() {
+        isSuspended = true
+        pendingAccountIdentifier = nil
+        runningTask?.cancel()
+    }
+
+    /// 停止ゲートを閉じて実行中のアップロードをキャンセルし、完全にアイドル状態になるまで待ちます。
+    ///
+    /// 責務: アカウント削除や遠隔失効の前に進行中の軌跡送信をすべて終了させます。
+    func suspendAndWaitUntilIdle() async {
+        beginSuspension()
+        await waitUntilIdle()
+    }
+
+    /// 停止していた即時軌跡アップロードの受付を再開します。
+    ///
+    /// 責務: 削除失敗からの復帰や再サインイン時に即時軌跡アップロードを再開可能にします。
+    func resume() {
+        isSuspended = false
+    }
+
     /// セッションの終了を受けて、条件を満たせばアップロードを起動します。
     ///
-    /// 責務: 実行条件を確かめ、実行中でなければ起動し、実行中なら再実行の印を付けます。
+    /// 責務: 停止中でなく実行条件を満たすことを確認し、実行中でなければ起動し、実行中なら再実行の印を付けます。
     /// - Parameters:
     ///   - session: 終了したセッション。
     ///   - automaticUploadEnabled: 自動アップロードの設定がオンなら `true`。
     func sessionDidEnd(_ session: ConnectionSession, automaticUploadEnabled: Bool) {
-        guard automaticUploadEnabled, upload != nil, !session.accountIdentifier.isEmpty else {
+        guard !isSuspended, automaticUploadEnabled, upload != nil, !session.accountIdentifier.isEmpty else {
             return
         }
         guard runningTask == nil else {
@@ -54,7 +80,7 @@ final class ConnectionSessionLocationTrackUploadTrigger {
         start(accountIdentifier: session.accountIdentifier)
     }
 
-    /// 実行中のアップロード(再実行分を含む)がすべて終わるまで待ちます。テスト用です。
+    /// 実行中のアップロード(再実行分を含む)がすべて終わるまで待ちます。テストおよびドレイン用です。
     ///
     /// 責務: 実行中の Task の終了を、再実行で置き換わった Task も含めて順に待ちます。
     func waitUntilIdle() async {
@@ -80,10 +106,11 @@ final class ConnectionSessionLocationTrackUploadTrigger {
 
     /// 1回の実行の終了を反映します。
     ///
-    /// 責務: 実行中の印を外し、再実行の印があれば印を消して1回だけ起動し直します。
+    /// 責務: 実行中の印を外し、停止中でなく再実行の印があれば印を消して1回だけ起動し直します。
     private func runDidFinish() {
         runningTask = nil
-        guard let accountIdentifier = pendingAccountIdentifier else {
+        guard !isSuspended, let accountIdentifier = pendingAccountIdentifier else {
+            pendingAccountIdentifier = nil
             return
         }
         pendingAccountIdentifier = nil
@@ -92,7 +119,7 @@ final class ConnectionSessionLocationTrackUploadTrigger {
 
     /// アップロードを実行し、結果を診断へ残します。
     ///
-    /// 責務: 成功は件数を、失敗は NSError の domain と code を記録します。
+    /// 責務: 成功は件数を、非キャンセル失敗は NSError の domain と code を記録します(`CancellationError` はエラー扱いしません)。
     /// - Parameters:
     ///   - upload: 実行処理。
     ///   - accountIdentifier: 対象アカウント。
@@ -105,6 +132,8 @@ final class ConnectionSessionLocationTrackUploadTrigger {
         do {
             let report = try await upload(accountIdentifier)
             diagnostics.immediateUploadSucceeded(uploadedCount: report.uploadedSessionIDs.count)
+        } catch is CancellationError {
+            return
         } catch {
             let nsError = error as NSError
             diagnostics.immediateUploadFailed(errorDomain: nsError.domain, errorCode: nsError.code)

@@ -35,6 +35,7 @@ struct IOSApplicationRoot {
         let postSessionProcessing = IOSPostSessionProcessingComposition()
         let foundation = ApplicationRootAssembly.makeFoundation(
             IOSApplicationComposition.self,
+            synchronizationCoordinator: postSessionProcessing.synchronizationCoordinator,
             sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) }
         )
         let authentication = IOSApplicationComposition.makeAuthenticationSessionModel(
@@ -74,7 +75,11 @@ struct IOSApplicationRoot {
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
-            sessionRoadRegulationReview: foundation.sessionRoadRegulationReview
+            sessionRoadRegulationReview: foundation.sessionRoadRegulationReview,
+            logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
+            beginPlatformBackgroundTransferDrain: { postSessionProcessing.beginAccountDeletionDrain() },
+            waitForPlatformBackgroundTransferDrain: { await postSessionProcessing.waitUntilDrainedForAccountDeletion() },
+            resumePlatformBackgroundTransfers: { postSessionProcessing.resumeAfterAccountDeletion() }
         )
         return IOSApplicationRoot(
             models: models,
@@ -223,6 +228,9 @@ struct IOSApplicationRoot {
         return IOSApplicationComposition.makeVehicleManagementModel(
             database: foundation.database,
             connectionSessionRepository: foundation.storage.sessions,
+            performSynchronizedHistoryOperation: {
+                try await foundation.logHistorySynchronizationCoordinator.perform($0)
+            },
             vehicleSessionsDidDelete: { history.send(.refreshRequested) },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 coordinator.startManualRecording(

@@ -78,6 +78,7 @@ final class AuthenticationSessionModelAccountDeletionTests: XCTestCase {
         XCTAssertNotNil(fixture.model.state.session)
         XCTAssertTrue(fixture.transfers.deletedAccountIdentifiers.isEmpty)
         XCTAssertTrue(fixture.dataEraser.erasedIdentifiers.isEmpty)
+        XCTAssertEqual(fixture.drain.resumeCallCount, 1)
     }
 
     /// 削除の失敗は分類境界の結果で表示し、サインイン済みへ戻して再試行で成功できることを検証します。
@@ -93,6 +94,7 @@ final class AuthenticationSessionModelAccountDeletionTests: XCTestCase {
         XCTAssertTrue(failed, "失敗状態になりませんでした(タイムアウト)。")
         XCTAssertEqual(fixture.model.state.phase, .signedIn)
         XCTAssertEqual(fixture.model.state.accountDeletionFailure, .serviceBusy)
+        XCTAssertEqual(fixture.drain.resumeCallCount, 1)
 
         fixture.store.removeError = nil
         fixture.model.send(.accountDeletionConfirmed)
@@ -102,6 +104,7 @@ final class AuthenticationSessionModelAccountDeletionTests: XCTestCase {
         XCTAssertEqual(fixture.model.state.accountDeletionPhase, .idle)
         XCTAssertNil(fixture.model.state.accountDeletionFailure)
         XCTAssertEqual(fixture.drain.callCount, 2)
+        XCTAssertEqual(fixture.drain.resumeCallCount, 1)
     }
 
     /// 分類境界が無い場合、削除の失敗は `.deletionFailed` になることを検証します。

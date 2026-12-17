@@ -20,7 +20,7 @@ final class ConnectionSessionLocationRecorderTests: XCTestCase {
     /// 新しい流れで記録を始めます。
     ///
     /// 責務: spy と流れを用意し、別タスクで `record` を実行して報告と戻りを記録します。
-    private func startRecording() {
+    private func startRecording(initialAvailability: Bool = true) {
         let repository = ConnectionSessionLocationRepositorySpy()
         let diagnostics = SessionLocationRecordingDiagnosticsSpy()
         let log = ConnectionSessionLocationRecorderReportLog()
@@ -33,7 +33,12 @@ final class ConnectionSessionLocationRecorderTests: XCTestCase {
         self.sessionID = sessionID
         self.continuation = continuation
         recordingTask = Task { @MainActor in
-            await recorder.record(stream, sessionID: sessionID, availabilityDidChange: { log.reports.append($0) })
+            await recorder.record(
+                stream,
+                sessionID: sessionID,
+                initialAvailability: initialAvailability,
+                availabilityDidChange: { log.reports.append($0) }
+            )
             log.didReturn = true
         }
     }
@@ -162,6 +167,26 @@ final class ConnectionSessionLocationRecorderTests: XCTestCase {
         recordingTask?.cancel()
         await LocationRecordingBoundedWaiter.waitUntil("record が戻る") { log.didReturn }
         XCTAssertEqual(log.reports, [false, true])
+    }
+
+    /// `initialAvailability: false` で始めると空終了で false を重複報告せず、位置受信時だけ true を報告することを検証します。
+    ///
+    /// 責務: 自動再試行開始時のイベントノイズ防止仕様を確認します。
+    func testInitialAvailabilityFalseReportsTrueOnFirstFixAndSkipsRedundantFalseOnEmptyEnd() async throws {
+        startRecording(initialAvailability: false)
+        continuation?.finish()
+        await LocationRecordingBoundedWaiter.waitUntil("空終了で record が戻る") { log.didReturn }
+        XCTAssertEqual(log.reports, [])
+
+        startRecording(initialAvailability: false)
+        let fix = try ConnectionSessionLocationTestValues.fix(index: 1)
+        continuation?.yield(.fix(fix))
+        await LocationRecordingBoundedWaiter.waitUntil("位置保存と true 報告が起きる") {
+            repository.storedFixes(for: sessionID) == [fix] && log.reports == [true]
+        }
+        continuation?.finish()
+        await LocationRecordingBoundedWaiter.waitUntil("2回目の record が戻る") { log.didReturn }
+        XCTAssertEqual(log.reports, [true, false])
     }
 }
 

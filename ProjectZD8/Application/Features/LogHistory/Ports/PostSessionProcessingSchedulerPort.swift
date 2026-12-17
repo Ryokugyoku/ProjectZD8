@@ -9,4 +9,9 @@ protocol PostSessionProcessingSchedulerPort: AnyObject {
     /// - Parameter requiresNetworkConnectivity: ネットワーク接続を実行条件にする場合は `true`。
     /// - Throws: OSが予約を受け付けなかった場合のエラー。
     func schedule(requiresNetworkConnectivity: Bool) throws
+
+    /// 予約済みの後処理実行要求を取り消します。
+    ///
+    /// 責務: OSへ渡した未実行の予約を破棄します。
+    func cancelScheduled()
 }

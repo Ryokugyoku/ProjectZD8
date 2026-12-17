@@ -13,6 +13,14 @@ struct PostSessionProcessingDiagnosticsMessageFormatter {
         "\(Self.prefix) scheduled"
     }
 
+    /// 予約済みの実行を取り消したときの文言です。
+    ///
+    /// 責務: 予約取消を固定文言へ変換します。
+    /// - Returns: `Post-session processing schedule cancelled`。
+    func cancelledScheduled() -> String {
+        "\(Self.prefix) schedule cancelled"
+    }
+
     /// 予約に失敗したときの文言です。
     ///
     /// 責務: 予約失敗のエラー分類を固定文言へ変換します。

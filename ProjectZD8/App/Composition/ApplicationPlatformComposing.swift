@@ -59,6 +59,7 @@ protocol ApplicationPlatformComposing {
     /// - Parameters:
     ///   - database: 製品DB接続。
     ///   - connectionSessionRepository: 車両別ログ集計と車両削除に使う接続履歴の保存先。
+    ///   - performSynchronizedHistoryOperation: 車両削除に伴うセッション削除を履歴同期と直列化して実行する処理。
     ///   - vehicleSessionsDidDelete: 車両関連セッション削除後に履歴表示へ再読込を通知する処理。
     ///   - connectionVehicleDidResolve: 登録済み車両の接続開始を通知する処理。
     ///   - unregisteredConnectionDidStart: 未登録車両の接続開始を通知する処理。
@@ -70,6 +71,7 @@ protocol ApplicationPlatformComposing {
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
+        performSynchronizedHistoryOperation: @escaping @MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void,
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void,
         connectionVehicleDidResolve: @escaping @MainActor (VehicleProfile, OBDConnectionEndpoint, VehicleIdentificationSnapshot) -> Void,
         unregisteredConnectionDidStart: @escaping @MainActor (OBDConnectionEndpoint, VehicleIdentificationSnapshot) -> Void,

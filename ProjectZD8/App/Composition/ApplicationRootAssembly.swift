@@ -26,7 +26,8 @@ enum ApplicationRootAssembly {
             repository: repository,
             history: foundation.history,
             lifecycle: foundation.lifecycle,
-            liveTelemetry: liveTelemetry
+            liveTelemetry: liveTelemetry,
+            synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
         )
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
         let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
@@ -47,7 +48,8 @@ enum ApplicationRootAssembly {
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
-            sessionRoadRegulationReview: foundation.sessionRoadRegulationReview
+            sessionRoadRegulationReview: foundation.sessionRoadRegulationReview,
+            logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
         )
     }
 
@@ -69,10 +71,12 @@ enum ApplicationRootAssembly {
     /// ライフサイクルを観測する走行ルート記録を生成します。
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
+    ///   - synchronizationCoordinator: 接続履歴と後処理の CloudKit 操作を直列化する共有コーディネータ。
     ///   - sessionEndPersisted: 自動アップロード設定に関係なく、終了を保存できたセッションの通知先。既定は何もしません。
     /// - Returns: PID継続取得と車両管理のモデルを結び付ける前の土台。
     static func makeFoundation<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in }
     ) -> ApplicationRootFoundation {
         let performanceEvents = Platform.makeAcquisitionPerformanceEventPort()
@@ -81,7 +85,11 @@ enum ApplicationRootAssembly {
             openDatabaseQueue: database.databaseQueue,
             performanceEvents: performanceEvents
         )
-        let history = makeConnectionHistoryModel(platform, repository: storage.sessions)
+        let history = makeConnectionHistoryModel(
+            platform,
+            repository: storage.sessions,
+            synchronizationCoordinator: synchronizationCoordinator
+        )
         let analysis = makeSessionLogAnalysisModel(platform, database: database, repository: storage.sessions)
         let lifecycle = makeLifecycleModel(
             platform,
@@ -99,6 +107,7 @@ enum ApplicationRootAssembly {
             database: database,
             storage: storage,
             history: history,
+            logHistorySynchronizationCoordinator: synchronizationCoordinator,
             analysis: analysis,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
             routeAnalysis: RouteAnalysisComposition.makeModel(database: database),
@@ -125,10 +134,12 @@ enum ApplicationRootAssembly {
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
     ///   - repository: 接続セッションの保存先。
+    ///   - synchronizationCoordinator: CloudKit 同期・アップロード・削除を直列化する共有コーディネータ。
     /// - Returns: 接続履歴のモデル。
     private static func makeConnectionHistoryModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
-        repository: ConnectionSessionStorageDependencies.SessionStorage
+        repository: ConnectionSessionStorageDependencies.SessionStorage,
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     ) -> ConnectionHistoryModel {
         let synchronization = Platform.makeConnectionSessionSynchronization(storage: repository)
         return ConnectionHistoryModel(
@@ -143,7 +154,8 @@ enum ApplicationRootAssembly {
             evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase(
                 sessionRepository: repository,
                 rawLogRepository: repository
-            )
+            ),
+            synchronizationCoordinator: synchronizationCoordinator
         )
     }
 
@@ -240,6 +252,7 @@ enum ApplicationRootAssembly {
     ///   - history: 車両関連セッション削除後に再読込する履歴モデル。
     ///   - lifecycle: 接続セッションのライフサイクルのモデル。
     ///   - liveTelemetry: PID継続取得のモデル。
+    ///   - synchronizationCoordinator: 車両削除に伴うセッション削除を履歴同期と直列化する共有コーディネータ。
     /// - Returns: 車両管理のモデル。
     private static func makeVehicleManagementModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
@@ -247,7 +260,8 @@ enum ApplicationRootAssembly {
         repository: ConnectionSessionStorageDependencies.SessionStorage,
         history: ConnectionHistoryModel,
         lifecycle: ConnectionSessionLifecycleModel,
-        liveTelemetry: LiveTelemetryModel
+        liveTelemetry: LiveTelemetryModel,
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     ) -> VehicleManagementModel {
         let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
             repository: repository,
@@ -256,6 +270,7 @@ enum ApplicationRootAssembly {
         return Platform.makeVehicleManagementModel(
             database: database,
             connectionSessionRepository: repository,
+            performSynchronizedHistoryOperation: { try await synchronizationCoordinator.perform($0) },
             vehicleSessionsDidDelete: { history.send(.refreshRequested) },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 VehicleConnectionStartWiring.startRegistered(

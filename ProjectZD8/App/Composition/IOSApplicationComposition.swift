@@ -85,6 +85,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Returns: private database同期を使用する車両管理モデル。
     /// - Parameter database: PID定義と車両別対応PIDの保存先が共有する製品DB接続。
     /// - Parameter connectionSessionRepository: Garageの車両別ログ集計に使用する接続履歴取得先。
+    /// - Parameter performSynchronizedHistoryOperation: 車両削除に伴うセッション削除を履歴同期と直列化して実行する処理。
     /// - Parameter vehicleSessionsDidDelete: 車両関連セッション削除後に履歴表示へ再読込を通知する処理。
     /// - Parameter connectionVehicleDidResolve: 接続対象車両、終端、OBD識別観測をLoggingと監視開始へ通知する処理。
     /// - Parameter unregisteredConnectionDidStart: 未登録車両の終端と識別観測を、車両なしの接続開始へ通知する処理。
@@ -97,6 +98,9 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
+        performSynchronizedHistoryOperation: @escaping @MainActor (
+            @escaping @MainActor () async throws -> Void
+        ) async throws -> Void = { try await $0() },
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void = {},
         connectionVehicleDidResolve: @escaping @MainActor (
             VehicleProfile,
@@ -143,7 +147,8 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
                 sessionRepository: connectionSessionRepository,
                 localSessionErasureRepository: connectionSessionRepository,
                 sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
-                vehicleRepository: vehicleRepository
+                vehicleRepository: vehicleRepository,
+                performSynchronized: performSynchronizedHistoryOperation
             ),
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,
             connectionVehicleDidResolve: connectionVehicleDidResolve,
