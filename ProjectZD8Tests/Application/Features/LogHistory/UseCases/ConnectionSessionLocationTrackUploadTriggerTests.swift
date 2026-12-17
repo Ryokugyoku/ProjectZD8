@@ -158,6 +158,62 @@ final class ConnectionSessionLocationTrackUploadTriggerTests: XCTestCase {
         )
     }
 
+    /// ドレイン停止は進行中の送信をキャンセルして保留中の再実行印を破棄し、キャンセルを失敗診断へ残さず、再開後は再び送信できることを検証します。
+    ///
+    /// 責務: `suspendAndWaitUntilIdle` と `resume` の停止・キャンセル非エラー化・再開動作を確認します。
+    func testSuspendAndWaitUntilIdleCancelsRunningClearsPendingAndBlocksUntilResume() async {
+        let cancelGate = TriggerCancellationGate()
+        let trigger = ConnectionSessionLocationTrackUploadTrigger(diagnostics: diagnostics)
+        trigger.connect { [weak self] account in
+            guard let self else { throw CancellationError() }
+            uploadAccounts.append(account)
+            if cancelGate.shouldBlock {
+                try await cancelGate.wait()
+            }
+            return report
+        }
+
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+        await LocationRecordingBoundedWaiter.waitUntil("1回目の送信が始まる") { uploadAccounts.count == 1 }
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+
+        await trigger.suspendAndWaitUntilIdle()
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+        await LocationRecordingBoundedWaiter.settle()
+
+        XCTAssertEqual(uploadAccounts, [Self.account])
+        XCTAssertEqual(diagnostics.events, [])
+
+        cancelGate.shouldBlock = false
+        trigger.resume()
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+        await LocationRecordingBoundedWaiter.waitUntil("再開後の送信が成功する") {
+            diagnostics.events == [.succeeded(uploadedCount: 3)]
+        }
+        await waitUntilIdle(trigger)
+        XCTAssertEqual(uploadAccounts, [Self.account, Self.account])
+    }
+
+    /// 実行中に `beginSuspension()` を呼ぶと、直前の実行が通常完了しても保留中の再実行が起動されないことを検証します。
+    ///
+    /// 責務: `runDidFinish()` の `!isSuspended` ガードによりすり抜け再実行が起きないことを確認します。
+    func testBeginSuspensionPreventsPendingRerunAfterNormalCompletion() async {
+        blocksFirstUpload = true
+        let trigger = makeConnectedTrigger()
+
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+        await LocationRecordingBoundedWaiter.waitUntil("1回目の送信が始まる") { uploadAccounts.count == 1 }
+        trigger.sessionDidEnd(endedSession(), automaticUploadEnabled: true)
+
+        trigger.beginSuspension()
+        openGate()
+        await waitUntilIdle(trigger)
+        await LocationRecordingBoundedWaiter.settle()
+
+        XCTAssertEqual(uploadAccounts, [Self.account])
+        XCTAssertEqual(diagnostics.events, [.succeeded(uploadedCount: 3)])
+    }
+
     /// 送信を結び付けたトリガーを作ります。
     ///
     /// 責務: Spy の診断で生成し、テスト側の送信クロージャを結び付けます。
@@ -230,5 +286,48 @@ final class ConnectionSessionLocationTrackUploadTriggerTests: XCTestCase {
         session.endedAt = Date()
         session.endReason = .userDisconnected
         return session
+    }
+}
+
+/// キャンセル検知付きの非同期停止ゲートです。
+@MainActor
+private final class TriggerCancellationGate {
+    /// 送信を停止させるかどうかです。
+    var shouldBlock = true
+    /// 待機中の継続です。
+    private var continuation: CheckedContinuation<Void, any Error>?
+
+    /// タスクキャンセルまで待機します。
+    ///
+    /// 責務: キャンセル発行時に即座に `CancellationError` で抜けられるよう制御します。
+    func wait() async throws {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                enqueue(continuation)
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancel()
+            }
+        }
+    }
+
+    /// 待機継続を登録します。既にキャンセル済みなら即時終了します。
+    ///
+    /// 責務: 登録とキャンセル検査を同期的に実行します。
+    private func enqueue(_ continuation: CheckedContinuation<Void, any Error>) {
+        if Task.isCancelled {
+            continuation.resume(throwing: CancellationError())
+            return
+        }
+        self.continuation = continuation
+    }
+
+    /// 待機中の継続をキャンセルで再開します。
+    ///
+    /// 責務: `@MainActor` 上で安全に1回だけ継続を再開します。
+    private func cancel() {
+        continuation?.resume(throwing: CancellationError())
+        continuation = nil
     }
 }

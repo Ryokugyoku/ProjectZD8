@@ -12,6 +12,8 @@ struct ApplicationRootFoundation {
     let storage: ConnectionSessionStorageDependencies
     /// 接続履歴のモデルです。
     let history: ConnectionHistoryModel
+    /// 接続履歴と後処理の CloudKit 操作を直列化する共有コーディネータです。
+    let logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     /// 保存済みPIDログ解析のモデルです。
     let analysis: SessionLogAnalysisModel
     /// セッション詳細の走行ルート(地図)のモデルです。

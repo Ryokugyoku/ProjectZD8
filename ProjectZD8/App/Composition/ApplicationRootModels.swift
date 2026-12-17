@@ -29,6 +29,55 @@ struct ApplicationRootModels {
     let roadRegulationSettings: RoadRegulationSettingsModel
     /// 解析画面の交通規制の照合のモデルです。
     let sessionRoadRegulationReview: SessionRoadRegulationReviewModel
+    /// 接続履歴と後処理の CloudKit 操作を直列化する共有コーディネータです。
+    let logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
+    /// プラットフォーム固有のバックグラウンド転送を同期停止する処理です。
+    let beginPlatformBackgroundTransferDrain: @MainActor () -> Void
+    /// プラットフォーム固有のバックグラウンド転送完了を待つ処理です。
+    let waitForPlatformBackgroundTransferDrain: @MainActor () async -> Void
+    /// プラットフォーム固有のバックグラウンド転送を再開する処理です。
+    let resumePlatformBackgroundTransfers: @MainActor () -> Void
+
+    /// 共通モデル一式とバックグラウンド転送制御境界を固定して生成します。
+    ///
+    /// 責務: 既存テスト互換のデフォルト引数付きでルートモデル一式と共有同期コーディネータを結び付けます。
+    init(
+        authentication: AuthenticationSessionModel,
+        accountSettings: AccountSettingsModel,
+        vehicleManagement: VehicleManagementModel,
+        maintenance: MaintenanceModel,
+        liveTelemetry: LiveTelemetryModel,
+        connectionSessionLifecycle: ConnectionSessionLifecycleModel,
+        connectionHistory: ConnectionHistoryModel,
+        sessionLogAnalysis: SessionLogAnalysisModel,
+        drivingRouteDetail: DrivingRouteDetailModel,
+        routeAnalysis: RouteAnalysisModel,
+        sessionLocationRecording: SessionLocationRecordingDriver,
+        roadRegulationSettings: RoadRegulationSettingsModel,
+        sessionRoadRegulationReview: SessionRoadRegulationReviewModel,
+        logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
+        beginPlatformBackgroundTransferDrain: @escaping @MainActor () -> Void = {},
+        waitForPlatformBackgroundTransferDrain: @escaping @MainActor () async -> Void = {},
+        resumePlatformBackgroundTransfers: @escaping @MainActor () -> Void = {}
+    ) {
+        self.authentication = authentication
+        self.accountSettings = accountSettings
+        self.vehicleManagement = vehicleManagement
+        self.maintenance = maintenance
+        self.liveTelemetry = liveTelemetry
+        self.connectionSessionLifecycle = connectionSessionLifecycle
+        self.connectionHistory = connectionHistory
+        self.sessionLogAnalysis = sessionLogAnalysis
+        self.drivingRouteDetail = drivingRouteDetail
+        self.routeAnalysis = routeAnalysis
+        self.sessionLocationRecording = sessionLocationRecording
+        self.roadRegulationSettings = roadRegulationSettings
+        self.sessionRoadRegulationReview = sessionRoadRegulationReview
+        self.logHistorySynchronizationCoordinator = logHistorySynchronizationCoordinator
+        self.beginPlatformBackgroundTransferDrain = beginPlatformBackgroundTransferDrain
+        self.waitForPlatformBackgroundTransferDrain = waitForPlatformBackgroundTransferDrain
+        self.resumePlatformBackgroundTransfers = resumePlatformBackgroundTransfers
+    }
 }
 
 extension ApplicationRootModels {
@@ -89,9 +138,12 @@ extension ApplicationRootModels {
 
     /// 共通9モデルへサインイン済みアカウントのスコープと自動送信設定を正しい依存順で配布します。
     ///
-    /// 責務: 設定・車両・整備・履歴のスコープと自動アップロード設定を先に確定させてから接続セッション回復を実行します。
+    /// 責務: まず停止していたバックグラウンド転送と共有同期コーディネータのゲートを開き、
+    /// 続いて設定・車両・整備・履歴のスコープと自動アップロード設定を確定させてから接続セッション回復を実行します。
     /// - Parameter userIdentifier: サインイン済みAppleユーザー識別子。
     private func activateCommonAccountScope(_ userIdentifier: String) {
+        logHistorySynchronizationCoordinator.resume()
+        resumePlatformBackgroundTransfers()
         accountSettings.send(.accountIdentifierChanged(userIdentifier))
         let automaticUpload = accountSettings.settings.automaticSessionUploadEnabled
         vehicleManagement.send(.accountIdentifierChanged(userIdentifier))

@@ -155,6 +155,65 @@ final class AccountDeletionAcquisitionDrainTests: XCTestCase {
         XCTAssertEqual(sleeps.count, 1)
     }
 
+    /// 停止・取得終了待機・バックグラウンド転送ドレインがこの順序で実行され、失敗復帰時に再開処理が呼ばれることを検証します。
+    ///
+    /// 責務: ドレイン段階の厳密な順序と `resumeAfterDeletionFailure()` の委譲を確認します。
+    func testOrderAndDrainBackgroundTransfersAndResumeAfterDeletionFailure() async throws {
+        let fixture = make()
+        fixture.start()
+        var events: [String] = []
+        let sleeps = SleepProbe { await Task.yield() }
+        let drain = AccountDeletionAcquisitionDrain(
+            liveTelemetry: fixture.model,
+            suspendAutomaticUpload: {
+                events.append("suspend:\(fixture.model.state.isConnectionActive)")
+            },
+            drainBackgroundTransfers: {
+                events.append("drain:\(fixture.model.state.isConnectionActive)")
+            },
+            resumeBackgroundTransfers: {
+                events.append("resume")
+            },
+            maximumPollCount: 100_000,
+            pollInterval: .milliseconds(7),
+            sleep: { try await sleeps.sleep($0) }
+        )
+
+        try await drain.endAcquisitionAndWaitUntilSaved()
+        drain.resumeAfterDeletionFailure()
+
+        XCTAssertEqual(events, ["suspend:true", "drain:false", "resume"])
+    }
+
+    /// 転送ドレイン待機中にタスクがキャンセルされた場合は `CancellationError` をそのまま伝えることを検証します。
+    ///
+    /// 責務: `drainBackgroundTransfers` 完了後のキャンセル検査が機能することを確認します。
+    func testCancellationDuringDrainBackgroundTransfersIsPropagated() async {
+        let fixture = make()
+        var drainTask: Task<Void, any Error>?
+        let drain = AccountDeletionAcquisitionDrain(
+            liveTelemetry: fixture.model,
+            suspendAutomaticUpload: {
+                // このテストでは停止時の記録は検証しないため空実装。
+            },
+            drainBackgroundTransfers: {
+                drainTask?.cancel()
+            }
+        )
+
+        let task = Task { @MainActor in
+            try await drain.endAcquisitionAndWaitUntilSaved()
+        }
+        drainTask = task
+
+        do {
+            try await task.value
+            XCTFail("ドレイン中にキャンセルされたのに成功しました。")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
+
     /// 後片付けの対象にしたモデル部品を作ります。
     ///
     /// 責務: 記録ポートなしの標準カタログのモデル部品を返します。

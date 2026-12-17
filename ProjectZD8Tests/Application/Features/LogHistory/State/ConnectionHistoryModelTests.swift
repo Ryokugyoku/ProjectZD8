@@ -111,6 +111,7 @@ final class ConnectionHistoryModelTests: XCTestCase {
         let model = ConnectionHistoryModel(repository: repository, synchronizeSessions: synchronization)
         model.send(.accountIdentifierChanged("account"))
         await transferRepository.waitForDeletionRequest()
+        transferRepository.resumeDeletionRequest()
 
         model.send(.sessionUploadRequested(session.id))
         await transferRepository.waitForUploadProgress()
@@ -119,7 +120,6 @@ final class ConnectionHistoryModelTests: XCTestCase {
         XCTAssertEqual(model.state.uploadProgress ?? -.infinity, 0.42, accuracy: 0.000_1)
 
         transferRepository.resumeUpload()
-        transferRepository.resumeDeletionRequest()
     }
 
     /// 自動アップロードが有効でも失敗したセッションだけは手動再試行可能です。

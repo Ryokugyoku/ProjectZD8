@@ -275,6 +275,13 @@ private final class OrderedAcquisitionDrainFake: AccountDeletionAcquisitionDrain
         }
         onEvent?("drain_end")
     }
+
+    /// 削除失敗復帰の再開呼び出しイベントを記録します。
+    ///
+    /// 責務: `AccountDeletionAcquisitionDrainPort` 準拠と再開呼び出しの順序記録を担います。
+    func resumeAfterDeletionFailure() {
+        onEvent?("drain_resume")
+    }
 }
 
 /// 呼び出しイベントを記録し、失敗注入できるデータ消去 Fake です。

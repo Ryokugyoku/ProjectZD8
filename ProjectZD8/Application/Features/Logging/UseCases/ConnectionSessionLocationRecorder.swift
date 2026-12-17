@@ -29,14 +29,16 @@ nonisolated struct ConnectionSessionLocationRecorder: Sendable {
     /// - Parameters:
     ///   - updates: 位置または取得不可の通知の流れ。
     ///   - sessionID: 位置を保存する接続セッション。
+    ///   - initialAvailability: 購読開始時の取得可否の初期値。自動再試行時は `false` で開始し、実際に位置が届くまで取得不可を維持します。
     ///   - availabilityDidChange: 取得可否が変わった時に新しい値を受け取る処理。
     @concurrent
     func record(
         _ updates: AsyncStream<LocationUpdateEvent>,
         sessionID: ConnectionSessionID,
+        initialAvailability: Bool = true,
         availabilityDidChange: @escaping @MainActor @Sendable (Bool) -> Void
     ) async {
-        var isAvailable = true
+        var isAvailable = initialAvailability
         for await event in updates {
             let eventAvailability = handle(event, sessionID: sessionID)
             if eventAvailability != isAvailable {

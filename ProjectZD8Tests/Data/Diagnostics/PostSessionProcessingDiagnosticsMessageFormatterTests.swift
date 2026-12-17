@@ -12,6 +12,7 @@ final class PostSessionProcessingDiagnosticsMessageFormatterTests: XCTestCase {
     /// 責務: 引数を取らない各メソッドの文字列を確認します。
     func testFixedMessages() {
         XCTAssertEqual(formatter.scheduled(), "Post-session processing scheduled")
+        XCTAssertEqual(formatter.cancelledScheduled(), "Post-session processing schedule cancelled")
         XCTAssertEqual(formatter.started(), "Post-session processing started")
         XCTAssertEqual(formatter.deferredForActiveRecording(), "Post-session processing deferred: recording active")
         XCTAssertEqual(formatter.deferredForUnavailableAccount(), "Post-session processing deferred: account unavailable")

@@ -6,6 +6,9 @@ final class PostSessionProcessingSchedulerSpy: PostSessionProcessingSchedulerPor
     /// 予約要求ごとの `requiresNetworkConnectivity` です。失敗した要求も含みます。
     private(set) var requiresNetworkConnectivityRequests: [Bool] = []
 
+    /// 予約取消が呼ばれた回数です。
+    private(set) var cancelScheduledCount = 0
+
     /// 予約で投げるエラーです。`nil` なら予約は成功します。
     var error: (any Error)?
 
@@ -15,5 +18,10 @@ final class PostSessionProcessingSchedulerSpy: PostSessionProcessingSchedulerPor
     func schedule(requiresNetworkConnectivity: Bool) throws {
         requiresNetworkConnectivityRequests.append(requiresNetworkConnectivity)
         if let error { throw error }
+    }
+
+    /// 責務: 予約取消の呼び出しを記録します。
+    func cancelScheduled() {
+        cancelScheduledCount += 1
     }
 }

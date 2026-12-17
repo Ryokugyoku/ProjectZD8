@@ -13,6 +13,9 @@ final class AccountDeletionAcquisitionDrainFake: AccountDeletionAcquisitionDrain
     /// 呼び出し回数です。
     private(set) var callCount = 0
 
+    /// 削除失敗復帰の再開呼び出し回数です。
+    private(set) var resumeCallCount = 0
+
     /// 保留中の継続です。
     private var continuation: CheckedContinuation<Void, Never>?
 
@@ -37,5 +40,12 @@ final class AccountDeletionAcquisitionDrainFake: AccountDeletionAcquisitionDrain
             await withCheckedContinuation { continuation = $0 }
         }
         if let error { throw error }
+    }
+
+    /// 削除失敗復帰の再開呼び出しを記録します。
+    ///
+    /// 責務: 失敗復帰時の再有効化が呼ばれたことを検証可能にします。
+    func resumeAfterDeletionFailure() {
+        resumeCallCount += 1
     }
 }

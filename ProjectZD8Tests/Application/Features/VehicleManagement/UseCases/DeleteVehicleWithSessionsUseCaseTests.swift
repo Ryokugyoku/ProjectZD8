@@ -50,6 +50,36 @@ final class DeleteVehicleWithSessionsUseCaseTests: XCTestCase {
         XCTAssertTrue(dependencies.events.isEmpty)
     }
 
+    /// 直列化クロージャ注入時はセッション読取から車両削除まで全体がその内側で実行されることを検証します。
+    ///
+    /// 責務: `performSynchronized` が全削除手順の前後を包んで排他協調することを確認します。
+    func testExecuteRunsEntireDeletionInsidePerformSynchronized() async throws {
+        let vehicleID = VehicleID()
+        let session = endedSession(vehicleID: vehicleID)
+        let dependencies = VehicleDeletionDependenciesSpy(sessions: [session])
+        var trace: [String] = []
+        let useCase = DeleteVehicleWithSessionsUseCase(
+            sessionRepository: dependencies,
+            localSessionErasureRepository: dependencies,
+            sessionTransferRepository: dependencies,
+            vehicleRepository: dependencies,
+            performSynchronized: { operation in
+                trace.append("enter:\(dependencies.readCount)")
+                try await operation()
+                trace.append("exit:\(dependencies.events.count)")
+            }
+        )
+
+        try await useCase.execute(vehicleID: vehicleID, accountIdentifier: "account")
+
+        XCTAssertEqual(trace, ["enter:0", "exit:3"])
+        XCTAssertEqual(dependencies.readCount, 1)
+        XCTAssertEqual(
+            dependencies.events,
+            [.cloud(session.id), .local(session.id), .vehicle(vehicleID)]
+        )
+    }
+
     /// 指定車両を持つ終了済みテストセッションを生成します。
     ///
     /// 責務: 1件の車両IDを車両一括削除可能な終了済みセッションへ変換します。
@@ -97,6 +127,8 @@ private final class VehicleDeletionDependenciesSpy: ConnectionSessionRepository,
     private let storedSessions: [ConnectionSession]
     /// 発生順に記録した削除副作用です。
     private(set) var events: [VehicleDeletionEvent] = []
+    /// 履歴読込の呼出回数です。
+    private(set) var readCount = 0
 
     /// 取得対象セッションを固定してSpyを生成します。
     ///
@@ -115,7 +147,10 @@ private final class VehicleDeletionDependenciesSpy: ConnectionSessionRepository,
     /// 責務: 1件のアカウント履歴要求へ注入済みセッション一覧を返します。
     /// - Parameter accountIdentifier: 使用しないアカウント識別子。
     /// - Returns: 初期化時に固定した接続セッション一覧。
-    func sessions(for accountIdentifier: String) throws -> [ConnectionSession] { storedSessions }
+    func sessions(for accountIdentifier: String) throws -> [ConnectionSession] {
+        readCount += 1
+        return storedSessions
+    }
 
     /// 現在端末のセッション削除を記録します。
     ///

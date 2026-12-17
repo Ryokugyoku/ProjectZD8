@@ -179,9 +179,9 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
         ])
     }
 
-    /// アカウントを解決できない(`nil`)なら、どのステップも呼ばずにアカウント未解決で持ち越し、ネットワーク条件なしで再予約します。
+    /// アカウントを解決できない(`nil`)なら、どのステップも呼ばずにアカウント未解決で持ち越し、再予約しません。
     ///
-    /// 責務: 仕様7(`nil`)と仕様8(未解決は false)を確認します。
+    /// 責務: 仕様7(`nil`)と無限再予約ループ防止(非再予約)を確認します。
     func testUnresolvedAccountDefersWithoutNetworkReschedule() async {
         let fixture = Fixture()
         fixture.accountIdentifier = nil
@@ -190,15 +190,16 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
 
         XCTAssertEqual(outcome, .deferredForUnavailableAccount)
         XCTAssertEqual(fixture.stepCalls, [])
-        XCTAssertEqual(fixture.scheduler.requiresNetworkConnectivityRequests, [false])
+        XCTAssertEqual(fixture.scheduler.requiresNetworkConnectivityRequests, [])
+        XCTAssertEqual(fixture.diagnostics.schedulingEvents, [])
         XCTAssertEqual(fixture.diagnostics.processingEvents, [
             .started, .deferredForUnavailableAccount, .finished(.deferredForUnavailableAccount)
         ])
     }
 
-    /// 空文字のアカウント識別子は解決できないものとして扱い、どのステップも呼ばずに持ち越します。
+    /// 空文字のアカウント識別子は解決できないものとして扱い、どのステップも呼ばずに持ち越し、再予約しません。
     ///
-    /// 責務: 仕様7(空文字)を確認します。
+    /// 責務: 仕様7(空文字)と非再予約を確認します。
     func testEmptyAccountIdentifierDefersAsUnavailable() async {
         let fixture = Fixture()
         fixture.accountIdentifier = ""
@@ -207,7 +208,8 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
 
         XCTAssertEqual(outcome, .deferredForUnavailableAccount)
         XCTAssertEqual(fixture.stepCalls, [])
-        XCTAssertEqual(fixture.scheduler.requiresNetworkConnectivityRequests, [false])
+        XCTAssertEqual(fixture.scheduler.requiresNetworkConnectivityRequests, [])
+        XCTAssertEqual(fixture.diagnostics.schedulingEvents, [])
         XCTAssertTrue(fixture.diagnostics.processingEvents.contains(.deferredForUnavailableAccount))
     }
 
@@ -228,5 +230,43 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
             [.scheduleFailed(domain: "BGTaskSchedulerErrorDomain", code: 1)]
         )
         XCTAssertEqual(fixture.diagnostics.processingEvents.last, .finished(.stepsFailed([.upload])))
+    }
+
+    /// 排他コーディネータ停止による `CancellationError` では、停止済みの予約ユースケースから再予約が出ないことを検証します。
+    ///
+    /// 責務: コーディネータ連携時に削除ドレイン停止が中断扱いと非再予約へ整合することを確認します。
+    func testCoordinatorSuspensionInterruptsStepAndSuppressedSchedulerDoesNotReschedule() async {
+        let coordinator = LogHistoryCloudSynchronizationCoordinator()
+        let scheduler = PostSessionProcessingSchedulerSpy()
+        let diagnostics = PostSessionProcessingDiagnosticsSpy()
+        let schedule = SchedulePostSessionProcessingUseCase(scheduler: scheduler, diagnostics: diagnostics)
+        var calledSteps: [PostSessionProcessingStep] = []
+        let useCase = RunPostSessionProcessingUseCase(
+            isRecordingActive: { false },
+            resolveAccountIdentifier: { "account-1" },
+            isAutomaticUploadEnabled: { _ in true },
+            upload: { _ in
+                try await coordinator.perform {
+                    calledSteps.append(.upload)
+                    coordinator.beginSuspension()
+                    schedule.suspendAndCancelScheduled()
+                }
+            },
+            uploadLocationTracks: { _ in
+                try await coordinator.perform { calledSteps.append(.locationTrackUpload) }
+            },
+            evictStaleRawLogs: { _ in
+                try await coordinator.perform { calledSteps.append(.eviction) }
+            },
+            schedule: schedule,
+            diagnostics: diagnostics
+        )
+
+        let outcome = await useCase.execute()
+
+        XCTAssertEqual(outcome, .interruptedByExpiration)
+        XCTAssertEqual(calledSteps, [.upload])
+        XCTAssertEqual(scheduler.requiresNetworkConnectivityRequests, [])
+        XCTAssertEqual(scheduler.cancelScheduledCount, 1)
     }
 }

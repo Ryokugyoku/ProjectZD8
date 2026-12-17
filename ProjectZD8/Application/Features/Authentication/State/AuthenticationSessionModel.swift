@@ -206,6 +206,7 @@ final class AuthenticationSessionModel {
             state.accountDeletionFailure = deletionFailureResolver.failure(for: error)
             state.accountDeletionPhase = .failed
             state.phase = .signedIn
+            acquisitionDrain?.resumeAfterDeletionFailure()
         }
     }
 

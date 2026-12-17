@@ -50,4 +50,24 @@ final class SchedulePostSessionProcessingUseCaseTests: XCTestCase {
         XCTAssertEqual(scheduler.requiresNetworkConnectivityRequests, [true])
         XCTAssertEqual(diagnostics.events, [.scheduleFailed(domain: "BGTaskSchedulerErrorDomain", code: 1)])
     }
+
+    /// 停止と予約取消を行うと既存予約を破棄して診断に残し、停止中の新規予約を拒否し、再開後に再び予約できることを検証します。
+    ///
+    /// 責務: `suspendAndCancelScheduled` のゲート閉鎖・取消記録と `resume` 後の復帰を確認します。
+    func testSuspendCancelsScheduledAndBlocksExecuteUntilResume() {
+        let scheduler = PostSessionProcessingSchedulerSpy()
+        let diagnostics = PostSessionProcessingDiagnosticsSpy()
+        let useCase = SchedulePostSessionProcessingUseCase(scheduler: scheduler, diagnostics: diagnostics)
+
+        useCase.suspendAndCancelScheduled()
+        let whileSuspended = useCase.execute(automaticUploadEnabled: true)
+        useCase.resume()
+        let afterResume = useCase.execute(automaticUploadEnabled: false)
+
+        XCTAssertFalse(whileSuspended)
+        XCTAssertTrue(afterResume)
+        XCTAssertEqual(scheduler.cancelScheduledCount, 1)
+        XCTAssertEqual(scheduler.requiresNetworkConnectivityRequests, [false])
+        XCTAssertEqual(diagnostics.events, [.cancelledScheduled, .scheduled])
+    }
 }

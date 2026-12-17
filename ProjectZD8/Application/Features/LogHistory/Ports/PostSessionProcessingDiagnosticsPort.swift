@@ -8,6 +8,11 @@ protocol PostSessionProcessingDiagnosticsPort: AnyObject {
     /// 責務: 1件の予約成功を診断記録へ渡します。
     func scheduled()
 
+    /// 予約済みの後処理実行を取り消したことを記録します。
+    ///
+    /// 責務: 1件の予約取消を診断記録へ渡します。
+    func cancelledScheduled()
+
     /// 後処理の実行の予約に失敗したことを記録します。
     ///
     /// 責務: 1件の予約失敗のエラー分類を診断記録へ渡します。

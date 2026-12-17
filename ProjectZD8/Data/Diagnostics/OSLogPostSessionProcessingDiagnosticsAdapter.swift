@@ -19,6 +19,13 @@ final class OSLogPostSessionProcessingDiagnosticsAdapter: PostSessionProcessingD
         info(formatter.scheduled())
     }
 
+    /// 予約済みの実行を取り消したことを出力します。
+    ///
+    /// 責務: 予約取消を info として出力します。
+    func cancelledScheduled() {
+        info(formatter.cancelledScheduled())
+    }
+
     /// 予約に失敗したことを出力します。
     ///
     /// 責務: 予約失敗を error として出力します。

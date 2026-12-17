@@ -7,6 +7,8 @@ final class PostSessionProcessingDiagnosticsSpy: PostSessionProcessingDiagnostic
     enum Event: Equatable {
         /// 予約した。
         case scheduled
+        /// 予約を取り消した。
+        case cancelledScheduled
         /// 予約に失敗した。
         case scheduleFailed(domain: String, code: Int)
         /// 実行を始めた。
@@ -29,7 +31,7 @@ final class PostSessionProcessingDiagnosticsSpy: PostSessionProcessingDiagnostic
         /// 予約に関する出来事かどうかです。
         var isScheduling: Bool {
             switch self {
-            case .scheduled, .scheduleFailed: true
+            case .scheduled, .cancelledScheduled, .scheduleFailed: true
             default: false
             }
         }
@@ -51,6 +53,11 @@ final class PostSessionProcessingDiagnosticsSpy: PostSessionProcessingDiagnostic
     /// 責務: 予約成功を記録します。
     func scheduled() {
         events.append(.scheduled)
+    }
+
+    /// 責務: 予約取消を記録します。
+    func cancelledScheduled() {
+        events.append(.cancelledScheduled)
     }
 
     /// 責務: 予約失敗とエラー分類を記録します。
