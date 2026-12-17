@@ -21,6 +21,9 @@ struct IOSDestinationView: View {
     /// ホームのリアルタイム表示パネルとホームの配置判定へ渡すPID読取状態です。
     let liveTelemetryState: LiveTelemetryState
 
+    /// ホームの状態表示へ渡す常駐リンク監視の現在状態です。
+    let supervisionState: AdapterLinkSupervisionState
+
     /// ホームのセッション見出しへ渡す記録中の接続セッションです。記録していなければ `nil` です。
     let activeConnectionSession: ConnectionSession?
 
@@ -174,7 +177,8 @@ struct IOSDestinationView: View {
                     settingsState: settingsState,
                     liveTelemetryState: liveTelemetryState,
                     activeSession: activeConnectionSession,
-                    vehicles: vehicleManagementState.vehicles
+                    vehicles: vehicleManagementState.vehicles,
+                    supervisionState: supervisionState
                 ),
                 send: sendHomeAction
             ) {

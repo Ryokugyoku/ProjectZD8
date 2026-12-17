@@ -1,14 +1,17 @@
 #if os(macOS)
 import SwiftUI
 
-/// 共通の状態バナーのトーンへmacOSの表示色を付加します。
+/// 共通の状態バナーのトーンへ macOS のデザインシステム色を付加します。
 extension LiveTelemetryStatusBannerTone {
-    /// macOSのリアルタイム表示パネルの状態バナーに使う表示色です。
+    /// macOS のリアルタイム表示パネルの状態バナーに使うデザインシステムカラーです。
     var color: Color {
         switch self {
-        case .active: .cyan
-        case .healthy: .green
-        case .warning: .orange
+        case .active:
+            DesignColorTokens.accentCyan
+        case .healthy:
+            DesignColorTokens.connectedGreen
+        case .warning:
+            DesignColorTokens.warningPeakOrange
         }
     }
 }

@@ -21,6 +21,9 @@ struct IOSAppShellView: View {
     /// 主要PIDの読取状態を提供するモデルです。
     let liveTelemetryModel: LiveTelemetryModel
 
+    /// 常駐リンク監視の現在状態です。
+    let supervisionState: AdapterLinkSupervisionState
+
     /// 接続セッション履歴を提供するモデルです。
     let connectionHistoryModel: ConnectionHistoryModel
 
@@ -78,6 +81,7 @@ struct IOSAppShellView: View {
     ///   - vehicleManagementModel: 登録車両とVIN確認状態を提供するモデル。
     ///   - maintenanceModel: 車両別の整備一覧、編集、同期状態を提供するモデル。
     ///   - liveTelemetryModel: 主要PID読取状態を提供するモデル。
+    ///   - supervisionState: 常駐リンク監視の現在状態。既定値は `.standby`。
     ///   - connectionHistoryModel: アカウント単位の接続履歴を提供するモデル。
     ///   - connectionSessionLifecycleModel: 記録中の接続セッションを提供するモデル。
     ///   - sessionLogAnalysisModel: 保存済みPID時系列解析を提供するモデル。
@@ -100,6 +104,7 @@ struct IOSAppShellView: View {
         vehicleManagementModel: VehicleManagementModel,
         maintenanceModel: MaintenanceModel,
         liveTelemetryModel: LiveTelemetryModel,
+        supervisionState: AdapterLinkSupervisionState = .standby,
         connectionHistoryModel: ConnectionHistoryModel,
         connectionSessionLifecycleModel: ConnectionSessionLifecycleModel,
         sessionLogAnalysisModel: SessionLogAnalysisModel,
@@ -122,6 +127,7 @@ struct IOSAppShellView: View {
         self.vehicleManagementModel = vehicleManagementModel
         self.maintenanceModel = maintenanceModel
         self.liveTelemetryModel = liveTelemetryModel
+        self.supervisionState = supervisionState
         self.connectionHistoryModel = connectionHistoryModel
         self.connectionSessionLifecycleModel = connectionSessionLifecycleModel
         self.sessionLogAnalysisModel = sessionLogAnalysisModel
@@ -205,6 +211,7 @@ struct IOSAppShellView: View {
             vehicleManagementState: vehicleManagementModel.state,
             maintenanceState: maintenanceModel.state,
             liveTelemetryState: liveTelemetryModel.state,
+            supervisionState: supervisionState,
             activeConnectionSession: connectionSessionLifecycleModel.activeSession,
             connectionHistoryState: connectionHistoryModel.state,
             sessionLogAnalysisState: sessionLogAnalysisModel.state,

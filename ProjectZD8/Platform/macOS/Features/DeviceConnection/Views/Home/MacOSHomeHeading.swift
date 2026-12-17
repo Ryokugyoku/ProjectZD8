@@ -1,26 +1,24 @@
 #if os(macOS)
 import SwiftUI
 
-/// 未接続時のmacOSホームの目的を短く示す見出しです。
+/// 未接続時の macOS ホームの目的を短く示す見出しです。
 struct MacOSHomeHeading: View {
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
-
     /// 小見出し、題名、説明を縦に並べます。
     ///
-    /// 責務: ホームの見出しを描画します。
+    /// 責務: デザインシステムトークンに沿って未接続時ホームの見出しを描画します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 7 * scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text("home.eyebrow")
-                .font(.system(size: 10 * scale, weight: .bold, design: .rounded))
-                .tracking(1.8 * scale)
-                .foregroundStyle(.tint)
+                .font(DesignTypographyTokens.caption.weight(.bold))
+                .tracking(1.6)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             Text("home.title")
-                .font(.system(size: 34 * scale, weight: .bold, design: .rounded))
+                .font(DesignTypographyTokens.displayTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Text("home.subtitle")
-                .font(.system(size: 14 * scale, weight: .medium))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.callout)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 }

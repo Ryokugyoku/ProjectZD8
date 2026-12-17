@@ -10,18 +10,17 @@ struct IOSHomeAdapterCard: View {
     /// アダプター設定の開始を通知するクロージャです。
     let onSetupAdapter: () -> Void
 
-    /// アダプターの記号、名称、検出状態、主要操作を縦に並べます。
+    /// アダプターの記号、名称、接続準備ステータス、主要操作を縦に並べます。
     ///
-    /// 責務: 1件のアダプターカード内容を枠付きのカードへ描画します。
+    /// 責務: 1件のアダプターカード内容を `DesignSurfaceStyle.contentCard` 上に描画します。
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: IOSHomeMetrics.cardCornerRadius, style: .continuous)
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 16) {
+                HStack(alignment: .center, spacing: DesignSpacingTokens.lg) {
                     adapterSymbol
                     adapterIdentity
                 }
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
                     adapterSymbol
                     adapterIdentity
                 }
@@ -30,42 +29,42 @@ struct IOSHomeAdapterCard: View {
         }
         .padding(IOSHomeMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: shape)
-        .overlay { shape.stroke(Color.accentColor.opacity(IOSHomeMetrics.cardStrokeOpacity), lineWidth: 1) }
-        .shadow(
-            color: Color.black.opacity(IOSHomeMetrics.cardShadowOpacity),
-            radius: IOSHomeMetrics.cardShadowRadius,
-            y: IOSHomeMetrics.cardShadowOffsetY
-        )
+        .designSurface(.contentCard(cornerRadius: IOSHomeMetrics.cardCornerRadius))
     }
 
-    /// デフォルトアダプターの検出可否を示す記号です。
+    /// デフォルトアダプターの検出可否を示す記号枠です。
     private var adapterSymbol: some View {
-        ZStack {
-            Circle().fill(Color.accentColor.opacity(0.13))
-            Circle().stroke(Color.accentColor.opacity(0.28), lineWidth: 1)
+        let symbolColor = content.isDetected ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary
+        let shape = DesignRadiusTokens.shape(IOSHomeMetrics.adapterSymbolCornerRadius)
+        return ZStack {
+            shape.fill(symbolColor.opacity(0.12))
             Image(systemName: content.adapterSymbol)
-                .font(.system(size: IOSHomeMetrics.adapterSymbolFontSize, weight: .semibold))
-                .foregroundStyle(.tint)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(symbolColor)
         }
         .frame(width: IOSHomeMetrics.adapterSymbolSize, height: IOSHomeMetrics.adapterSymbolSize)
         .accessibilityHidden(true)
     }
 
-    /// デフォルトアダプターの名称と検出状態です。
+    /// デフォルトアダプターの名称と常駐監視を反映した状態です。
     private var adapterIdentity: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text("home.adapter.eyebrow")
-                .font(.system(.caption2, design: .rounded, weight: .bold))
-                .tracking(1.2)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .tracking(1.0)
+                .foregroundStyle(DesignColorTokens.textSecondary)
             adapterTitle
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Label(LocalizedStringKey(content.statusKey), systemImage: content.statusSymbol)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(content.isDetected ? Color.green : Color.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Label {
+                Text(LocalizedStringKey(content.statusKey))
+            } icon: {
+                Image(systemName: content.statusSymbol)
+            }
+            .font(DesignTypographyTokens.footnote.weight(.semibold))
+            .foregroundStyle(content.statusTone.color)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -99,9 +98,11 @@ struct IOSHomeAdapterCard: View {
             if let endpoint { onConnect(endpoint) }
         } label: {
             Text("home.action.connect")
+                .font(DesignTypographyTokens.cardTitle)
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
+        .tint(DesignColorTokens.accentCyan)
         .controlSize(.large)
         .disabled(endpoint == nil)
         .accessibilityIdentifier("ios-home-connect")
@@ -109,18 +110,19 @@ struct IOSHomeAdapterCard: View {
 
     /// アダプター設定へ進むボタンと補足です。
     private var setupAdapterButton: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             Button(action: onSetupAdapter) {
                 Label("home.action.setup_adapter", systemImage: "arrow.right.circle.fill")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .frame(maxWidth: .infinity, minHeight: 28)
+                    .font(DesignTypographyTokens.cardTitle)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(DesignColorTokens.accentCyan)
             .controlSize(.large)
             .accessibilityIdentifier("ios-home-setup-adapter")
             Text("home.action.setup_hint")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 }

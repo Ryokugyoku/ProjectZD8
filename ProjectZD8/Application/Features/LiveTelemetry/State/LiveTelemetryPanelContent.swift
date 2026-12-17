@@ -12,19 +12,44 @@ struct LiveTelemetryPanelContent: Equatable {
     let respondingPIDCount: Int?
     /// サンプルの振り分け結果です。
     let groups: LiveTelemetrySampleGroups
+    /// 注意範囲（`.caution`）に該当するサンプルの件数です。値を非表示の時は 0 です。
+    let cautionCount: Int
     /// パネルに描くものが何もないかどうかです。
     let isEmpty: Bool
 
     /// リアルタイム表示の状態からパネルの表示内容を生成します。
     ///
-    /// 責務: 取得状態をバナー・現在値・再試行・応答件数の表示可否へ変換します。
+    /// 責務: 取得状態をバナー・現在値・再試行・応答件数・注意件数の表示可否へ変換します。
     /// - Parameter state: 現在のリアルタイム表示状態。
     init(state: LiveTelemetryState) {
         banner = LiveTelemetryStatusBanner(state: state)
-        showsSamples = state.isConnectionActive && !state.samples.isEmpty
+        let shouldShowSamples = state.isConnectionActive && !state.samples.isEmpty
+        showsSamples = shouldShowSamples
         showsRetry = state.phase == .failed && state.endpoint != nil && state.vehicle != nil
         respondingPIDCount = state.isConnectionActive && state.supportedPIDCount > 0 ? state.supportedPIDCount : nil
-        groups = LiveTelemetrySampleGroups(samples: state.samples)
+        let sampleGroups = LiveTelemetrySampleGroups(samples: state.samples)
+        groups = sampleGroups
+        cautionCount = shouldShowSamples
+            ? sampleGroups.samples.count { Self.emphasis(for: $0) == .caution }
+            : 0
         isEmpty = banner == nil && !showsSamples && !showsRetry
+    }
+
+    /// 1件のサンプルに対する強調種別を返します。
+    ///
+    /// 責務: View が閾値判定ロジックを持たずに `.normal` / `.caution` を参照できるよう `LiveTelemetrySampleEmphasis` へ委譲します。
+    /// - Parameter sample: 判定対象の PID サンプル。
+    /// - Returns: サンプル値の強調種別。
+    func emphasis(for sample: OBDPIDSample) -> LiveTelemetrySampleEmphasis {
+        Self.emphasis(for: sample)
+    }
+
+    /// 1件のサンプルに対する強調種別を返します。
+    ///
+    /// 責務: `LiveTelemetrySampleEmphasis.evaluate(_:)` を呼び出して通常／注意を判定します。
+    /// - Parameter sample: 判定対象の PID サンプル。
+    /// - Returns: サンプル値の強調種別。
+    static func emphasis(for sample: OBDPIDSample) -> LiveTelemetrySampleEmphasis {
+        LiveTelemetrySampleEmphasis.evaluate(sample)
     }
 }

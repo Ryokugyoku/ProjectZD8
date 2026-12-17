@@ -1,72 +1,110 @@
 #if os(macOS)
 import SwiftUI
 
-/// 主要PIDの現在値を大きく示すカードです。説明ボタンからPID説明のポップオーバーを開きます。
+/// 主要 PID の現在値を示す KPI カードです。タップまたは説明ボタンから PID 説明のポップオーバーを開きます。
 struct MacOSLiveTelemetryPanelPrimaryCard: View {
-    /// 表示する主要PIDサンプルです。
+    /// カードの最小高さ（pt）です。
+    private static let cardMinHeight: CGFloat = 112
+
+    /// 表示する主要 PID サンプルです。
     let sample: OBDPIDSample
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
-    /// このカードのPID説明を表示中かどうかです。
+    /// このカードの PID 説明を表示中かどうかです。
     let isShowingHelp: Bool
-    /// PID説明の表示要求を通知するクロージャです。
+    /// PID 説明の表示要求を通知するクロージャです。
     let onHelpRequested: () -> Void
-    /// PID説明を閉じたことを通知するクロージャです。
+    /// PID 説明を閉じたことを通知するクロージャです。
     let onHelpDismissed: () -> Void
 
     /// 数値の整形に使う現在のロケールです。
     @Environment(\.locale) private var locale
 
-    /// 記号、名称、大きな現在値と単位、説明ボタンを横に並べます。
+    /// ピーク／注意値かどうかを共通ポリシーから取得します。
+    private var emphasis: LiveTelemetrySampleEmphasis {
+        LiveTelemetryPanelContent.emphasis(for: sample)
+    }
+
+    /// ピーク注意強調を適用すべきかどうかです。
+    private var isCaution: Bool {
+        emphasis == .caution
+    }
+
+    /// 上段の名称・注意バッジ／シンボル・説明ボタンと、下段の等幅 KPI 数値・単位を縦に並べます。
     ///
-    /// 責務: 1件の主要PIDサンプルを説明導線付きの大型カードへ描画します。
+    /// 責務: 1件の主要 PID サンプルを注意強調・ヘルプ導線付きの KPI カードへ描画します。
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22 * scale, style: .continuous)
-        HStack(spacing: 18 * scale) {
-            symbol
-            valueStack
-            Spacer(minLength: 8 * scale)
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            headerRow
+            valueRow
+        }
+        .padding(DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity, minHeight: Self.cardMinHeight, alignment: .leading)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
+        .overlay {
+            if isCaution {
+                shape.strokeBorder(DesignColorTokens.warningPeakOrange.opacity(0.65), lineWidth: 1.5)
+            }
+        }
+        .contentShape(shape)
+        .onTapGesture(perform: onHelpRequested)
+    }
+
+    /// 名称、注意バッジまたは KPI アイコン、説明ボタンを横に並べます。
+    private var headerRow: some View {
+        HStack(alignment: .center, spacing: DesignSpacingTokens.sm) {
+            Text(LocalizedStringKey(sample.nameKey))
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .lineLimit(2)
+            Spacer(minLength: DesignSpacingTokens.xs)
+            if isCaution {
+                cautionBadge
+            } else {
+                Image(systemName: LiveTelemetrySampleSymbols.primarySymbol(for: sample.request))
+                    .font(DesignTypographyTokens.callout.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .accessibilityHidden(true)
+            }
             helpButton
         }
-        .padding(20 * scale)
-        .frame(maxWidth: .infinity, minHeight: 126 * scale, alignment: .leading)
-        .background(background, in: shape)
-        .overlay { shape.stroke(Color.cyan.opacity(0.2)) }
     }
 
-    /// 回転数・車速・その他を区別する記号です。
-    private var symbol: some View {
-        Image(systemName: LiveTelemetrySampleSymbols.primarySymbol(for: sample.request))
-            .font(.system(size: 27 * scale, weight: .semibold))
-            .foregroundStyle(.cyan)
-            .frame(width: 58 * scale, height: 58 * scale)
-            .background(Color.cyan.opacity(0.13), in: RoundedRectangle(cornerRadius: 18 * scale, style: .continuous))
-            .accessibilityHidden(true)
-    }
-
-    /// 名称と、大きな現在値・単位です。
-    private var valueStack: some View {
-        VStack(alignment: .leading, spacing: 5 * scale) {
-            Text(LocalizedStringKey(sample.nameKey))
-                .font(.system(size: 12 * scale, weight: .semibold))
-                .foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 7 * scale) {
-                Text(verbatim: LiveTelemetrySampleFormatter().primaryValueText(sample, locale: locale))
-                    .font(.system(size: 40 * scale, weight: .bold, design: .rounded).monospacedDigit())
+    /// 数値と単位のベースラインを揃えて表示します。
+    private var valueRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.xs) {
+            Text(verbatim: LiveTelemetrySampleFormatter().primaryValueText(sample, locale: locale))
+                .designNumericFont(DesignTypographyTokens.kpiValue)
+                .foregroundStyle(isCaution ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textPrimary)
+            if !sample.unit.isEmpty {
                 Text(verbatim: sample.unit)
-                    .font(.system(size: 11 * scale, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.cyan)
+                    .font(DesignTypographyTokens.kpiUnit)
+                    .foregroundStyle(isCaution ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textSecondary)
             }
         }
     }
 
-    /// PID説明のポップオーバーを開くボタンです。
+    /// 注意範囲に入った KPI に表示するオレンジ色のバッジです。
+    private var cautionBadge: some View {
+        Text("telemetry.badge.peak_caution")
+            .font(DesignTypographyTokens.caption.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.warningPeakOrange)
+            .padding(.horizontal, DesignSpacingTokens.sm)
+            .padding(.vertical, DesignSpacingTokens.xs)
+            .background(
+                DesignColorTokens.warningPeakOrange.opacity(0.14),
+                in: Capsule(style: DesignRadiusTokens.cornerStyle)
+            )
+            .lineLimit(1)
+    }
+
+    /// PID 説明のポップオーバーを開くボタンです。
     private var helpButton: some View {
         Button(action: onHelpRequested) {
             Image(systemName: "info.circle")
+                .font(DesignTypographyTokens.subheadline)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(DesignColorTokens.textTertiary)
         .popover(isPresented: helpBinding) {
             MacOSLiveTelemetryPanelHelpPopover(content: LiveTelemetryPIDHelpContent(sample: sample))
         }
@@ -78,15 +116,6 @@ struct MacOSLiveTelemetryPanelPrimaryCard: View {
         Binding(get: { isShowingHelp }, set: { isPresented in
             if !isPresented { onHelpDismissed() }
         })
-    }
-
-    /// シアンから淡い前景色へ流れるカードの背景です。
-    private var background: LinearGradient {
-        LinearGradient(
-            colors: [Color.cyan.opacity(0.13), Color.primary.opacity(0.035)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
     }
 }
 #endif

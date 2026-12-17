@@ -1,25 +1,26 @@
 #if os(iOS)
 import SwiftUI
 
-/// 1分類に含まれる現在値を小型カードで並べる詳細画面です。PID説明のシートもこの画面が持ちます。
+/// 1 分類に含まれる現在値を小型カードで並べる詳細画面です。PID 説明のシートもこの画面が持ちます。
 struct IOSLiveTelemetryPanelCategoryDetail: View {
-    /// 表示するPID分類です。
+    /// 表示する PID 分類です。
     let category: OBDPIDCategory
-    /// 分類に含まれるPIDサンプル(取得順)です。
+    /// 分類に含まれる PID サンプル（取得順）です。
     let samples: [OBDPIDSample]
-    /// 説明シートへ表示する現在のPIDです。
+    /// 説明シートへ表示する現在の PID です。
     @State private var helpSample: OBDPIDSample?
 
     /// 分類内の全サンプルを縦に並べ、説明シートを接続します。
     ///
-    /// 責務: 1件のPID分類の全現在値を、ナビゲーション見出し付きの一覧へ描画します。
+    /// 責務: 1件の PID 分類の全現在値を、`DesignColorTokens.backgroundGrouped` 背景とカード一覧で描画します。
     var body: some View {
         ScrollView {
             LazyVStack(spacing: IOSLiveTelemetryPanelMetrics.cardSpacing) {
                 ForEach(samples) { sample in
                     IOSLiveTelemetryPanelCompactCard(
                         sample: sample,
-                        isVehicleSpecific: LiveTelemetrySampleGroups.isVehicleSpecific(sample)
+                        isVehicleSpecific: LiveTelemetrySampleGroups.isVehicleSpecific(sample),
+                        emphasis: LiveTelemetrySampleEmphasis.evaluate(sample)
                     ) {
                         helpSample = sample
                     }
@@ -27,25 +28,12 @@ struct IOSLiveTelemetryPanelCategoryDetail: View {
             }
             .padding(IOSLiveTelemetryPanelMetrics.detailPadding)
         }
-        .background(background.ignoresSafeArea())
+        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .navigationTitle(LocalizedStringKey(category.nameKey))
         .sheet(item: $helpSample) { sample in
             IOSLiveTelemetryPanelHelpSheet(content: LiveTelemetryPIDHelpContent(sample: sample)) {
                 helpSample = nil
             }
-        }
-    }
-
-    /// システムの背景へ控えめなシアンの光を重ねた背景です。
-    private var background: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-            RadialGradient(
-                colors: [Color.cyan.opacity(0.12), .clear],
-                center: .topTrailing,
-                startRadius: 10,
-                endRadius: IOSLiveTelemetryPanelMetrics.detailGlowRadius
-            )
         }
     }
 }

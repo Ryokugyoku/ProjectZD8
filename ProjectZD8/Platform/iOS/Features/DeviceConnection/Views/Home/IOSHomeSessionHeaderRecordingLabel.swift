@@ -8,20 +8,20 @@ struct IOSHomeSessionHeaderRecordingLabel: View {
 
     /// 記録中の印、記録中の文言、経過時間を横に並べます。
     ///
-    /// 責務: 1件の記録開始時刻を、記録中の表示と経過タイマーへ描画します。
+    /// 責務: 1件の記録開始時刻を、記録中の表示と等幅数字の経過タイマーへ描画します。
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: DesignSpacingTokens.sm) {
             Circle()
-                .fill(Color.cyan)
+                .fill(DesignColorTokens.accentCyan)
                 .frame(width: IOSHomeMetrics.recordingIndicatorSize, height: IOSHomeMetrics.recordingIndicatorSize)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(HomeRecordingStatus.activeKey))
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.cyan)
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.accentCyan)
                 .accessibilityIdentifier("ios-home-recording-status")
             Text(startedAt, style: .timer)
-                .font(.subheadline.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.secondary)
+                .designNumericFont(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .accessibilityLabel(Text(LocalizedStringKey(HomeRecordingStatus.elapsedKey)))
                 .accessibilityValue(Text(startedAt, style: .timer))
         }

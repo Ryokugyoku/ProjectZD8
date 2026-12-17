@@ -135,17 +135,20 @@ struct MacOSDestinationView: View {
 
     /// ホームの遷移先の画面です。リアルタイム表示パネルを差し込んだホームを出します。
     private var homeContent: some View {
-        MacOSHomeView(
+        let respondingPIDCount = liveTelemetryState.isReceiving && liveTelemetryState.supportedPIDCount > 0
+            ? liveTelemetryState.supportedPIDCount
+            : nil
+        return MacOSHomeView(
             state: MacOSHomeState(
                 settingsState: settingsState,
                 liveTelemetryState: liveTelemetryState,
                 activeSession: activeConnectionSession,
                 vehicles: vehicleManagementState.vehicles
             ),
-            send: sendHomeAction,
-            metrics: metrics
+            respondingPIDCount: respondingPIDCount,
+            send: sendHomeAction
         ) {
-            MacOSLiveTelemetryPanel(state: liveTelemetryState, send: sendLiveTelemetryAction, metrics: metrics)
+            MacOSLiveTelemetryPanel(state: liveTelemetryState, send: sendLiveTelemetryAction)
         }
     }
 

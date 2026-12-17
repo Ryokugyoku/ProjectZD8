@@ -1,18 +1,18 @@
 #if os(iOS)
 import SwiftUI
 
-/// iOSホームの画面ルートです。未接続時はアダプターの接続準備を、接続中は車両と記録の見出しとリアルタイム表示を並べます。
+/// iOS ホームの画面ルートです。未接続時はアダプターの接続準備を、接続中は車両＆接続バナーとリアルタイム表示を並べます。
 ///
 /// リアルタイム表示は LiveTelemetry の画面部品を名指しせず、差し込み口として受け取ります。
 struct IOSHomeView<LiveTelemetryPanel: View>: View {
     /// ホームに表示する状態です。
     let state: IOSHomeState
-    /// ホームの操作をAppShellへ通知するクロージャです。
+    /// ホームの操作を AppShell へ通知するクロージャです。
     let send: (IOSHomeAction) -> Void
-    /// AppShellが差し込むリアルタイム表示パネルです。
+    /// AppShell が差し込むリアルタイム表示パネルです。
     private let liveTelemetryPanel: LiveTelemetryPanel
 
-    /// 現在のDynamic Type設定です。
+    /// 現在の Dynamic Type 設定です。
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// 表示状態、操作の通知先、差し込むパネルを受け取ります。
@@ -32,9 +32,9 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
         self.liveTelemetryPanel = liveTelemetryPanel()
     }
 
-    /// 配置の種類に応じて部品を縦に並べます。パネルの分類詳細へ進めるようナビゲーションを持ちます。
+    /// 配置の種類に応じて部品を縦に並べ、Apple HIG 準拠のラージナビゲーションバーと単一主要アクションを提供します。
     ///
-    /// 責務: ホームの配置を切り替え、部品の操作をホームの操作へ変換します。
+    /// 責務: ホームの配置を切り替え、ナビゲーションバー操作と画面内操作をホームの操作へ変換します。
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: IOSHomeMetrics.sectionSpacing) {
@@ -49,13 +49,35 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
             .padding(.top, IOSHomeMetrics.topPadding)
             .padding(.bottom, IOSHomeMetrics.bottomPadding)
         }
+        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .scrollIndicators(.hidden)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle(LocalizedStringKey("home.nav.title"))
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                toolbarActionButton
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-home-screen")
     }
 
-    /// 未接続時の配置です。ブランド、見出し、パネル(失敗や終了理由のバナー)、アダプターカードの順に並べます。
+    /// ナビゲーションバー右端に配置する単一の主要アクションボタンです。
+    private var toolbarActionButton: some View {
+        let item = state.toolbarItem
+        return Button(role: item.isDestructive ? .destructive : nil) {
+            if let action = item.action {
+                send(action)
+            }
+        } label: {
+            Label(LocalizedStringKey(item.titleKey), systemImage: item.symbolName)
+        }
+        .tint(item.isDestructive ? DesignColorTokens.destructiveRed : DesignColorTokens.accentCyan)
+        .disabled(!item.isEnabled)
+        .accessibilityIdentifier(item.accessibilityIdentifier)
+    }
+
+    /// 未接続時の配置です。コンパクトなブランド＆見出し、状態パネル、アダプターカードの順に並べます。
     @ViewBuilder
     private var adapterSetupContent: some View {
         IOSHomeBrandHeader()
@@ -68,13 +90,11 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
         )
     }
 
-    /// 接続中の配置です。セッション見出しのすぐ下に主要値から始まるパネルを並べます。
+    /// 接続中の配置です。車両＆接続バナーのすぐ下にリアルタイム表示パネルを並べます。
     @ViewBuilder
     private var connectedSessionContent: some View {
         if let sessionHeader = state.screen.sessionHeader {
-            IOSHomeSessionHeader(content: sessionHeader) {
-                send(.vehicleDisconnectionRequested)
-            }
+            IOSHomeSessionHeader(content: sessionHeader)
         }
         liveTelemetryPanel
     }
