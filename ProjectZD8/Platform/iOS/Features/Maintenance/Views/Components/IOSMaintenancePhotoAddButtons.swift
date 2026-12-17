@@ -33,14 +33,14 @@ struct IOSMaintenancePhotoAddButtons: View {
     @ViewBuilder
     private var layout: some View {
         if isProminent {
-            VStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
+            VStack(spacing: DesignSpacingTokens.sm) {
                 if IOSMaintenanceCameraPicker.isAvailable {
                     Button { showsCamera = true } label: {
                         Label("maintenance.photo.camera", systemImage: "camera.fill")
                             .frame(maxWidth: .infinity, minHeight: IOSMaintenanceMetrics.damageCameraButtonHeight)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.cyan)
+                    .tint(DesignColorTokens.accentCyan)
                     .accessibilityIdentifier("ios-maintenance-damage-camera")
                 }
                 libraryPicker

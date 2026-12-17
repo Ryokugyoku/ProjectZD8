@@ -1,9 +1,12 @@
 import Foundation
 
-/// ローカルとCloudKitの車両別整備記録を最終更新日時で双方向統合します。
+/// ローカルと CloudKit の車両別整備記録を最終更新日時で双方向統合します。
 @MainActor
 struct SynchronizeMaintenanceRecordsUseCase {
-    /// 端末内のGRDB整備保存先です。
+    /// 楽観ロック競合時の最大再試行回数です。
+    private static let maxConflictRetryCount = 3
+
+    /// 端末内の GRDB 整備保存先です。
     private let localRepository: any MaintenanceRecordRepository
     /// 端末間で共有する遠隔保存先です。
     private let remoteStore: any MaintenanceRemoteStore
@@ -16,8 +19,8 @@ struct SynchronizeMaintenanceRecordsUseCase {
     ///
     /// 責務: 整備記録の双方向同期に必要な2つの境界を固定します。
     /// - Parameters:
-    ///   - localRepository: GRDBなどの端末内保存先。
-    ///   - remoteStore: CloudKitなどの端末間共有先。
+    ///   - localRepository: GRDB などの端末内保存先。
+    ///   - remoteStore: CloudKit などの端末間共有先。
     ///   - photoStore: 写真の画像を記録とは別に保存する遠隔の境界。
     ///   - accountDeletionCheck: 同期の直前に削除済みの印を確認する処理。省略時は確認しません。
     init(
@@ -34,27 +37,69 @@ struct SynchronizeMaintenanceRecordsUseCase {
 
     /// ローカルと遠隔の記録を統合して両方へ同一集合を保存します。
     ///
-    /// 責務: 1件のアカウントについて記録IDごとの最新更新を採用し双方向へ反映します。
-    /// - Parameter accountIdentifier: 同期対象のAppleアカウント識別子。
+    /// 責務: 遠隔カタログ確定後にのみ不要写真を物理削除し、楽観ロック競合時は最新状態で再試行した上で削除墓石を除く整備記録を返します。
+    /// - Parameter accountIdentifier: 同期対象の Apple アカウント識別子。
     /// - Returns: 削除墓石を除き実施日時の新しい順に並べた整備記録。
-    /// - Throws: ローカルまたは遠隔の読書きに失敗した場合、削除済みの印がある場合、または印を確認できない場合のエラー。
+    /// - Throws: ローカルまたは遠隔の読書きに失敗した場合、競合再試行超過、または削除済み確認失敗時のエラー。
     func execute(accountIdentifier: String) async throws -> [MaintenanceRecord] {
+        for attempt in 0..<Self.maxConflictRetryCount {
+            try Task.checkCancellation()
+            do {
+                return try await synchronizeOnce(for: accountIdentifier)
+            } catch MaintenanceRemoteStoreError.conflict where attempt + 1 < Self.maxConflictRetryCount {
+                continue
+            }
+        }
+        throw MaintenanceRemoteStoreError.conflict
+    }
+
+    /// 1回分の双方向マージ・写真アップロード・楽観ロック遠隔保存・不要写真削除・ローカル反映を実行します。
+    ///
+    /// 責務: 「写真補完・アップロード → 遠隔カタログ確定保存 → 不要写真物理削除 → ローカル保存」の安全な順序を保証します。
+    private func synchronizeOnce(for accountIdentifier: String) async throws -> [MaintenanceRecord] {
+        try Task.checkCancellation()
         try await accountDeletionCheck?(accountIdentifier)
-        async let localTask = localRepository.records(for: accountIdentifier)
-        let remote = try await remoteStore.fetchRecords(for: accountIdentifier)
-        let local = try await localTask
-        let merged = Self.merge(local: local, remote: remote)
-        let synchronized = try await photoSynchronizer.synchronize(
+        try Task.checkCancellation()
+        let remoteSnapshot = try await remoteStore.fetchCatalog(for: accountIdentifier)
+        try Task.checkCancellation()
+        let local = try await localRepository.records(for: accountIdentifier)
+        try Task.checkCancellation()
+        let merged = Self.merge(local: local, remote: remoteSnapshot.records)
+        let prepared = try await photoSynchronizer.prepareAndUploadPhotos(
             merged: merged,
             local: local,
-            remote: remote,
+            remote: remoteSnapshot.records,
             accountIdentifier: accountIdentifier
         )
-        try await localRepository.replaceAll(synchronized, for: accountIdentifier)
-        try await remoteStore.saveRecords(Self.strippingImages(synchronized), for: accountIdentifier)
-        return synchronized
+        let catalogRecords = Self.strippingImages(prepared.records)
+        if Self.shouldSaveRemote(catalogRecords: catalogRecords, remoteSnapshot: remoteSnapshot) {
+            try Task.checkCancellation()
+            try await remoteStore.saveCatalog(
+                catalogRecords,
+                expectedChangeTag: remoteSnapshot.changeTag,
+                for: accountIdentifier
+            )
+            try Task.checkCancellation()
+        }
+        try await photoSynchronizer.deleteObsoletePhotos(prepared.obsoletePhotoIDs, for: accountIdentifier)
+        try Task.checkCancellation()
+        try await localRepository.replaceAll(prepared.records, for: accountIdentifier)
+        return prepared.records
             .filter { $0.deletedAt == nil }
             .sorted { $0.performedAt > $1.performedAt }
+    }
+
+    /// 画像剥離済みカタログ配列と遠隔スナップショットを比較し、遠隔へ保存すべきかを判定します。
+    ///
+    /// 責務: 画像バイトの差異による誤判定を防ぎ、未変更時の不要な CloudKit 更新を抑止します。
+    private static func shouldSaveRemote(
+        catalogRecords: [MaintenanceRecord],
+        remoteSnapshot: MaintenanceRemoteCatalogSnapshot
+    ) -> Bool {
+        if remoteSnapshot.changeTag == nil {
+            return !catalogRecords.isEmpty
+        }
+        return catalogRecords != remoteSnapshot.records
     }
 
     /// 全写真の画像を空にします。

@@ -5,29 +5,33 @@ import SwiftUI
 struct MacOSMaintenanceEditorCommonSection: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 共通欄を表にして並べます。
     ///
     /// 責務: 入力の変更を `draftChanged` へ接続します。
     var body: some View {
         GroupBox("maintenance.section.overview") {
-            Grid(alignment: .leading, horizontalSpacing: 16 * metrics.scale, verticalSpacing: 12 * metrics.scale) {
+            Grid(alignment: .leading, horizontalSpacing: DesignSpacingTokens.lg, verticalSpacing: DesignSpacingTokens.md) {
                 GridRow {
                     Text("maintenance.field.performed_at")
                     DatePicker("", selection: bind(\.performedAt)).labelsHidden()
                 }
                 GridRow {
                     Text("maintenance.field.odometer")
-                    TextField("", value: bind(\.odometerKilometers), format: .number).labelsHidden().frame(width: metrics.numberFieldWidth)
+                    TextField("", value: bind(\.odometerKilometers), format: .number)
+                        .labelsHidden()
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
                 }
                 GridRow { Text("maintenance.field.performer"); performer }
                 GridRow {
                     Text("maintenance.field.total_cost")
-                    TextField("", value: bind(\.totalCost), format: .number).labelsHidden().frame(width: metrics.numberFieldWidth)
+                    TextField("", value: bind(\.totalCost), format: .number)
+                        .labelsHidden()
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
                 }
                 GridRow {
                     Text("maintenance.field.status")
@@ -42,7 +46,7 @@ struct MacOSMaintenanceEditorCommonSection: View {
                     TextField("", text: bind(\.notes), axis: .vertical).labelsHidden().lineLimit(3...10)
                 }
             }
-            .padding(12 * metrics.scale)
+            .padding(DesignSpacingTokens.md)
         }
     }
 
@@ -90,7 +94,7 @@ struct MacOSMaintenanceEditorCommonSection: View {
         send(.draftChanged(next))
     }
 
-    /// 入力のプロパティを、変更を送るBindingへ接続します。
+    /// 入力のプロパティを、変更を送る Binding へ接続します。
     private func bind<Value>(_ keyPath: WritableKeyPath<MaintenanceEditorDraft, Value>) -> Binding<Value> {
         MacOSMaintenanceBinding.make(draft, keyPath) { send(.draftChanged($0)) }
     }

@@ -5,28 +5,25 @@ import SwiftUI
 struct MacOSMaintenanceEditorDamageDiagramSection: View {
     /// 傷の入力の読み書きの窓口です。
     let editing: MacOSMaintenanceDamageDraftEditing
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 車の図と、選んだ場所の名前を並べます。
     ///
     /// 責務: 図のタップを場所の入り切りとして送ります。
     var body: some View {
         GroupBox("maintenance.damage.section.diagram") {
-            VStack(spacing: 10 * metrics.scale) {
+            VStack(spacing: DesignSpacingTokens.sm) {
                 MacOSMaintenanceDamageDiagram(
-                    metrics: metrics,
                     selectedLocations: editing.report.locations,
                     markers: [],
                     onLocationTap: { editing.toggleLocation($0) },
                     onMarkerTap: nil,
-                    maxWidth: metrics.diagramMaxWidth
+                    maxWidth: MacOSMaintenanceMetrics.diagramMaxWidth
                 )
                 Text(selectedNames)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.footnote)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
-            .padding(12 * metrics.scale)
+            .padding(DesignSpacingTokens.md)
             .frame(maxWidth: .infinity)
         }
     }

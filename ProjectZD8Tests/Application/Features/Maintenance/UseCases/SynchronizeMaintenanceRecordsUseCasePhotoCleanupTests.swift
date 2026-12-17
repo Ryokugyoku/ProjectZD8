@@ -84,13 +84,20 @@ final class SynchronizeMaintenanceRecordsUseCasePhotoCleanupTests: XCTestCase {
         await assertThrowsAndSavesNothing(fixture, port: "fetch")
     }
 
-    /// 削除が失敗した時、同期が投げ、どちらの保存もされないことを検証します。
+    /// 削除が失敗した時、遠隔カタログは確定済みだがローカル置換は実行されず失敗が伝播することを検証します。
     ///
-    /// 責務: `deletePhotos` の失敗の伝播を確認します。
-    func testDeleteFailureThrowsAndSavesNothing() async {
+    /// 責務: カタログ確定後の写真削除失敗時にエラーが伝播し、ローカルに旧参照が残る（次回同期で再試行可能）ことを確認します。
+    func testDeleteFailureThrowsAfterCatalogSaveWithoutMutatingLocal() async {
         let fixture = makeFailureFixture()
         fixture.photos.deleteError = .init(port: "delete")
-        await assertThrowsAndSavesNothing(fixture, port: "delete")
+        do {
+            try await fixture.fixture.run()
+            XCTFail("delete が失敗したのに同期が成功しました。")
+        } catch {
+            XCTAssertEqual(error as? MaintenancePhotoRemoteStoreFake.InjectedFailure, .init(port: "delete"))
+        }
+        XCTAssertEqual(fixture.fixture.local.storedRecords, fixture.initialLocal)
+        XCTAssertNotEqual(fixture.fixture.catalog.storedRecords, fixture.initialCatalog)
     }
 
     /// 写真が1枚も関わらない時、ポートを1回も呼ばず、記録は通常どおり保存されることを検証します。

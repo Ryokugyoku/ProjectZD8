@@ -5,29 +5,28 @@ import SwiftUI
 struct MacOSMaintenanceEditorDamageSections: View {
     /// 現在の未保存入力です。
     let draft: MaintenanceEditorDraft
+    /// 写真追加・削除の差分更新トリガです。
+    var photoRevision: UInt = 0
     /// 修理の記録として選べる記録です。
     let repairRecords: [MaintenanceRecord]
     /// 見出しに使うカタログです。
     let catalog: MaintenanceCatalog
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 傷の入力の区画を並べます。
     ///
     /// 責務: 写真 → 図 → 種類 → 状態 → 詳細の順に配置します。
     var body: some View {
         let editing = MacOSMaintenanceDamageDraftEditing(draft: draft, send: send)
-        MacOSMaintenanceEditorPhotosSection(draft: draft, send: send, metrics: metrics)
-        MacOSMaintenanceEditorDamageDiagramSection(editing: editing, metrics: metrics)
-        MacOSMaintenanceEditorDamageKindSection(editing: editing, metrics: metrics)
-        MacOSMaintenanceEditorDamageStatusSection(editing: editing, metrics: metrics)
+        MacOSMaintenanceEditorPhotosSection(draft: draft, photoRevision: photoRevision, send: send)
+        MacOSMaintenanceEditorDamageDiagramSection(editing: editing)
+        MacOSMaintenanceEditorDamageKindSection(editing: editing)
+        MacOSMaintenanceEditorDamageStatusSection(editing: editing)
         MacOSMaintenanceEditorDamageDetailsSection(
             editing: editing,
             repairRecords: repairRecords,
-            catalog: catalog,
-            metrics: metrics
+            catalog: catalog
         )
     }
 }

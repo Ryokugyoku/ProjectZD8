@@ -42,7 +42,7 @@ struct IOSMaintenanceEditorOverhaulStageSection: View {
         Button { editing.send(.overhaulStageToggled(stage)) } label: {
             HStack {
                 Image(systemName: completedAt == nil ? "circle" : "checkmark.circle.fill")
-                    .foregroundStyle(completedAt == nil ? Color.secondary : Color.cyan)
+                    .foregroundStyle(completedAt == nil ? DesignColorTokens.textSecondary : DesignColorTokens.accentCyan)
                 Text(LocalizedStringKey(stage.localizationKey))
                 Spacer()
                 if let completedAt {

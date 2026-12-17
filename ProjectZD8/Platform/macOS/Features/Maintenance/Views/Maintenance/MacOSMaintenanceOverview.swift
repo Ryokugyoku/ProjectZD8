@@ -1,37 +1,47 @@
 #if os(macOS)
 import SwiftUI
 
-/// 記録を選んでいない時に右ペインへ出す案内です。
+/// 記録を選んでいない時に第 3 カラムへ出す案内カードです。
 struct MacOSMaintenanceOverview: View {
     /// 最後に同期した日時です。
     let lastSynchronizedAt: Date?
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
+    /// 選択車両が存在し新規作成可能かどうかです。
+    let canCreate: Bool
+    /// 新規作成シートを開く処理です。
+    let onCreate: () -> Void
 
-    /// 案内の文言と同期日時を並べます。
+    /// `ContentUnavailableView` ベースの案内と最終同期日時・新規作成導線を表示します。
     ///
-    /// 責務: 「記録を選ぶか、記録する」の案内を描画します。
+    /// 責務: 記録未選択時または空状態時の案内を第 3 カラム中央に描画します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 20 * metrics.scale) {
-            Spacer()
-            Image(systemName: "wrench.and.screwdriver.fill")
-                .font(.system(size: metrics.overviewSymbolSize, weight: .medium))
-                .foregroundStyle(.tint)
-            Text("maintenance.overview.title")
-                .font(.system(size: metrics.overviewTitleFontSize, weight: .bold, design: .rounded))
-            Text("maintenance.overview.message")
-                .font(.title3).foregroundStyle(.secondary)
-                .frame(maxWidth: metrics.overviewTextMaxWidth, alignment: .leading)
+        VStack(spacing: DesignSpacingTokens.lg) {
+            ContentUnavailableView(
+                "maintenance.overview.title",
+                systemImage: "wrench.and.screwdriver",
+                description: Text("maintenance.overview.message")
+            )
             if let lastSynchronizedAt {
                 Label {
                     Text(lastSynchronizedAt, format: .dateTime.year().month().day().hour().minute())
-                } icon: { Image(systemName: "checkmark.icloud.fill") }
-                .font(.caption).foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.caption)
+                } icon: {
+                    Image(systemName: "checkmark.icloud.fill")
+                        .foregroundStyle(DesignColorTokens.connectedGreen)
+                }
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
             }
-            Spacer()
+            if canCreate {
+                Button(action: onCreate) {
+                    Label("maintenance.create", systemImage: "plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DesignColorTokens.accentCyan)
+            }
         }
-        .padding(metrics.overviewPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 280)
+        .padding(DesignSpacingTokens.xl)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 }
 #endif

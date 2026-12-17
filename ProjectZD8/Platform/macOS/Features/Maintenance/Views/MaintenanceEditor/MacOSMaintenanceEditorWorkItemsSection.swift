@@ -7,10 +7,8 @@ struct MacOSMaintenanceEditorWorkItemsSection: View {
     let draft: MaintenanceEditorDraft
     /// 部品・項目の定義です。
     let catalog: MaintenanceCatalog
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 部品選択の吹き出しを表示するかを示します。
     @State private var showsPartPicker = false
@@ -20,20 +18,19 @@ struct MacOSMaintenanceEditorWorkItemsSection: View {
     /// 責務: カードの変更・削除を `workItemChanged`・`workItemRemoved` へ接続します。
     var body: some View {
         GroupBox("maintenance.section.work_items") {
-            VStack(spacing: 14 * metrics.scale) {
+            VStack(spacing: DesignSpacingTokens.md) {
                 ForEach(draft.workItems) { item in
                     MacOSMaintenanceEditorWorkItemCard(
                         item: item,
                         photos: draft.photos,
                         catalog: catalog,
-                        metrics: metrics,
                         onChange: { send(.workItemChanged($0)) },
                         onRemove: { send(.workItemRemoved(item.id)) }
                     )
                 }
                 addButtons
             }
-            .padding(12 * metrics.scale)
+            .padding(DesignSpacingTokens.md)
         }
     }
 
@@ -42,12 +39,12 @@ struct MacOSMaintenanceEditorWorkItemsSection: View {
         HStack {
             Button("maintenance.add.work_item", systemImage: "plus") { showsPartPicker = true }
                 .popover(isPresented: $showsPartPicker, arrowEdge: .bottom) {
-                    MacOSMaintenancePartSelector(catalog: catalog, metrics: metrics) { partID, workType in
+                    MacOSMaintenancePartSelector(catalog: catalog) { partID, workType in
                         send(.workItemAdded(partID, workType))
                         showsPartPicker = false
                     }
-                    .padding(12 * metrics.scale)
-                    .frame(width: 320 * metrics.scale)
+                    .padding(DesignSpacingTokens.md)
+                    .frame(width: 320)
                 }
             Button("maintenance.entry.freeform", systemImage: "square.and.pencil") { send(.workItemAdded(nil, .partReplacement)) }
             Spacer()

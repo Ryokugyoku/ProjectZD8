@@ -119,7 +119,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         )
         let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
             localRepository: factory.makeMaintenanceRecordRepository(database: database),
-            remoteStore: CloudKitMaintenanceRemoteStore(),
+            remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
             photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
             accountDeletionCheck: AccountDeletionMarkerComposition.check
         )
@@ -187,7 +187,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             repository: repository,
             synchronize: SynchronizeMaintenanceRecordsUseCase(
                 localRepository: repository,
-                remoteStore: CloudKitMaintenanceRemoteStore(),
+                remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
                 photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
                 accountDeletionCheck: AccountDeletionMarkerComposition.check
             ),

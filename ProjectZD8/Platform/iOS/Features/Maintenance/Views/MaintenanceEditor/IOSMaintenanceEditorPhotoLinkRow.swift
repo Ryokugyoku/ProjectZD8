@@ -12,12 +12,12 @@ struct IOSMaintenanceEditorPhotoLinkRow: View {
     ///
     /// 責務: 写真ごとの紐づけの有無を見せ、切り替えを送ります。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.photoItemSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text("maintenance.field.linked_photos")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
+                HStack(spacing: DesignSpacingTokens.sm) {
                     ForEach(photos) { photo in
                         Button { toggle(photo.id) } label: {
                             IOSMaintenancePhotoThumbnail(data: photo.data)
@@ -40,8 +40,8 @@ struct IOSMaintenanceEditorPhotoLinkRow: View {
         if linkedIDs.contains(photoID) {
             Image(systemName: "checkmark.circle.fill")
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, Color.cyan)
-                .padding(IOSMaintenanceMetrics.photoItemSpacing)
+                .foregroundStyle(.white, DesignColorTokens.accentCyan)
+                .padding(DesignSpacingTokens.xs)
         }
     }
 

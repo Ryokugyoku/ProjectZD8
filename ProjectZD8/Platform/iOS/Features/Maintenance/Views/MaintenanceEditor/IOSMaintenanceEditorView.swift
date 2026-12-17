@@ -1,21 +1,22 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhoneで整備記録を入力する画面です。保存・取り消し・削除の確認もここで受けます。
+/// iPhone で整備記録を入力する画面です。保存・取り消し・削除の確認もここで受けます。
 struct IOSMaintenanceEditorView: View {
-    /// Maintenanceが提供する一覧と編集状態です。
+    /// Maintenance が提供する一覧と編集状態です。
     let state: MaintenanceState
-    /// 画面操作をMaintenanceへ通知する処理です。
+    /// 画面操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
 
     /// 入力のフォームと、ツールバー・確認の alert を描画します。
     ///
-    /// 責務: セクションの配置と、保存・取り消し・確認の接続だけを行います。
+    /// 責務: `editingSessionID` ごとのフォーム初期化、インラインエラー表示、保存・取り消し・確認を接続します。
     var body: some View {
         NavigationStack {
             if let draft = state.draft {
                 form(draft)
-                    .navigationTitle("sidebar.maintenance")
+                    .id(state.editingSessionID)
+                    .navigationTitle(LocalizedStringKey(MaintenancePresentationContent.editorTitleKey(for: draft)))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { toolbar(draft) }
             }
@@ -33,21 +34,27 @@ struct IOSMaintenanceEditorView: View {
         .accessibilityIdentifier("ios-maintenance-editor")
     }
 
-    /// 入力欄のセクションを並べたフォームです。
+    /// 入力欄のセクションを並べた `.grouped` フォームです。
     ///
-    /// 責務: 共通欄・明細・写真・オーバーホールの段階・ネジ記録(傷の記録では写真・図・種類・状態・詳細)・問題・削除を順に並べます。
-    /// - Parameter draft: 入力中の記録。
-    /// - Returns: フォーム。
+    /// 責務: 先頭エラーバナー・共通欄・明細・写真・オーバーホール・締結・検証問題・削除を並べます。
     private func form(_ draft: MaintenanceEditorDraft) -> some View {
         let editing = IOSMaintenanceDraftEditing(draft: draft, send: send)
         let issues = MaintenanceDraftValidator.issues(for: draft)
         return Form {
+            if let failureKey = state.editorFailureKey {
+                failureBannerSection(key: failureKey)
+            }
             if draft.isDamageReport {
-                IOSMaintenanceEditorDamageSections(editing: editing, repairRecords: repairRecords(draft), catalog: state.catalog)
+                IOSMaintenanceEditorDamageSections(
+                    editing: editing,
+                    photoRevision: state.photoRevision,
+                    repairRecords: repairRecords(draft),
+                    catalog: state.catalog
+                )
             } else {
                 IOSMaintenanceEditorCommonSection(editing: editing)
                 IOSMaintenanceEditorWorkItemsSection(editing: editing, catalog: state.catalog, issues: issues)
-                IOSMaintenanceEditorPhotoSection(editing: editing)
+                IOSMaintenanceEditorPhotoSection(editing: editing, photoRevision: state.photoRevision)
                 if draft.hasOverhaulWork {
                     IOSMaintenanceEditorOverhaulStageSection(editing: editing)
                 }
@@ -55,37 +62,69 @@ struct IOSMaintenanceEditorView: View {
                     IOSMaintenanceEditorFastenerSection(editing: editing)
                 }
             }
-            IOSMaintenanceEditorIssuesSection(issues: issues, failureKey: state.failureKey)
+            IOSMaintenanceEditorIssuesSection(issues: issues, failureKey: nil)
             if let recordID = draft.recordID {
                 Section {
                     Button("maintenance.delete", role: .destructive) { send(.deleteRequested(recordID)) }
                 }
             }
         }
+        .formStyle(.grouped)
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    /// 保存・削除・写真取込失敗時にエディタ先頭へ表示するインラインエラーバナーセクションです。
+    private func failureBannerSection(key: String) -> some View {
+        Section {
+            HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(DesignColorTokens.destructiveRed)
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                    Text(LocalizedStringKey(key))
+                        .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.destructiveRed)
+                    Text("maintenance.editor.retry_hint")
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                }
+                Spacer(minLength: DesignSpacingTokens.xs)
+                Button {
+                    send(.editorFailureDismissed)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(DesignColorTokens.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("maintenance.close"))
+            }
+            .padding(.vertical, DesignSpacingTokens.xs)
+        }
     }
 
     /// 傷の記録に結べる修理の整備記録です。
-    ///
-    /// 責務: 同じ車両の損傷でない記録を、編集中の記録を除いて返します。
-    /// - Parameter draft: 入力中の記録。
-    /// - Returns: 候補の記録。
     private func repairRecords(_ draft: MaintenanceEditorDraft) -> [MaintenanceRecord] {
         MaintenanceDamageRepairCandidates.records(records: state.records, vehicleID: draft.vehicleID, excluding: draft.recordID)
     }
 
     /// 取り消しと保存のツールバーです。保存は入力の問題がない時だけ押せます。
-    ///
-    /// 責務: 取り消しと保存の操作を Action へ結びます。
-    /// - Parameter draft: 入力中の記録。
-    /// - Returns: ツールバーの中身。
     @ToolbarContentBuilder
     private func toolbar(_ draft: MaintenanceEditorDraft) -> some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("maintenance.cancel") { send(.editingCancelled) }
+                .disabled(state.phase == .saving)
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("maintenance.save") { send(.saveRequested) }
-                .disabled(!MaintenanceDraftValidator.issues(for: draft).isEmpty || state.phase == .saving)
+            Button {
+                send(.saveRequested)
+            } label: {
+                if state.phase == .saving {
+                    ProgressView()
+                } else {
+                    Text("maintenance.save")
+                }
+            }
+            .tint(DesignColorTokens.accentCyan)
+            .disabled(!MaintenancePresentationContent.canSave(draft: draft, phase: state.phase))
         }
     }
 

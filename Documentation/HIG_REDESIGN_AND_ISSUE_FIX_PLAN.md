@@ -135,7 +135,7 @@ flowchart TD
 - [x] **Phase 2B**: 位置情報記録・BGTask 後処理の排他制御と再予約ループ修正（#45 項目 1〜5）
 - [x] **Phase 3**: Home & LiveTelemetry UI 刷新（#40 UI 状態源統合＋マニュアル追記）
 - [x] **Phase 4**: Garage 不具合修正（#41）＋ UI 刷新（＋マニュアル追記）
-- [ ] **Phase 5**: Maintenance 不具合修正（#44）＋ UI 刷新（＋マニュアル追記）
+- [x] **Phase 5**: Maintenance 不具合修正（#44）＋ UI 刷新（＋マニュアル追記）
 - [ ] **Phase 6**: LogHistory & RoadRegulation 不具合修正（#43 本体, #45 項目 6）＋ UI 刷新（＋マニュアル追記）
 - [ ] **Phase 7**: LogAnalysis（単一セッション）修正（#43 残, #45 残）＋ Apple HIG UI 刷新（＋マニュアル追記）
 - [ ] **Phase 8**: 新規ドメイン `DrivingEnvironment`（WeatherKit 距離ベース均等 10 点・雨/向かい風算出・地図環境レイヤー）（＋マニュアル追記）

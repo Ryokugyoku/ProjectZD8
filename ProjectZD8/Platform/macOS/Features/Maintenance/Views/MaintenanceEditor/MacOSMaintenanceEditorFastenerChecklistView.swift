@@ -7,27 +7,32 @@ struct MacOSMaintenanceEditorFastenerChecklistView: View {
     let group: MaintenanceFastenerGroup
     /// 記録に添付済みの写真です。
     let photos: [MaintenancePhoto]
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
 
-    /// 進み具合、警告、1本ごとの行を並べます。
+    /// 進み具合、警告、1 本ごとの行を並べます。
     ///
-    /// 責務: 部位の状態を `MaintenanceFastenerChecklist.status` で求め、1本ごとの行へ渡します。
+    /// 責務: 部位の状態を `MaintenanceFastenerChecklist.status` で求め、1 本ごとの行へ渡します。
     var body: some View {
         let status = MaintenanceFastenerChecklist.status(of: group)
-        VStack(alignment: .leading, spacing: 8 * metrics.scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack {
-                Text("maintenance.fastener.checklist").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("maintenance.fastener.checklist")
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                 Spacer()
-                Text("\(status.checked) / \(status.total)").monospacedDigit().foregroundStyle(status.isComplete ? Color.cyan : .secondary)
+                Text("\(status.checked) / \(status.total)")
+                    .designNumericFont(DesignTypographyTokens.caption)
+                    .foregroundStyle(status.isComplete ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
             }
             if status.total > 0 {
-                ProgressView(value: Double(status.checked), total: Double(status.total)).tint(.cyan)
+                ProgressView(value: Double(status.checked), total: Double(status.total))
+                    .tint(DesignColorTokens.accentCyan)
             }
             if !group.specifiedSteps.isEmpty {
-                Text(stepsSummary).font(.caption).foregroundStyle(.secondary)
+                Text(stepsSummary)
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
             warnings(status)
             ForEach(group.installations) { evidence in
@@ -35,7 +40,6 @@ struct MacOSMaintenanceEditorFastenerChecklistView: View {
                     group: group,
                     evidence: evidence,
                     photos: photos,
-                    metrics: metrics,
                     send: send
                 )
             }
@@ -54,13 +58,13 @@ struct MacOSMaintenanceEditorFastenerChecklistView: View {
     private func warnings(_ status: MaintenanceFastenerGroupStatus) -> some View {
         if status.removalShortage {
             Label("maintenance.fastener.warning.removal_shortage", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
         }
         if status.countMismatch {
             Label("maintenance.fastener.warning.count_mismatch", systemImage: "exclamationmark.triangle.fill")
-                .font(.caption)
-                .foregroundStyle(.orange)
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
         }
     }
 }

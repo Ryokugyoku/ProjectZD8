@@ -5,10 +5,8 @@ import SwiftUI
 struct MacOSMaintenanceEditorFastenerPhotoRow: View {
     /// 記録に添付済みの写真です。
     let photos: [MaintenancePhoto]
-    /// 1本に紐づけ済みの写真 ID です。
+    /// 1 本に紐づけ済みの写真 ID です。
     let linkedIDs: [UUID]
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 写真が押された時に、その写真 ID を渡す処理です。
     let onToggle: (UUID) -> Void
 
@@ -16,14 +14,17 @@ struct MacOSMaintenanceEditorFastenerPhotoRow: View {
     ///
     /// 責務: 写真ごとの紐づけの有無を見せ、押された写真を通知します。
     var body: some View {
-        HStack(spacing: 8 * metrics.scale) {
-            Text("maintenance.field.linked_photos").frame(width: metrics.fieldLabelWidth, alignment: .leading)
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Text("maintenance.field.linked_photos")
+                .frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
             ForEach(photos) { photo in
                 Button { onToggle(photo.id) } label: {
-                    MacOSMaintenancePhotoThumbnail(data: photo.data, size: metrics.linkedPhotoSize)
+                    MacOSMaintenancePhotoThumbnail(data: photo.data, size: MacOSMaintenanceMetrics.linkedPhotoSize)
                         .overlay(alignment: .topTrailing) {
                             if linkedIDs.contains(photo.id) {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).background(.background, in: Circle())
+                                Image(systemName: "checkmark.circle.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, DesignColorTokens.accentCyan)
                             }
                         }
                 }

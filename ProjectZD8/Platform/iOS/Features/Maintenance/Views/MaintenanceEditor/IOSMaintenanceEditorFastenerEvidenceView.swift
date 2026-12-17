@@ -18,19 +18,23 @@ struct IOSMaintenanceEditorFastenerEvidenceView: View {
     ///
     /// 責務: ✓の入り切りを Action へ接続し、詳細の開閉を保持します。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.chipSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack {
                 Button { editing.send(.fastenerToggled(group.id, evidence.id)) } label: {
                     Image(systemName: evidence.tightenedAt == nil ? "circle" : "checkmark.circle.fill")
                         .font(.title2)
-                        .foregroundStyle(evidence.tightenedAt == nil ? Color.secondary : Color.cyan)
+                        .foregroundStyle(
+                            evidence.tightenedAt == nil ? DesignColorTokens.textSecondary : DesignColorTokens.accentCyan
+                        )
                         .frame(width: IOSMaintenanceMetrics.checkButtonSize, height: IOSMaintenanceMetrics.checkButtonSize)
                 }
                 .buttonStyle(.borderless)
                 Text(evidence.position).fontWeight(.semibold)
                 Spacer()
                 if let date = evidence.tightenedAt {
-                    Text(date, format: .dateTime.month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                    Text(date, format: .dateTime.month().day().hour().minute())
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 Button { isExpanded.toggle() } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
@@ -40,8 +44,11 @@ struct IOSMaintenanceEditorFastenerEvidenceView: View {
             }
             if isExpanded { details }
         }
-        .padding(IOSMaintenanceMetrics.evidencePadding)
-        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.evidenceCornerRadius))
+        .padding(DesignSpacingTokens.md)
+        .background(
+            DesignColorTokens.backgroundSecondary,
+            in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        )
     }
 
     /// 位置・実測トルク・工具・担当者の入力欄と、写真の選択です。

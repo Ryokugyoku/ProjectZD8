@@ -87,28 +87,42 @@ final class ControllableMaintenanceRepository: MaintenanceRecordRepository, @unc
 @MainActor
 final class ControllableMaintenanceRemoteStore: MaintenanceRemoteStore {
     var recordsByAccount: [String: [MaintenanceRecord]] = [:]
+    var changeTagsByAccount: [String: String] = [:]
     var heldFetchAccounts: Set<String> = []
-    private var fetchContinuations: [String: CheckedContinuation<[MaintenanceRecord], Error>] = [:]
+    var fetchError: Error?
+    private(set) var fetchCountsByAccount: [String: Int] = [:]
+    private var fetchContinuations: [String: CheckedContinuation<MaintenanceRemoteCatalogSnapshot, Error>] = [:]
+
+    func fetchCount(for account: String) -> Int {
+        fetchCountsByAccount[account, default: 0]
+    }
 
     func isWaitingFetch(for account: String) -> Bool {
         fetchContinuations[account] != nil
     }
 
     func resumeFetch(for account: String, with result: Result<[MaintenanceRecord], Error>) {
-        fetchContinuations.removeValue(forKey: account)?.resume(with: result)
+        let mapped = result.map { MaintenanceRemoteCatalogSnapshot(records: $0, changeTag: changeTagsByAccount[account]) }
+        fetchContinuations.removeValue(forKey: account)?.resume(with: mapped)
     }
 
-    func fetchRecords(for accountIdentifier: String) async throws -> [MaintenanceRecord] {
+    func fetchCatalog(for accountIdentifier: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        fetchCountsByAccount[accountIdentifier, default: 0] += 1
         if heldFetchAccounts.contains(accountIdentifier) {
             return try await withCheckedThrowingContinuation { continuation in
                 fetchContinuations[accountIdentifier] = continuation
             }
         }
-        return recordsByAccount[accountIdentifier] ?? []
+        if let fetchError { throw fetchError }
+        return MaintenanceRemoteCatalogSnapshot(
+            records: recordsByAccount[accountIdentifier] ?? [],
+            changeTag: changeTagsByAccount[accountIdentifier]
+        )
     }
 
-    func saveRecords(_ records: [MaintenanceRecord], for accountIdentifier: String) async throws {
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag _: String?, for accountIdentifier: String) async throws {
         recordsByAccount[accountIdentifier] = records
+        changeTagsByAccount[accountIdentifier] = UUID().uuidString
     }
 }
 

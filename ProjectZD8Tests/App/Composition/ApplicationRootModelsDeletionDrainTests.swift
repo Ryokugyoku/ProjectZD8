@@ -176,10 +176,12 @@ final class DrainMaintenanceRemoteFake: MaintenanceRemoteStore {
     /// 空配列を返します。
     ///
     /// 責務: テスト対象外の整備読込を空で満たします。
-    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] { [] }
+    func fetchCatalog(for _: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        MaintenanceRemoteCatalogSnapshot(records: [], changeTag: nil)
+    }
 
     /// 保存を無操作で受理します。
     ///
     /// 責務: テスト対象外の整備保存を受理します。
-    func saveRecords(_: [MaintenanceRecord], for _: String) async throws {}
+    func saveCatalog(_: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {}
 }

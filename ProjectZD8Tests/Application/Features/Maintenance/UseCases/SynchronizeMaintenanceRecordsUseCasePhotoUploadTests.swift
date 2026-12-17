@@ -80,22 +80,29 @@ final class SynchronizeMaintenanceRecordsUseCasePhotoUploadTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(fixture.storedCatalog(record.id)?.photos.first).data.isEmpty)
     }
 
-    /// カタログに空で載っている写真は、手元に画像があっても有無の確認もアップロードもしないことを検証します。
+    /// カタログに空で載っていてもクラウド上で実レコードが欠損していれば再アップロードされ、クラウドに存在すれば再アップロードしないことを検証します。
     ///
-    /// 責務: アップロード済みとみなす規則(手順5)を確認します。
-    func testPhotoListedEmptyInCatalogIsNeitherCheckedNorUploaded() async throws {
-        let photoID = UUID()
-        let localRecord = Fixture.record(photos: [Fixture.photo(photoID, bytes: "image")])
+    /// 責務: Issue #44 の欠損写真自動復旧と、存在時の不要アップロード抑止を確認します。
+    func testPhotoListedEmptyInCatalogIsReuploadedWhenMissingFromRemoteAndSkippedWhenPresent() async throws {
+        let missingID = UUID()
+        let existingID = UUID()
+        let localRecord = Fixture.record(photos: [Fixture.photo(missingID, bytes: "missing"), Fixture.photo(existingID, bytes: "present")])
         var catalogRecord = localRecord
-        catalogRecord.photos = [Fixture.emptyPhoto(photoID)]
-        let fixture = Fixture(local: [localRecord], catalog: [catalogRecord])
+        catalogRecord.photos = [Fixture.emptyPhoto(missingID), Fixture.emptyPhoto(existingID)]
+        let fixture = Fixture(
+            local: [localRecord],
+            catalog: [catalogRecord],
+            remotePhotos: [existingID: Data("present".utf8)]
+        )
 
         try await fixture.run()
 
-        XCTAssertEqual(fixture.photos.existenceChecks, [])
-        XCTAssertEqual(fixture.photos.uploadedPhotos, [])
+        XCTAssertEqual(fixture.photos.existenceChecks, [Set([missingID, existingID])])
+        XCTAssertEqual(fixture.photos.uploadedPhotos.map(\.id), [missingID])
+        XCTAssertEqual(fixture.photos.uploadedPhotos.first?.data, Data("missing".utf8))
+        XCTAssertEqual(fixture.photos.remotePhotos[missingID], Data("missing".utf8))
         XCTAssertEqual(fixture.photos.fetchRequests, [])
-        XCTAssertEqual(fixture.storedLocal(localRecord.id)?.photos.first?.data, Data("image".utf8))
+        XCTAssertEqual(fixture.storedLocal(localRecord.id)?.photos.map(\.data), [Data("missing".utf8), Data("present".utf8)])
     }
 
     /// 遠隔に既にあると返された ID はアップロードされないことを検証します。

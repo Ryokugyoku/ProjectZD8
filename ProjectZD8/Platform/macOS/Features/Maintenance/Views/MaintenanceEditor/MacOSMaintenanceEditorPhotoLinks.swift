@@ -7,8 +7,6 @@ struct MacOSMaintenanceEditorPhotoLinks: View {
     let item: MaintenanceWorkItem
     /// 記録の写真です。
     let photos: [MaintenancePhoto]
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 明細の変更を通知する処理です。
     let onChange: (MaintenanceWorkItem) -> Void
 
@@ -17,14 +15,17 @@ struct MacOSMaintenanceEditorPhotoLinks: View {
     /// 責務: 写真がなければ何も描画しません。
     var body: some View {
         if !photos.isEmpty {
-            HStack(spacing: 8 * metrics.scale) {
-                Text("maintenance.field.linked_photos").frame(width: metrics.fieldLabelWidth, alignment: .leading)
+            HStack(spacing: DesignSpacingTokens.sm) {
+                Text("maintenance.field.linked_photos")
+                    .frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
                 ForEach(photos) { photo in
                     Button { toggle(photo.id) } label: {
-                        MacOSMaintenancePhotoThumbnail(data: photo.data, size: metrics.linkedPhotoSize)
+                        MacOSMaintenancePhotoThumbnail(data: photo.data, size: MacOSMaintenanceMetrics.linkedPhotoSize)
                             .overlay(alignment: .topTrailing) {
                                 if item.photoIDs.contains(photo.id) {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).background(.background, in: Circle())
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .symbolRenderingMode(.palette)
+                                        .foregroundStyle(.white, DesignColorTokens.accentCyan)
                                 }
                             }
                     }

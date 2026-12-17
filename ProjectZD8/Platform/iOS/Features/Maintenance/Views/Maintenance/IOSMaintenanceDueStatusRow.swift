@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// メンテナンス状況の1部品分の行です。押すと部品別履歴を開きます。
+/// メンテナンス状況の 1 部品分の行です。押すと部品別履歴を開きます。
 struct IOSMaintenanceDueStatusRow: View {
     /// 表示する状況です。
     let status: MaintenanceDueStatus
@@ -10,26 +10,32 @@ struct IOSMaintenanceDueStatusRow: View {
     /// 行を押した時の処理です。
     let onSelect: () -> Void
 
-    /// 段階の丸、部品名、残りの距離と日数を並べます。
+    /// 段階のインジケータ、部品名、残りの距離と日数を並べます。
     ///
-    /// 責務: 状況1件を、段階の色つきの1行にします。
+    /// 責務: 状況 1 件を、段階カラーと等幅数値つきの 1 行として描画します。
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
+            HStack(spacing: DesignSpacingTokens.md) {
                 Circle()
                     .fill(status.level.color)
                     .frame(width: IOSMaintenanceMetrics.dueIndicatorSize, height: IOSMaintenanceMetrics.dueIndicatorSize)
                 VStack(alignment: .leading, spacing: 2) {
-                    partName.font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    partName
+                        .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text(LocalizedStringKey(status.level.localizationKey))
-                        .font(.caption)
+                        .font(DesignTypographyTokens.caption.weight(.medium))
                         .foregroundStyle(status.level.color)
                 }
-                Spacer()
+                Spacer(minLength: DesignSpacingTokens.sm)
                 remaining
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right")
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textTertiary)
             }
             .frame(minHeight: IOSMaintenanceMetrics.dueRowMinHeight)
+            .padding(.horizontal, DesignSpacingTokens.lg)
+            .padding(.vertical, DesignSpacingTokens.sm)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -55,8 +61,8 @@ struct IOSMaintenanceDueStatusRow: View {
                 IOSMaintenanceDueRemainingLabel(remaining: days)
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .designNumericFont(DesignTypographyTokens.caption)
+        .foregroundStyle(DesignColorTokens.textSecondary)
     }
 }
 #endif

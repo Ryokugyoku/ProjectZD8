@@ -8,7 +8,7 @@ struct IOSMaintenanceEditorIssuesSection: View {
     /// 直近の失敗を説明するローカライズキーです。
     let failureKey: String?
 
-    /// 問題と失敗があれば、1件ずつ警告として並べます。
+    /// 問題と失敗があれば、1 件ずつセマンティックカラーで並べます。
     ///
     /// 責務: 保存できない理由を、その場で見える形にします。
     @ViewBuilder
@@ -17,11 +17,13 @@ struct IOSMaintenanceEditorIssuesSection: View {
             Section {
                 ForEach(issues) { issue in
                     Label(LocalizedStringKey(issue.localizationKey), systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.orange)
+                        .font(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.warningPeakOrange)
                 }
                 if let failureKey {
                     Label(LocalizedStringKey(failureKey), systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .font(DesignTypographyTokens.footnote.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.destructiveRed)
                 }
             }
         }

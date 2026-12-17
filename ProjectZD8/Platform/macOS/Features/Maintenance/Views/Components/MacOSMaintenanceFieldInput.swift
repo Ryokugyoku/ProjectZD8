@@ -7,8 +7,6 @@ struct MacOSMaintenanceFieldInput: View {
     let definition: MaintenanceFieldDefinition
     /// 現在の値です。nil は未入力です。
     let value: MaintenanceFieldValue?
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 値の変更を通知する処理です。nil は未入力へ戻します。
     let onChange: (MaintenanceFieldValue?) -> Void
 
@@ -16,8 +14,8 @@ struct MacOSMaintenanceFieldInput: View {
     ///
     /// 責務: 項目名と、入力形式ごとの欄を配置します。
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12 * metrics.scale) {
-            label.frame(width: metrics.fieldLabelWidth, alignment: .leading)
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.md) {
+            label.frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
             control
             Spacer(minLength: 0)
         }
@@ -61,8 +59,8 @@ struct MacOSMaintenanceFieldInput: View {
             ), format: .number)
             .labelsHidden()
             .multilineTextAlignment(.trailing)
-            .frame(width: metrics.numberFieldWidth)
-            if let unitSymbol { Text(unitSymbol).foregroundStyle(.secondary) }
+            .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
+            if let unitSymbol { Text(unitSymbol).foregroundStyle(DesignColorTokens.textSecondary) }
         }
     }
 

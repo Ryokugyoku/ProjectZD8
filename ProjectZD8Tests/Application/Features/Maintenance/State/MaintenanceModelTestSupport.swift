@@ -48,11 +48,16 @@ nonisolated final class MaintenanceModelRepositoryFake: MaintenanceRecordReposit
 final class MaintenanceModelRemoteFake: MaintenanceRemoteStore {
     /// 現在保持する遠隔記録です。
     var storedRecords: [MaintenanceRecord] = []
+    /// 現在の変更タグです。
+    var changeTag: String?
 
-    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] { storedRecords }
+    func fetchCatalog(for _: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        MaintenanceRemoteCatalogSnapshot(records: storedRecords, changeTag: changeTag)
+    }
 
-    func saveRecords(_ records: [MaintenanceRecord], for _: String) async throws {
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {
         storedRecords = records
+        changeTag = UUID().uuidString
     }
 }
 

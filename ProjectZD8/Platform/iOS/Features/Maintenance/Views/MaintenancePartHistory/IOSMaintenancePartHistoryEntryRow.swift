@@ -14,10 +14,10 @@ struct IOSMaintenancePartHistoryEntryRow: View {
     ///
     /// 責務: 履歴1件を、`MaintenanceFieldValueSummary` の値つきの行にします。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.cardSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             HStack {
                 Text(entry.performedAt, format: .dateTime.year().month().day())
-                    .font(.headline)
+                    .designNumericFont(DesignTypographyTokens.cardTitle)
                 Spacer()
                 if let kilometers = entry.odometerKilometers {
                     Text(Measurement(value: kilometers, unit: UnitLength.kilometers), format: .measurement(
@@ -25,13 +25,13 @@ struct IOSMaintenancePartHistoryEntryRow: View {
                         usage: .asProvided,
                         numberFormatStyle: .number.precision(.fractionLength(0))
                     ))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .designNumericFont(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                 }
             }
             Text(LocalizedStringKey(entry.workType.localizationKey))
-                .font(.subheadline)
-                .foregroundStyle(Color.cyan)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             ForEach(summary, id: \.fieldID) { field in
                 LabeledContent(LocalizedStringKey(field.fieldLocalizationKey)) {
                     IOSMaintenanceFieldValueText(entry: field)

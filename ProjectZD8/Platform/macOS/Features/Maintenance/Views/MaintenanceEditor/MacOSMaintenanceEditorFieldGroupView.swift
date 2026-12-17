@@ -7,8 +7,6 @@ struct MacOSMaintenanceEditorFieldGroupView: View {
     let group: MaintenanceFieldGroup
     /// 編集する明細です。
     let item: MaintenanceWorkItem
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 明細の変更を通知する処理です。
     let onChange: (MaintenanceWorkItem) -> Void
 
@@ -16,10 +14,12 @@ struct MacOSMaintenanceEditorFieldGroupView: View {
     ///
     /// 責務: 入力欄の変更を明細の項目値の更新へ変えて通知します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 8 * metrics.scale) {
-            Text(LocalizedStringKey(group.kind.localizationKey)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+            Text(LocalizedStringKey(group.kind.localizationKey))
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
             ForEach(group.fields, id: \.id) { field in
-                MacOSMaintenanceFieldInput(definition: field, value: item.fieldValues[field.id], metrics: metrics) { value in
+                MacOSMaintenanceFieldInput(definition: field, value: item.fieldValues[field.id]) { value in
                     onChange(MaintenanceFieldValueEditing.updating(item, field: field.id, value: value))
                 }
             }

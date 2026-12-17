@@ -1,7 +1,8 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 
-/// 整備記録1件の要約カードです。押すと編集を開始します。
+/// 整備記録 1 件の要約カードです。押すと編集を開始します。
 struct IOSMaintenanceRecordCard: View {
     /// 表示する整備記録です。
     let record: MaintenanceRecord
@@ -10,77 +11,162 @@ struct IOSMaintenanceRecordCard: View {
     /// カードを押した時の処理です。
     let onSelect: () -> Void
 
-    /// アイコン、見出し、日付・距離・費用・写真枚数を並べます。
+    /// アイコン、見出し、日付・距離・カテゴリバッジ・写真サムネイル・開示矢印を並べます。
     ///
-    /// 責務: 記録1件を1枚のカードにします。
+    /// 責務: 記録 1 件を Apple HIG 26 Content Card として描画します。
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: IOSMaintenanceMetrics.recordRowSpacing) {
-                Image(systemName: iconName)
-                    .font(.title3)
-                    .foregroundStyle(iconColor)
-                    .frame(width: IOSMaintenanceMetrics.recordIconSize, height: IOSMaintenanceMetrics.recordIconSize)
-                    .background(
-                        Color.primary.opacity(0.05),
-                        in: RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.recordIconCornerRadius)
-                    )
+            HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
+                leadingIcon
                 details
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Spacer(minLength: DesignSpacingTokens.xs)
+                Image(systemName: "chevron.right")
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+                    .padding(.top, DesignSpacingTokens.xs)
             }
-            .padding(IOSMaintenanceMetrics.cardPadding)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.cardCornerRadius, style: .continuous))
+            .padding(DesignSpacingTokens.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ios-maintenance-record-\(record.id.rawValue.uuidString)")
     }
 
-    /// 左のアイコンです。傷の記録は警告のアイコンにします。
-    private var iconName: String {
-        record.isDamageReport ? "exclamationmark.triangle.fill" : "wrench.and.screwdriver.fill"
+    /// 左側のアイコンバッジです。
+    private var leadingIcon: some View {
+        let color = iconColor
+        return Image(systemName: record.isDamageReport ? "exclamationmark.triangle.fill" : "wrench.and.screwdriver.fill")
+            .font(DesignTypographyTokens.callout.weight(.semibold))
+            .foregroundStyle(color)
+            .frame(width: IOSMaintenanceMetrics.recordIconSize, height: IOSMaintenanceMetrics.recordIconSize)
+            .background(color.opacity(0.12), in: DesignRadiusTokens.shape(DesignRadiusTokens.md))
     }
 
-    /// 左のアイコンの色です。傷の記録は修理状態の色、整備記録はシアンにします。
+    /// 左アイコンのセマンティックカラーです。
     private var iconColor: Color {
-        record.damage?.status.iosColor ?? Color.cyan
+        record.damage?.status.iosColor ?? DesignColorTokens.accentCyan
     }
 
-    /// 見出しと、日付・距離・費用・写真枚数・作業中の印です。
+    /// 見出し・メタ情報・バッジ・写真サムネイル列です。
     private var details: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.cardSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             IOSMaintenanceRecordHeadlineText(record: record, catalog: catalog)
-                .font(.headline)
-                .foregroundStyle(.primary)
+                .font(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .multilineTextAlignment(.leading)
+
+            metadataRow
+            badgeRow
+            photoPreviewStrip
+        }
+    }
+
+    /// 日付・走行距離・費用を等幅数字で並べる行です。
+    private var metadataRow: some View {
+        HStack(spacing: DesignSpacingTokens.sm) {
             Text(record.performedAt, format: .dateTime.year().month().day())
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if let kilometers = record.odometerKilometers {
+                Text("•")
+                Text(Measurement(value: kilometers, unit: UnitLength.kilometers), format: .measurement(
+                    width: .abbreviated,
+                    usage: .asProvided,
+                    numberFormatStyle: .number.precision(.fractionLength(0))
+                ))
+            }
+            if let cost = record.totalCost {
+                Text("•")
+                Text(cost, format: .currency(code: Locale.current.currency?.identifier ?? "JPY"))
+            }
+        }
+        .designNumericFont(DesignTypographyTokens.footnote)
+        .foregroundStyle(DesignColorTokens.textSecondary)
+        .lineLimit(1)
+    }
+
+    /// 領域・損傷状態・作業中・トルク完了のバッジ行です。
+    private var badgeRow: some View {
+        let areaKey = MaintenancePresentationContent.primaryAreaLocalizationKey(for: record, catalog: catalog)
+        let torque = MaintenancePresentationContent.torqueSummary(for: record)
+        return HStack(spacing: DesignSpacingTokens.xs) {
+            if let areaKey {
+                badgePill(
+                    key: areaKey,
+                    foreground: DesignColorTokens.accentCyan,
+                    background: DesignColorTokens.accentCyan.opacity(0.12)
+                )
+            }
             if let status = record.damage?.status {
-                Label(LocalizedStringKey(status.localizationKey), systemImage: "circle.fill")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(status.iosColor)
+                badgePill(
+                    key: status.localizationKey,
+                    foreground: status.iosColor,
+                    background: status.iosColor.opacity(0.12)
+                )
             }
-            HStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
-                if let kilometers = record.odometerKilometers {
-                    Text(Measurement(value: kilometers, unit: UnitLength.kilometers), format: .measurement(
-                        width: .abbreviated,
-                        usage: .asProvided,
-                        numberFormatStyle: .number.precision(.fractionLength(0))
-                    ))
-                }
-                if let cost = record.totalCost {
-                    Text(cost, format: .currency(code: Locale.current.currency?.identifier ?? "JPY"))
-                }
-                if !record.photos.isEmpty {
-                    Label("\(record.photos.count)", systemImage: "photo")
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
             if MaintenanceRecordEditing.isInProgress(record.status) {
-                Text("maintenance.status.in_progress")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.cyan)
+                badgePill(
+                    key: "maintenance.status.in_progress",
+                    foreground: DesignColorTokens.warningPeakOrange,
+                    background: DesignColorTokens.warningPeakOrange.opacity(0.14)
+                )
             }
+            if torque.totalCount > 0 {
+                let isDone = torque.isAllChecked
+                badgePill(
+                    key: isDone ? "maintenance.torque.recorded_badge" : "maintenance.section.fasteners",
+                    foreground: isDone ? DesignColorTokens.connectedGreen : DesignColorTokens.accentCyan,
+                    background: (isDone ? DesignColorTokens.connectedGreen : DesignColorTokens.accentCyan).opacity(0.12)
+                )
+            }
+        }
+    }
+
+    /// バッジピルを描画します。
+    private func badgePill(key: String, foreground: Color, background: Color) -> some View {
+        Text(LocalizedStringKey(key))
+            .font(DesignTypographyTokens.caption.weight(.semibold))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, DesignSpacingTokens.sm)
+            .padding(.vertical, 2)
+            .background(background, in: Capsule(style: DesignRadiusTokens.cornerStyle))
+    }
+
+    /// 写真がある場合の小さなプレビューサムネイル行です。
+    @ViewBuilder
+    private var photoPreviewStrip: some View {
+        if !record.photos.isEmpty {
+            HStack(spacing: DesignSpacingTokens.sm) {
+                ForEach(record.photos.prefix(3)) { photo in
+                    thumbnailBox(for: photo)
+                }
+                if record.photos.count > 3 {
+                    Text("+\(record.photos.count - 3)")
+                        .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                }
+            }
+            .padding(.top, DesignSpacingTokens.xs)
+        }
+    }
+
+    /// 1 枚の小さな一覧サムネイルです。
+    @ViewBuilder
+    private func thumbnailBox(for photo: MaintenancePhoto) -> some View {
+        let size = IOSMaintenanceMetrics.listPhotoThumbnailSize
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.standard)
+        if let image = UIImage(data: photo.data), !photo.data.isEmpty {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(shape)
+        } else {
+            Image(systemName: "photo")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textTertiary)
+                .frame(width: size, height: size)
+                .background(DesignColorTokens.backgroundSecondary, in: shape)
         }
     }
 }

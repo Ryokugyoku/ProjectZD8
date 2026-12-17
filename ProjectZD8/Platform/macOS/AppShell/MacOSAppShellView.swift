@@ -161,7 +161,7 @@ struct MacOSAppShellView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-app-shell")
-        .frame(minWidth: 640, minHeight: 420)
+        .frame(minWidth: 920, minHeight: 540)
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .onChange(of: vehicleManagementModel.state.phase) { _, phase in
             handleVehicleManagementPhase(phase)

@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// 部品別履歴の1行です。日付、走行距離、作業の型、入力した値を出します。
+/// 部品別履歴の 1 行です。日付、走行距離、作業の型、入力した値を出します。
 struct MacOSMaintenancePartHistoryRow: View {
     /// 表示する履歴です。
     let entry: MaintenancePartHistoryEntry
@@ -9,29 +9,32 @@ struct MacOSMaintenancePartHistoryRow: View {
     let partID: MaintenanceCatalogPartID
     /// 項目名を引くカタログです。
     let catalog: MaintenanceCatalog
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 日付・距離・作業の型の見出しと、値の一覧を並べます。
     ///
-    /// 責務: 1件の履歴をカードとして描画します。
+    /// 責務: 1 件の履歴を `DesignSurfaceStyle.contentCard` として描画します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             HStack {
-                Text(entry.performedAt, format: .dateTime.year().month().day()).font(.headline)
+                Text(entry.performedAt, format: .dateTime.year().month().day())
+                    .designNumericFont(DesignTypographyTokens.cardTitle)
                 Spacer()
                 if let odometer = entry.odometerKilometers {
-                    MacOSMaintenanceDistanceText(kilometers: odometer).font(.callout).foregroundStyle(.secondary)
+                    MacOSMaintenanceDistanceText(kilometers: odometer)
+                        .designNumericFont(DesignTypographyTokens.callout)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
             }
-            Text(LocalizedStringKey(entry.workType.localizationKey)).font(.subheadline).foregroundStyle(.tint)
+            Text(LocalizedStringKey(entry.workType.localizationKey))
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             ForEach(summary, id: \.fieldID) { field in
-                MacOSMaintenancePartHistoryValue(entry: field, metrics: metrics)
+                MacOSMaintenancePartHistoryValue(entry: field)
             }
         }
-        .padding(metrics.cardPadding)
+        .padding(DesignSpacingTokens.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: metrics.cardCornerRadius, style: .continuous))
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
     }
 
     /// 履歴の値を、カタログの並びの要約へ変えたものです。

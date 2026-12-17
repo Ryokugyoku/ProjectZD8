@@ -12,10 +12,13 @@ enum MaintenanceDraftTransitions {
     /// - Returns: この操作群で処理した場合は true。
     static func apply(_ action: MaintenanceAction, to state: inout MaintenanceState, now: Date) -> Bool {
         switch action {
-        case let .createRequested(request): beginCreation(request, in: &state, now: now)
-        case let .editRequested(id): beginEditing(id: id, in: &state)
+        case let .createRequested(request): requestCreation(request, in: &state, now: now)
+        case let .editRequested(id): requestEditing(id: id, in: &state)
         case let .draftChanged(draft): state.draft = draft
-        case let .photoRemoved(id): state.draft?.photos.removeAll { $0.id == id }
+        case .editorFailureDismissed: state.editorFailureKey = nil
+        case let .photoRemoved(id):
+            state.draft?.photos.removeAll { $0.id == id }
+            state.photoRevision &+= 1
         default: return applyWorkItem(action, to: &state) || applyFastener(action, to: &state, now: now)
         }
         return true
@@ -23,14 +26,15 @@ enum MaintenanceDraftTransitions {
 
     /// 編集入力を破棄して一覧へ戻ります。
     ///
-    /// 責務: 現在の未保存入力と確認待ちを破棄し、整備一覧を再表示します。
+    /// 責務: 現在の未保存入力・編集セッション ID・エディタ内エラー・確認待ちを破棄し、整備一覧を再表示します。
     /// - Parameter state: 更新する状態。
     static func finishEditing(in state: inout MaintenanceState) {
         state.draft = nil
+        state.editingSessionID = nil
         state.draftIssues = []
         state.pendingConfirmation = nil
+        state.editorFailureKey = nil
         state.phase = .idle
-        state.failureKey = nil
     }
 
     /// 明細の追加・変更・削除を状態へ反映します。
@@ -84,6 +88,35 @@ enum MaintenanceDraftTransitions {
         state.draft?.fastenerGroups[index] = transform(groups[index])
     }
 
+    /// 新規整備入力の開始を要求します。未保存の変更がある場合は破棄確認へ誘導します。
+    ///
+    /// 責務: 編集中に他作業を始めて未保存入力が即時消失する事故を防ぎます。
+    private static func requestCreation(_ request: MaintenanceEntryRequest, in state: inout MaintenanceState, now: Date) {
+        if state.draft?.hasUnsavedChanges == true {
+            state.pendingConfirmation = .discardChanges(next: .create(request))
+            return
+        }
+        if state.draft != nil {
+            finishEditing(in: &state)
+        }
+        beginCreation(request, in: &state, now: now)
+    }
+
+    /// 保存済み整備記録の編集開始を要求します。同一記録なら無視し、未保存変更があれば破棄確認へ誘導します。
+    ///
+    /// 責務: 同じ記録への再選択で不要な確認を出さず、別記録切替時のみ未保存変更を保護します。
+    private static func requestEditing(id: MaintenanceRecordID, in state: inout MaintenanceState) {
+        if let current = state.draft {
+            if current.recordID == id { return }
+            if current.hasUnsavedChanges {
+                state.pendingConfirmation = .discardChanges(next: .edit(id))
+                return
+            }
+            finishEditing(in: &state)
+        }
+        beginEditing(id: id, in: &state)
+    }
+
     /// 選択車両へ新規整備入力を作成します。
     ///
     /// 責務: 入口の種類を、現在車両へ関連付けた編集入力へ変換します。車両がなければ失敗を示します。
@@ -109,15 +142,21 @@ enum MaintenanceDraftTransitions {
     private static func beginEditing(id: MaintenanceRecordID, in state: inout MaintenanceState) {
         guard let record = state.records.first(where: { $0.id == id }) else { return }
         state.draft = MaintenanceEditorDraft(record: record)
+        state.selectedRecordID = id
         enterEditing(&state)
     }
 
-    /// 編集段階へ移り、前回の問題と失敗を消します。
+    /// 編集段階へ移り、編集セッション ID の発行と前回の問題・エディタエラーを初期化します。
     private static func enterEditing(_ state: inout MaintenanceState) {
         state.phase = .editing
-        state.failureKey = nil
+        state.isSyncing = false
+        state.editorFailureKey = nil
+        if state.failureKey == "maintenance.error.vehicle_required" {
+            state.failureKey = nil
+        }
         state.draftIssues = []
         state.pendingConfirmation = nil
+        state.editingSessionID = UUID()
     }
 
     /// 現在の入力へ明細を1件追加します。

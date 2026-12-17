@@ -25,18 +25,27 @@ final class MaintenanceModelDueStatusTests: XCTestCase {
         Dictionary(uniqueKeysWithValues: harness.model.state.dueStatuses.map { ($0.partID, $0) })
     }
 
-    /// 記録の読み込み後に、注入した時刻で期間の残りが計算されます。走行距離がなければ距離は使いません。
+    /// 記録の読み込み後に、注入した時刻と記録上の走行距離で残りが計算されます。走行距離がいずれにもなければ距離は使いません。
     ///
-    /// 責務: 初回読み込みで `dueStatuses` が埋まることを確認します。
+    /// 責務: 初回読み込みで `dueStatuses` が埋まり、OBD 未取得時でも記録の走行距離が参照されることを確認します。
     func testLoadedRecordsProduceDueStatuses() async throws {
         let harness = try await MaintenanceModelHarness.makeLoaded(records: [vehicleARecord()])
 
         let result = statuses(harness)
 
-        XCTAssertEqual(Set(result.keys), [F.tires])
+        XCTAssertEqual(Set(result.keys), [F.tires, F.oil])
         XCTAssertEqual(result[F.tires]?.dueDate, F.date(2025, 7, 1))
         XCTAssertEqual(result[F.tires]?.remainingDays, 30)
         XCTAssertEqual(result[F.tires]?.level, .soon)
+        XCTAssertEqual(result[F.oil]?.remainingKilometers, 10_000)
+        XCTAssertEqual(result[F.oil]?.level, .ok)
+
+        let noOdometer = F.record(at: F.date(2025, 1, 1), odometer: nil, items: [
+            F.item(F.tires),
+            F.item(F.oil, nextDue: MaintenanceInterval(kilometers: 10_000, months: nil))
+        ])
+        let noOdometerHarness = try await MaintenanceModelHarness.makeLoaded(records: [noOdometer])
+        XCTAssertEqual(Set(statuses(noOdometerHarness).keys), [F.tires])
     }
 
     /// 走行距離が変わると、距離の残りを含めて計算し直されます。

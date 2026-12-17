@@ -5,33 +5,44 @@ import SwiftUI
 struct MacOSMaintenanceDamageOverviewSection: View {
     /// 未修理の傷の印です。
     let markers: [MaintenanceDamageMarker]
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 印を押した時の処理です。記録 ID を渡します。
     let onSelect: (MaintenanceRecordID) -> Void
 
-    /// 見出しと車の図を1枚のカードにします。印がなければ何も出しません。
+    /// 見出しと車の図を 1 枚のカードにします。印がなければ何も出しません。
     ///
     /// 責務: 未修理の印の図を描き、押された印を `onSelect` へ渡します。
     @ViewBuilder
     var body: some View {
         if !markers.isEmpty {
-            VStack(alignment: .leading, spacing: metrics.cardSpacing) {
-                Label("maintenance.damage.overview.title", systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline)
-                    .foregroundStyle(MaintenanceDamageStatus.unrepaired.macOSColor)
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(MaintenanceDamageStatus.unrepaired.macOSColor)
+                    Text("maintenance.damage.overview.title")
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Spacer()
+                    Text("\(markers.count)")
+                        .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, DesignSpacingTokens.sm)
+                        .padding(.vertical, 2)
+                        .background(
+                            MaintenanceDamageStatus.unrepaired.macOSColor,
+                            in: Capsule(style: DesignRadiusTokens.cornerStyle)
+                        )
+                }
                 MacOSMaintenanceDamageDiagram(
-                    metrics: metrics,
                     selectedLocations: [],
                     markers: markers,
                     onLocationTap: nil,
                     onMarkerTap: onSelect,
-                    maxWidth: metrics.sidebarDiagramMaxWidth
+                    maxWidth: MacOSMaintenanceMetrics.overviewDiagramMaxWidth
                 )
             }
-            .padding(metrics.cardPadding)
+            .padding(DesignSpacingTokens.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: metrics.cardCornerRadius, style: .continuous))
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
             .accessibilityIdentifier("macos-maintenance-damage-overview")
         }
     }

@@ -8,16 +8,30 @@ struct IOSMaintenanceDamageOverviewSection: View {
     /// 印を押した時の処理です。記録 ID を渡します。
     let onSelect: (MaintenanceRecordID) -> Void
 
-    /// 見出しと車の図を1枚のカードにします。印がなければ何も出しません。
+    /// 見出しと車の図を 1 枚のカードにします。印がなければ何も出しません。
     ///
     /// 責務: 未修理の印の図を描き、押された印を `onSelect` へ渡します。
     @ViewBuilder
     var body: some View {
         if !markers.isEmpty {
-            VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.cardSpacing) {
-                Label("maintenance.damage.overview.title", systemImage: "exclamationmark.triangle.fill")
-                    .font(.headline)
-                    .foregroundStyle(MaintenanceDamageStatus.unrepaired.iosColor)
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(MaintenanceDamageStatus.unrepaired.iosColor)
+                    Text("maintenance.damage.overview.title")
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Spacer()
+                    Text("\(markers.count)")
+                        .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, DesignSpacingTokens.sm)
+                        .padding(.vertical, 2)
+                        .background(
+                            MaintenanceDamageStatus.unrepaired.iosColor,
+                            in: Capsule(style: DesignRadiusTokens.cornerStyle)
+                        )
+                }
                 IOSMaintenanceDamageDiagram(
                     selectedLocations: [],
                     markers: markers,
@@ -25,8 +39,9 @@ struct IOSMaintenanceDamageOverviewSection: View {
                     onMarkerTap: onSelect
                 )
             }
-            .padding(IOSMaintenanceMetrics.cardPadding)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.cardCornerRadius, style: .continuous))
+            .padding(DesignSpacingTokens.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
             .accessibilityIdentifier("ios-maintenance-damage-overview")
         }
     }

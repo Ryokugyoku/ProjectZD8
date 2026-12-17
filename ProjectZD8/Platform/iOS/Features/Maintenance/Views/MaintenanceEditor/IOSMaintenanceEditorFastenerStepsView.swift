@@ -12,7 +12,7 @@ struct IOSMaintenanceEditorFastenerStepsView: View {
     ///
     /// 責務: 段階の数値の変更・削除・追加を、部位の変更として送ります。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.chipSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             Text("maintenance.fastener.steps").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             ForEach(Array(group.specifiedSteps.enumerated()), id: \.offset) { index, step in
                 HStack {

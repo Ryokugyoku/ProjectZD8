@@ -9,9 +9,7 @@ struct MacOSMaintenanceEditorFastenerEvidenceRow: View {
     let evidence: FastenerInstallationEvidence
     /// 記録に添付済みの写真です。
     let photos: [MaintenancePhoto]
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
     /// 詳細の入力欄を開いているかを示します。
     @State private var isExpanded = false
@@ -20,30 +18,41 @@ struct MacOSMaintenanceEditorFastenerEvidenceRow: View {
     ///
     /// 責務: ✓の入り切りを Action へ接続し、詳細の開閉を保持します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 8 * metrics.scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack {
                 Button { send(.fastenerToggled(group.id, evidence.id)) } label: {
                     Image(systemName: evidence.tightenedAt == nil ? "circle" : "checkmark.circle.fill")
                         .font(.title3)
-                        .foregroundStyle(evidence.tightenedAt == nil ? Color.secondary : Color.cyan)
-                        .frame(width: metrics.checkButtonSize, height: metrics.checkButtonSize)
+                        .foregroundStyle(
+                            evidence.tightenedAt == nil ? DesignColorTokens.textSecondary : DesignColorTokens.accentCyan
+                        )
+                        .frame(
+                            width: MacOSMaintenanceMetrics.checkButtonSize,
+                            height: MacOSMaintenanceMetrics.checkButtonSize
+                        )
                 }
                 .buttonStyle(.borderless)
                 Text(evidence.position).fontWeight(.semibold)
                 Spacer()
                 if let date = evidence.tightenedAt {
-                    Text(date, format: .dateTime.year().month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                    Text(date, format: .dateTime.year().month().day().hour().minute())
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 if !evidence.photoIDs.isEmpty {
-                    Label("\(evidence.photoIDs.count)", systemImage: "photo.fill").foregroundStyle(.secondary)
+                    Label("\(evidence.photoIDs.count)", systemImage: "photo.fill")
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 Button { isExpanded.toggle() } label: { Image(systemName: isExpanded ? "chevron.up" : "chevron.down") }
                     .buttonStyle(.borderless)
             }
             if isExpanded { details }
         }
-        .padding(10 * metrics.scale)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(DesignSpacingTokens.md)
+        .background(
+            DesignColorTokens.backgroundSecondary,
+            in: DesignRadiusTokens.shape(DesignRadiusTokens.button)
+        )
     }
 
     /// 位置・実測トルク・工具・担当者の入力欄と、写真の選択です。
@@ -52,12 +61,13 @@ struct MacOSMaintenanceEditorFastenerEvidenceRow: View {
         HStack {
             TextField("maintenance.field.fastener_position", text: bind(\.position))
             TextField("maintenance.field.torque", value: bind(\.torqueNewtonMeters), format: .number)
-                .frame(width: metrics.numberFieldWidth)
+                .designNumericFont(DesignTypographyTokens.body)
+                .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
             TextField("maintenance.field.tool", text: bind(\.tool))
             TextField("maintenance.field.technician", text: bind(\.tightenedBy))
         }
         if !photos.isEmpty {
-            MacOSMaintenanceEditorFastenerPhotoRow(photos: photos, linkedIDs: evidence.photoIDs, metrics: metrics) { photoID in
+            MacOSMaintenanceEditorFastenerPhotoRow(photos: photos, linkedIDs: evidence.photoIDs) { photoID in
                 send(.fastenerPhotoToggled(group.id, evidence.id, photoID))
             }
         }
