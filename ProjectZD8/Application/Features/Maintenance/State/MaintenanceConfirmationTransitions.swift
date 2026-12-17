@@ -21,10 +21,10 @@ enum MaintenanceConfirmationTransitions {
 
     /// 入力の取り消しを要求します。
     ///
-    /// 責務: 未保存の変更があれば確認を出し、なければすぐ閉じます。
+    /// 責務: 未保存の変更があれば保留遷移付きで確認を出し、なければすぐ閉じます。
     private static func requestCancel(_ state: inout MaintenanceState) {
         if state.draft?.hasUnsavedChanges == true {
-            state.pendingConfirmation = .discardChanges
+            state.pendingConfirmation = .discardChanges(next: .close)
         } else {
             MaintenanceDraftTransitions.finishEditing(in: &state)
         }
@@ -38,5 +38,35 @@ enum MaintenanceConfirmationTransitions {
     static func takeAccepted(from state: inout MaintenanceState) -> MaintenancePendingConfirmation? {
         defer { state.pendingConfirmation = nil }
         return state.pendingConfirmation
+    }
+
+    /// 承認された未保存破棄後の保留遷移を実行し、編集モードを離脱したかを返します。
+    ///
+    /// 責務: 現在の編集内容を破棄して次の画面遷移（終了・車両切替・別記録編集・新規作成）を実行します。
+    /// - Parameters:
+    ///   - next: 破棄後に実行する保留遷移。
+    ///   - state: 更新する状態。
+    ///   - now: 新規作成開始時の現在日時。
+    /// - Returns: 編集を終了して一覧へ戻った場合は `true`、別の編集へ継続した場合は `false`。
+    static func applyDiscardTransition(
+        _ next: MaintenancePendingEditorTransition,
+        to state: inout MaintenanceState,
+        now: Date
+    ) -> Bool {
+        MaintenanceDraftTransitions.finishEditing(in: &state)
+        switch next {
+        case .close:
+            return true
+        case let .selectVehicle(vehicleID):
+            state.selectedVehicleID = vehicleID
+            state.selectedRecordID = nil
+            return true
+        case let .edit(recordID):
+            _ = MaintenanceDraftTransitions.apply(.editRequested(recordID), to: &state, now: now)
+            return state.draft == nil
+        case let .create(request):
+            _ = MaintenanceDraftTransitions.apply(.createRequested(request), to: &state, now: now)
+            return state.draft == nil
+        }
     }
 }

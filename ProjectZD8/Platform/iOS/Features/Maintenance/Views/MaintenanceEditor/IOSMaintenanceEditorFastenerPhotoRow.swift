@@ -14,10 +14,12 @@ struct IOSMaintenanceEditorFastenerPhotoRow: View {
     ///
     /// 責務: 写真ごとの紐づけの有無を見せ、押された写真を通知します。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.photoItemSpacing) {
-            Text("maintenance.field.linked_photos").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            Text("maintenance.field.linked_photos")
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: IOSMaintenanceMetrics.chipSpacing) {
+                HStack(spacing: DesignSpacingTokens.sm) {
                     ForEach(photos) { photo in
                         Button { onToggle(photo.id) } label: {
                             IOSMaintenancePhotoThumbnail(data: photo.data)
@@ -25,8 +27,8 @@ struct IOSMaintenanceEditorFastenerPhotoRow: View {
                                     if linkedIDs.contains(photo.id) {
                                         Image(systemName: "checkmark.circle.fill")
                                             .symbolRenderingMode(.palette)
-                                            .foregroundStyle(.white, Color.cyan)
-                                            .padding(IOSMaintenanceMetrics.photoItemSpacing)
+                                            .foregroundStyle(.white, DesignColorTokens.accentCyan)
+                                            .padding(DesignSpacingTokens.xs)
                                     }
                                 }
                         }

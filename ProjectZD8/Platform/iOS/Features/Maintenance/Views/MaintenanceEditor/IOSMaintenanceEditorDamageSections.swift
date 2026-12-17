@@ -5,6 +5,8 @@ import SwiftUI
 struct IOSMaintenanceEditorDamageSections: View {
     /// 入力の読み書きの窓口です。
     let editing: IOSMaintenanceDraftEditing
+    /// 写真追加・削除の差分更新トリガです。
+    var photoRevision: UInt = 0
     /// 修理の記録として選べる記録です。
     let repairRecords: [MaintenanceRecord]
     /// 見出しに使うカタログです。
@@ -14,7 +16,7 @@ struct IOSMaintenanceEditorDamageSections: View {
     ///
     /// 責務: 写真(カメラを大きく)→ 図 → 種類 → 状態 → 詳細の順に配置します。
     var body: some View {
-        IOSMaintenanceEditorPhotoSection(editing: editing, isProminent: true)
+        IOSMaintenanceEditorPhotoSection(editing: editing, photoRevision: photoRevision, isProminent: true)
         IOSMaintenanceEditorDamageDiagramSection(editing: editing)
         IOSMaintenanceEditorDamageKindSection(editing: editing)
         IOSMaintenanceEditorDamageStatusSection(editing: editing)

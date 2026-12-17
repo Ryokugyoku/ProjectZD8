@@ -10,7 +10,7 @@ struct IOSMaintenanceEditorNextDueRow: View {
     ///
     /// 責務: 次回目安の2つの値を入力へ結びます。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.photoItemSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text("maintenance.field.next_due")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)

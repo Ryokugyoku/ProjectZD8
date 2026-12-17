@@ -1,9 +1,21 @@
 import Foundation
 
+/// 未保存の編集内容を破棄した後に実行する保留中の遷移先です。
+nonisolated enum MaintenancePendingEditorTransition: Equatable, Sendable {
+    /// エディタを閉じて一覧へ戻ります。
+    case close
+    /// 指定した整備記録の編集へ切り替えます。
+    case edit(MaintenanceRecordID)
+    /// 指定した入口から新規整備入力を開始します。
+    case create(MaintenanceEntryRequest)
+    /// 指定した車両へ一覧表示を切り替えます。
+    case selectVehicle(VehicleID)
+}
+
 /// ユーザーの確認を待っている操作です。
 nonisolated enum MaintenancePendingConfirmation: Equatable, Sendable {
-    /// 未保存の入力を破棄します。
-    case discardChanges
+    /// 未保存の入力を破棄し、保留中の遷移を実行します。
+    case discardChanges(next: MaintenancePendingEditorTransition)
     /// 指定の記録を削除します。
     case delete(MaintenanceRecordID)
 

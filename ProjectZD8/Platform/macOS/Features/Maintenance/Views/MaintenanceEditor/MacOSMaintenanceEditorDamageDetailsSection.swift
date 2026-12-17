@@ -9,23 +9,22 @@ struct MacOSMaintenanceEditorDamageDetailsSection: View {
     let repairRecords: [MaintenanceRecord]
     /// 見出しに使うカタログです。
     let catalog: MaintenanceCatalog
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 詳細の入力欄を表にして並べます。
     ///
     /// 責務: 各欄の変更を傷の記録・記録の共通項目へ書き込みます。
     var body: some View {
         GroupBox("maintenance.damage.section.details") {
-            Grid(alignment: .leading, horizontalSpacing: 16 * metrics.scale, verticalSpacing: 12 * metrics.scale) {
+            Grid(alignment: .leading, horizontalSpacing: DesignSpacingTokens.lg, verticalSpacing: DesignSpacingTokens.md) {
                 GridRow { Text("maintenance.damage.field.size"); sizePicker }
                 GridRow {
                     Text("maintenance.damage.field.size_cm")
                     HStack {
                         TextField("", value: editing.damageBinding(\.sizeCentimeters), format: .number)
                             .labelsHidden()
-                            .frame(width: metrics.numberFieldWidth)
-                        Text("maintenance.damage.unit.cm").foregroundStyle(.secondary)
+                            .designNumericFont(DesignTypographyTokens.body)
+                            .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
+                        Text("maintenance.damage.unit.cm").foregroundStyle(DesignColorTokens.textSecondary)
                     }
                 }
                 GridRow {
@@ -43,7 +42,7 @@ struct MacOSMaintenanceEditorDamageDetailsSection: View {
                 }
                 recordRows
             }
-            .padding(12 * metrics.scale)
+            .padding(DesignSpacingTokens.md)
         }
     }
 
@@ -58,7 +57,8 @@ struct MacOSMaintenanceEditorDamageDetailsSection: View {
             Text("maintenance.field.odometer")
             TextField("", value: editing.binding(\.odometerKilometers), format: .number)
                 .labelsHidden()
-                .frame(width: metrics.numberFieldWidth)
+                .designNumericFont(DesignTypographyTokens.body)
+                .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
         }
         GridRow {
             Text("maintenance.field.notes")

@@ -12,7 +12,7 @@ struct IOSMaintenanceEditorFastenerGroupView: View {
     ///
     /// 責務: 指定した部位の入力欄を並べ、本数の変更と削除を Action へ接続します。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.fieldGroupSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             TextField("maintenance.field.fastener_group", text: editing.fastenerBinding(group, \.name))
             TextField("maintenance.field.location", text: editing.fastenerBinding(group, \.location))
             Stepper(value: boltCount, in: 0...MaintenanceFastenerChecklist.maximumBoltCount) {

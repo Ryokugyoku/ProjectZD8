@@ -68,18 +68,20 @@ final class MaintenanceModelSaveTests: XCTestCase {
         XCTAssertEqual(saved.fastenerGroups.map(\.name), ["ドレンボルト"])
     }
 
-    /// 保存に失敗すると失敗キーを立て、入力は残ります。
+    /// 保存に失敗するとエディタ内失敗キーを立て、編集中状態とドラフトを保持します。
     ///
-    /// 責務: 保存失敗が成功として扱われないことを確認します。
+    /// 責務: 保存失敗が成功や一覧エラーとして扱われず、再試行可能な `.editing` に戻ることを確認します。
     func testSaveFailureKeepsDraftAndSetsFailureKey() async throws {
         let harness = try await H.makeLoaded()
         harness.model.send(.createRequested(.part(F.oil, .periodicReplacement)))
         harness.repository.setSaveFailing(true)
 
         harness.model.send(.saveRequested)
-        try await waitUntil("保存失敗") { harness.model.state.failureKey != nil }
+        try await waitUntil("保存失敗") { harness.model.state.editorFailureKey != nil }
 
-        XCTAssertEqual(harness.model.state.failureKey, "maintenance.error.save")
+        XCTAssertEqual(harness.model.state.editorFailureKey, "maintenance.error.save")
+        XCTAssertNil(harness.model.state.failureKey)
+        XCTAssertEqual(harness.model.state.phase, .editing)
         XCTAssertNotNil(harness.model.state.draft)
         XCTAssertTrue(harness.repository.savedRecords.isEmpty)
     }

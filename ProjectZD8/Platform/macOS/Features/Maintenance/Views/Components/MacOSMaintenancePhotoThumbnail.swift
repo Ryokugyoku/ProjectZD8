@@ -19,20 +19,21 @@ struct MacOSMaintenancePhotoThumbnail: View {
             } else if let image = NSImage(data: data) {
                 Image(nsImage: image).resizable().scaledToFill()
             } else {
-                Image(systemName: "photo").foregroundStyle(.secondary)
+                Image(systemName: "photo")
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(DesignRadiusTokens.shape(DesignRadiusTokens.button))
     }
 
     /// 画像をまだ取得できていない時の表示です。画像データが空(`MaintenancePhoto.hasImageData` が false)の時に出します。
     private var unavailableLabel: some View {
         Text("maintenance.photo.unavailable")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            .font(DesignTypographyTokens.caption)
+            .foregroundStyle(DesignColorTokens.textSecondary)
             .multilineTextAlignment(.center)
-            .padding(MacOSMaintenanceMetrics.photoUnavailablePadding)
+            .padding(DesignSpacingTokens.xs)
     }
 }
 #endif

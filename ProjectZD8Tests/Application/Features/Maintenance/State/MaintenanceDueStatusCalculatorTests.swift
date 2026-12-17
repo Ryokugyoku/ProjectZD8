@@ -172,4 +172,59 @@ final class MaintenanceDueStatusCalculatorTests: XCTestCase {
 
         XCTAssertEqual(statuses(records).map(\.partID), [F.filter, F.oil])
     }
+
+    /// OBD 走行距離が `nil` でも対象車両の完了済み・非削除記録の最大走行距離から残り距離と段階を算出することを検証します。
+    ///
+    /// 責務: OBD 未取得車両における整備記録走行距離参照（Issue #44 ⑤）を確認します。
+    func testUsesMaxCompletedRecordOdometerWhenExternalOdometerIsNil() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let records = [
+            completed(F.item(F.oil, nextDue: interval), at: F.date(2024, 1, 1), odometer: 5_000),
+            completed(F.item(F.filter, .inspection), at: F.date(2025, 1, 10), odometer: 14_500)
+        ]
+
+        let result = statuses(records, current: nil)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].partID, F.oil)
+        XCTAssertEqual(result[0].dueOdometerKilometers, 15_000)
+        XCTAssertEqual(result[0].remainingKilometers, 500)
+        XCTAssertEqual(result[0].level, .soon)
+    }
+
+    /// OBD 走行距離と整備記録の最大走行距離のうち大きい方が採用されることを検証します。
+    ///
+    /// 責務: 整備記録が新しい場合（記録 > OBD）と OBD が新しい場合（OBD > 記録）の双方を確認します。
+    func testUsesLargerOfExternalOdometerAndCompletedRecordOdometer() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let oil = completed(F.item(F.oil, nextDue: interval), at: F.date(2024, 6, 1), odometer: 10_000)
+        let newerInspection = completed(F.item(F.filter, .inspection), at: F.date(2025, 1, 10), odometer: 21_000)
+
+        let recordWins = statuses([oil, newerInspection], current: 15_000)
+        XCTAssertEqual(recordWins.first?.remainingKilometers, -1_000)
+        XCTAssertEqual(recordWins.first?.level, .overdue)
+
+        let obdWins = statuses([oil, newerInspection], current: 25_000)
+        XCTAssertEqual(obdWins.first?.remainingKilometers, -5_000)
+        XCTAssertEqual(obdWins.first?.level, .overdue)
+    }
+
+    /// 作業中・削除済み・他車両の記録に高い走行距離があっても現在走行距離には参照されないことを検証します。
+    ///
+    /// 責務: 完了・非削除・対象車両以外の走行距離が混入しない境界条件を確認します。
+    func testExcludesInProgressDeletedAndOtherVehicleOdometersFromCurrentOdometer() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let records = [
+            completed(F.item(F.oil, nextDue: interval), at: F.date(2025, 1, 1), odometer: 10_000),
+            F.record(at: F.date(2025, 1, 5), odometer: 90_000, status: .inProgress, items: [F.item(F.filter, .inspection)]),
+            F.record(at: F.date(2025, 1, 6), odometer: 95_000, deleted: true, items: [F.item(F.filter, .inspection)]),
+            F.record(vehicle: F.vehicleB, at: F.date(2025, 1, 7), odometer: 99_000, items: [F.item(F.filter, .inspection)])
+        ]
+
+        let result = statuses(records, current: nil)
+
+        XCTAssertEqual(result.count, 1)
+        XCTAssertEqual(result[0].remainingKilometers, 10_000)
+        XCTAssertEqual(result[0].level, .ok)
+    }
 }

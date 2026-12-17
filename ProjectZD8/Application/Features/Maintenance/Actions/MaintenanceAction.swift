@@ -8,6 +8,8 @@ enum MaintenanceAction {
     case vehiclesChanged([VehicleProfile])
     /// 一覧表示する車両を選択します。
     case vehicleSelected(VehicleID)
+    /// 詳細表示する整備記録を選択します。nil で選択解除します。
+    case recordSelected(MaintenanceRecordID?)
     /// 車両ごとの最新の走行距離を反映します。
     case odometerReadingsChanged([VehicleID: Double])
     /// 一覧の領域フィルターを変更します。nil で解除します。
@@ -20,6 +22,8 @@ enum MaintenanceAction {
     case editRequested(MaintenanceRecordID)
     /// 画面で変更した未保存入力を反映します。
     case draftChanged(MaintenanceEditorDraft)
+    /// エディタ内のインラインエラー表示を閉じます。
+    case editorFailureDismissed
     /// 現在の入力へ部品と作業の型を指定して明細を追加します。
     case workItemAdded(MaintenanceCatalogPartID?, MaintenanceWorkType)
     /// 現在の入力の明細を同じIDの明細で置き換えます。

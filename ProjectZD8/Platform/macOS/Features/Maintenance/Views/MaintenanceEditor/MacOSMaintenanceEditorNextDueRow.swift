@@ -5,8 +5,6 @@ import SwiftUI
 struct MacOSMaintenanceEditorNextDueRow: View {
     /// 編集する明細です。
     let item: MaintenanceWorkItem
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 明細の変更を通知する処理です。
     let onChange: (MaintenanceWorkItem) -> Void
 
@@ -14,16 +12,24 @@ struct MacOSMaintenanceEditorNextDueRow: View {
     ///
     /// 責務: 距離と月数の入力を明細の次回目安へ書き戻します。
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8 * metrics.scale) {
-            Text("maintenance.field.next_due").frame(width: metrics.fieldLabelWidth, alignment: .leading)
-            VStack(alignment: .leading, spacing: 6 * metrics.scale) {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.sm) {
+            Text("maintenance.field.next_due").frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 HStack {
-                    TextField("", value: kilometers, format: .number).labelsHidden().frame(width: metrics.numberFieldWidth)
-                    Text("maintenance.field.next_due_kilometers").foregroundStyle(.secondary)
+                    TextField("", value: kilometers, format: .number)
+                        .labelsHidden()
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
+                    Text("maintenance.field.next_due_kilometers")
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 HStack {
-                    TextField("", value: months, format: .number).labelsHidden().frame(width: metrics.numberFieldWidth)
-                    Text("maintenance.field.next_due_months").foregroundStyle(.secondary)
+                    TextField("", value: months, format: .number)
+                        .labelsHidden()
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
+                    Text("maintenance.field.next_due_months")
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
             }
             Spacer(minLength: 0)

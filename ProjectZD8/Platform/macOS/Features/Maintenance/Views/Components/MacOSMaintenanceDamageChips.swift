@@ -3,8 +3,6 @@ import SwiftUI
 
 /// 傷の種類などの選択肢を、選択中だけシアンのチップとして並べます。
 struct MacOSMaintenanceDamageChips<Value: Hashable>: View {
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 並べる選択肢です。
     let values: [Value]
     /// 選択中の値です。
@@ -19,9 +17,9 @@ struct MacOSMaintenanceDamageChips<Value: Hashable>: View {
     /// 責務: 選択中かどうかでスタイルを変えたチップを並べ、選択を送ります。
     var body: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: metrics.damageChipMinWidth), alignment: .leading)],
+            columns: [GridItem(.adaptive(minimum: MacOSMaintenanceMetrics.damageChipMinWidth), alignment: .leading)],
             alignment: .leading,
-            spacing: 8 * metrics.scale
+            spacing: DesignSpacingTokens.sm
         ) {
             ForEach(values, id: \.self) { value in
                 chip(value)
@@ -29,13 +27,13 @@ struct MacOSMaintenanceDamageChips<Value: Hashable>: View {
         }
     }
 
-    /// 1つの選択肢のチップです。
+    /// 1 つの選択肢のチップです。
     @ViewBuilder
     private func chip(_ value: Value) -> some View {
         if selected == value {
             Button(LocalizedStringKey(titleKey(value))) { onSelect(value) }
                 .buttonStyle(.borderedProminent)
-                .tint(.cyan)
+                .tint(DesignColorTokens.accentCyan)
         } else {
             Button(LocalizedStringKey(titleKey(value))) { onSelect(value) }
                 .buttonStyle(.bordered)

@@ -140,6 +140,8 @@ private final class ObservationAccountSettingsStoreFake: AccountSettingsStorePor
 
 @MainActor
 private final class ObservationMaintenanceRemoteFake: MaintenanceRemoteStore {
-    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] { [] }
-    func saveRecords(_: [MaintenanceRecord], for _: String) async throws {}
+    func fetchCatalog(for _: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        MaintenanceRemoteCatalogSnapshot(records: [], changeTag: nil)
+    }
+    func saveCatalog(_: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {}
 }

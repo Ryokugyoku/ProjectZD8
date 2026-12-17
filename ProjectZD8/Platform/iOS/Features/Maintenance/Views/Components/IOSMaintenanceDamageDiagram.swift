@@ -16,7 +16,7 @@ struct IOSMaintenanceDamageDiagram: View {
     ///
     /// 責務: 図の領域の描画と、タップ位置の割合を `MaintenanceDamageDiagramLayout` へ渡す接続だけを行います。
     var body: some View {
-        VStack(spacing: IOSMaintenanceMetrics.photoItemSpacing) {
+        VStack(spacing: DesignSpacingTokens.xs) {
             Label("maintenance.damage.diagram.front", systemImage: "arrow.up")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -52,7 +52,7 @@ struct IOSMaintenanceDamageDiagram: View {
     /// 車体の輪郭です。
     private func bodyOutline(in size: CGSize) -> some View {
         RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.diagramBodyCornerRadius, style: .continuous)
-            .stroke(Color.secondary.opacity(0.5), lineWidth: 1.5)
+            .stroke(DesignColorTokens.separator, lineWidth: 1.5)
             .frame(width: size.width * IOSMaintenanceMetrics.diagramBodyWidth, height: size.height)
             .offset(x: size.width * IOSMaintenanceMetrics.diagramBodyX)
     }
@@ -61,10 +61,10 @@ struct IOSMaintenanceDamageDiagram: View {
     private func regionShape(_ region: MaintenanceDamageDiagramRegion, in size: CGSize) -> some View {
         let isSelected = selectedLocations.contains(region.location)
         return RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.diagramRegionCornerRadius)
-            .fill(isSelected ? Color.cyan.opacity(0.6) : Color.primary.opacity(0.07))
+            .fill(isSelected ? DesignColorTokens.accentCyan.opacity(0.6) : DesignColorTokens.textPrimary.opacity(0.07))
             .overlay {
                 RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.diagramRegionCornerRadius)
-                    .stroke(isSelected ? Color.cyan : Color.secondary.opacity(0.35), lineWidth: 1)
+                    .stroke(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.separator, lineWidth: 1)
             }
             .frame(width: region.rect.width * size.width, height: region.rect.height * size.height)
             .offset(x: region.rect.x * size.width, y: region.rect.y * size.height)

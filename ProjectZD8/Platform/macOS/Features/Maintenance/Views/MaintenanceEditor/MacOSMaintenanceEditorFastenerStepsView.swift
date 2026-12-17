@@ -5,24 +5,25 @@ import SwiftUI
 struct MacOSMaintenanceEditorFastenerStepsView: View {
     /// 編集する部位です。
     let group: MaintenanceFastenerGroup
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
-    /// 操作をMaintenanceへ通知する処理です。
+    /// 操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
 
     /// 段階の行と、足すボタンを並べます。
     ///
     /// 責務: 段階の数値の変更・削除・追加を、部位の変更として送ります。
     var body: some View {
-        VStack(alignment: .leading, spacing: 6 * metrics.scale) {
-            Text("maintenance.fastener.steps").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            Text("maintenance.fastener.steps")
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
             ForEach(Array(group.specifiedSteps.enumerated()), id: \.offset) { index, step in
                 HStack {
                     Text(LocalizedStringKey(step.labelLocalizationKey))
                     TextField("", value: valueBinding(index, step), format: .number)
                         .multilineTextAlignment(.trailing)
-                        .frame(width: metrics.stepValueWidth)
-                    Text(step.unitSymbol).foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .frame(width: MacOSMaintenanceMetrics.stepValueWidth)
+                    Text(step.unitSymbol).foregroundStyle(DesignColorTokens.textSecondary)
                     Button { change(MaintenanceTighteningStepEditing.removing(from: group.specifiedSteps, at: index)) } label: {
                         Image(systemName: "minus.circle")
                     }

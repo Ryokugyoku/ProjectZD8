@@ -1,11 +1,11 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhoneで車両別の整備記録の一覧・メンテナンス状況を見て、記録を始めます。
+/// iPhone で車両別の整備記録の一覧・交換期限・未修理傷を表示し、記録の作成・編集を始めます。
 struct IOSMaintenanceView: View {
-    /// Maintenanceが提供する一覧と編集状態です。
+    /// Maintenance が提供する一覧と編集状態です。
     let state: MaintenanceState
-    /// 画面操作をMaintenanceへ通知する処理です。
+    /// 画面操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
     /// 記録の始め方のシートを表示するかを示します。
     @State private var showsEntry = false
@@ -14,89 +14,110 @@ struct IOSMaintenanceView: View {
 
     /// 一覧と、記録の始め方・入力・部品別履歴への遷移を描画します。
     ///
-    /// 責務: 一覧の配置と、シート・全画面表示の接続だけを行います。
+    /// 責務: 一覧セクションの配置、ツールバー導線、シートおよび全画面エディタの接続を統括します。
     var body: some View {
-        list
-            .navigationTitle("sidebar.maintenance")
-            .toolbar { syncToolbar }
-            .safeAreaInset(edge: .bottom) { createButton }
-            .sheet(isPresented: $showsEntry, onDismiss: sendPendingRequest) { entrySheet }
-            .sheet(isPresented: historyPresented) { historySheet }
-            .fullScreenCover(isPresented: draftPresented) { editor }
-            .accessibilityIdentifier("ios-maintenance")
-    }
-
-    /// 車両選択・状況・絞り込み・記録カードを縦に並べる一覧です。
-    private var list: some View {
+        let summary = MaintenancePresentationContent.summaryMetrics(
+            records: state.records,
+            selectedVehicleID: state.selectedVehicleID,
+            dueStatuses: state.dueStatuses
+        )
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: IOSMaintenanceMetrics.sectionSpacing) {
+            LazyVStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
                 IOSMaintenanceVehiclePicker(
                     vehicles: state.vehicles,
                     selectedVehicleID: state.selectedVehicleID,
+                    summary: summary,
                     onSelect: { send(.vehicleSelected($0)) }
                 )
-                IOSMaintenanceSyncBanner(phase: state.phase, failureKey: state.failureKey)
-                IOSMaintenanceDamageOverviewSection(
-                    markers: state.unrepairedDamageMarkers,
-                    onSelect: { send(.editRequested($0)) }
-                )
+                IOSMaintenanceSyncBanner(state: state, onRetry: { send(.refreshRequested) })
                 IOSMaintenanceDueStatusSection(
                     statuses: state.dueStatuses,
                     catalog: state.catalog,
                     onSelect: { send(.partHistoryRequested($0)) }
+                )
+                IOSMaintenanceDamageOverviewSection(
+                    markers: state.unrepairedDamageMarkers,
+                    onSelect: { send(.editRequested($0)) }
                 )
                 IOSMaintenanceAreaFilterBar(
                     areas: state.catalog.areas,
                     selectedAreaID: state.areaFilter,
                     onSelect: { send(.areaFilterChanged($0)) }
                 )
-                records
+                recordsSection
             }
-            .padding(IOSMaintenanceMetrics.screenPadding)
+            .padding(.horizontal, DesignSpacingTokens.margin)
+            .padding(.top, DesignSpacingTokens.sm)
+            .padding(.bottom, DesignSpacingTokens.xl)
         }
+        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
+        .scrollIndicators(.hidden)
         .refreshable { send(.refreshRequested) }
+        .navigationTitle("sidebar.maintenance")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar { maintenanceToolbar }
+        .sheet(isPresented: $showsEntry, onDismiss: sendPendingRequest) { entrySheet }
+        .sheet(isPresented: historyPresented) { historySheet }
+        .fullScreenCover(isPresented: draftPresented) { editor }
+        .accessibilityIdentifier("ios-maintenance")
     }
 
-    /// 記録カードの並びか、空の時の案内です。
-    @ViewBuilder
-    private var records: some View {
-        if state.visibleRecords.isEmpty {
-            ContentUnavailableView(
-                "maintenance.empty.title",
-                systemImage: "wrench.and.screwdriver",
-                description: Text("maintenance.empty.message")
-            )
-        } else {
-            ForEach(state.visibleRecords) { record in
-                IOSMaintenanceRecordCard(record: record, catalog: state.catalog) {
-                    send(.editRequested(record.id))
+    /// 整備履歴見出しと記録カード一覧、または空状態カードです。
+    private var recordsSection: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+            HStack {
+                Text("maintenance.history.list_title")
+                    .font(DesignTypographyTokens.footnote.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                Spacer()
+                Text("maintenance.record_count \(state.visibleRecords.count)")
+                    .designNumericFont(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+            }
+            .padding(.horizontal, DesignSpacingTokens.xs)
+
+            if state.visibleRecords.isEmpty {
+                ContentUnavailableView(
+                    "maintenance.empty.title",
+                    systemImage: "wrench.and.screwdriver",
+                    description: Text("maintenance.empty.message")
+                )
+                .frame(maxWidth: .infinity, minHeight: 200)
+                .padding(DesignSpacingTokens.lg)
+                .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+            } else {
+                LazyVStack(spacing: DesignSpacingTokens.md) {
+                    ForEach(state.visibleRecords) { record in
+                        IOSMaintenanceRecordCard(record: record, catalog: state.catalog) {
+                            send(.editRequested(record.id))
+                        }
+                    }
                 }
             }
         }
     }
 
-    /// 同期の操作を置くツールバーです。
+    /// ナビゲーションバー右上の同期・新規作成アクション群です。
     @ToolbarContentBuilder
-    private var syncToolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { send(.refreshRequested) } label: { Image(systemName: "arrow.clockwise") }
-                .disabled(state.phase == .syncing)
-                .accessibilityLabel(Text("maintenance.sync"))
-        }
-    }
+    private var maintenanceToolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                send(.refreshRequested)
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .disabled(MaintenancePresentationContent.isSyncing(state))
+            .accessibilityLabel(Text("maintenance.sync"))
 
-    /// 画面下の大きな「記録する」ボタンです。
-    private var createButton: some View {
-        Button { showsEntry = true } label: {
-            Label("maintenance.create", systemImage: "plus")
-                .frame(maxWidth: .infinity, minHeight: IOSMaintenanceMetrics.createButtonHeight)
+            Button {
+                showsEntry = true
+            } label: {
+                Label("maintenance.create", systemImage: "plus")
+            }
+            .tint(DesignColorTokens.accentCyan)
+            .disabled(state.selectedVehicleID == nil)
+            .accessibilityIdentifier("ios-maintenance-create")
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.cyan)
-        .disabled(state.selectedVehicleID == nil)
-        .padding(IOSMaintenanceMetrics.createButtonInset)
-        .background(.bar)
-        .accessibilityIdentifier("ios-maintenance-create")
     }
 
     /// 記録の始め方のシートです。
@@ -145,9 +166,7 @@ struct IOSMaintenanceView: View {
     private var draftPresented: Binding<Bool> {
         Binding(
             get: { state.draft != nil },
-            set: { _ in
-                // 閉じる操作は入力画面のボタンから Action で送るため、ここでは何もしない。
-            }
+            set: { _ in }
         )
     }
 }

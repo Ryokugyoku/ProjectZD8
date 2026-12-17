@@ -9,8 +9,6 @@ struct MacOSMaintenanceEditorWorkItemCard: View {
     let photos: [MaintenancePhoto]
     /// 部品・項目の定義です。
     let catalog: MaintenanceCatalog
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 明細の変更を通知する処理です。
     let onChange: (MaintenanceWorkItem) -> Void
     /// 明細の削除を通知する処理です。
@@ -18,23 +16,26 @@ struct MacOSMaintenanceEditorWorkItemCard: View {
 
     /// 見出し行、区分ごとの入力欄、次回目安・費用・メモ、写真の紐づけを縦に並べます。
     ///
-    /// 責務: 明細の入力を1枚のカードとして配置します。
+    /// 責務: 明細の入力を 1 枚のカードとして配置します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 12 * metrics.scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             header
             ForEach(MaintenanceWorkItemFieldLayout.groups(for: item, catalog: catalog), id: \.kind.localizationKey) { group in
-                MacOSMaintenanceEditorFieldGroupView(group: group, item: item, metrics: metrics, onChange: onChange)
+                MacOSMaintenanceEditorFieldGroupView(group: group, item: item, onChange: onChange)
             }
-            MacOSMaintenanceEditorNextDueRow(item: item, metrics: metrics, onChange: onChange)
+            MacOSMaintenanceEditorNextDueRow(item: item, onChange: onChange)
             HStack {
-                Text("maintenance.field.item_cost").frame(width: metrics.fieldLabelWidth, alignment: .leading)
-                TextField("", value: bind(\.cost), format: .number).labelsHidden().frame(width: metrics.numberFieldWidth)
+                Text("maintenance.field.item_cost").frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
+                TextField("", value: bind(\.cost), format: .number)
+                    .labelsHidden()
+                    .designNumericFont(DesignTypographyTokens.body)
+                    .frame(width: MacOSMaintenanceMetrics.numberFieldWidth)
             }
             TextField("maintenance.field.item_notes", text: bind(\.notes), axis: .vertical).lineLimit(1...6)
-            MacOSMaintenanceEditorPhotoLinks(item: item, photos: photos, metrics: metrics, onChange: onChange)
+            MacOSMaintenanceEditorPhotoLinks(item: item, photos: photos, onChange: onChange)
         }
-        .padding(14 * metrics.scale)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: metrics.cardCornerRadius, style: .continuous))
+        .padding(DesignSpacingTokens.md)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
     }
 
     /// 部品名、作業の型の選択、削除ボタンの行です。

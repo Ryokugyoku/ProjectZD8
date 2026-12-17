@@ -27,8 +27,8 @@ struct IOSMaintenanceEditorWorkItemSection: View {
             }
             if hasMissingPartIssue {
                 Label("maintenance.issue.missing_part", systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.warningPeakOrange)
             }
             IOSMaintenanceEditorFieldGroups(item: item, catalog: catalog, onChange: onChange)
             IOSMaintenanceEditorNextDueRow(nextDue: binding(\.nextDue))

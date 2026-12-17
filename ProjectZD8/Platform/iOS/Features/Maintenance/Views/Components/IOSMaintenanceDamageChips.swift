@@ -19,7 +19,7 @@ struct IOSMaintenanceDamageChips<Value: Hashable>: View {
         LazyVGrid(
             columns: [GridItem(.adaptive(minimum: IOSMaintenanceMetrics.damageChipMinWidth), alignment: .leading)],
             alignment: .leading,
-            spacing: IOSMaintenanceMetrics.chipSpacing
+            spacing: DesignSpacingTokens.sm
         ) {
             ForEach(values, id: \.self) { value in
                 chip(value)
@@ -33,7 +33,7 @@ struct IOSMaintenanceDamageChips<Value: Hashable>: View {
         if selected == value {
             Button(LocalizedStringKey(titleKey(value))) { onSelect(value) }
                 .buttonStyle(.borderedProminent)
-                .tint(.cyan)
+                .tint(DesignColorTokens.accentCyan)
         } else {
             Button(LocalizedStringKey(titleKey(value))) { onSelect(value) }
                 .buttonStyle(.bordered)

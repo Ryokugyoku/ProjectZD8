@@ -5,8 +5,6 @@ import SwiftUI
 struct MacOSMaintenanceEditorDamageKindSection: View {
     /// 傷の入力の読み書きの窓口です。
     let editing: MacOSMaintenanceDamageDraftEditing
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
 
     /// 種類のチップを並べます。
     ///
@@ -14,13 +12,12 @@ struct MacOSMaintenanceEditorDamageKindSection: View {
     var body: some View {
         GroupBox("maintenance.damage.section.kind") {
             MacOSMaintenanceDamageChips(
-                metrics: metrics,
                 values: MaintenanceDamageKind.allCases,
                 selected: editing.report.kind,
                 titleKey: { $0.localizationKey },
                 onSelect: { editing.damageBinding(\.kind).wrappedValue = $0 }
             )
-            .padding(12 * metrics.scale)
+            .padding(DesignSpacingTokens.md)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }

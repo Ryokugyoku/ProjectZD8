@@ -135,29 +135,38 @@ private nonisolated final class MaintenanceRecordRepositoryFake: MaintenanceReco
 private final class MaintenanceRemoteStoreFake: MaintenanceRemoteStore {
     /// 現在保持する遠隔整備記録です。
     var storedRecords: [MaintenanceRecord]
+    /// 現在の変更タグです。
+    var changeTag: String?
 
     /// 初期の遠隔記録を保持します。
     ///
     /// 責務: 同期テストの遠隔初期集合を固定します。
-    /// - Parameter records: 初期整備記録集合。
-    init(records: [MaintenanceRecord]) {
+    /// - Parameters:
+    ///   - records: 初期整備記録集合。
+    ///   - changeTag: 初期変更タグ。
+    init(records: [MaintenanceRecord], changeTag: String? = nil) {
         storedRecords = records
+        self.changeTag = changeTag ?? (records.isEmpty ? nil : "initial-tag")
     }
 
-    /// 固定した遠隔記録を返します。
+    /// 固定した遠隔カタログを返します。
     ///
-    /// 責務: 同期要求へ現在の遠隔集合を返します。
+    /// 責務: 同期要求へ現在の遠隔集合と変更タグを返します。
     /// - Parameter accountIdentifier: テストで受け取るアカウント識別子。
-    /// - Returns: 現在の遠隔記録集合。
-    func fetchRecords(for accountIdentifier: String) async throws -> [MaintenanceRecord] { storedRecords }
+    /// - Returns: 現在の遠隔カタログスナップショット。
+    func fetchCatalog(for accountIdentifier: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        MaintenanceRemoteCatalogSnapshot(records: storedRecords, changeTag: changeTag)
+    }
 
     /// 同期済み集合で遠隔記録を置き換えます。
     ///
     /// 責務: 同期結果をテスト用遠隔集合へそのまま保存します。
     /// - Parameters:
     ///   - records: 同期済み整備記録集合。
+    ///   - expectedChangeTag: 期待する変更タグ。
     ///   - accountIdentifier: テストで受け取るアカウント識別子。
-    func saveRecords(_ records: [MaintenanceRecord], for accountIdentifier: String) async throws {
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag: String?, for accountIdentifier: String) async throws {
         storedRecords = records
+        changeTag = UUID().uuidString
     }
 }

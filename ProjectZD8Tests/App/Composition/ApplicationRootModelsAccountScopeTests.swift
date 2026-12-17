@@ -474,12 +474,12 @@ private final class CountingMaintenanceRemoteFake: MaintenanceRemoteStore {
     var storedRecords: [MaintenanceRecord] = []
     private(set) var fetchCount = 0
 
-    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] {
+    func fetchCatalog(for _: String) async throws -> MaintenanceRemoteCatalogSnapshot {
         fetchCount += 1
-        return storedRecords
+        return MaintenanceRemoteCatalogSnapshot(records: storedRecords, changeTag: nil)
     }
 
-    func saveRecords(_ records: [MaintenanceRecord], for _: String) async throws {
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {
         storedRecords = records
     }
 }

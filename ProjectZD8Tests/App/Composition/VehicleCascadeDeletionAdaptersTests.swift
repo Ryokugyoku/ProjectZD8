@@ -65,7 +65,7 @@ final class VehicleCascadeDeletionAdaptersTests: XCTestCase {
         let deletedAt = Date(timeIntervalSince1970: 500)
         try await adapter.deleteMaintenanceRecords(forVehicleID: targetVehicle, accountIdentifier: "acc", deletedAt: deletedAt)
 
-        XCTAssertEqual(log.events.suffix(3), ["remote.saveRecords", "photo.deletePhotos", "local.replaceAll"])
+        XCTAssertEqual(log.events.suffix(3), ["remote.saveCatalog", "photo.deletePhotos", "local.replaceAll"])
         XCTAssertTrue(log.events.prefix(2).contains("remote.fetch"))
         XCTAssertTrue(log.events.prefix(2).contains("local.records"))
         XCTAssertEqual(photoStore.deletedPhotoIDs, [[targetPhoto.id]])
@@ -123,6 +123,58 @@ final class VehicleCascadeDeletionAdaptersTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? StubError, .photoDeleteFailed)
         }
+        XCTAssertTrue(local2.replacedRecords.isEmpty)
+    }
+
+    /// `saveCatalog` の楽観ロック競合時に再取得・再統合して最大 3 回までリトライし、超過時は `.conflict` を送出することを検証します。
+    ///
+    /// 責務: 競合解消時の最新カタログ引き継ぎとリトライ上限超過時のエラー伝播を確認します。
+    func testMaintenanceDeletionRetriesOnOptimisticLockConflictUpToLimit() async throws {
+        let targetVehicle = VehicleID()
+        let otherVehicle = VehicleID()
+        let targetRecord = MaintenanceRecord(vehicleID: targetVehicle, title: "Target", updatedAt: Date(timeIntervalSince1970: 100))
+        let remoteOther = MaintenanceRecord(vehicleID: otherVehicle, title: "Concurrent Remote", updatedAt: Date(timeIntervalSince1970: 200))
+
+        // 2 回競合 → 3 回目で成功（他端末が追加した別車両の記録を取りこぼさず保持）
+        let local1 = CascadeMaintenanceRecordRepoSpy(stored: [targetRecord])
+        let remote1 = CascadeMaintenanceRemoteSpy(remote: [], changeTag: "tag-0")
+        remote1.remainingConflicts = 2
+        remote1.onSaveConflict = {
+            remote1.remote = [remoteOther]
+            remote1.changeTag = "tag-concurrent"
+        }
+        let adapter1 = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
+            localRepository: local1,
+            remoteStore: remote1,
+            photoStore: CascadeMaintenancePhotoSpy()
+        )
+        try await adapter1.deleteMaintenanceRecords(
+            forVehicleID: targetVehicle,
+            accountIdentifier: "acc",
+            deletedAt: Date(timeIntervalSince1970: 500)
+        )
+        XCTAssertEqual(remote1.saveCallCount, 3)
+        XCTAssertTrue(remote1.savedRecords.contains(where: { $0.id == remoteOther.id && $0.deletedAt == nil }))
+        XCTAssertTrue(local1.replacedRecords.contains(where: { $0.id == targetRecord.id && $0.deletedAt != nil }))
+
+        // 3 回すべて競合した場合は .conflict を送出し、ローカルは更新しない
+        let local2 = CascadeMaintenanceRecordRepoSpy(stored: [targetRecord])
+        let remote2 = CascadeMaintenanceRemoteSpy(remote: [], changeTag: "tag-0")
+        remote2.remainingConflicts = 3
+        let photo2 = CascadeMaintenancePhotoSpy()
+        let adapter2 = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
+            localRepository: local2,
+            remoteStore: remote2,
+            photoStore: photo2
+        )
+        do {
+            try await adapter2.deleteMaintenanceRecords(forVehicleID: targetVehicle, accountIdentifier: "acc", deletedAt: Date())
+            XCTFail("3 回競合超過は conflict を送出する必要があります")
+        } catch {
+            XCTAssertEqual(error as? MaintenanceRemoteStoreError, .conflict)
+        }
+        XCTAssertEqual(remote2.saveCallCount, 3)
+        XCTAssertTrue(photo2.deletedPhotoIDs.isEmpty)
         XCTAssertTrue(local2.replacedRecords.isEmpty)
     }
 

@@ -1,14 +1,14 @@
 #if os(macOS)
 import SwiftUI
 
-/// 傷の修理状態を色へ写します。オレンジは使わず、未修理は赤、修理予定はシアン、修理済みは灰色にします。
+/// 傷の修理状態を色へ写します。未修理は赤、修理予定はシアン、修理済みは第2階層ラベル色にします。
 extension MaintenanceDamageStatus {
     /// 状態を示す色です。
     var macOSColor: Color {
         switch self {
-        case .unrepaired: .red
-        case .repairScheduled: .cyan
-        case .repaired: .gray
+        case .unrepaired: DesignColorTokens.destructiveRed
+        case .repairScheduled: DesignColorTokens.accentCyan
+        case .repaired: DesignColorTokens.textSecondary
         }
     }
 }

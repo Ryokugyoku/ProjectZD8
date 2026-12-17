@@ -61,6 +61,8 @@ enum VehicleCascadeDeletionAdapters {
 /// 車両削除時に該当車両の整備記録・整備写真を安全な順序で墓石化・削除します。
 @MainActor
 private final class MaintenanceCascadeDeletionAdapter: VehicleMaintenanceCascadeDeletionPort {
+    /// 楽観ロック競合時の最大再試行回数です。
+    private static let maxConflictRetryCount = 3
     /// 端末内の GRDB 整備保存先です。
     private let localRepository: any MaintenanceRecordRepository
     /// 遠隔の整備カタログ保存先です。
@@ -87,17 +89,36 @@ private final class MaintenanceCascadeDeletionAdapter: VehicleMaintenanceCascade
 
     /// 指定車両の整備記録を墓石化し、遠隔カタログ確定後に孤立写真を削除し、最後にローカルへ反映します。
     ///
-    /// 責務: ローカル 0 件時でもリモート上の未削除整備記録を取り残さず、かつネットワーク障害時にローカル記録や写真を先行破壊しない順序を実行します。
+    /// 責務: ローカル 0 件時でもリモート上の未削除整備記録を取り残さず、競合時は再取得して最大 3 回まで再試行します。
     func deleteMaintenanceRecords(
         forVehicleID vehicleID: VehicleID,
         accountIdentifier: String,
         deletedAt: Date
     ) async throws {
+        for attempt in 0..<Self.maxConflictRetryCount {
+            try Task.checkCancellation()
+            do {
+                try await deleteOnce(forVehicleID: vehicleID, accountIdentifier: accountIdentifier, deletedAt: deletedAt)
+                return
+            } catch MaintenanceRemoteStoreError.conflict where attempt + 1 < Self.maxConflictRetryCount {
+                continue
+            }
+        }
+        throw MaintenanceRemoteStoreError.conflict
+    }
+
+    /// 1回分の整備記録墓石化・遠隔カタログ保存・不要写真削除・ローカル反映を実行します。
+    ///
+    /// 責務: 遠隔カタログの楽観ロック保存成功後にのみ写真物理削除とローカル反映を実行します。
+    private func deleteOnce(
+        forVehicleID vehicleID: VehicleID,
+        accountIdentifier: String,
+        deletedAt: Date
+    ) async throws {
         try await accountDeletionCheck?(accountIdentifier)
-        async let localTask = localRepository.records(for: accountIdentifier)
-        let remote = try await remoteStore.fetchRecords(for: accountIdentifier)
-        let local = try await localTask
-        let merged = SynchronizeMaintenanceRecordsUseCase.merge(local: local, remote: remote)
+        let remoteSnapshot = try await remoteStore.fetchCatalog(for: accountIdentifier)
+        let local = try await localRepository.records(for: accountIdentifier)
+        let merged = SynchronizeMaintenanceRecordsUseCase.merge(local: local, remote: remoteSnapshot.records)
         let hasActiveInMerged = merged.contains { $0.vehicleID == vehicleID && $0.deletedAt == nil }
         let hasActiveInLocal = local.contains { $0.vehicleID == vehicleID && $0.deletedAt == nil }
         guard hasActiveInMerged || hasActiveInLocal else { return }
@@ -106,13 +127,18 @@ private final class MaintenanceCascadeDeletionAdapter: VehicleMaintenanceCascade
             to: merged,
             vehicleID: vehicleID,
             deletedAt: deletedAt,
-            availableImages: Self.collectImages(local: local, remote: remote)
+            availableImages: Self.collectImages(local: local, remote: remoteSnapshot.records)
         )
         let catalogRecords = Self.strippingImages(localWithPhotos)
         let livePhotoIDs = Set(localWithPhotos.filter { $0.deletedAt == nil }.flatMap(\.photos).map(\.id))
-        let obsoletePhotoIDs = Set((local + remote).flatMap(\.photos).map(\.id)).subtracting(livePhotoIDs)
+        let obsoletePhotoIDs = Set((local + remoteSnapshot.records).flatMap(\.photos).map(\.id))
+            .subtracting(livePhotoIDs)
 
-        try await remoteStore.saveRecords(catalogRecords, for: accountIdentifier)
+        try await remoteStore.saveCatalog(
+            catalogRecords,
+            expectedChangeTag: remoteSnapshot.changeTag,
+            for: accountIdentifier
+        )
         if !obsoletePhotoIDs.isEmpty {
             try await photoStore.deletePhotos(obsoletePhotoIDs, for: accountIdentifier)
         }

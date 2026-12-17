@@ -11,12 +11,12 @@ nonisolated enum MaintenanceDueStatusCalculator: Sendable {
 
     /// 指定車両のメンテナンス状況を急ぐ順に返します。
     ///
-    /// 責務: 完了済みの記録から部品ごとに最新の明細を選び、期限と残りと段階を計算します。
+    /// 責務: 完了済みの記録から部品ごとに最新の明細を選び、OBD走行距離と完了済み記録の最大走行距離のうち大きい方を現在走行距離として期限と残りと段階を計算します。
     /// - Parameters:
     ///   - records: 全記録。
     ///   - vehicleID: 対象の車両。
     ///   - catalog: 既定の目安を引くカタログ。
-    ///   - currentOdometer: 現在の走行距離。nil なら距離は使いません。
+    ///   - currentOdometer: 外部取得の現在走行距離。nil でも対象車両の完了済み整備記録に走行距離があれば最大値を参照し、いずれも nil なら距離は使いません。
     ///   - now: 現在日時。
     ///   - calendar: 期間と日数の計算に使うカレンダー。
     /// - Returns: 超過、近い、余裕の順に並べた状況。
@@ -28,13 +28,33 @@ nonisolated enum MaintenanceDueStatusCalculator: Sendable {
         now: Date,
         calendar: Calendar
     ) -> [MaintenanceDueStatus] {
-        latestItems(records: records, vehicleID: vehicleID)
+        let effectiveOdometer = effectiveCurrentOdometer(
+            records: records,
+            vehicleID: vehicleID,
+            currentOdometer: currentOdometer
+        )
+        return latestItems(records: records, vehicleID: vehicleID)
             .compactMap { latest in
-                status(for: latest, catalog: catalog, currentOdometer: currentOdometer, now: now, calendar: calendar)
+                status(for: latest, catalog: catalog, currentOdometer: effectiveOdometer, now: now, calendar: calendar)
             }
             .enumerated()
             .sorted { lhs, rhs in order(lhs.element, lhs.offset, rhs.element, rhs.offset) }
             .map(\.element)
+    }
+
+    /// 外部走行距離と対象車両の完了済み非削除記録の最大走行距離から、現在走行距離を決定します。
+    ///
+    /// 責務: OBD未取得時でも整備記録の走行距離を参照し、双方がある場合はより新しい進捗を表す最大値を採用します。
+    private static func effectiveCurrentOdometer(
+        records: [MaintenanceRecord],
+        vehicleID: VehicleID,
+        currentOdometer: Double?
+    ) -> Double? {
+        let maxRecordOdometer = records
+            .filter { $0.vehicleID == vehicleID && $0.deletedAt == nil && $0.status == .completed }
+            .compactMap(\.odometerKilometers)
+            .max()
+        return [currentOdometer, maxRecordOdometer].compactMap(\.self).max()
     }
 
     /// 部品ごとの最新の明細と、その記録の組です。

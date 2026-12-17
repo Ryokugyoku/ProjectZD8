@@ -16,7 +16,7 @@ struct IOSMaintenanceMultiChoiceInput: View {
     ///
     /// 責務: 選択肢1件ごとに選択の入り切りを送ります。
     var body: some View {
-        VStack(alignment: .leading, spacing: IOSMaintenanceMetrics.photoItemSpacing) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text(LocalizedStringKey(titleKey))
             ForEach(options, id: \.id) { option in
                 Toggle(LocalizedStringKey(option.localizationKey), isOn: binding(for: option.id))

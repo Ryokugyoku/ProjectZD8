@@ -5,8 +5,6 @@ import SwiftUI
 struct MacOSMaintenancePartSelector: View {
     /// 選択肢を引くカタログです。
     let catalog: MaintenanceCatalog
-    /// 寸法です。
-    let metrics: MacOSMaintenanceMetrics
     /// 部品と作業の型が決まった時の処理です。
     let onSelect: (MaintenanceCatalogPartID, MaintenanceWorkType) -> Void
 
@@ -21,15 +19,15 @@ struct MacOSMaintenancePartSelector: View {
     ///
     /// 責務: 選択の段階ごとに一覧を切り替えます。
     var body: some View {
-        VStack(alignment: .leading, spacing: 8 * metrics.scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             if area != nil {
                 Button { goBack() } label: { Label("maintenance.picker.back", systemImage: "chevron.left") }
                     .buttonStyle(.link)
             }
             ScrollView {
-                VStack(spacing: 6 * metrics.scale) { stageList }
+                VStack(spacing: DesignSpacingTokens.xs) { stageList }
             }
-            .frame(height: metrics.partSelectorHeight)
+            .frame(height: MacOSMaintenanceMetrics.partSelectorHeight)
         }
     }
 
@@ -55,22 +53,24 @@ struct MacOSMaintenancePartSelector: View {
         }
     }
 
-    /// 選択肢の1行です。
+    /// 選択肢の 1 行です。
     private func row(key: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Text(LocalizedStringKey(key))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(DesignColorTokens.textTertiary)
             }
-            .padding(10 * metrics.scale)
-            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(DesignSpacingTokens.md)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.button))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
-    /// 1つ前の段階へ戻します。
+    /// 1 つ前の段階へ戻します。
     private func goBack() {
         if part != nil {
             part = nil

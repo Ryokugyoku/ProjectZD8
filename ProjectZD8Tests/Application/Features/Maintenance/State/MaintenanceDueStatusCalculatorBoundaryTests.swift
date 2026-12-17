@@ -67,24 +67,24 @@ final class MaintenanceDueStatusCalculatorBoundaryTests: XCTestCase {
         XCTAssertEqual(status(nextDue: both, current: 20_000, now: F.date(2025, 1, 1))?.level, .overdue)
     }
 
-    /// `currentOdometer` が nil なら距離は使わず、期間があれば期間だけで判定します。
+    /// 外部走行距離も整備記録走行距離も nil なら距離は使わず、期間があれば期間だけで判定します。
     ///
-    /// 責務: 現在の走行距離なしの扱いを確認します。
+    /// 責務: 双方の走行距離が一切ない場合のみ距離が使われないことを確認します。
     func testNilCurrentOdometerUsesOnlyDays() {
         let both = MaintenanceInterval(kilometers: 10_000, months: 1)
 
-        let result = status(nextDue: both, current: nil, now: F.date(2025, 1, 1))
+        let result = status(nextDue: both, current: nil, now: F.date(2025, 1, 1), lastOdometer: nil)
 
         XCTAssertNil(result?.remainingKilometers)
         XCTAssertEqual(result?.remainingDays, 31)
         XCTAssertEqual(result?.level, .ok)
     }
 
-    /// `currentOdometer` が nil で期間もなければ対象外です。
+    /// 外部走行距離も整備記録走行距離も nil で期間もなければ対象外です。
     ///
     /// 責務: 使える基準がない部品が除かれることを確認します。
     func testNilCurrentOdometerWithoutPeriodIsExcluded() {
-        XCTAssertNil(status(nextDue: tenThousand, current: nil))
+        XCTAssertNil(status(nextDue: tenThousand, current: nil, lastOdometer: nil))
     }
 
     /// 前回の走行距離が nil なら距離は使わず、期間があれば期間だけで判定します。

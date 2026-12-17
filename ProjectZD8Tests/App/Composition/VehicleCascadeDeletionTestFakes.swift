@@ -38,25 +38,37 @@ final class CascadeMaintenanceRecordRepoSpy: MaintenanceRecordRepository, @unche
 @MainActor
 final class CascadeMaintenanceRemoteSpy: MaintenanceRemoteStore {
     var remote: [MaintenanceRecord]
+    var changeTag: String?
     var saveError: Error?
+    var remainingConflicts = 0
+    var onSaveConflict: (@MainActor () -> Void)?
     private let log: CascadeEventLog?
     private(set) var savedRecords: [MaintenanceRecord] = []
+    private(set) var saveCallCount = 0
 
-    init(remote: [MaintenanceRecord], log: CascadeEventLog? = nil) {
+    init(remote: [MaintenanceRecord], changeTag: String? = "initial-tag", log: CascadeEventLog? = nil) {
         self.remote = remote
+        self.changeTag = changeTag
         self.log = log
     }
 
-    func fetchRecords(for accountIdentifier: String) async throws -> [MaintenanceRecord] {
+    func fetchCatalog(for accountIdentifier: String) async throws -> MaintenanceRemoteCatalogSnapshot {
         log?.append("remote.fetch")
-        return remote
+        return MaintenanceRemoteCatalogSnapshot(records: remote, changeTag: changeTag)
     }
 
-    func saveRecords(_ records: [MaintenanceRecord], for accountIdentifier: String) async throws {
-        log?.append("remote.saveRecords")
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag: String?, for accountIdentifier: String) async throws {
+        log?.append("remote.saveCatalog")
+        saveCallCount += 1
+        if remainingConflicts > 0 {
+            remainingConflicts -= 1
+            onSaveConflict?()
+            throw MaintenanceRemoteStoreError.conflict
+        }
         if let saveError { throw saveError }
         savedRecords = records
         remote = records
+        changeTag = "tag-\(saveCallCount)"
     }
 }
 

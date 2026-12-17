@@ -21,10 +21,14 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
 
     /// 現在のワークフロー段階です。
     var phase: Phase = .idle
+    /// バックグラウンドまたは手動による同期処理が実行中かどうかです。
+    var isSyncing = false
     /// 整備対象として選べる登録車両です。
     var vehicles: [VehicleProfile] = []
     /// 一覧表示中の登録車両IDです。
     var selectedVehicleID: VehicleID?
+    /// 詳細ペイン等で選択中の整備記録IDです。
+    var selectedRecordID: MaintenanceRecordID?
     /// 削除墓石を除く整備記録です。
     var records: [MaintenanceRecord] = []
     /// 部品と作業の型の定義です。
@@ -35,6 +39,10 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
     var areaFilter: String?
     /// 表示中の未保存編集入力です。
     var draft: MaintenanceEditorDraft?
+    /// 現在の編集セッションを一意に識別し、記録切替や再描画時のローカル UI 状態リセットに使います。
+    var editingSessionID: UUID?
+    /// 写真の追加・削除をエディタ側へ確実に差分通知するための世代番号です。
+    var photoRevision: UInt = 0
     /// 直近の保存で見つかった入力の問題です。
     var draftIssues: [MaintenanceDraftIssue] = []
     /// ユーザーの確認を待っている操作です。
@@ -43,10 +51,26 @@ nonisolated struct MaintenanceState: Equatable, Sendable {
     var dueStatuses: [MaintenanceDueStatus] = []
     /// 部品別履歴を表示している部品です。
     var historyPartID: MaintenanceCatalogPartID?
-    /// 直近の失敗を説明するローカライズキーです。
+    /// 一覧・同期処理の失敗を説明するローカライズキーです。
     var failureKey: String?
+    /// エディタ内の写真取込・保存・削除失敗を説明するローカライズキーです。
+    var editorFailureKey: String?
     /// CloudKitとの同期を最後に完了した日時です。
     var lastSynchronizedAt: Date?
+
+    /// 新規の自動・手動同期を開始できる状態かを返します。
+    ///
+    /// 責務: 編集中・保存中・確認待ち・同期中の割り込みによる編集破壊や二重実行を防ぎます。
+    var canStartRefresh: Bool {
+        draft == nil && phase != .saving && pendingConfirmation == nil && !isSyncing
+    }
+
+    /// 同期完了・失敗の反映が現在の編集・保存状態を破壊しないかを返します。
+    ///
+    /// 責務: 編集中または保存中に非同期の同期結果が到着しても画面状態とエラー表示を上書きしないようにします。
+    var canApplySyncOutcome: Bool {
+        draft == nil && phase != .saving
+    }
 
     /// 選択車両と領域に一致する表示用記録です。
     var visibleRecords: [MaintenanceRecord] {

@@ -146,27 +146,63 @@ nonisolated final class MaintenanceMarkerLocalFake: MaintenanceRecordRepository,
 final class MaintenanceMarkerRemoteFake: MaintenanceRemoteStore {
     /// 現在保持する遠隔記録です。
     var storedRecords: [MaintenanceRecord]
+    /// 現在の変更タグです。
+    var changeTag: String?
+    /// `saveCatalog` 呼び出し時に残っている競合回数です。
+    var remainingConflicts = 0
+    /// 競合発生直前に差し替える遠隔記録があれば設定します。
+    var onConflict: (@MainActor () -> Void)?
+    /// `saveCatalog` で送出するエラーです。
+    var saveError: Error?
+    /// 実行イベントログです。
+    var events: [String] = []
+    /// `saveCatalog` 呼び出し回数です。
+    private(set) var saveCallCount = 0
+    /// `fetchCatalog` 呼び出し回数です。
+    private(set) var fetchCallCount = 0
+    /// 渡された `expectedChangeTag` の履歴です。
+    private(set) var savedExpectedTags: [String?] = []
 
     /// 初期の記録を保持します。
     ///
-    /// 責務: 遠隔の初期集合を固定します。
-    /// - Parameter records: 初期整備記録集合。
-    init(records: [MaintenanceRecord]) { storedRecords = records }
+    /// 責務: 遠隔の初期集合と変更タグを固定します。
+    /// - Parameters:
+    ///   - records: 初期整備記録集合。
+    ///   - changeTag: 初期変更タグ。
+    init(records: [MaintenanceRecord], changeTag: String? = nil) {
+        storedRecords = records
+        self.changeTag = changeTag ?? (records.isEmpty ? nil : "initial-tag")
+    }
 
-    /// 保持する記録を返します。
+    /// 保持するカタログと変更タグを返します。
     ///
-    /// 責務: 現在の遠隔集合を返します。
+    /// 責務: 現在の遠隔集合と変更タグを返します。
     /// - Parameter _: 使用しないアカウント識別子。
-    /// - Returns: 現在の記録集合。
-    func fetchRecords(for _: String) async throws -> [MaintenanceRecord] { storedRecords }
+    /// - Returns: 現在の遠隔カタログスナップショット。
+    func fetchCatalog(for _: String) async throws -> MaintenanceRemoteCatalogSnapshot {
+        fetchCallCount += 1
+        events.append("remote.fetch")
+        return MaintenanceRemoteCatalogSnapshot(records: storedRecords, changeTag: changeTag)
+    }
 
     /// 集合を置き換えます。
     ///
-    /// 責務: 同期結果を遠隔集合へそのまま保存します。
+    /// 責務: 楽観ロック競合またはエラー注入を再現しつつ、同期結果を遠隔集合へ保存します。
     /// - Parameters:
     ///   - records: 置き換える記録集合。
+    ///   - expectedChangeTag: 期待する変更タグ。
     ///   - _: 使用しないアカウント識別子。
-    func saveRecords(_ records: [MaintenanceRecord], for _: String) async throws {
+    func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag: String?, for _: String) async throws {
+        saveCallCount += 1
+        savedExpectedTags.append(expectedChangeTag)
+        events.append("remote.saveCatalog")
+        if remainingConflicts > 0 {
+            remainingConflicts -= 1
+            onConflict?()
+            throw MaintenanceRemoteStoreError.conflict
+        }
+        if let saveError { throw saveError }
         storedRecords = records
+        changeTag = "tag-\(saveCallCount)"
     }
 }

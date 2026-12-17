@@ -22,16 +22,16 @@ struct IOSMaintenancePhotoThumbnail: View {
         }
         .frame(width: IOSMaintenanceMetrics.photoThumbnailWidth, height: IOSMaintenanceMetrics.photoThumbnailHeight)
         .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: IOSMaintenanceMetrics.photoThumbnailCornerRadius))
+        .clipShape(DesignRadiusTokens.shape(DesignRadiusTokens.md))
     }
 
     /// 画像をまだ取得できていない時の表示です。画像データが空(`MaintenancePhoto.hasImageData` が false)の時に出します。
     private var unavailableLabel: some View {
         Text("maintenance.photo.unavailable")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            .font(DesignTypographyTokens.caption)
+            .foregroundStyle(DesignColorTokens.textSecondary)
             .multilineTextAlignment(.center)
-            .padding(IOSMaintenanceMetrics.photoUnavailablePadding)
+            .padding(DesignSpacingTokens.xs)
     }
 }
 #endif

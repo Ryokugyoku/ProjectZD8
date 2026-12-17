@@ -31,7 +31,7 @@ final class MaintenanceModelConfirmationTests: XCTestCase {
 
         harness.model.send(.editingCancelled)
 
-        XCTAssertEqual(harness.model.state.pendingConfirmation, .discardChanges)
+        XCTAssertEqual(harness.model.state.pendingConfirmation, .discardChanges(next: .close))
         XCTAssertNotNil(harness.model.state.draft)
         XCTAssertEqual(harness.model.state.phase, .editing)
     }
