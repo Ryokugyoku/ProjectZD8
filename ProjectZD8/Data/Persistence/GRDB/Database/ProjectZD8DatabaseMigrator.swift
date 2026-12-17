@@ -53,6 +53,12 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v1_add_vehicles") { database in
             try createVehicles(in: database)
         }
+        migrator.registerMigration("release_v1_cascade_acquisition_pid_requests_raw_fk") { database in
+            try recreateAcquisitionPIDRequestsWithRawCascade(in: database)
+        }
+        migrator.registerMigration("release_v1_add_connection_session_vehicle_sync_columns") { database in
+            try addConnectionSessionVehicleSyncColumns(in: database)
+        }
         return migrator
     }
 

@@ -187,8 +187,14 @@ struct ConnectionHistoryState: Equatable {
     var phase: Phase = .idle
     /// 開始日時が新しい順の接続セッションです。
     var sessions: [ConnectionSession] = []
-    /// 直近の読込失敗を示すローカライズキーです。
+    /// 直近の履歴一覧読込失敗を示すローカライズキーです。
     var failureKey: String?
+    /// 直近のローカルRawログ除去失敗を示すローカライズキーです。
+    var rawRemovalFailureKey: String?
+    /// 直近の期限切れRawログ自動退避失敗を示すローカライズキーです。
+    var rawEvictionFailureKey: String?
+    /// iCloudへの送信または再送が必要な位置軌跡を持つセッションID集合です。
+    var pendingLocationTrackSessionIDs: Set<ConnectionSessionID> = []
     /// 絞り込み範囲の開始日です。
     var filterStartDate: Date?
     /// 絞り込み範囲の終了日です。
@@ -240,7 +246,11 @@ struct ConnectionHistoryState: Equatable {
     /// - Returns: 手動アップロード操作を表示する場合は `true`。
     func isManualUploadAvailable(for session: ConnectionSession) -> Bool {
         ConnectionHistorySessionActionPolicy()
-            .canUpload(session, automaticUploadEnabled: automaticUploadEnabled)
+            .canUpload(
+                session,
+                automaticUploadEnabled: automaticUploadEnabled,
+                pendingLocationTrackSessionIDs: pendingLocationTrackSessionIDs
+            )
     }
 
     /// 終了済み履歴を車両単位へ集約して返します。

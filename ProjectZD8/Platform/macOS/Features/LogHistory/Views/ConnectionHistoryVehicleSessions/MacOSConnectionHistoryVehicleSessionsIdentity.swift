@@ -5,35 +5,40 @@ import SwiftUI
 struct MacOSConnectionHistoryVehicleSessionsIdentity: View {
     /// 表示する車両別履歴集計です。見つからない場合は未関連付け表示を使用します。
     let group: ConnectionHistoryVehicleGroup?
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
 
     /// 車両名称と表示識別子を整形します。
     private let textFormatter = ConnectionHistorySessionTextFormatter()
 
     /// シンボル、見出し、名称、表示識別子を描画します。
     ///
-    /// 責務: 1件の車両グループを車両別履歴ヘッダー用の識別表示へ配置します。
+    /// 責務: 1 件の車両グループを車両別履歴ヘッダー用の識別表示へ配置します。
     var body: some View {
-        HStack(spacing: 14 * scale) {
+        HStack(spacing: DesignSpacingTokens.md) {
             Image(systemName: "car.side.fill")
-                .font(.system(size: 24 * scale, weight: .semibold))
-                .foregroundStyle(.tint)
-                .frame(width: 58 * scale, height: 58 * scale)
-                .background(Color.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 18 * scale, style: .continuous))
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .frame(
+                    width: MacOSConnectionHistoryMetrics.heroIconSize,
+                    height: MacOSConnectionHistoryMetrics.heroIconSize
+                )
+                .background(
+                    DesignColorTokens.accentCyan.opacity(0.14),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                )
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4 * scale) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("history.archive.title")
-                    .font(.system(size: 9.5 * scale, weight: .bold, design: .rounded))
-                    .tracking(1.1 * scale)
-                    .foregroundStyle(.tint)
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
                 Text(textFormatter.vehicleGroupName(group?.vehicle))
-                    .font(.system(size: 26 * scale, weight: .bold, design: .rounded))
+                    .font(DesignTypographyTokens.sectionTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                     .lineLimit(1)
                 if let identifier = textFormatter.vehicleIdentifier(group?.vehicle) {
                     Text(identifier)
-                        .font(.system(size: 10 * scale, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .lineLimit(1)
                 }
             }

@@ -1,10 +1,9 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOSの交通規制データの管理画面(シート)の画面ルートです。
+/// macOS の交通規制データの管理画面（シート）の画面ルートです。
 ///
-/// 見出しと「閉じる」・「更新を確認」・47都道府県の行・出典と注意書きを並べ、削除の確認とエラーの alert をつなぎます。
-/// 判定と遷移は `RoadRegulationSettingsState` とその純粋型が持ち、この型は部品の配置と Action の送出だけを行います。
+/// 見出しと「閉じる」・「更新を確認」・47 都道府県の行・出典と注意書きを `.grouped` フォームへ並べ、削除確認とエラーの alert を接続します。
 struct MacOSRoadRegulationDataView: View {
     /// シートを閉じるシステムの操作です。
     @Environment(\.dismiss) private var dismiss
@@ -15,22 +14,23 @@ struct MacOSRoadRegulationDataView: View {
     let state: RoadRegulationSettingsState
     /// 管理画面の操作を通知するクロージャです。
     let send: (RoadRegulationSettingsAction) -> Void
-    /// ウインドウ寸法に応じた拡大率を持つ寸法です。
+    /// 呼び出し元との互換用ウインドウ寸法です。
     let metrics: MacOSAppShellMetrics
 
-    /// 見出しと一覧と alert を持つ管理画面を提供します。
+    /// 見出しとグループ化フォームと alert を持つ管理画面を提供します。
     ///
-    /// 責務: 画面を開いた時に `appeared` を送り、削除は確認の alert を経てから Action を送ります。
+    /// 責務: 画面を開いた時に `appeared` を送り、削除確認とエラー alert を `.grouped` フォームへ接続します。
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
-            List {
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
+            Form {
                 Section {
                     MacOSRoadRegulationDataCatalogHeader(
                         content: RoadRegulationCatalogHeaderContent(status: state.catalogStatus),
-                        check: { send(.checkUpdatesRequested) },
-                        metrics: metrics
+                        check: { send(.checkUpdatesRequested) }
                     )
                 }
                 Section {
@@ -41,16 +41,22 @@ struct MacOSRoadRegulationDataView: View {
                 Section {
                     MacOSRoadRegulationDataAttributionSection(
                         attribution: state.attribution,
-                        usedOnText: formatter.usedOnText(state.attribution),
-                        metrics: metrics
+                        usedOnText: formatter.usedOnText(state.attribution)
                     )
                 }
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
         }
-        .frame(minWidth: MacOSRoadRegulationDataMetrics.sheetMinWidth * metrics.scale,
-               idealWidth: MacOSRoadRegulationDataMetrics.sheetIdealWidth * metrics.scale)
-        .frame(minHeight: MacOSRoadRegulationDataMetrics.sheetMinHeight * metrics.scale,
-               idealHeight: MacOSRoadRegulationDataMetrics.sheetIdealHeight * metrics.scale)
+        .background(DesignColorTokens.backgroundGrouped)
+        .frame(
+            minWidth: MacOSRoadRegulationDataMetrics.sheetMinWidth,
+            idealWidth: MacOSRoadRegulationDataMetrics.sheetIdealWidth
+        )
+        .frame(
+            minHeight: MacOSRoadRegulationDataMetrics.sheetMinHeight,
+            idealHeight: MacOSRoadRegulationDataMetrics.sheetIdealHeight
+        )
         .onAppear { send(.appeared) }
         .alert("road_regulation.data.remove_confirm.title", isPresented: removalBinding) {
             Button("road_regulation.data.remove_confirm.confirm", role: .destructive) { send(.removeConfirmed) }
@@ -65,60 +71,62 @@ struct MacOSRoadRegulationDataView: View {
                 Text(LocalizedStringKey(RoadRegulationSettingsTextKeys().errorKey(for: error)))
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-road-regulation-data-screen")
     }
 
     /// アイコン・タイトル・「閉じる」を並べた見出しです。
     private var header: some View {
-        HStack(spacing: MacOSRoadRegulationDataMetrics.headerSpacing * metrics.scale) {
+        HStack(spacing: DesignSpacingTokens.md) {
             Image(systemName: "signpost.right.fill")
-                .font(.system(size: MacOSRoadRegulationDataMetrics.headerIconFontSize * metrics.scale, weight: .semibold))
-                .foregroundStyle(.tint)
-                .frame(width: MacOSRoadRegulationDataMetrics.headerIconSize * metrics.scale,
-                       height: MacOSRoadRegulationDataMetrics.headerIconSize * metrics.scale)
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .frame(
+                    width: MacOSRoadRegulationDataMetrics.headerIconSize,
+                    height: MacOSRoadRegulationDataMetrics.headerIconSize
+                )
                 .background(
-                    Color.accentColor.opacity(MacOSRoadRegulationDataMetrics.headerIconFillOpacity),
-                    in: RoundedRectangle(cornerRadius: MacOSRoadRegulationDataMetrics.headerIconCornerRadius * metrics.scale, style: .continuous)
+                    DesignColorTokens.accentCyan.opacity(0.14),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
                 )
                 .accessibilityHidden(true)
             Text("road_regulation.data.title")
-                .font(.system(size: MacOSRoadRegulationDataMetrics.headerTitleFontSize * metrics.scale, weight: .bold, design: .rounded))
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Spacer(minLength: 0)
             Button("common.close") { dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .accessibilityIdentifier("macos-road-regulation-close")
         }
-        .padding(MacOSRoadRegulationDataMetrics.headerPadding * metrics.scale)
+        .padding(DesignSpacingTokens.lg)
+        .background(DesignColorTokens.backgroundElevated)
     }
 
-    /// 値を差し込む文言を作る型です(画面のロケールに合わせます)。
+    /// 値を差し込む文言を作る型です（画面のロケールに合わせます）。
     private var formatter: RoadRegulationSettingsTextFormatter {
         RoadRegulationSettingsTextFormatter(locale: locale)
     }
 
-    /// 削除の確認を出すかの束縛です。閉じる操作はボタンが Action として送ります。
+    /// 削除の確認を出すかの束縛です。
     private var removalBinding: Binding<Bool> {
         Binding(get: { state.pendingRemoval != nil }, set: { _ in })
     }
 
-    /// エラーを出すかの束縛です。閉じる操作はボタンが Action として送ります。
+    /// エラーを出すかの束縛です。
     private var errorBinding: Binding<Bool> {
         Binding(get: { state.presentedError != nil }, set: { _ in })
     }
 
-    /// 都道府県の1行を作ります。
+    /// 都道府県の 1 行を作ります。
     ///
-    /// 責務: 行の操作を、その県の Action の送出へつなぎます。
-    /// - Parameter content: 行に出す内容。
-    /// - Returns: 都道府県の1行。
+    /// 責務: 都道府県行コンテンツへ取得・削除・中止の Action 送出クロージャを接続します。
     private func prefectureRow(_ content: RoadRegulationPrefectureRowContent) -> some View {
         MacOSRoadRegulationDataPrefectureRow(
             content: content,
             formatter: formatter,
             download: { send(.downloadRequested(content.prefecture)) },
             remove: { send(.removeRequested(content.prefecture)) },
-            cancel: { send(.cancelRequested) },
-            metrics: metrics
+            cancel: { send(.cancelRequested) }
         )
     }
 }

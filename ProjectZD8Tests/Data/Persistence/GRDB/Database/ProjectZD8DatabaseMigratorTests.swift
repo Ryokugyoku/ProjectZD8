@@ -39,7 +39,10 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 "release_v1_add_connection_session_acquisition_adapter_probe",
                 "release_v1_add_connection_session_location_samples_and_events",
                 "release_v1_add_connection_session_location_track_sync_states",
-                "release_v1_add_road_regulation_datasets"
+                "release_v1_add_road_regulation_datasets",
+                "release_v1_add_vehicles",
+                "release_v1_cascade_acquisition_pid_requests_raw_fk",
+                "release_v1_add_connection_session_vehicle_sync_columns"
             ]
         )
     }
@@ -62,6 +65,9 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     Date(timeIntervalSince1970: 101)
                 ]
             )
+            try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN metadataPendingPublish")
+            try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN vehicleUpdatedAt")
+            try database.drop(table: "vehicles")
             try database.execute(sql: "DROP INDEX connection_sessions_account_observed_vin")
             try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN observedVIN")
             try database.drop(table: "road_regulation_cells")
@@ -109,7 +115,10 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     "release_v1_add_connection_session_location_track_sync_states",
                     "release_v1_add_connection_session_observed_vin",
                     "release_v1_add_connection_session_segments_gaps_can_frames",
+                    "release_v1_add_connection_session_vehicle_sync_columns",
                     "release_v1_add_road_regulation_datasets",
+                    "release_v1_add_vehicles",
+                    "release_v1_cascade_acquisition_pid_requests_raw_fk",
                     "release_v1_create_schema",
                     "v8_add_connection_session_raw_last_accessed_at"
                 ]

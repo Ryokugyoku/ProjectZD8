@@ -8,27 +8,33 @@ struct IOSConnectionSessionDetailAnalysisButton: View {
 
     /// アイコン、見出し、補足、矢印を持つ解析への導線を描画します。
     ///
-    /// 責務: 押すと解析を開く操作を送出する、カード状のボタンを描画します。
+    /// 責務: 押すと解析を開く操作を送出する `.insetGrouped` 内の遷移行を描画します。
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: 13) {
+            HStack(spacing: DesignSpacingTokens.md) {
                 Image(systemName: "chart.xyaxis.line")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(.indigo)
-                    .frame(width: 44, height: 44)
-                    .background(Color.indigo.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("analysis.open").font(.headline)
-                    Text("analysis.open.hint").font(.caption).foregroundStyle(.secondary)
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .frame(width: 40, height: 40)
+                    .background(
+                        DesignColorTokens.accentCyan.opacity(0.12),
+                        in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                    )
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("analysis.open")
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Text("analysis.open.hint")
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(DesignTypographyTokens.caption.weight(.bold))
+                    .foregroundStyle(DesignColorTokens.textTertiary)
             }
-            .padding(16)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.indigo.opacity(0.16)) }
+            .padding(.vertical, DesignSpacingTokens.xs)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("ios-history-open-analysis")
     }
 }

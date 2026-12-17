@@ -24,6 +24,10 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     let vehicleName: String?
     /// 接続時点の車両代表識別値です。
     let vehicleDisplayIdentifier: String?
+    /// 接続車両情報の最終更新日時です。
+    let vehicleUpdatedAt: Date?
+    /// 車両更新等のメタデータをCloudKitへ再公開待ちかどうかです。
+    let metadataPendingPublish: Bool
     /// 車両未確定のまま観測したVINです。
     let observedVIN: String?
     /// ログ取得元Appleプラットフォームの安定文字列表現です。
@@ -60,8 +64,10 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     /// DomainセッションをGRDB保存値へ変換します。
     ///
     /// 責務: 1件のDomain接続セッションを列指向の永続化表現へ変換します。
-    /// - Parameter session: 永続化するDomainセッション。
-    init(session: ConnectionSession) {
+    /// - Parameters:
+    ///   - session: 永続化するDomainセッション。
+    ///   - metadataPendingPublish: メタデータ再公開待ちフラグ。既定値は `false`。
+    init(session: ConnectionSession, metadataPendingPublish: Bool = false) {
         id = session.id.rawValue.uuidString.lowercased()
         accountIdentifier = session.accountIdentifier
         startedAt = session.startedAt
@@ -71,6 +77,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         vehicleID = session.vehicle?.id.rawValue.uuidString.lowercased()
         vehicleName = session.vehicle?.name
         vehicleDisplayIdentifier = session.vehicle?.displayIdentifier
+        vehicleUpdatedAt = session.vehicleUpdatedAt
+        self.metadataPendingPublish = metadataPendingPublish
         observedVIN = session.observedVIN
         acquisitionPlatform = session.acquisitionDevice?.platform.rawValue
         acquisitionDeviceName = session.acquisitionDevice?.name
@@ -96,66 +104,107 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     func makeDomainSession() -> ConnectionSession? {
         guard let sessionUUID = UUID(uuidString: id),
               let localState = ConnectionSessionLocalRawState(rawValue: localRawState),
-              let cloudState = ConnectionSessionCloudSyncState(rawValue: cloudSyncState) else { return nil }
-        let reason: ConnectionSessionEndReason?
-        if let endReason {
-            guard let decoded = ConnectionSessionEndReason(rawValue: endReason) else { return nil }
-            reason = decoded
-        } else {
-            reason = nil
-        }
-        let vehicle: ConnectionSessionVehicle?
-        if let vehicleID, let vehicleName, let vehicleDisplayIdentifier,
-           let vehicleUUID = UUID(uuidString: vehicleID) {
-            vehicle = ConnectionSessionVehicle(
-                id: VehicleID(rawValue: vehicleUUID),
-                name: vehicleName,
-                displayIdentifier: vehicleDisplayIdentifier
-            )
-        } else {
-            vehicle = nil
+              let cloudState = ConnectionSessionCloudSyncState(rawValue: cloudSyncState),
+              let reason = decodedEndReason(),
+              let decision = decodedStopReviewDecision() else {
+            return nil
         }
         var session = ConnectionSession(
             id: ConnectionSessionID(rawValue: sessionUUID),
             accountIdentifier: accountIdentifier,
             startedAt: startedAt,
-            vehicle: vehicle,
+            vehicle: decodedVehicle,
             acquisitionDevice: acquisitionDevice,
-            observedVIN: observedVIN
+            observedVIN: observedVIN,
+            vehicleUpdatedAt: vehicleUpdatedAt
         )
         session.endedAt = endedAt
         session.endReason = reason
-        if let stopReviewDecision {
-            guard let decision = ConnectionSessionStopReviewDecision(rawValue: stopReviewDecision) else { return nil }
-            session.stopReviewDecision = decision
-        }
+        session.stopReviewDecision = decision
         session.startingOdometerKilometers = startingOdometerKilometers
         session.endingOdometerKilometers = endingOdometerKilometers
         session.distanceSourceModelCode = distanceSourceModelCode
-        let receipt: ConnectionSessionMacImportReceipt?
-        if let macImportedDeviceID,
-           let macImportedDeviceName,
-           let macImportedAt,
-           let macImportedManifestDigest {
-            receipt = ConnectionSessionMacImportReceipt(
-                deviceID: macImportedDeviceID,
-                deviceName: macImportedDeviceName,
-                importedAt: macImportedAt,
-                manifestDigest: macImportedManifestDigest
-            )
-        } else {
-            receipt = nil
+        session.rawLogSummary = makeRawLogSummary(localState: localState, cloudState: cloudState)
+        return session
+    }
+
+    /// 保存済み終了原因列を復元します。
+    ///
+    /// 責務: 任意の終了原因文字列を検証し、未設定は `.some(nil)`、不正値は `nil` として返します。
+    /// - Returns: 検証済みの任意終了原因。不正な列挙値の場合は `nil`。
+    private func decodedEndReason() -> ConnectionSessionEndReason?? {
+        guard let endReason else { return .some(nil) }
+        guard let decoded = ConnectionSessionEndReason(rawValue: endReason) else { return nil }
+        return .some(decoded)
+    }
+
+    /// 保存済み停止確認結果列を復元します。
+    ///
+    /// 責務: 任意の停止確認文字列を検証し、未設定は `.some(nil)`、不正値は `nil` として返します。
+    /// - Returns: 検証済みの任意停止確認結果。不正な列挙値の場合は `nil`。
+    private func decodedStopReviewDecision() -> ConnectionSessionStopReviewDecision?? {
+        guard let stopReviewDecision else { return .some(nil) }
+        guard let decoded = ConnectionSessionStopReviewDecision(rawValue: stopReviewDecision) else { return nil }
+        return .some(decoded)
+    }
+
+    /// 保存済み列から接続車両スナップショットを復元します。
+    ///
+    /// 責務: 車両UUID・名称・識別子の3列が揃って有効な場合に `ConnectionSessionVehicle` へ変換します。
+    /// - Returns: 有効な登録車両スナップショット。未設定または不完全な場合は `nil`。
+    private var decodedVehicle: ConnectionSessionVehicle? {
+        guard let vehicleID,
+              let vehicleName,
+              let vehicleDisplayIdentifier,
+              let vehicleUUID = UUID(uuidString: vehicleID) else {
+            return nil
         }
-        session.rawLogSummary = ConnectionSessionRawLogSummary(
+        return ConnectionSessionVehicle(
+            id: VehicleID(rawValue: vehicleUUID),
+            name: vehicleName,
+            displayIdentifier: vehicleDisplayIdentifier
+        )
+    }
+
+    /// 保存済み列からRawログ概要を構築します。
+    ///
+    /// 責務: ローカル/クラウド状態と件数・Mac受領証を `ConnectionSessionRawLogSummary` へまとめます。
+    /// - Parameters:
+    ///   - localState: 復元済みのローカル保管状態。
+    ///   - cloudState: 復元済みのCloudKit転送状態。
+    /// - Returns: 構築したRawログ概要。
+    private func makeRawLogSummary(
+        localState: ConnectionSessionLocalRawState,
+        cloudState: ConnectionSessionCloudSyncState
+    ) -> ConnectionSessionRawLogSummary {
+        ConnectionSessionRawLogSummary(
             recordCount: rawRecordCount,
             byteCount: rawByteCount,
             localState: localState,
             cloudState: cloudState,
             manifestDigest: manifestDigest,
-            macImportReceipt: receipt,
+            macImportReceipt: decodedMacImportReceipt,
             lastAccessedAt: rawLastAccessedAt
         )
-        return session
+    }
+
+    /// 保存済み列からMac取込受領証を復元します。
+    ///
+    /// 責務: 4列すべてが揃っている場合にのみ `ConnectionSessionMacImportReceipt` を生成します。
+    /// - Returns: 完全な受領証情報。欠落がある場合は `nil`。
+    private var decodedMacImportReceipt: ConnectionSessionMacImportReceipt? {
+        guard let macImportedDeviceID,
+              let macImportedDeviceName,
+              let macImportedAt,
+              let macImportedManifestDigest else {
+            return nil
+        }
+        return ConnectionSessionMacImportReceipt(
+            deviceID: macImportedDeviceID,
+            deviceName: macImportedDeviceName,
+            importedAt: macImportedAt,
+            manifestDigest: macImportedManifestDigest
+        )
     }
 
     /// 保存済み列から取得元端末スナップショットを復元します。

@@ -6,6 +6,8 @@ enum SessionRoadRegulationReviewAction: Equatable {
     case accountIdentifierChanged(String?)
     /// 照合を始められるかどうかが変わりました(画面ルートが `onChange(initial: true)` で送ります)。
     case readinessChanged(ConnectionSessionID, SessionRoadRegulationReviewReadiness)
+    /// 交通規制データセットが更新または削除されました。
+    case regulationDatasetsChanged
     /// 一覧の絞り込みを選びました。
     case filterChanged(SessionRoadRegulationReviewFilter)
     /// 一覧の行を選びました(同じ行をもう一度選ぶと解除します)。

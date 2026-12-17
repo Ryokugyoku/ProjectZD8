@@ -16,10 +16,12 @@ enum RoadRegulationAssembly {
     /// - Parameters:
     ///   - database: プロセス内で共有する製品DB接続。
     ///   - repositoryFactory: 保存先の準備と、失敗時の診断・差し替えを行う部品。`nil` なら統合ログへ診断を残す既定の部品。
+    ///   - datasetsDidChange: 取り込み完了・削除完了で有効な版が変わった時の通知。既定は何もしません。
     /// - Returns: 空の47行から始まる設定のモデル。版は `appeared` で読みます。
     static func makeSettingsModel(
         database: ApplicationDatabaseConnection,
-        repositoryFactory: ProductDatabaseRepositoryFactory? = nil
+        repositoryFactory: ProductDatabaseRepositoryFactory? = nil,
+        datasetsDidChange: @escaping @MainActor () -> Void = {}
     ) -> RoadRegulationSettingsModel {
         let datasets = (repositoryFactory ?? .init()).makeRoadRegulationDatasetRepository(database: database)
         let cachesDirectory = cachesDirectoryURL()
@@ -36,7 +38,8 @@ enum RoadRegulationAssembly {
             ),
             remover: RemoveRoadRegulationDatasetUseCase(datasets: datasets),
             catalog: FetchRoadRegulationCatalogUseCase(source: source),
-            purge: PurgeRoadRegulationLeftoversUseCase(datasets: datasets, source: source)
+            purge: PurgeRoadRegulationLeftoversUseCase(datasets: datasets, source: source),
+            datasetsDidChange: datasetsDidChange
         )
     }
 

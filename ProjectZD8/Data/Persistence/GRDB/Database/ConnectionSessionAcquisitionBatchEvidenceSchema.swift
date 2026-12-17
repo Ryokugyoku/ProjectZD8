@@ -59,8 +59,23 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
     /// - Parameter database: SQLite接続。
     /// - Throws: 文の実行に失敗した場合のGRDBエラー。
     private static func createPIDRequestsTable(in database: Database) throws {
-        try database.execute(sql: """
-            CREATE TABLE connection_session_acquisition_pid_requests (
+        try database.execute(sql: pidRequestsTableSQL(
+            tableName: "connection_session_acquisition_pid_requests",
+            cascadeRawDelete: false
+        ))
+    }
+
+    /// 取得PID request表を作成するSQL文を返します。
+    ///
+    /// 責務: 初期作成とマイグレーション再作成で列・CHECK・UNIQUE・外部キー定義を共有します。
+    /// - Parameters:
+    ///   - tableName: 作成するテーブル名。
+    ///   - cascadeRawDelete: Rawログ削除時に連動削除(`ON DELETE CASCADE`)を付与する場合は `true`。
+    /// - Returns: `CREATE TABLE` SQL文字列。
+    static func pidRequestsTableSQL(tableName: String, cascadeRawDelete: Bool) -> String {
+        let rawDeleteClause = cascadeRawDelete ? " ON DELETE CASCADE" : ""
+        return """
+            CREATE TABLE \(tableName) (
                 sessionID TEXT NOT NULL,
                 batchOrdinal INTEGER NOT NULL,
                 requestOrdinal INTEGER NOT NULL CHECK (requestOrdinal >= 0),
@@ -85,7 +100,7 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
                 FOREIGN KEY (sessionID, manifestPIDOrdinal)
                     REFERENCES connection_session_acquisition_ordered_pids(sessionID, ordinal),
                 FOREIGN KEY (sessionID, rawSequence)
-                    REFERENCES connection_session_raw_logs(sessionID, sequence),
+                    REFERENCES connection_session_raw_logs(sessionID, sequence)\(rawDeleteClause),
                 CHECK (
                     (dispatchState IN ('selectedOnly', 'dispatchBegun')
                         AND transportOutcome IS NULL AND valueOutcome = 'notEvaluated'
@@ -99,7 +114,7 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
                         ))
                 )
             );
-            """)
+            """
     }
 
     /// batchとPID requestの索引を作成します。
@@ -111,6 +126,17 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
         try database.execute(sql: """
             CREATE INDEX acquisition_batches_session_completion
                 ON connection_session_acquisition_batches(sessionID, completionState, batchOrdinal);
+            """)
+        try createPIDRequestsOutcomeIndex(in: database)
+    }
+
+    /// PID requestのPID・応答結果検索索引を作成します。
+    ///
+    /// 責務: `connection_session_acquisition_pid_requests` 再作成時も同一定義の索引を追加します。
+    /// - Parameter database: SQLite接続。
+    /// - Throws: 文の実行に失敗した場合のGRDBエラー。
+    static func createPIDRequestsOutcomeIndex(in database: Database) throws {
+        try database.execute(sql: """
             CREATE INDEX acquisition_pid_requests_pid_outcome
                 ON connection_session_acquisition_pid_requests(sessionID, manifestPIDOrdinal, transportOutcome);
             """)
@@ -139,7 +165,17 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
             BEGIN
                 SELECT RAISE(ABORT, 'acquisition batch is append-only');
             END;
+            """)
+        try createPIDRequestUpdateGuard(in: database)
+    }
 
+    /// PID requestの更新不変性triggerを作成します。
+    ///
+    /// 責務: 封印済みPID要求行の更新を拒否するtriggerを追加します。
+    /// - Parameter database: SQLite接続。
+    /// - Throws: 文の実行に失敗した場合のGRDBエラー。
+    static func createPIDRequestUpdateGuard(in database: Database) throws {
+        try database.execute(sql: """
             CREATE TRIGGER acquisition_request_update_guard
             BEFORE UPDATE ON connection_session_acquisition_pid_requests
             WHEN OLD.isSealed != 0 OR NOT (
@@ -165,7 +201,7 @@ nonisolated enum ConnectionSessionAcquisitionBatchEvidenceSchema {
     /// 責務: 完了batchが連続した終端requestを持つことを保証するtriggerを追加します。
     /// - Parameter database: SQLite接続。
     /// - Throws: 文の実行に失敗した場合のGRDBエラー。
-    private static func createCompletedBatchGuard(in database: Database) throws {
+    static func createCompletedBatchGuard(in database: Database) throws {
         try database.execute(sql: """
             CREATE TRIGGER acquisition_completed_batch_guard
             BEFORE UPDATE ON connection_session_acquisition_batches

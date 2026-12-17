@@ -41,9 +41,33 @@ nonisolated struct ImportRoadRegulationDatasetUseCase: Sendable {
         )
     }
 
+    /// 取り込みを始め、その事象の流れと完了待機の組を返します。
+    ///
+    /// 責務: 作り手の Task を起動し、消費側の取り消しを Task の取り消しへつなぎつつ、実タスクの完了を待てるようにします。
+    /// - Parameters:
+    ///   - prefecture: 取り込む県。
+    ///   - catalog: 確認済みの一覧。`nil` なら取り込みの中で取得します。
+    /// - Returns: 事象の流れと、裏の取り込みタスクの完了待機クロージャ。
+    func start(
+        for prefecture: JapanesePrefectureCode,
+        catalog: RoadRegulationCatalog?
+    ) -> RoadRegulationImportStream {
+        let (stream, continuation) = AsyncThrowingStream.makeStream(of: RoadRegulationImportEvent.self, throwing: (any Error).self)
+        let emitter = RoadRegulationImportEventEmitter(continuation: continuation)
+        let pipeline = pipeline
+        let task = Task {
+            await pipeline.run(prefecture: prefecture, catalog: catalog, emitter: emitter)
+        }
+        continuation.onTermination = { _ in task.cancel() }
+        return RoadRegulationImportStream(
+            events: stream,
+            waitUntilFinished: { await task.value }
+        )
+    }
+
     /// 取り込みを始め、その事象の流れを返します。
     ///
-    /// 責務: 作り手の Task を起動し、消費側の取り消しを Task の取り消しへつなぎます。
+    /// 責務: `start(for:catalog:)` を呼び、事象の流れだけを返します(既存呼び出し互換用)。
     /// - Parameters:
     ///   - prefecture: 取り込む県。
     ///   - catalog: 確認済みの一覧。`nil` なら取り込みの中で取得します。
@@ -52,13 +76,6 @@ nonisolated struct ImportRoadRegulationDatasetUseCase: Sendable {
         for prefecture: JapanesePrefectureCode,
         catalog: RoadRegulationCatalog?
     ) -> AsyncThrowingStream<RoadRegulationImportEvent, any Error> {
-        let (stream, continuation) = AsyncThrowingStream.makeStream(of: RoadRegulationImportEvent.self, throwing: (any Error).self)
-        let emitter = RoadRegulationImportEventEmitter(continuation: continuation)
-        let pipeline = pipeline
-        let task = Task {
-            await pipeline.run(prefecture: prefecture, catalog: catalog, emitter: emitter)
-        }
-        continuation.onTermination = { _ in task.cancel() }
-        return stream
+        start(for: prefecture, catalog: catalog).events
     }
 }

@@ -18,9 +18,14 @@ enum ConnectionSessionLocationTrackSyncComposition {
     /// 軌跡のアップロードのユースケースを生成します。iPhone の配線だけで使います。
     ///
     /// 責務: 同期記録の保存先・軌跡の CloudKit Repository・全端末の削除の印・アカウント削除の確認を結び付けます。
-    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - sessionErasureRepository: 他端末で削除済みと判明したセッションのローカル物理削除を行う境界。省略時は削除しません。
     /// - Returns: 削除済みの掃除と、送信が必要な軌跡のアップロードを行うユースケース。
-    static func makeUploadUseCase(database: ApplicationDatabaseConnection) -> UploadConnectionSessionLocationTracksUseCase {
+    static func makeUploadUseCase(
+        database: ApplicationDatabaseConnection,
+        sessionErasureRepository: (any ConnectionSessionErasureRepository)? = nil
+    ) -> UploadConnectionSessionLocationTracksUseCase {
         let transferRepository = CloudKitConnectionSessionTransferRepository()
         return UploadConnectionSessionLocationTracksUseCase(
             syncRepository: makeSyncRepository(database: database),
@@ -28,8 +33,33 @@ enum ConnectionSessionLocationTrackSyncComposition {
             deletedSessionIDs: { accountIdentifier in
                 try await transferRepository.deletedSessionIDs(for: accountIdentifier)
             },
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
+            accountDeletionCheck: AccountDeletionMarkerComposition.check,
+            eraseDeletedLocalSession: sessionErasureRepository.map { repository in
+                { sessionID, accountIdentifier in
+                    try repository.deleteSession(sessionID, for: accountIdentifier)
+                }
+            }
         )
+    }
+
+    /// 未送信または再送が必要な走行ルートのセッションID一覧を返す処理を生成します。iPhone の配線だけで使います。
+    ///
+    /// 責務: 同期記録の保存先と状態判定ポリシーを結び付け、要アップロード軌跡を持つセッションID集合を返します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: 指定アカウントの未送信・変更済み軌跡セッションID集合を返すクロージャ。
+    static func makePendingSessionIDsLoader(
+        database: ApplicationDatabaseConnection
+    ) -> @MainActor (String) throws -> Set<ConnectionSessionID> {
+        let syncRepository = makeSyncRepository(database: database)
+        let policy = ConnectionSessionLocationTrackSyncStatusPolicy()
+        return { accountIdentifier in
+            let candidates = try syncRepository.uploadCandidates(for: accountIdentifier)
+            return Set(
+                candidates
+                    .filter { policy.status(localWatermark: $0.localWatermark, record: $0.syncRecord).needsUpload }
+                    .map(\.sessionID)
+            )
+        }
     }
 
     /// 軌跡の取得と復元のユースケースを生成します。段階3の画面が使います。

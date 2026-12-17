@@ -1,0 +1,268 @@
+import Foundation
+import GRDB
+
+extension GRDBConnectionSessionRepository {
+    /// セッション内のRaw応答を記録順で復元します。
+    ///
+    /// 責務: 1件のセッションに属するGRDB Rawログを順序付きDomain値へ変換します。
+    /// - Parameter sessionID: 読み込む接続セッションID。
+    /// - Returns: `sequence`昇順の未デコードRawログ。
+    /// - Throws: SQLite読込または保存値検証に失敗した場合のエラー。
+    func entries(for sessionID: ConnectionSessionID) throws -> [ConnectionSessionRawLogEntry] {
+        try databaseQueue.read { database in
+            let records = try rawLogRecords(for: sessionID, database: database)
+            return try records.map { record in
+                guard let entry = record.makeDomainEntry() else {
+                    throw ConnectionSessionRepositoryError.integrityConflict
+                }
+                return entry
+            }
+        }
+    }
+
+    /// 指定セッションのRawログ件数をSQLite集計で返します。
+    ///
+    /// 責務: 1件のセッションIDを子Rawログ行の総件数へ変換します。
+    /// - Parameter sessionID: 件数を取得する接続セッションID。
+    /// - Returns: 保存済みRawログ行数。
+    /// - Throws: SQLite集計読込に失敗した場合のエラー。
+    func entryCount(for sessionID: ConnectionSessionID) throws -> Int {
+        try databaseQueue.read { database in
+            try ConnectionSessionRawLogRecord
+                .filter(Column("sessionID") == sessionID.rawValue.uuidString.lowercased())
+                .fetchCount(database)
+        }
+    }
+
+    /// 指定セッションのRawログを記録順カーソルで分割して返します。
+    ///
+    /// 責務: 1件のセッションIDと記録順カーソルを上限付きの次ページへ変換します。
+    /// - Parameters:
+    ///   - sessionID: 読み込む接続セッションID。
+    ///   - sequence: 直前に読み込んだ記録順序。先頭ページでは `nil`。
+    ///   - limit: 1回で返す最大件数。
+    /// - Returns: `sequence`昇順の次ページRawログ。
+    /// - Throws: SQLite読込または保存値検証に失敗した場合のエラー。
+    func entries(
+        for sessionID: ConnectionSessionID,
+        after sequence: Int64?,
+        limit: Int
+    ) throws -> [ConnectionSessionRawLogEntry] {
+        try databaseQueue.read { database in
+            var request = ConnectionSessionRawLogRecord
+                .filter(Column("sessionID") == sessionID.rawValue.uuidString.lowercased())
+            if let sequence {
+                request = request.filter(Column("sequence") > sequence)
+            }
+            let records = try request
+                .order(Column("sequence"))
+                .limit(max(0, limit))
+                .fetchAll(database)
+            return try records.map { record in
+                guard let entry = record.makeDomainEntry() else {
+                    throw ConnectionSessionRepositoryError.integrityConflict
+                }
+                return entry
+            }
+        }
+    }
+
+    /// 指定車両に属する全セッションのRaw応答を時系列で復元します。
+    ///
+    /// 責務: 1件のアカウントと車両IDを学習抽出可能なセッション境界付きRawログへ変換します。
+    /// - Parameters:
+    ///   - vehicleID: 抽出対象の登録車両ID。
+    ///   - accountIdentifier: 車両とセッションを所有するAppleアカウント識別子。
+    /// - Returns: セッション開始日時、セッションID、`sequence` の安定順で並ぶRawログ。
+    /// - Throws: SQLite読込または保存値検証に失敗した場合のエラー。
+    func entries(
+        for vehicleID: VehicleID,
+        accountIdentifier: String
+    ) throws -> [VehicleConnectionSessionRawLogEntry] {
+        try databaseQueue.read { database in
+            let records = try ConnectionSessionRecord
+                .filter(Column("accountIdentifier") == accountIdentifier)
+                .filter(Column("vehicleID") == vehicleID.rawValue.uuidString.lowercased())
+                .order(Column("startedAt"), Column("id"))
+                .fetchAll(database)
+            return try records.flatMap { record in
+                guard let session = record.makeDomainSession(), session.vehicle?.id == vehicleID else {
+                    throw ConnectionSessionRepositoryError.integrityConflict
+                }
+                return try rawLogRecords(for: session.id, database: database).map { rawRecord in
+                    guard let entry = rawRecord.makeDomainEntry() else {
+                        throw ConnectionSessionRepositoryError.integrityConflict
+                    }
+                    return VehicleConnectionSessionRawLogEntry(
+                        vehicleID: vehicleID,
+                        sessionID: session.id,
+                        sessionStartedAt: session.startedAt,
+                        entry: entry
+                    )
+                }
+            }
+        }
+    }
+
+    /// CloudKit保存済みManifestをセッションへ記録します。
+    ///
+    /// 責務: 1件の終了済みセッションを指定DigestのCloudKit保存済み状態へ遷移させます。
+    /// - Parameters:
+    ///   - sessionID: 更新する接続セッションID。
+    ///   - manifestDigest: 保存済みAssetバイトのSHA-256。
+    /// - Throws: セッション状態不正またはSQLite更新失敗。
+    func markCloudUploaded(sessionID: ConnectionSessionID, manifestDigest: String) throws {
+        try updateSession(sessionID) { session in
+            guard session.endedAt != nil, !manifestDigest.isEmpty else {
+                throw ConnectionSessionRepositoryError.invalidState
+            }
+            session.rawLogSummary.cloudState = .uploaded
+            session.rawLogSummary.manifestDigest = manifestDigest
+            session.rawLogSummary.macImportReceipt = nil
+        }
+    }
+
+    /// CloudKit転送失敗を再試行可能状態として記録します。
+    ///
+    /// 責務: 1件のRawログ保有セッションをCloudKit転送失敗状態へ遷移させます。
+    /// - Parameter sessionID: 更新する接続セッションID。
+    /// - Throws: セッション状態不正またはSQLite更新失敗。
+    func markCloudUploadFailed(sessionID: ConnectionSessionID) throws {
+        try updateSession(sessionID) { session in
+            guard session.rawLogSummary.localState == .available else {
+                throw ConnectionSessionRepositoryError.invalidState
+            }
+            session.rawLogSummary.cloudState = .failed
+        }
+    }
+
+    /// Mac取込受領証をセッションへ保存します。
+    ///
+    /// 責務: 1件のMac受領証を同じDigestのセッションManifestへ関連付けます。
+    /// - Parameters:
+    ///   - receipt: Macが発行した永続取込受領証。
+    ///   - sessionID: 更新する接続セッションID。
+    /// - Throws: Manifest不一致またはSQLite更新失敗。
+    func markMacImported(_ receipt: ConnectionSessionMacImportReceipt, sessionID: ConnectionSessionID) throws {
+        try updateSession(sessionID) { session in
+            guard session.rawLogSummary.manifestDigest == receipt.manifestDigest else {
+                throw ConnectionSessionRepositoryError.integrityConflict
+            }
+            session.rawLogSummary.macImportReceipt = receipt
+        }
+    }
+
+    /// Rawログの最終閲覧日時を現在端末へ保存します。
+    ///
+    /// 責務: 1件のローカルRawキャッシュを指定閲覧日時へ更新します。
+    /// - Parameters:
+    ///   - date: Rawログを閲覧可能状態へした日時。
+    ///   - sessionID: 更新するセッションID。
+    /// - Throws: Raw不在、セッション不在、またはSQLite更新失敗。
+    func markRawLogAccessed(at date: Date, sessionID: ConnectionSessionID) throws {
+        try updateSession(sessionID) { session in
+            guard session.rawLogSummary.localState != .removed else {
+                throw ConnectionSessionRepositoryError.invalidState
+            }
+            session.rawLogSummary.lastAccessedAt = date
+        }
+    }
+
+    /// セッション概要を残して現在端末のRawログだけを除去します。
+    ///
+    /// 責務: 取得batch・Rawログ削除と `.removed` 遷移を単一トランザクションで原子的に実行します。
+    /// - Parameter sessionID: RawログPayloadを除去する接続セッションID。
+    /// - Throws: 取得中、Rawログ不在、またはSQLite更新失敗。
+    func removeLocalEntries(for sessionID: ConnectionSessionID) throws {
+        try databaseQueue.write { database in
+            guard let existing = try fetchSessionWithRecord(sessionID, database: database),
+                  existing.session.endedAt != nil,
+                  existing.session.rawLogSummary.localState == .available else {
+                throw ConnectionSessionRepositoryError.invalidState
+            }
+            let key = sessionID.rawValue.uuidString.lowercased()
+            try database.execute(
+                sql: "DELETE FROM connection_session_acquisition_batches WHERE sessionID = ?",
+                arguments: [key]
+            )
+            try ConnectionSessionRawLogRecord
+                .filter(Column("sessionID") == key)
+                .deleteAll(database)
+            var updated = existing.session
+            updated.rawLogSummary.localState = .removed
+            try ConnectionSessionRecord(
+                session: updated,
+                metadataPendingPublish: existing.record.metadataPendingPublish
+            ).update(database)
+        }
+    }
+
+    /// 後付け車両変更など、CloudKitへ再公開が必要なセッションID集合を返します。
+    ///
+    /// 責務: 指定アカウントで `metadataPendingPublish` が有効な全セッションIDを収集します。
+    /// - Parameter accountIdentifier: 取得対象のAppleアカウント識別子。
+    /// - Returns: 再公開待ちフラグが立っている接続セッションID集合。
+    /// - Throws: SQLite読込または保存ID不正の場合のエラー。
+    func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID> {
+        try databaseQueue.read { database in
+            let rawIDs = try ConnectionSessionRecord
+                .select(Column("id"), as: String.self)
+                .filter(Column("accountIdentifier") == accountIdentifier)
+                .filter(Column("metadataPendingPublish") == true)
+                .fetchAll(database)
+            var result: Set<ConnectionSessionID> = []
+            for rawID in rawIDs {
+                guard let uuid = UUID(uuidString: rawID) else {
+                    throw ConnectionSessionRepositoryError.integrityConflict
+                }
+                result.insert(ConnectionSessionID(rawValue: uuid))
+            }
+            return result
+        }
+    }
+
+    /// 車両更新日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    ///
+    /// 責務: 公開開始時の `vehicleUpdatedAt` とDB上の現在値が一致するときだけ `metadataPendingPublish` を解除します。
+    /// - Parameters:
+    ///   - sessionID: 解除対象の接続セッションID。
+    ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    /// - Throws: SQLite書込みに失敗した場合のGRDBエラー。
+    func clearMetadataPendingPublish(
+        sessionID: ConnectionSessionID,
+        expectedVehicleUpdatedAt: Date?
+    ) throws {
+        try databaseQueue.write { database in
+            let key = sessionID.rawValue.uuidString.lowercased()
+            guard let record = try ConnectionSessionRecord.fetchOne(database, key: key),
+                  record.metadataPendingPublish,
+                  GRDBConnectionSessionMetadataReconciler.optionalDatesMatchTransferPrecision(
+                      record.vehicleUpdatedAt,
+                      expectedVehicleUpdatedAt
+                  ) else {
+                return
+            }
+            try ConnectionSessionRecord
+                .filter(Column("id") == key)
+                .updateAll(database, Column("metadataPendingPublish").set(to: false))
+        }
+    }
+
+    /// SQLiteから1件のセッションに属するRawログレコードを取得します。
+    ///
+    /// 責務: 1件の接続セッションIDを記録順のGRDB Rawログ配列へ変換します。
+    /// - Parameters:
+    ///   - sessionID: 取得する接続セッションID。
+    ///   - database: 現在のSQLiteアクセス境界。
+    /// - Returns: `sequence`昇順のGRDB Rawログレコード。
+    /// - Throws: SQLite読込に失敗した場合のエラー。
+    func rawLogRecords(
+        for sessionID: ConnectionSessionID,
+        database: Database
+    ) throws -> [ConnectionSessionRawLogRecord] {
+        try ConnectionSessionRawLogRecord
+            .filter(Column("sessionID") == sessionID.rawValue.uuidString.lowercased())
+            .order(Column("sequence"))
+            .fetchAll(database)
+    }
+}

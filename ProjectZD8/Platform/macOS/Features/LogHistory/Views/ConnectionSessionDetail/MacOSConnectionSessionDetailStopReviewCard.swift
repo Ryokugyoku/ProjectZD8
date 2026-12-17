@@ -3,8 +3,6 @@ import SwiftUI
 
 /// macOS のセッション詳細で、観測済みの停止理由とユーザーの確認状態を表示します。
 struct MacOSConnectionSessionDetailStopReviewCard: View {
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 停止の確認が必要なセッションかを示します。
     let needsStopReview: Bool
     /// ユーザーが停止を自分の操作として承認済みかを示します。
@@ -22,33 +20,43 @@ struct MacOSConnectionSessionDetailStopReviewCard: View {
             reviewCard
         } else if isUserAccepted {
             Label("history.stop_review.accepted", systemImage: "checkmark.seal.fill")
-                .font(.system(size: 12 * scale, weight: .semibold))
-                .foregroundStyle(.green)
-                .padding(15 * scale)
+                .font(DesignTypographyTokens.footnote.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.connectedGreen)
+                .padding(DesignSpacingTokens.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.green.opacity(0.07), in: RoundedRectangle(cornerRadius: 18 * scale, style: .continuous))
+                .background(
+                    DesignColorTokens.connectedGreen.opacity(0.08),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                )
         }
     }
 
     /// 停止理由の本文と確認ボタンを横に並べたカードです。
     private var reviewCard: some View {
-        HStack(spacing: 14 * scale) {
-            WarningTriangleIcon(size: 20 * scale)
-            VStack(alignment: .leading, spacing: 4 * scale) {
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        return HStack(spacing: DesignSpacingTokens.md) {
+            WarningTriangleIcon(
+                size: MacOSConnectionHistoryMetrics.warningIconSize,
+                color: DesignColorTokens.warningPeakOrange
+            )
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 Text("history.stop_review.card.title")
-                    .font(.system(size: 14 * scale, weight: .bold, design: .rounded))
+                    .font(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Text(LocalizedStringKey(messageKey))
-                    .font(.system(size: 11 * scale))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.footnote)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
-            Spacer(minLength: 12 * scale)
+            Spacer(minLength: DesignSpacingTokens.md)
             Button("history.stop_review.card.action", action: onReview)
                 .buttonStyle(.borderedProminent)
-                .tint(.orange)
+                .tint(DesignColorTokens.warningPeakOrange)
         }
-        .padding(17 * scale)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 18 * scale, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 18 * scale, style: .continuous).stroke(Color.orange.opacity(0.22)) }
+        .padding(DesignSpacingTokens.lg)
+        .background(DesignColorTokens.warningPeakOrange.opacity(0.08), in: shape)
+        .overlay {
+            shape.strokeBorder(DesignColorTokens.warningPeakOrange.opacity(0.28), lineWidth: 1)
+        }
     }
 }
 #endif

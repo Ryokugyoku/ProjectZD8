@@ -1,65 +1,96 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone のセッション詳細で、車両・日時・Raw ログの概念を示す主カードです。
+/// iPhone のセッション詳細で、車両・日時・状態・識別情報を示す主ヘッダーです。
 struct IOSConnectionSessionDetailHero: View {
     /// 表示対象の接続セッションです。車両名・開始日時・車種コード・ID を読みます。
     let session: ConnectionSession
     /// 取得元端末の表示文字列です。
     let acquisitionDeviceText: String
+    /// セッション状態のローカライズキーです。
+    let statusKey: String
 
     /// 見出し、車両名、日時、取得元端末、車種バッジ、セッション ID を描画します。
     ///
-    /// 責務: 1件のセッションの識別情報を、角丸の主カードとして描画します。
+    /// 責務: 1件のセッションの識別情報を `.insetGrouped` 内の見出し行として描画します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
                 identity
-                Spacer(minLength: 16)
+                Spacer(minLength: 0)
                 badges
             }
             Text("history.raw.subtitle")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.footnote)
+                .foregroundStyle(DesignColorTokens.textSecondary)
             Text(session.id.rawValue.uuidString.uppercased())
-                .font(.caption2.monospaced())
-                .foregroundStyle(.tertiary)
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textTertiary)
                 .textSelection(.enabled)
         }
-        .padding(24)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(Color.primary.opacity(0.08)) }
+        .padding(.vertical, DesignSpacingTokens.xs)
     }
 
-    /// 見出し、車両名、開始日時、取得元端末の列です。
+    /// 状態バッジ、車両名、開始日時、取得元端末の列です。
     private var identity: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("history.raw.badge")
-                .font(.caption.weight(.bold))
-                .tracking(1.5)
-                .foregroundStyle(.tint)
-            Text(session.vehicle?.name ?? String(localized: "history.vehicle.pending"))
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            HStack(spacing: DesignSpacingTokens.sm) {
+                Text("history.raw.badge")
+                    .font(DesignTypographyTokens.caption.weight(.bold))
+                    .tracking(1.2)
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                Text(LocalizedStringKey(statusKey))
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(statusColor)
+                    .padding(.horizontal, DesignSpacingTokens.sm)
+                    .padding(.vertical, 2)
+                    .background(statusColor.opacity(0.12), in: Capsule())
+            }
+            vehicleTitleText
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
-                .font(.subheadline.monospaced().weight(.semibold))
-                .foregroundStyle(.secondary)
+                .designNumericFont(DesignTypographyTokens.subheadline.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
             Label(acquisitionDeviceText, systemImage: "laptopcomputer.and.iphone")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption.weight(.medium))
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 
-    /// 車種バッジと Raw ログのアイコンの列です。
+    /// 車両名、または紐付け保留中の表示ラベルです。
+    @ViewBuilder
+    private var vehicleTitleText: some View {
+        if let vehicleName = session.vehicle?.name {
+            Text(verbatim: vehicleName)
+        } else {
+            Text("history.vehicle.pending")
+        }
+    }
+
+    /// 車種バッジと Raw ログアイコンの列です。
     private var badges: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DesignSpacingTokens.sm) {
             if let modelCode = session.distanceSourceModelCode {
                 VehicleModelBadge(modelCode: modelCode)
             }
             Image(systemName: "waveform.path.ecg.rectangle.fill")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.tint)
-                .frame(width: 66, height: 66)
-                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .font(.title.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .frame(width: 52, height: 52)
+                .background(
+                    DesignColorTokens.accentCyan.opacity(0.12),
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                )
+        }
+    }
+
+    /// セッション状態に対応する意味色です。
+    private var statusColor: Color {
+        switch session.status {
+        case .connected: DesignColorTokens.connectedGreen
+        case .completed: DesignColorTokens.accentCyan
+        case .interrupted: DesignColorTokens.warningPeakOrange
         }
     }
 }

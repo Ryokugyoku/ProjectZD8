@@ -20,6 +20,21 @@ protocol ApplicationPlatformComposing {
         storage: any ConnectionSessionRepository & ConnectionSessionRawLogRepository & ConnectionSessionErasureRepository
     ) -> SynchronizeConnectionSessionsUseCase
 
+    /// 手動アップロード時の位置軌跡送信と未送信セッションID照会の依存関係を生成します。
+    ///
+    /// 責務: iOSでは単一軌跡送信と未送信ID照会を返し、macOSではどちらも `nil` を返します。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - sessionErasureRepository: 他端末削除済み検出時にローカル整合を行う削除境界。
+    /// - Returns: 単一軌跡送信処理と未送信ID照会処理の組。
+    static func makeConnectionHistoryLocationTrackSync(
+        database: ApplicationDatabaseConnection,
+        sessionErasureRepository: any ConnectionSessionErasureRepository
+    ) -> (
+        upload: (@MainActor (ConnectionSessionID, String) async throws -> Void)?,
+        loadPendingSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)?
+    )
+
     /// PID定義の保存先を生成します。
     ///
     /// 責務: 製品DB接続からPID定義の保存先を1件生成します。

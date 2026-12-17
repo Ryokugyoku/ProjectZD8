@@ -15,25 +15,50 @@ struct IOSConnectionHistoryVehicleSessionsView: View {
     /// 容量解放の表示条件です。手動アップロードの表示条件は `state.isManualUploadAvailable` に従います。
     private let actionPolicy = ConnectionHistorySessionActionPolicy()
 
-    /// 概要、絞り込み、セッション一覧を縦にスクロールさせて描画します。
+    /// 概要、エラーバナー、絞り込み、セッション一覧を `.insetGrouped` で描画します。
     ///
-    /// 責務: 1台分の履歴へ複合絞り込みと並び替えを適用した一覧を配置します。
+    /// 責務: 1台分の履歴へ複合絞り込みと並び替えを適用した一覧と操作を配置します。
     var body: some View {
         let group = state.vehicleGroups.first(where: { $0.id == groupID })
         let sessions = state.filteredSessions(for: groupID)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                IOSConnectionHistoryVehicleSessionsHeader(group: group)
-                IOSConnectionHistoryVehicleSessionsFilterPanel(state: state, send: send)
-                if sessions.isEmpty { IOSConnectionHistoryVehicleSessionsNoResults() } else {
-                    ForEach(sessions) { session in listItem(session) }
+        List {
+            errorBannerSection
+            if let group {
+                Section {
+                    IOSConnectionHistoryVehicleSessionsHeader(group: group)
                 }
             }
-            .padding(20)
+            IOSConnectionHistoryVehicleSessionsFilterPanel(state: state, send: send)
+            if sessions.isEmpty {
+                Section {
+                    IOSConnectionHistoryVehicleSessionsNoResults()
+                }
+            } else {
+                ForEach(sessions) { session in
+                    Section {
+                        listItem(session)
+                    }
+                }
+            }
         }
-        .scrollIndicators(.hidden)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .navigationTitle(textFormatter.vehicleGroupName(group?.vehicle))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// 同期・Raw削除・自動退避の非破壊エラーバナーセクションです。
+    @ViewBuilder
+    private var errorBannerSection: some View {
+        let banners = ConnectionHistoryErrorBanner.banners(in: state)
+        if !banners.isEmpty {
+            Section {
+                ForEach(banners) { banner in
+                    IOSConnectionHistoryErrorBanner(banner: banner, send: send)
+                }
+            }
+        }
     }
 
     /// 1件のセッションの一覧項目を返します。

@@ -1,10 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOS のセッション詳細で、1件の学習準備の指標をカードとして表示します。
+/// macOS のセッション詳細で、実在する LogHistory 指標 1 件をカードとして表示します。
 struct MacOSConnectionSessionDetailStatusCard: View {
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 指標の見出しのローカライズキーです。
     let titleKey: LocalizedStringKey
     /// 強調表示する値です。
@@ -18,27 +16,34 @@ struct MacOSConnectionSessionDetailStatusCard: View {
 
     /// 見出し、値、補足を縦に並べた、同じ高さで並べられるカードを描画します。
     ///
-    /// 責務: 1件の指標を見出し、値、補足、アイコンを持つ macOS カードへ変換します。
+    /// 責務: 1 件の指標を見出し、等幅数値の値、補足、アイコンを持つ Design System カードへ変換します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 13 * scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack {
-                Image(systemName: systemImage).foregroundStyle(color)
-                Text(titleKey).font(.system(size: 10 * scale, weight: .bold)).foregroundStyle(.secondary)
-                Spacer()
+                Text(titleKey)
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                Spacer(minLength: DesignSpacingTokens.xs)
+                Image(systemName: systemImage)
+                    .font(DesignTypographyTokens.callout)
+                    .foregroundStyle(color)
+                    .accessibilityHidden(true)
             }
-            Text(value)
-                .font(.system(size: 19 * scale, weight: .bold, design: .rounded))
+
+            Text(verbatim: value)
+                .designNumericFont(DesignTypographyTokens.cardTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(caption)
-                .font(.system(size: 9.5 * scale, design: .monospaced))
-                .foregroundStyle(.tertiary)
+                .minimumScaleFactor(0.75)
+
+            Text(verbatim: caption)
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .lineLimit(1)
         }
-        .padding(18 * scale)
-        .frame(maxWidth: .infinity, minHeight: 132 * scale, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 21 * scale, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 21 * scale, style: .continuous).stroke(color.opacity(0.15)) }
+        .padding(DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
     }
 }
 #endif

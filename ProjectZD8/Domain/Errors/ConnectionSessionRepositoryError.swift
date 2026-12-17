@@ -6,4 +6,6 @@ enum ConnectionSessionRepositoryError: Error, Equatable {
     case invalidState
     /// 同じ安定IDに異なるセッションまたはManifestが存在します。
     case integrityConflict
+    /// 対象セッションが他端末から全端末削除マーカーにより削除済みです。
+    case remotelyDeleted
 }

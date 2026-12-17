@@ -241,6 +241,35 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
+    /// iPhone向けの手動アップロード時位置軌跡送信と未送信セッションID照会を生成します。
+    ///
+    /// 責務: 軌跡の単一セッション送信ユースケースと未送信・要再送ID照会クロージャを履歴モデル向けに組み立てます。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - sessionErasureRepository: 他端末削除済み検出時にローカル整合を行う削除境界。
+    /// - Returns: 軌跡送信クロージャと未送信ID照会クロージャの組。
+    static func makeConnectionHistoryLocationTrackSync(
+        database: ApplicationDatabaseConnection,
+        sessionErasureRepository: any ConnectionSessionErasureRepository
+    ) -> (
+        upload: (@MainActor (ConnectionSessionID, String) async throws -> Void)?,
+        loadPendingSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)?
+    ) {
+        let uploadUseCase = ConnectionSessionLocationTrackSyncComposition.makeUploadUseCase(
+            database: database,
+            sessionErasureRepository: sessionErasureRepository
+        )
+        let loadPendingSessionIDs = ConnectionSessionLocationTrackSyncComposition.makePendingSessionIDsLoader(
+            database: database
+        )
+        return (
+            upload: { sessionID, accountIdentifier in
+                _ = try await uploadUseCase.execute(sessionID: sessionID, accountIdentifier: accountIdentifier)
+            },
+            loadPendingSessionIDs: loadPendingSessionIDs
+        )
+    }
+
     /// iCloud同期とローカル保持を注入したアカウント設定モデルを生成します。
     ///
     /// 責務: iOSの軽量設定保存実装をSettingsユースケースとアカウント設定状態へ結び付けます。
@@ -376,20 +405,23 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
 
     /// 接続履歴の保存先を注入した、車両を特定できなかったログの警告と紐付けのモデルを生成します。
     ///
-    /// 責務: 車両不明ログの照会と紐付けを保存先へ結び付け、紐付け後の履歴の再読込を既存の観測VINの紐付けと同じ通知へ結び付けます。
+    /// 責務: 車両不明ログの照会と紐付けを保存先へ結び付け、紐付け後の履歴再読込・メタデータ同期を通知へ結び付けます。
     /// - Parameters:
     ///   - repository: 車両不明ログの照会と紐付けを行う保存先。
     ///   - historyDidChange: 1件以上紐付けた後に履歴を読み込み直させる処理。
+    ///   - metadataNeedsSync: 1件以上紐付けた後にCloudKitメタデータ再同期を要求する処理。
     /// - Returns: 未サインインの非表示状態から始まるモデル。
     static func makeVehicleUnknownSessionModel(
         repository: any VehicleUnknownConnectionSessionRepository,
-        historyDidChange: @escaping @MainActor () -> Void
+        historyDidChange: @escaping @MainActor () -> Void,
+        metadataNeedsSync: @escaping @MainActor () -> Void = {}
     ) -> VehicleUnknownSessionModel {
         VehicleUnknownSessionModel(
             loadSessions: LoadVehicleUnknownConnectionSessionsUseCase(repository: repository),
             assignVehicle: AssignVehicleToVehicleUnknownConnectionSessionsUseCase(
                 repository: repository,
-                historyDidChange: historyDidChange
+                historyDidChange: historyDidChange,
+                metadataNeedsSync: metadataNeedsSync
             )
         )
     }

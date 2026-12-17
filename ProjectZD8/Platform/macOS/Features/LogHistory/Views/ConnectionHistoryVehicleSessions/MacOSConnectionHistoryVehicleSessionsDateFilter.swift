@@ -9,19 +9,19 @@ struct MacOSConnectionHistoryVehicleSessionsDateFilter: View {
     let date: Date?
     /// 有効化時に使う履歴由来の初期日です。
     let fallback: Date
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 変更後の日付の通知先です。
     let update: (Date?) -> Void
 
     /// 有効化チェックと、有効時だけ日付選択欄を描画します。
     ///
-    /// 責務: 1件の任意日付を有効化操作と日付選択操作へ配置します。
+    /// 責務: 1 件の任意日付を有効化操作と日付選択操作へ配置します。
     var body: some View {
-        HStack(spacing: 7 * scale) {
-            Toggle(titleKey, isOn: Binding(get: { date != nil }, set: { update($0 ? fallback : nil) })).toggleStyle(.checkbox)
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Toggle(titleKey, isOn: Binding(get: { date != nil }, set: { update($0 ? fallback : nil) }))
+                .toggleStyle(.checkbox)
             if let date {
-                DatePicker("", selection: Binding(get: { date }, set: { update($0) }), displayedComponents: .date).labelsHidden()
+                DatePicker("", selection: Binding(get: { date }, set: { update($0) }), displayedComponents: .date)
+                    .labelsHidden()
             }
         }
     }

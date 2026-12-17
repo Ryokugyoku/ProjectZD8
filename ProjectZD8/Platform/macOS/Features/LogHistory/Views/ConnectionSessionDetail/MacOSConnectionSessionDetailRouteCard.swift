@@ -2,14 +2,9 @@
 import SwiftUI
 
 /// macOS のセッション詳細で、走行ルートを全幅のカードとして表示します。
-///
-/// 地図を描ける時は左に操作できない地図、右に見出し・要約・注記・「地図を大きく表示」を並べます。
-/// 描けない間は地図を出さず、見出しの下に取得中・理由・失敗の表示を置きます。
 struct MacOSConnectionSessionDetailRouteCard: View {
     /// 走行ルートの読み込みの段階です。
     let phase: DrivingRouteDetailPhase
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
     /// 地図を大きく表示する操作です。
     let onExpand: () -> Void
     /// 読み込みの再試行を送出します。
@@ -17,45 +12,37 @@ struct MacOSConnectionSessionDetailRouteCard: View {
 
     /// 段階に応じた中身をカードの枠に入れて描画します。
     ///
-    /// 責務: 地図を描ける時は地図と右の列を、それ以外は見出しと状態の表示を、シアンの淡い枠に入れて描きます。
+    /// 責務: 地図を描ける時は地図と右の列を、それ以外は見出しと状態の表示をカードへ描きます。
     var body: some View {
         Group {
             if case .loaded(let content) = phase {
                 loadedContent(content)
             } else {
-                VStack(alignment: .leading, spacing: MacOSDrivingRouteDetailMetrics.cardSpacing * scale) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
                     header
-                    MacOSConnectionSessionDetailRouteStatus(phase: phase, scale: scale, onRetry: onRetry)
+                    MacOSConnectionSessionDetailRouteStatus(phase: phase, onRetry: onRetry)
                 }
             }
         }
-        .padding(MacOSDrivingRouteDetailMetrics.cardPadding * scale)
+        .padding(DesignSpacingTokens.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.cyan.opacity(0.06), in: cardShape)
-        .overlay { cardShape.stroke(Color.cyan.opacity(0.18)) }
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-history-route-card")
-    }
-
-    /// カードの枠の形です。
-    private var cardShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: MacOSDrivingRouteDetailMetrics.cardCornerRadius * scale, style: .continuous)
     }
 
     /// 地図のアイコンと「走行ルート」の見出しです。
     private var header: some View {
         Label("history.route.title", systemImage: "map")
-            .font(.system(size: MacOSDrivingRouteDetailMetrics.titleFontSize * scale, weight: .bold, design: .rounded))
-            .foregroundStyle(.primary)
+            .font(DesignTypographyTokens.cardTitle)
+            .foregroundStyle(DesignColorTokens.textPrimary)
     }
 
     /// 地図を描ける時の中身です。
     ///
-    /// 責務: 左に幅可変・高さ固定の操作できない地図、右に固定幅の列を並べます。
-    /// - Parameter content: 地図に描く内容。
-    /// - Returns: 地図と右の列の View。
+    /// 責務: 固定操作のルート地図と要約・注記・拡大ボタンを持つ右列を横並びで配置します。
     private func loadedContent(_ content: DrivingRouteMapContent) -> some View {
-        HStack(alignment: .top, spacing: MacOSDrivingRouteDetailMetrics.cardSpacing * scale) {
+        HStack(alignment: .top, spacing: DesignSpacingTokens.lg) {
             RouteMapView(
                 lines: content.geometry.polylines,
                 markers: content.geometry.markers,
@@ -65,28 +52,28 @@ struct MacOSConnectionSessionDetailRouteCard: View {
                 accessibilityLabelKey: "history.route.map.accessibility"
             )
             .frame(maxWidth: .infinity)
-            .frame(height: MacOSDrivingRouteDetailMetrics.mapHeight * scale)
-            .clipShape(RoundedRectangle(cornerRadius: MacOSDrivingRouteDetailMetrics.mapCornerRadius * scale, style: .continuous))
+            .frame(height: MacOSDrivingRouteDetailMetrics.mapHeight)
+            .clipShape(DesignRadiusTokens.shape(DesignRadiusTokens.md))
+
             sideColumn(content)
-                .frame(width: MacOSDrivingRouteDetailMetrics.sideColumnWidth * scale, alignment: .leading)
-                .frame(minHeight: MacOSDrivingRouteDetailMetrics.mapHeight * scale, alignment: .top)
+                .frame(width: MacOSDrivingRouteDetailMetrics.sideColumnWidth, alignment: .leading)
+                .frame(minHeight: MacOSDrivingRouteDetailMetrics.mapHeight, alignment: .top)
         }
     }
 
     /// 地図の右に置く列です。
     ///
-    /// 責務: 見出し・縦に並べた要約・注記を上から置き、「地図を大きく表示」を列の下端に置きます。
-    /// - Parameter content: 地図に描く内容。
-    /// - Returns: 右の列の View。
+    /// 責務: ルート見出し・要約指標・注記・全画面拡大ボタンを縦に整列します。
     private func sideColumn(_ content: DrivingRouteMapContent) -> some View {
-        VStack(alignment: .leading, spacing: MacOSDrivingRouteDetailMetrics.sideColumnSpacing * scale) {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             header
-            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, scale: scale, isHorizontal: false)
-            MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys, scale: scale)
+            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, isHorizontal: false)
+            MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys)
             Spacer(minLength: 0)
             Button(action: onExpand) {
                 Label("history.route.expand", systemImage: "arrow.up.left.and.arrow.down.right")
             }
+            .buttonStyle(.bordered)
             .accessibilityIdentifier("macos-history-route-expand")
         }
     }

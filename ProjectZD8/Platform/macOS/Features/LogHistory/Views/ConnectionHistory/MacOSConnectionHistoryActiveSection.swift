@@ -3,25 +3,32 @@ import SwiftUI
 
 /// 進行中セッションを終了済みアーカイブから分離して示すセクションです。
 ///
-/// 見出しとカードは親のスタックへ直接並びます。進行中セッションがない時は何も描画しません。
+/// 進行中セッションがない時は何も描画しません。
 struct MacOSConnectionHistoryActiveSection: View {
     /// 表示する未終了セッションです。
     let sessions: [ConnectionSession]
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
+    /// 右詳細ペインで選択中のセッション識別子です。
+    let selectedSessionID: ConnectionSessionID?
+    /// 進行中セッション選択時の操作です。
+    let onSelect: (ConnectionSessionID) -> Void
 
     /// 見出しと進行中セッションカードを並べます。
     ///
-    /// 責務: 未終了セッション列を見出しとライブカードの並びへ変換します。
+    /// 責務: 未終了セッション列を見出しと選択可能なライブカードの並びへ変換します。
     var body: some View {
         if !sessions.isEmpty {
-            MacOSConnectionHistorySectionTitle(
-                titleKey: "history.active.title",
-                systemImage: "dot.radiowaves.left.and.right",
-                scale: scale
-            )
-            ForEach(sessions) { session in
-                MacOSConnectionHistoryActiveSessionCard(session: session, scale: scale)
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                MacOSConnectionHistorySectionTitle(
+                    titleKey: "history.active.title",
+                    systemImage: "dot.radiowaves.left.and.right"
+                )
+                ForEach(sessions) { session in
+                    MacOSConnectionHistoryActiveSessionCard(
+                        session: session,
+                        isSelected: session.id == selectedSessionID,
+                        onSelect: { onSelect(session.id) }
+                    )
+                }
             }
         }
     }

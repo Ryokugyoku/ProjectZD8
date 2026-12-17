@@ -12,9 +12,13 @@ struct IOSConnectionHistoryLabeledDate: View {
     ///
     /// 責務: 1件の日時を履歴カード用の見出し付き表示へ配置します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(titleKey).font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
-            Text(date, format: .dateTime.month().day().hour().minute()).font(.caption.monospacedDigit().weight(.semibold))
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            Text(titleKey)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textTertiary)
+            Text(date, format: .dateTime.month().day().hour().minute())
+                .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 }

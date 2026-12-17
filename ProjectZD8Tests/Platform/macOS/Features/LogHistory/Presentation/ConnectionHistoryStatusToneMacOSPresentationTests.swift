@@ -17,7 +17,18 @@ final class ConnectionHistoryStatusToneMacOSPresentationTests: XCTestCase {
         XCTAssertEqual(ConnectionHistoryStatusTone.informative.color, .blue)
     }
 
-    /// Raw状態バッジの色は分割前の画面の三項演算・分岐と一致します。
+    /// Design System トークン準拠色への対応が全トーンで解決できることを検証します。
+    ///
+    /// 責務: neutral / caution / positive / critical / informative の `designColor` 分岐を確認します。
+    func testEachToneMapsToDesignColorToken() {
+        XCTAssertEqual(ConnectionHistoryStatusTone.neutral.designColor, DesignColorTokens.textSecondary)
+        XCTAssertEqual(ConnectionHistoryStatusTone.caution.designColor, DesignColorTokens.warningPeakOrange)
+        XCTAssertEqual(ConnectionHistoryStatusTone.positive.designColor, DesignColorTokens.connectedGreen)
+        XCTAssertEqual(ConnectionHistoryStatusTone.critical.designColor, DesignColorTokens.destructiveRed)
+        XCTAssertEqual(ConnectionHistoryStatusTone.informative.designColor, DesignColorTokens.accentCyan)
+    }
+
+    /// 汎用契約と Raw状態バッジの色は分割前の画面の三項演算・分岐と一致します。
     ///
     /// 責務: iCloud状態とローカル状態の全ケースで、バッジのトーン経由の色を確認します。
     func testRawStatusBadgeColorsMatchPreviousView() {

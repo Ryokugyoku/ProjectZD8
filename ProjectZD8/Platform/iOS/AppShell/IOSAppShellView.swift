@@ -6,6 +6,9 @@ struct IOSAppShellView: View {
     /// iOSシェルが現在表示している遷移先です。
     @State private var selectedDestination: IOSAppShellDestination = .home
 
+    /// 接続履歴タブの階層遷移を管理する状態です。
+    @State private var historyNavigationState = IOSConnectionHistoryNavigationState()
+
     /// Connectionを除くアカウント同期対象設定を提供するモデルです。
     let accountSettingsModel: AccountSettingsModel
 
@@ -243,7 +246,8 @@ struct IOSAppShellView: View {
             sendVehicleUnknownSessionWarningAction: { vehicleUnknownSessionModel.send(.warningActionSelected($0)) },
             accountDeletionPhase: accountDeletionPhase,
             accountDeletionFailure: accountDeletionFailure,
-            sendAuthenticationAction: sendAuthenticationAction
+            sendAuthenticationAction: sendAuthenticationAction,
+            historyNavigationState: $historyNavigationState
         )
     }
 
@@ -255,6 +259,7 @@ struct IOSAppShellView: View {
         switch destination {
         case .history:
             connectionHistoryModel.send(.refreshRequested)
+            vehicleUnknownSessionModel.send(.refreshRequested)
         case .garage:
             vehicleManagementModel.send(.refreshRequested)
             refreshWarnings()

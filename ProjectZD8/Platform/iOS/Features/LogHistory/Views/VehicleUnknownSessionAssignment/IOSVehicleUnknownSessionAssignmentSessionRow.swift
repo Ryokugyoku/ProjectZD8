@@ -12,20 +12,23 @@ struct IOSVehicleUnknownSessionAssignmentSessionRow: View {
 
     /// ログの開始日時と識別子、選択の印を提供します。
     ///
-    /// 責務: 1件のログを描画し、タップで選択の切り替えを通知します。
+    /// 責務: 1件のログを等幅数字で描画し、タップで選択の切り替えを通知します。
     var body: some View {
         Button(action: toggle) {
-            HStack {
+            HStack(spacing: DesignSpacingTokens.md) {
+                Image(systemName: "questionmark.circle.fill")
+                    .foregroundStyle(DesignColorTokens.warningPeakOrange)
                 VStack(alignment: .leading, spacing: IOSVehicleUnknownSessionMetrics.rowSpacing) {
                     Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
-                        .font(.body)
+                        .designNumericFont(DesignTypographyTokens.body)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text(ConnectionHistorySessionTextFormatter().shortID(session.id))
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.cyan : Color.secondary)
+                    .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
             }
         }
         .buttonStyle(.plain)

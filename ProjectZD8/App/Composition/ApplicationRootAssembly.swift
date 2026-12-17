@@ -99,6 +99,7 @@ enum ApplicationRootAssembly {
         )
         let history = makeConnectionHistoryModel(
             platform,
+            database: database,
             repository: storage.sessions,
             synchronizationCoordinator: synchronizationCoordinator
         )
@@ -114,6 +115,16 @@ enum ApplicationRootAssembly {
             lifecycle: lifecycle,
             database: database
         )
+        let sessionRoadRegulationReview = SessionRoadRegulationReviewComposition.makeModel(
+            database: database,
+            rawLogs: storage.sessions
+        )
+        let roadRegulationSettings = RoadRegulationAssembly.makeSettingsModel(
+            database: database,
+            datasetsDidChange: { [weak sessionRoadRegulationReview] in
+                sessionRoadRegulationReview?.send(.regulationDatasetsChanged)
+            }
+        )
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents,
             database: database,
@@ -127,8 +138,8 @@ enum ApplicationRootAssembly {
             lifecycle: lifecycle,
             sessionLocationRecording: sessionLocation.driver,
             routeRecordingSettings: sessionLocation.settings,
-            roadRegulationSettings: RoadRegulationAssembly.makeSettingsModel(database: database),
-            sessionRoadRegulationReview: SessionRoadRegulationReviewComposition.makeModel(database: database, rawLogs: storage.sessions)
+            roadRegulationSettings: roadRegulationSettings,
+            sessionRoadRegulationReview: sessionRoadRegulationReview
         )
     }
 
@@ -143,18 +154,24 @@ enum ApplicationRootAssembly {
 
     /// 接続履歴のモデルを組み立てます。
     ///
-    /// 責務: OSの同期と、同じ接続セッション保存先を使う履歴操作のユースケースを履歴モデルへ注入します。
+    /// 責務: OSの同期と、同じ接続セッション保存先を使う履歴操作のユースケース・軌跡送信境界を履歴モデルへ注入します。
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
+    ///   - database: プロセス内で共有する製品DB接続。
     ///   - repository: 接続セッションの保存先。
     ///   - synchronizationCoordinator: CloudKit 同期・アップロード・削除を直列化する共有コーディネータ。
     /// - Returns: 接続履歴のモデル。
     private static func makeConnectionHistoryModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
+        database: ApplicationDatabaseConnection,
         repository: ConnectionSessionStorageDependencies.SessionStorage,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     ) -> ConnectionHistoryModel {
         let synchronization = Platform.makeConnectionSessionSynchronization(storage: repository)
+        let locationTrackSync = Platform.makeConnectionHistoryLocationTrackSync(
+            database: database,
+            sessionErasureRepository: repository
+        )
         return ConnectionHistoryModel(
             repository: repository,
             synchronizeSessions: synchronization,
@@ -168,7 +185,9 @@ enum ApplicationRootAssembly {
                 sessionRepository: repository,
                 rawLogRepository: repository
             ),
-            synchronizationCoordinator: synchronizationCoordinator
+            synchronizationCoordinator: synchronizationCoordinator,
+            uploadLocationTrack: locationTrackSync.upload,
+            loadPendingLocationTrackSessionIDs: locationTrackSync.loadPendingSessionIDs
         )
     }
 
@@ -280,7 +299,8 @@ enum ApplicationRootAssembly {
     ) -> VehicleManagementModel {
         let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
             repository: repository,
-            historyDidChange: { history.send(.localDataChanged) }
+            historyDidChange: { [weak history] in history?.send(.localDataChanged) },
+            metadataNeedsSync: { [weak history] in history?.send(.refreshRequested) }
         )
         return Platform.makeVehicleManagementModel(
             database: database,

@@ -25,64 +25,62 @@ struct IOSConnectionHistoryVehicleSessionsUploadAction: View {
             case .upload: uploadLabel
             }
         }
-        .buttonStyle(.plain)
         .disabled(uploadingSessionID != nil)
         .accessibilityIdentifier("ios-history-upload-\(session.id.rawValue.uuidString)")
     }
 
     /// 送信中の進捗バーと割合です。
     private var progressLabel: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: DesignSpacingTokens.sm) {
             ProgressView(value: uploadProgress ?? 0, total: 1)
                 .progressViewStyle(.linear)
+                .tint(DesignColorTokens.accentCyan)
             HStack {
                 Text("history.upload.in_progress")
                 Spacer()
                 Text(uploadProgress ?? 0, format: .percent.precision(.fractionLength(0)))
-                    .monospacedDigit()
+                    .designNumericFont(DesignTypographyTokens.subheadline.weight(.semibold))
             }
-            .font(.subheadline.weight(.semibold))
+            .font(DesignTypographyTokens.subheadline.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.textPrimary)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 10)
+        .padding(.vertical, DesignSpacingTokens.xs)
     }
 
     /// 転送失敗後の再試行の案内です。
     private var retryLabel: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DesignSpacingTokens.md) {
             Image(systemName: "arrow.clockwise")
-                .font(.system(size: 17, weight: .bold))
+                .font(.body.weight(.bold))
                 .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(.red, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            VStack(alignment: .leading, spacing: 3) {
+                .frame(width: 34, height: 34)
+                .background(
+                    DesignColorTokens.destructiveRed,
+                    in: DesignRadiusTokens.shape(DesignRadiusTokens.button)
+                )
+            VStack(alignment: .leading, spacing: 2) {
                 Text("history.upload.retry")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.primary)
+                    .font(DesignTypographyTokens.subheadline.weight(.bold))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
                 Text("history.upload.retry.description")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                     .multilineTextAlignment(.leading)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: DesignSpacingTokens.xs)
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.red)
+                .font(DesignTypographyTokens.caption.weight(.bold))
+                .foregroundStyle(DesignColorTokens.destructiveRed)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 15)
-        .padding(.vertical, 11)
-        .background(.red.opacity(0.055))
+        .padding(.vertical, DesignSpacingTokens.xs)
     }
 
     /// 通常のアップロード操作のラベルです。
     private var uploadLabel: some View {
         Label("history.upload.button", systemImage: "icloud.and.arrow.up")
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .foregroundStyle(.tint)
+            .font(DesignTypographyTokens.subheadline.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.accentCyan)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 #endif

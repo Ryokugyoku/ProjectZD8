@@ -12,18 +12,21 @@ struct IOSRoadRegulationDataCatalogHeader: View {
 
     /// ボタンと状態の文言を縦に並べた欄を提供します。
     ///
-    /// 責務: 確認中は進行中の印を出してボタンを押せなくし、失敗ならアイコンだけをオレンジで強調します。
+    /// 責務: 確認中は進行中の印を出してボタンを押せなくし、失敗はオレンジ・完了はグリーンで強調します。
     var body: some View {
         VStack(alignment: .leading, spacing: IOSRoadRegulationDataMetrics.catalogHeaderSpacing) {
             Button(action: check) {
                 Label(LocalizedStringKey(RoadRegulationCatalogHeaderContent.buttonKey), systemImage: "arrow.triangle.2.circlepath")
+                    .font(DesignTypographyTokens.cardTitle)
             }
+            .tint(DesignColorTokens.accentCyan)
             .disabled(!content.canCheck)
             .accessibilityIdentifier("ios-road-regulation-check-updates")
             if let statusKey = content.statusKey {
                 statusRow(key: statusKey)
             }
         }
+        .padding(.vertical, DesignSpacingTokens.xs)
     }
 
     /// 確認の状態の1行を作ります。
@@ -35,15 +38,20 @@ struct IOSRoadRegulationDataCatalogHeader: View {
         HStack(spacing: IOSRoadRegulationDataMetrics.catalogHeaderSpacing) {
             if content.isChecking {
                 ProgressView()
+                    .tint(DesignColorTokens.accentCyan)
             } else {
-                Image(systemName: content.isFailure ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                    .foregroundStyle(content.isFailure ? Color.orange : Color.secondary)
+                Image(systemName: content.isFailure ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .foregroundStyle(
+                        content.isFailure
+                            ? DesignColorTokens.warningPeakOrange
+                            : DesignColorTokens.connectedGreen
+                    )
             }
             Text(LocalizedStringKey(key))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.footnote)
+        .font(DesignTypographyTokens.footnote)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ios-road-regulation-catalog-status")
     }
