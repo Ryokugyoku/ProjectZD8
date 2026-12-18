@@ -79,6 +79,8 @@ final class SessionRoadRegulationReviewModel {
             selectRow(rowID)
         case .retryRequested:
             retryIfReady(onlyWhenFailed: true)
+        case .sessionHidden(let sessionID):
+            if state.sessionID == sessionID { dismiss() }
         case .dismissed:
             dismiss()
         }

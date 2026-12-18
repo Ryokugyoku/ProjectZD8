@@ -1,63 +1,88 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOSのセッション解析で取得できたPIDを部品・系統別に示すカードです。
+/// macOS のセッション解析で取得できた PID を部品・系統別に示すカードです。
 struct MacOSSessionLogAnalysisComponentCard: View {
     /// 部品・系統別の観察結果です。
     let insights: [SessionComponentInsight]
-    /// 現在のウインドウ寸法に対応する表示寸法です。
-    let metrics: MacOSAppShellMetrics
-    /// 解析画面の文字列整形です。
-    private let formatter = SessionLogAnalysisTextFormatter()
+    /// 環境のロケールです。
+    @Environment(\.locale) private var locale
 
     /// 部品・系統別の観察結果または空の案内を表示します。
     ///
-    /// 責務: 部品・系統別の観察結果を、見出し・PID名・説明・統計を持つ小型カードの格子へ変換します。
+    /// 責務: 部品・系統別の観察結果を Content Card 内の格子タイルへ変換します。
     var body: some View {
-        MacOSSessionLogAnalysisCard(title: "analysis.components.title", subtitle: "analysis.components.subtitle", metrics: metrics) {
+        let formatter = SessionLogAnalysisTextFormatter(locale: locale)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                Text("analysis.components.title")
+                    .font(DesignTypographyTokens.sectionTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Text("analysis.components.subtitle")
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if insights.isEmpty {
-                Text("analysis.components.empty").font(.caption).foregroundStyle(.secondary)
+                Text("analysis.components.empty")
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 300 * metrics.scale), spacing: 12 * metrics.scale)],
-                    spacing: 12 * metrics.scale
+                    columns: [GridItem(.adaptive(minimum: 280), spacing: DesignSpacingTokens.md)],
+                    spacing: DesignSpacingTokens.md
                 ) {
                     ForEach(insights) { insight in
-                        tile(insight)
+                        tile(insight, formatter: formatter)
                     }
                 }
             }
         }
+        .padding(DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 
-    /// 1件の部品・系統の観察結果を小型カードで表示します。
+    /// 1 件の部品・系統の観察結果を小型カードで表示します。
     ///
-    /// 責務: 1件の観察結果を見出し・PID名・型式・説明・統計の小型カードへ変換します。
-    /// - Parameter insight: 表示する観察結果。
+    /// 責務: 1 件の観察結果を見出し・PID 名・型式バッジ・説明・等幅統計のグループカードへ変換します。
+    /// - Parameters:
+    ///   - insight: 表示する観察結果。
+    ///   - formatter: ロケール適用済みの文字列整形器。
     /// - Returns: 格子に並べる小型カード。
-    private func tile(_ insight: SessionComponentInsight) -> some View {
-        VStack(alignment: .leading, spacing: 6 * metrics.scale) {
+    private func tile(_ insight: SessionComponentInsight, formatter: SessionLogAnalysisTextFormatter) -> some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Label(
                 LocalizedStringKey(formatter.componentTitleKey(insight.component)),
                 systemImage: formatter.componentSymbol(insight.component)
             )
-            .font(.system(size: 13 * metrics.scale, weight: .semibold))
-            HStack(spacing: 8 * metrics.scale) {
-                Text(formatter.seriesName(insight.series)).font(.system(size: 12 * metrics.scale, weight: .semibold))
+            .font(DesignTypographyTokens.callout.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.textPrimary)
+
+            HStack(spacing: DesignSpacingTokens.sm) {
+                Text(verbatim: formatter.seriesName(insight.series))
+                    .font(DesignTypographyTokens.subheadline.weight(.medium))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
                 if let modelCode = insight.series.vehicleModelCode {
                     VehicleModelBadge(modelCode: modelCode)
                 }
             }
+
             Text(LocalizedStringKey(formatter.componentDescriptionKey(insight.component)))
-                .font(.system(size: 10 * metrics.scale))
-                .foregroundStyle(.secondary)
-            Text(formatter.statisticsText(insight.series))
-                .font(.system(size: 10 * metrics.scale, design: .monospaced))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Spacer(minLength: DesignSpacingTokens.xs)
+
+            Text(verbatim: formatter.statisticsText(insight.series))
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
-        .padding(14 * metrics.scale)
-        .frame(maxWidth: .infinity, minHeight: 132 * metrics.scale, alignment: .topLeading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16 * metrics.scale, style: .continuous))
+        .padding(DesignSpacingTokens.md)
+        .frame(maxWidth: .infinity, minHeight: 128, alignment: .topLeading)
+        .designSurface(.contentGrouped(cornerRadius: DesignRadiusTokens.md))
     }
 }
 #endif

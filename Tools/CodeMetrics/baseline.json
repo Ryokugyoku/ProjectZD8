@@ -87,11 +87,6 @@
     }
   },
   "functions": {
-    "ProjectZD8/Application/Features/Analysis/State/SessionLogVisualization.swift": {
-      "interpretationKey#0": {
-        "cyclomatic": 18
-      }
-    },
     "ProjectZD8/Application/Features/Authentication/State/AuthenticationSessionModel.swift": {
       "send#0": {
         "cyclomatic": 11

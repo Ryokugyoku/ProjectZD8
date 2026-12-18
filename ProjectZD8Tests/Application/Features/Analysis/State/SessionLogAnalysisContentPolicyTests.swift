@@ -42,12 +42,30 @@ final class SessionLogAnalysisContentPolicyTests: XCTestCase {
         XCTAssertEqual(policy.content(for: makeState(.loading, hasTimeline: true)), .results(showsProgress: true))
     }
 
-    /// 失敗は、時系列が空なら失敗表示、あれば結果を残します。
+    /// 失敗時は時系列の有無に応じて失敗または部分失敗になり、結果画面へ潰されないことを検証します。
     ///
-    /// 責務: failed の2分岐を確認します(データがあれば成功扱いにも空扱いにもしない)。
+    /// 責務: `.failed` 時の空/部分/既定キーフォールバック/総件数有無の全分岐を確認します。
     func testFailedBranches() {
-        XCTAssertEqual(policy.content(for: makeState(.failed, hasTimeline: false)), .failedWithoutData)
-        XCTAssertEqual(policy.content(for: makeState(.failed, hasTimeline: true)), .results(showsProgress: false))
+        XCTAssertEqual(
+            policy.content(for: makeState(.failed, hasTimeline: false)),
+            .failed(failureKey: "analysis.timeline.error.storage")
+        )
+        XCTAssertEqual(
+            policy.content(for: makeState(.failed, hasTimeline: false, failureKey: "custom.error")),
+            .failed(failureKey: "custom.error")
+        )
+        XCTAssertEqual(
+            policy.content(for: makeState(.failed, hasTimeline: true, totalSampleCount: 10, failureKey: "analysis.timeline.error.partial")),
+            .partialFailure(failureKey: "analysis.timeline.error.partial", loadedCount: 1, totalCount: 10)
+        )
+        XCTAssertEqual(
+            policy.content(for: makeState(.failed, hasTimeline: true)),
+            .partialFailure(failureKey: "analysis.timeline.error.storage", loadedCount: 1, totalCount: nil)
+        )
+        XCTAssertNotEqual(
+            policy.content(for: makeState(.failed, hasTimeline: true, failureKey: "analysis.timeline.error.partial")),
+            .results(showsProgress: false)
+        )
     }
 
     /// 読込完了は、時系列が空なら空表示、あれば結果です。
@@ -58,36 +76,53 @@ final class SessionLogAnalysisContentPolicyTests: XCTestCase {
         XCTAssertEqual(policy.content(for: makeState(.loaded, hasTimeline: true)), .results(showsProgress: false))
     }
 
-    /// 未選択と取得確認待ちは、時系列の有無に関わらず進捗なしの結果です。
+    /// 未選択（idle）は時系列の有無に関わらず初回読込表示となり、結果へ落とさないことを検証します。
     ///
-    /// 責務: 従来の if 連鎖の else に落ちる2段階を確認します。
-    func testIdleAndAwaitingConfirmationShowResultsWithoutProgress() {
-        for phase in [SessionLogAnalysisState.Phase.idle, .awaitingDownloadConfirmation] {
-            for hasTimeline in [false, true] {
-                XCTAssertEqual(
-                    policy.content(for: makeState(phase, hasTimeline: hasTimeline)),
-                    .results(showsProgress: false)
-                )
-            }
+    /// 責務: `.idle` 段階の安全な表示分岐を確認します。
+    func testIdleShowsInitialLoading() {
+        for hasTimeline in [false, true] {
+            XCTAssertEqual(policy.content(for: makeState(.idle, hasTimeline: hasTimeline)), .initialLoading)
         }
+    }
+
+    /// 取得確認待ちは予定バイト数を伴う確認表示となり、未設定時は 0 を返すことを検証します。
+    ///
+    /// 責務: `.awaitingDownloadConfirmation` の `downloadPrompt` 有無を確認します。
+    func testAwaitingDownloadConfirmationReturnsPromptByteCountOrZero() {
+        let withPrompt = makeState(.awaitingDownloadConfirmation, hasTimeline: false, byteCount: 4_096)
+        let withoutPrompt = makeState(.awaitingDownloadConfirmation, hasTimeline: false)
+
+        XCTAssertEqual(policy.content(for: withPrompt), .awaitingDownloadConfirmation(byteCount: 4_096))
+        XCTAssertEqual(policy.content(for: withoutPrompt), .awaitingDownloadConfirmation(byteCount: 0))
     }
 
     /// 検証用の状態を作ります。
     ///
-    /// 責務: 段階・時系列の有無・取得率を指定した解析状態を返します。
+    /// 責務: 段階・時系列の有無・取得率・エラー情報を指定した解析状態を返します。
     /// - Parameters:
     ///   - phase: 読込段階。
     ///   - hasTimeline: 時系列サンプルを1件持つか。
     ///   - progress: iCloud取得率。
+    ///   - totalSampleCount: 総サンプル件数。
+    ///   - failureKey: エラーメッセージキー。
+    ///   - byteCount: Raw ダウンロード予定バイト数。
     /// - Returns: 検証用の解析状態。
     private func makeState(
         _ phase: SessionLogAnalysisState.Phase,
         hasTimeline: Bool,
-        progress: Double? = nil
+        progress: Double? = nil,
+        totalSampleCount: Int? = nil,
+        failureKey: String? = nil,
+        byteCount: Int64? = nil
     ) -> SessionLogAnalysisState {
         var state = SessionLogAnalysisState()
         state.phase = phase
         state.downloadProgress = progress
+        state.totalSampleCount = totalSampleCount
+        state.failureKey = failureKey
+        if let byteCount {
+            state.downloadPrompt = .init(sessionID: ConnectionSessionID(), byteCount: byteCount)
+        }
         if hasTimeline {
             state.timeline = [SessionLogAnalysisState.TimelineSample(
                 sequence: 0, observedAt: Date(timeIntervalSince1970: 0), service: 0x01, pid: 0x0C,

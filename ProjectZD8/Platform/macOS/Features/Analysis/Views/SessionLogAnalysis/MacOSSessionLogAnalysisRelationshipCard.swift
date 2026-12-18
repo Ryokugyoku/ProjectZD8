@@ -2,49 +2,56 @@
 import Charts
 import SwiftUI
 
-/// macOSのセッション解析で代表PID組を近接時刻で対応付けた散布図を示すカードです。
+/// macOS のセッション解析で代表 PID 組を近接時刻で対応付けた散布図を示すカードです。
 struct MacOSSessionLogAnalysisRelationshipCard: View {
-    /// 選べるPID相関候補です。
+    /// 選べる PID 相関候補です。
     let relationships: [SessionPIDRelationship]
-    /// 散布図へ表示するPID組の選択です。
+    /// 散布図へ表示する PID 組の選択です。
     @Binding var selectedRelationshipID: String?
-    /// 現在のウインドウ寸法に対応する表示寸法です。
-    let metrics: MacOSAppShellMetrics
-    /// 解析画面の文字列整形です。
-    private let formatter = SessionLogAnalysisTextFormatter()
+    /// 環境のロケールです。
+    @Environment(\.locale) private var locale
 
-    /// 選択PID組の散布図、または相関候補が無い時の案内を表示します。
+    /// 選択 PID 組の散布図、または相関候補が無い時の案内を表示します。
     ///
-    /// 責務: 選択中または先頭のPID相関候補を、選択メニュー・読み方の案内・散布図のカードへ変換します。
+    /// 責務: 選択中または先頭の PID 相関候補を、選択メニュー・読み方の案内・散布図の Content Card へ変換します。
     var body: some View {
+        let formatter = SessionLogAnalysisTextFormatter(locale: locale)
         if let relationship = selectedRelationship {
-            MacOSSessionLogAnalysisCard(title: "analysis.relationship.title", subtitle: "analysis.relationship.subtitle", metrics: metrics) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                    Text("analysis.relationship.title")
+                        .font(DesignTypographyTokens.sectionTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Text("analysis.relationship.subtitle")
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                }
+
                 Picker("analysis.relationship.pair", selection: $selectedRelationshipID) {
                     ForEach(relationships) { item in
-                        Text(formatter.relationshipName(item)).tag(Optional(item.id))
+                        Text(verbatim: formatter.relationshipName(item)).tag(Optional(item.id))
                     }
                 }
-                relationshipGuide(relationship)
+
+                relationshipGuide(relationship, formatter: formatter)
+
                 if let modelCode = relationship.xSeries.vehicleModelCode ?? relationship.ySeries.vehicleModelCode {
                     VehicleModelBadge(modelCode: modelCode)
                 }
-                Chart(relationship.points) { point in
-                    PointMark(
-                        x: .value(formatter.seriesName(relationship.xSeries), point.x),
-                        y: .value(formatter.seriesName(relationship.ySeries), point.y)
-                    )
-                    .foregroundStyle(Color.indigo.opacity(0.72))
-                }
-                .chartXAxisLabel(relationship.xSeries.unit)
-                .chartYAxisLabel(relationship.ySeries.unit)
-                .frame(minHeight: 300 * metrics.scale)
+
+                scatterChart(relationship, formatter: formatter)
             }
+            .padding(DesignSpacingTokens.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
         } else {
             ContentUnavailableView(
                 "analysis.relationship.empty.title",
                 systemImage: "chart.dots.scatter",
                 description: Text("analysis.relationship.empty.body")
             )
+            .frame(maxWidth: .infinity, minHeight: MacOSRouteAnalysisMetrics.singleChartMinHeight)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
         }
     }
 
@@ -53,24 +60,48 @@ struct MacOSSessionLogAnalysisRelationshipCard: View {
         relationships.first(where: { $0.id == selectedRelationshipID }) ?? relationships.first
     }
 
-    /// 選択中の散布図について共通の読み方とPID組固有の観察目的を表示します。
+    /// 選択中の散布図について共通の読み方と PID 組固有の観察目的を表示します。
     ///
-    /// 責務: 1件のPID相関候補を誤診断を避ける利用解説へ変換します。
-    /// - Parameter relationship: 解説対象のPID相関候補。
-    /// - Returns: 散布点の読み方と選択組の観察目的を持つ案内表示。
-    private func relationshipGuide(_ relationship: SessionPIDRelationship) -> some View {
-        VStack(alignment: .leading, spacing: 7 * metrics.scale) {
+    /// 責務: 共通の見方と選択 PID 組固有の観察ポイントを案内カードとして描画します。
+    private func relationshipGuide(
+        _ relationship: SessionPIDRelationship,
+        formatter: SessionLogAnalysisTextFormatter
+    ) -> some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Label("analysis.relationship.guide.title", systemImage: "info.circle.fill")
-                .font(.system(size: 12 * metrics.scale, weight: .semibold))
-                .foregroundStyle(.indigo)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.accentCyan)
             Text("analysis.relationship.guide.common")
+                .fixedSize(horizontal: false, vertical: true)
             Text(LocalizedStringKey(formatter.relationshipGuideKey(relationship)))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 11 * metrics.scale))
-        .foregroundStyle(.secondary)
-        .padding(13 * metrics.scale)
+        .font(DesignTypographyTokens.caption)
+        .foregroundStyle(DesignColorTokens.textSecondary)
+        .padding(DesignSpacingTokens.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.indigo.opacity(0.07), in: RoundedRectangle(cornerRadius: 14 * metrics.scale, style: .continuous))
+        .designSurface(.contentGrouped(cornerRadius: DesignRadiusTokens.md))
+    }
+
+    /// 2 軸 PID 相関の散布図を描画します。
+    ///
+    /// 責務: 相関候補の点群をシアン系の散布図として描画します。
+    private func scatterChart(
+        _ relationship: SessionPIDRelationship,
+        formatter: SessionLogAnalysisTextFormatter
+    ) -> some View {
+        let xTitle = formatter.seriesName(relationship.xSeries)
+        let yTitle = formatter.seriesName(relationship.ySeries)
+        return Chart(relationship.points) { point in
+            PointMark(
+                x: .value(xTitle, point.x),
+                y: .value(yTitle, point.y)
+            )
+            .foregroundStyle(DesignColorTokens.accentCyan.opacity(0.75))
+        }
+        .chartXAxisLabel(relationship.xSeries.unit)
+        .chartYAxisLabel(relationship.ySeries.unit)
+        .frame(minHeight: MacOSRouteAnalysisMetrics.singleChartMinHeight)
     }
 }
 #endif

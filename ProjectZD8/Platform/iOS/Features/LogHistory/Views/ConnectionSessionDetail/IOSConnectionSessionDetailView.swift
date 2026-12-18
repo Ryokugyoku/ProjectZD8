@@ -159,7 +159,7 @@ struct IOSConnectionSessionDetailView: View {
     /// iCloud Raw取得確認 alert の表示束縛です。
     private var downloadAlertBinding: Binding<Bool> {
         Binding(
-            get: { analysisState.downloadPrompt?.sessionID == session.id },
+            get: { !isAnalysisPresented && analysisState.downloadPrompt?.sessionID == session.id },
             set: { if !$0 { sendAnalysis(.downloadCancelled) } }
         )
     }

@@ -134,4 +134,19 @@ final class SessionLogAnalysisTextFormatterKeyTests: XCTestCase {
         XCTAssertTrue(formatter.pidLabel(service: 0xAB, pid: 0xCD).contains("AB"))
         XCTAssertTrue(formatter.pidLabel(service: 0xAB, pid: 0xCD).contains("CD"))
     }
+
+    /// 明示注入した Locale（ja / en / es）に応じて `seriesName` が切り替わることを検証します。
+    ///
+    /// 責務: `SessionLogAnalysisTextFormatter(locale:)` へ渡した Locale がシステム既定ではなく優先利用されることを確認します。
+    func testSeriesNameRespectsExplicitLocale() {
+        let series = TestSessionLogAnalysisFixtures.makeSeries(service: 0x01, pid: 0x0C, nameKey: "obd.pid.01.0C.name")
+
+        let jaName = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "ja")).seriesName(series)
+        let enName = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "en")).seriesName(series)
+        let esName = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "es")).seriesName(series)
+
+        XCTAssertEqual(jaName, "エンジン回転数")
+        XCTAssertEqual(enName, "Engine speed")
+        XCTAssertEqual(esName, "Régimen del motor")
+    }
 }

@@ -5,10 +5,10 @@ import SwiftUI
 extension RouteAnalysisColorCategory {
     /// 線と凡例の色見本の色です。
     ///
-    /// 責務: 基本はアクセントのシアン、段は `SequentialColorRamp`、値なしは灰色、色調は色調ごとの色に対応させます。
+    /// 責務: 基本は `DesignColorTokens.accentCyan`、段は `SequentialColorRamp`、値なしは灰色、色調はデザインシステムの色に対応させます。
     var color: Color {
         switch self {
-        case .base: .cyan
+        case .base: DesignColorTokens.accentCyan
         case .ramp(let step): SequentialColorRamp.color(step: step)
         case .noValue: .gray
         case .tone(let tone): Self.toneColor(tone)
@@ -20,9 +20,9 @@ extension RouteAnalysisColorCategory {
         self == .noValue
     }
 
-    /// 線の太さ(pt)です。
+    /// 線の太さ（pt）です。
     ///
-    /// 責務: 既定の太さに、段の番号ごとに `IOSRouteAnalysisMetrics.rampWidthIncrement` を足します(段以外は既定の太さ)。
+    /// 責務: 既定の太さに、段の番号ごとに `IOSRouteAnalysisMetrics.rampWidthIncrement` を足します（段以外は既定の太さ）。
     var lineWidth: CGFloat {
         guard case .ramp(let step) = self else { return RouteMapMetrics.lineWidth }
         let clampedStep = min(max(step, 0), SequentialColorRamp.stepCount - 1)
@@ -31,15 +31,15 @@ extension RouteAnalysisColorCategory {
 
     /// 重ね合わせの色調の色を返します。
     ///
-    /// 責務: 色調ごとの色に対応させます。オレンジは注意(短い区間)に限ります。
+    /// 責務: 色調ごとのデザインシステム色に対応させます。オレンジは注意（短い区間）に限ります。
     /// - Parameter tone: 重ね合わせの色調。
     /// - Returns: 色調の色。
     private static func toneColor(_ tone: RouteAnalysisTone) -> Color {
         switch tone {
-        case .positive: .green
-        case .neutral: .secondary
-        case .caution: .orange
-        case .critical: .red
+        case .positive: DesignColorTokens.connectedGreen
+        case .neutral: DesignColorTokens.textSecondary
+        case .caution: DesignColorTokens.warningPeakOrange
+        case .critical: DesignColorTokens.destructiveRed
         case .unknown: .gray
         }
     }

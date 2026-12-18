@@ -18,6 +18,8 @@ enum RouteAnalysisAction: Equatable {
     case overlaysChanged([RouteAnalysisOverlay])
     /// 失敗した読み込みの再試行が求められました。
     case retryRequested
+    /// 指定セッションのルート表示が閉じられました（ID一致時のみクリーンアップします）。
+    case sessionHidden(ConnectionSessionID)
     /// ルートの表示を閉じました。
     case dismissed
 }

@@ -7752,6 +7752,72 @@
         }
       }
     },
+    "analysis.awaiting_download.action" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download and analyze"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar y analizar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudから取得して解析"
+          }
+        }
+      }
+    },
+    "analysis.awaiting_download.body" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Raw log (%@) is stored in iCloud. Download it to this device to run telemetry analysis."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El registro Raw (%@) está en iCloud. Descárgalo en este dispositivo para analizar la telemetría."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このセッションのRawログ（%@）はiCloud上に保存されています。端末へ取得すると詳細解析を実行できます。"
+          }
+        }
+      }
+    },
+    "analysis.awaiting_download.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raw log not downloaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro Raw no descargado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rawログが未取得です"
+          }
+        }
+      }
+    },
     "analysis.back.session" : {
       "localizations" : {
         "en" : {
@@ -8479,6 +8545,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "変換値はすべて元の応答バイト列まで追跡できます。"
+          }
+        }
+      }
+    },
+    "analysis.inspector.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspector"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspector"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インスペクタ"
+          }
+        }
+      }
+    },
+    "analysis.inspector.toggle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Inspector"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar u ocultar inspector"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インスペクタを表示/非表示"
           }
         }
       }
@@ -9298,6 +9408,28 @@
         }
       }
     },
+    "analysis.retry" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行"
+          }
+        }
+      }
+    },
     "analysis.road_regulation.attribution.data_month" : {
       "localizations" : {
         "en" : {
@@ -9897,19 +10029,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No traffic regulation data has been downloaded. Download your prefecture in Settings > Traffic Regulation Data to run the check."
+            "value" : "No traffic regulation data has been downloaded. Download your prefecture in Settings > Data & Sync > Traffic Regulation Data Management to automatically run the check."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se han descargado datos de tráfico. Descarga tu prefectura en Ajustes > Datos de normas de tráfico para comprobar."
+            "value" : "No se han descargado datos de tráfico. Descarga tu prefectura en Ajustes > Datos y sincronización > Gestión de datos de tráfico para comprobar automáticamente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "交通規制データを取得していません。設定の「交通規制データ」で都道府県のデータを取得すると照合できます。"
+            "value" : "交通規制データを取得していません。「設定 ＞ データと同期 ＞ 交通規制データ管理」から対象都道府県のデータを取得すると自動で再照合されます。"
           }
         }
       }
@@ -10178,6 +10310,28 @@
         }
       }
     },
+    "analysis.route.elevation.axis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altitud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標高"
+          }
+        }
+      }
+    },
     "analysis.route.elevation.subtitle" : {
       "localizations" : {
         "en" : {
@@ -10284,6 +10438,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 未満"
+          }
+        }
+      }
+    },
+    "analysis.route.legend.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
+    "analysis.route.legend.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
           }
         }
       }
@@ -10640,6 +10838,248 @@
         }
       }
     },
+    "analysis.summary_stats.avg_speed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average speed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad media"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均車速"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.max_atf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak ATF temp"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temp. máx. ATF"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高ATF油温"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.max_coolant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak coolant temp"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temp. máx. refrigerante"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高水温"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.max_oil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak oil temp"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temp. máx. aceite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高油温"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.max_rpm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak engine speed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RPM máx."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高回転数"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.max_speed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak speed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad máx."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高車速"
+          }
+        }
+      }
+    },
+    "analysis.summary_stats.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peak & average stats"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máximos y promedios"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大値・平均値統計"
+          }
+        }
+      }
+    },
+    "analysis.timeline.error.partial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped mid-load while reading the driving log."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se detuvo la carga a mitad de la lectura del registro de conducción."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走行ログの読み込み途中で処理が中断されました。"
+          }
+        }
+      }
+    },
+    "analysis.timeline.error.partial.loaded_only" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded %lld samples before the interruption. Tap Retry to load from the beginning."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cargaron %lld muestras antes de la interrupción. Pulsa Reintentar para cargar desde el inicio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件まで読み込み済みです。再試行すると最初から読み込み直します。"
+          }
+        }
+      }
+    },
+    "analysis.timeline.error.partial.progress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loaded %lld of %lld samples before the interruption. Tap Retry to load from the beginning."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cargaron %lld de %lld muestras antes de la interrupción. Pulsa Reintentar para cargar desde el inicio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld / %lld 件まで読み込み済みです。再試行すると最初から読み込み直します。"
+          }
+        }
+      }
+    },
+    "analysis.timeline.error.storage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load the driving analysis data from storage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar los datos de análisis desde el almacenamiento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存領域から走行解析データを読み込めませんでした。"
+          }
+        }
+      }
+    },
     "analysis.timeline.subtitle" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -10726,6 +11166,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均"
+          }
+        }
+      }
+    },
+    "analysis.trend.cursor.hint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag across the chart to inspect time and value."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza sobre la gráfica para consultar la hora y el valor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフをなぞると時刻と数値を確認できます。"
           }
         }
       }

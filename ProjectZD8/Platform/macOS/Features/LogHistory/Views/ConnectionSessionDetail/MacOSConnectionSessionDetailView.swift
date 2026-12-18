@@ -146,8 +146,7 @@ struct MacOSConnectionSessionDetailView: View {
             routeAnalysisState: routeAnalysisState,
             sendRouteAnalysis: sendRouteAnalysis,
             roadRegulationReviewState: roadRegulationReviewState,
-            sendRoadRegulationReview: sendRoadRegulationReview,
-            metrics: metrics
+            sendRoadRegulationReview: sendRoadRegulationReview
         )
     }
 
@@ -164,7 +163,7 @@ struct MacOSConnectionSessionDetailView: View {
     /// ダウンロード確認アラートの表示状態 Binding です。
     private var downloadPromptBinding: Binding<Bool> {
         Binding(
-            get: { analysisState.downloadPrompt?.sessionID == session.id },
+            get: { !isAnalysisPresented && analysisState.downloadPrompt?.sessionID == session.id },
             set: { if !$0 { sendAnalysis(.downloadCancelled) } }
         )
     }

@@ -1,23 +1,21 @@
 #if os(macOS)
 import SwiftUI
 
-/// macOS の解析の「ルート」の表示で、線の色の凡例(色見本と範囲の文字)を横に折り返して並べます。
+/// macOS の解析の「ルート」表示で、線の色の凡例（色見本と範囲の文字）を横に折り返して並べます。
 struct MacOSSessionLogAnalysisRouteLegend: View {
-    /// 凡例の項目(表示順)です。
+    /// 凡例の項目（表示順）です。
     let entries: [RouteAnalysisLegendEntry]
-    /// 画面サイズに対応する表示倍率です。
-    let scale: CGFloat
 
     /// 凡例を描画します。
     ///
-    /// 責務: 見出しの下に、色見本と文字の組を幅に合わせて折り返して並べます。項目が無ければ何も描きません。
+    /// 責務: 見出しの下に、色見本と範囲テキストの組を幅に合わせて折り返して並べます。項目が無ければ何も描きません。
     var body: some View {
         if !entries.isEmpty {
-            VStack(alignment: .leading, spacing: MacOSRouteAnalysisMetrics.legendSpacing * scale) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
                 Text("analysis.route.legend.title")
-                    .font(.system(size: MacOSRouteAnalysisMetrics.noticeFontSize * scale, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                LazyVGrid(columns: columns, alignment: .leading, spacing: MacOSRouteAnalysisMetrics.legendSpacing * scale) {
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                LazyVGrid(columns: columns, alignment: .leading, spacing: DesignSpacingTokens.sm) {
                     ForEach(entries) { entry in
                         item(entry)
                     }
@@ -27,30 +25,36 @@ struct MacOSSessionLogAnalysisRouteLegend: View {
         }
     }
 
-    /// 幅に合わせて列の数が変わる格子の列です。
+    /// 幅に合わせて列数が変わる格子の列定義です。
     private var columns: [GridItem] {
-        let spacing = MacOSRouteAnalysisMetrics.legendSpacing * scale
-        return [GridItem(.adaptive(minimum: MacOSRouteAnalysisMetrics.legendItemMinWidth * scale), spacing: spacing, alignment: .leading)]
+        [
+            GridItem(
+                .adaptive(minimum: MacOSRouteAnalysisMetrics.legendItemMinWidth),
+                spacing: DesignSpacingTokens.sm,
+                alignment: .leading
+            )
+        ]
     }
 
-    /// 値なしの色見本の破線の描き方です。
+    /// 値なしの色見本の破線スタイルです。
     private var dashedStroke: StrokeStyle {
         StrokeStyle(
-            lineWidth: MacOSRouteAnalysisMetrics.legendSwatchHeight * scale / 2,
-            dash: MacOSRouteAnalysisMetrics.legendSwatchDashPattern.map { $0 * scale }
+            lineWidth: MacOSRouteAnalysisMetrics.legendSwatchHeight / 2,
+            dash: MacOSRouteAnalysisMetrics.legendSwatchDashPattern
         )
     }
 
-    /// 凡例の1項目を作ります。
+    /// 凡例の 1 項目を作ります。
     ///
-    /// 責務: 分類の色見本(値なしは破線)と範囲の文字を横に並べます。
+    /// 責務: 分類の色見本（値なしは破線）と等幅数字対応の範囲文字を横に並べます。
     /// - Parameter entry: 凡例の項目。
     /// - Returns: 項目の View。
     private func item(_ entry: RouteAnalysisLegendEntry) -> some View {
-        HStack(spacing: MacOSRouteAnalysisMetrics.legendSpacing * scale) {
+        HStack(spacing: DesignSpacingTokens.sm) {
             swatch(entry.category)
-            Text(entry.text)
-                .font(.system(size: MacOSRouteAnalysisMetrics.noticeFontSize * scale))
+            Text(verbatim: entry.text)
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
@@ -58,7 +62,7 @@ struct MacOSSessionLogAnalysisRouteLegend: View {
 
     /// 分類の色見本を作ります。
     ///
-    /// 責務: 破線の分類は線の色の破線、それ以外は塗りつぶした角丸の帯を描きます。
+    /// 責務: 破線の分類は線の色の破線、それ以外は塗りつぶしたカプセルを描きます。
     /// - Parameter category: 色の分類。
     /// - Returns: 色見本の View。
     private func swatch(_ category: RouteAnalysisColorCategory) -> some View {
@@ -69,7 +73,10 @@ struct MacOSSessionLogAnalysisRouteLegend: View {
                 Capsule().fill(category.color)
             }
         }
-        .frame(width: MacOSRouteAnalysisMetrics.legendSwatchWidth * scale, height: MacOSRouteAnalysisMetrics.legendSwatchHeight * scale)
+        .frame(
+            width: MacOSRouteAnalysisMetrics.legendSwatchWidth,
+            height: MacOSRouteAnalysisMetrics.legendSwatchHeight
+        )
         .accessibilityHidden(true)
     }
 }

@@ -14,6 +14,8 @@ enum SessionRoadRegulationReviewAction: Equatable {
     case rowSelected(Int)
     /// 失敗した照合の再試行が求められました。
     case retryRequested
+    /// 指定セッションの照合表示が閉じられました（ID一致時のみクリーンアップします）。
+    case sessionHidden(ConnectionSessionID)
     /// 照合の表示を閉じました。
     case dismissed
 }

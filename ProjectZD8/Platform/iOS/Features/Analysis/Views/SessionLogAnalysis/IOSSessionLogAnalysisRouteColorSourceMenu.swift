@@ -21,7 +21,7 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
             } label: {
                 menuLabel
             }
-            .tint(.cyan)
+            .tint(DesignColorTokens.accentCyan)
             .accessibilityIdentifier("ios-analysis-route-color-source")
             if let reasonKey = content.unavailableReasonKey {
                 unavailableNote(reasonKey: reasonKey)
@@ -31,12 +31,10 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
     }
 
     /// メニューの見出しです。
-    ///
-    /// 責務: 「色分けの指標」と、選んでいる指標の名前を横に並べます。
     private var menuLabel: some View {
         HStack(spacing: IOSRouteAnalysisMetrics.legendSpacing) {
             Text("analysis.route.color_source")
-                .foregroundStyle(.primary)
+                .foregroundStyle(DesignColorTokens.textPrimary)
             Spacer(minLength: 0)
             if let titleKey = content.selectedTitleKey {
                 Text(LocalizedStringKey(titleKey))
@@ -46,15 +44,16 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
                 .imageScale(.small)
                 .accessibilityHidden(true)
         }
-        .font(.subheadline)
+        .font(DesignTypographyTokens.subheadline)
     }
 
-    /// メニューの1項目の見出しを作ります。
+    /// メニューの 1 項目の見出しを作ります。
     ///
     /// 責務: 選んでいる項目だけ印を付けて名前を描きます。
     /// - Parameter option: 色分けの元の選択肢。
     /// - Returns: 項目の見出し。
-    @ViewBuilder private func optionLabel(_ option: RouteAnalysisColorSourceOption) -> some View {
+    @ViewBuilder
+    private func optionLabel(_ option: RouteAnalysisColorSourceOption) -> some View {
         if content.isSelected(option) {
             Label(LocalizedStringKey(option.titleKey), systemImage: "checkmark")
         } else {
@@ -74,8 +73,8 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
                 Label(LocalizedStringKey(titleKey), systemImage: "minus.circle")
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .font(DesignTypographyTokens.caption)
+        .foregroundStyle(DesignColorTokens.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

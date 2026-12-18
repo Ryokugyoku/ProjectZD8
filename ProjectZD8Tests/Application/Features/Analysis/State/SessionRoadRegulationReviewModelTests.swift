@@ -82,4 +82,69 @@ final class SessionRoadRegulationReviewModelTests: XCTestCase {
         XCTAssertEqual(harness.port.calls.count, 1)
         XCTAssertEqual(harness.state.status, .idle)
     }
+
+    /// `.evaluating` 中に `.regulationDatasetsChanged` を受けると旧評価を世代破棄し、新しいデータセットで再評価します。
+    ///
+    /// 責務: 照合中のデータ更新で旧タスクの遅延完了が新結果を上書きしないことを確認します。
+    func testRegulationDatasetsChangedDuringEvaluationDiscardsStaleResultAndReevaluates() async {
+        let staleGate = harness.enqueue(.success(.reviewed(Values.standardReview())), held: true, ignoresCancellation: true)
+        harness.sendReadiness(.ready(.onDevice))
+        await harness.waitForWaiting(on: staleGate)
+        XCTAssertEqual(harness.state.status, .evaluating)
+
+        harness.enqueue(.success(.reviewed(Values.stopOnlyReview())))
+        harness.send(.regulationDatasetsChanged)
+        await harness.waitForCompletion(ofCall: 1)
+        await harness.waitForStatus(.loaded)
+        XCTAssertEqual(harness.state.summaries.map(\.total), [0, 1, 0, 0])
+
+        staleGate?.open()
+        await harness.waitForCompletion(ofCall: 0)
+        await harness.settle()
+
+        XCTAssertEqual(harness.port.cancelledCalls, [0])
+        XCTAssertEqual(harness.state.summaries.map(\.total), [0, 1, 0, 0])
+    }
+
+    /// `.loaded` 中に `.regulationDatasetsChanged` でデータ削除が反映されると `.noRegulationData` へ戻ります。
+    ///
+    /// 責務: データセット削除後に照合結果や重ね合わせが残らず `.noRegulationData` になることを確認します。
+    func testRegulationDatasetsChangedCanTransitionFromLoadedBackToNoRegulationData() async {
+        await harness.load(Values.standardReview(), raw: .onDevice)
+
+        harness.enqueue(.success(.noRegulationData))
+        harness.send(.regulationDatasetsChanged)
+        await harness.waitForCompletion(ofCall: 1)
+        await harness.waitForStatus(.noRegulationData)
+
+        XCTAssertTrue(harness.state.overlays.isEmpty)
+        XCTAssertTrue(harness.state.sections.isEmpty)
+    }
+
+    /// `.sessionHidden` は ID 一致時のみクリーンアップし、不一致 ID は無視します。
+    ///
+    /// 責務: 遷移レースによる別セッション誤消去防止と、非表示後の `.regulationDatasetsChanged` 抑止・再表示時再評価を確認します。
+    func testSessionHiddenGuardsBySessionIDAndPreventsOrphanReevaluation() async {
+        await harness.load(Values.standardReview(), raw: .onDevice)
+        let otherID = ConnectionSessionID()
+
+        harness.send(.sessionHidden(otherID))
+        await harness.settle()
+        XCTAssertEqual(harness.state.status, .loaded)
+        XCTAssertEqual(harness.state.sessionID, harness.sessionID)
+
+        harness.send(.sessionHidden(harness.sessionID))
+        harness.send(.regulationDatasetsChanged)
+        await harness.settle()
+        XCTAssertEqual(harness.state, SessionRoadRegulationReviewState())
+        XCTAssertEqual(harness.port.calls.count, 1)
+
+        harness.enqueue(.success(.reviewed(Values.stopOnlyReview())))
+        harness.sendReadiness(.ready(.onDevice))
+        await harness.model.waitUntilIdle()
+
+        XCTAssertEqual(harness.port.calls.count, 2)
+        XCTAssertEqual(harness.state.status, .loaded)
+        XCTAssertEqual(harness.state.summaries.map(\.total), [0, 1, 0, 0])
+    }
 }

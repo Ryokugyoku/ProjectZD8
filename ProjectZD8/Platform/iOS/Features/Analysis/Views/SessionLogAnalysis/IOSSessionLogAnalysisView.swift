@@ -1,30 +1,36 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone向けに保存済みPIDログを走行サマリー、グラフ、Raw根拠へ整理します。
+/// iPhone 向けに保存済み PID ログを概要・推移・相関・ルート（地図＋交通規制照合）へ整理して表示します。
 struct IOSSessionLogAnalysisView: View {
     /// 表示するセッションです。
     let session: ConnectionSession
-    /// Analysisが提供する時系列解析状態です。
+    /// Analysis が提供する時系列解析状態です。
     let state: SessionLogAnalysisState
-    /// Analysisの型付き操作をApplicationへ通知します。
+    /// Analysis の型付き操作を Application へ通知します。
     let send: (SessionLogAnalysisAction) -> Void
-    /// 走行ルート(色分けとグラフ連動)の表示状態です。
+    /// 走行ルート（色分けとグラフ連動）の表示状態です。
     let routeAnalysisState: RouteAnalysisState
-    /// 走行ルートの型付き操作をApplicationへ通知します。
+    /// 走行ルートの型付き操作を Application へ通知します。
     let sendRouteAnalysis: (RouteAnalysisAction) -> Void
     /// 交通規制の照合の表示状態です。
     let roadRegulationReviewState: SessionRoadRegulationReviewState
-    /// 交通規制の照合の型付き操作をApplicationへ通知します。
+    /// 交通規制の照合の型付き操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
-    /// 現在選択中の解析表示です。
+
+    /// 現在選択中の解析表示モードです（初期表示は `.overview`）。
     @State private var mode: SessionLogAnalysisMode = .overview
-    /// 折れ線グラフへ表示するPIDです。
+    /// 折れ線グラフへ表示する PID です。
     @State private var selectedSeriesID: OBDPIDRequest?
-    /// 散布図へ表示するPID組です。
+    /// 散布図へ表示する PID 組です。
     @State private var selectedRelationshipID: String?
     /// 交通規制の照合の行を選ぶたびに増やし、走行ルートの表示へのスクロールを要求する番号です。
     @State private var routeScrollRequest = 0
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
+    /// ユーザーの動きを減らす設定です。
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+
     /// スクロールで戻る先の、走行ルートの表示の識別子です。
     private static let routeScrollID = "ios-analysis-route-scroll-target"
     /// 読込段階から本文の内容を決める判定です。
@@ -32,96 +38,167 @@ struct IOSSessionLogAnalysisView: View {
     /// 走行ルートと解析の読込段階から、交通規制の照合を始められるかを決める判定です。
     private let reviewReadinessResolver = SessionRoadRegulationReviewReadinessResolver()
 
-    /// 接続履歴と同じ視覚階層でセッション解析を提供します。
+    /// 4 モードの解析コンテンツ、上部固定 Liquid Glass ピッカー、3 モデルのライフサイクル配線を構築します。
     ///
-    /// 責務: 1件のセッション解析状態をiPhone向け走行サマリーとグラフへ変換します。
+    /// 責務: `.task(id: session.id)` での読込開始と `.onDisappear` での ID 一致クリーンアップを一元管理します。
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    IOSSessionLogAnalysisHero(session: session)
-                    IOSSessionLogAnalysisSummary(
+                LazyVStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+                    IOSSessionLogAnalysisHeaderCard(
+                        session: session,
                         sampleCount: state.timeline.count,
                         decodedCount: state.decodedSampleCount,
                         rawOnlyCount: state.rawOnlySampleCount
                     )
-                    modePicker
                     selectedContent
                 }
-                .padding(20)
+                .padding(.horizontal, DesignSpacingTokens.margin)
+                .padding(.vertical, DesignSpacingTokens.md)
             }
             .onChange(of: routeScrollRequest) { _, _ in
-                withAnimation { proxy.scrollTo(Self.routeScrollID, anchor: .top) }
+                scrollToRouteSection(proxy: proxy)
             }
         }
-        .background(background)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            modePickerBar
+        }
+        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .navigationTitle("analysis.title")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if state.sessionID != session.id { send(.sessionSelected(session)) }
-            selectDefaults()
-            reportLoadedTimeline()
+        .task(id: session.id) {
+            startSessionAnalysis()
         }
         .onChange(of: state.phase) { _, _ in reportLoadedTimeline() }
         .onChange(of: reviewReadiness, initial: true) { _, readiness in
             sendRoadRegulationReview(.readinessChanged(session.id, readiness))
         }
-        .onChange(of: roadRegulationReviewState.overlays) { _, overlays in sendRouteAnalysis(.overlaysChanged(overlays)) }
-        .onDisappear {
-            send(.dismissed)
-            sendRouteAnalysis(.dismissed)
-            sendRoadRegulationReview(.dismissed)
+        .onChange(of: roadRegulationReviewState.overlays) { _, overlays in
+            sendRouteAnalysis(.overlaysChanged(overlays))
         }
+        .onDisappear { cleanupAnalysis() }
         .onChange(of: state.pidSeries.map(\.id)) { _, _ in selectDefaults() }
         .onChange(of: state.relationships.map(\.id)) { _, _ in selectDefaults() }
         .accessibilityIdentifier("ios-session-log-analysis")
     }
 
-    /// 解析の表示モードをメニューとして切り替えます。
-    private var modePicker: some View {
+    /// 上部固定の 4 セグメント Liquid Glass モードピッカーです。
+    private var modePickerBar: some View {
         Picker("analysis.mode.title", selection: $mode) {
             ForEach(SessionLogAnalysisMode.allCases) { item in
                 Text(LocalizedStringKey(item.titleKey)).tag(item)
             }
         }
-        .pickerStyle(.menu)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(DesignColorTokens.accentCyan)
+        .designSurface(.controlGlass(cornerRadius: DesignRadiusTokens.capsule, isInteractive: true))
+        .padding(.horizontal, DesignSpacingTokens.margin)
+        .padding(.vertical, DesignSpacingTokens.sm)
         .accessibilityIdentifier("ios-analysis-mode")
     }
 
     /// 選択中の表示モードと読込段階に対応する本文を描画します。
-    ///
-    /// 責務: 「ルート」は時系列の読込段階に関係なく表示し(Raw の読込に失敗してもルートと標高は出せます)、
-    /// それ以外のモードは時系列の読込段階に応じて描画します。
-    @ViewBuilder private var selectedContent: some View {
+    @ViewBuilder
+    private var selectedContent: some View {
+        let content = contentPolicy.content(for: state)
         if mode == .route {
-            modeContent
+            routeContent(for: content)
         } else {
-            timelineContent
+            timelineContent(for: content)
         }
     }
 
+    /// ルート表示モードの本文（必要時のインライン警告＋地図＋交通規制照合）です。
+    ///
+    /// 責務: `SessionLogAnalysisContentPolicy` の判定に応じてコンパクトな警告または取得確認を添え、ルートと規制照合を描画します。
+    /// - Parameter content: 解析状態の判定済み本文内容。
+    @ViewBuilder
+    private func routeContent(for content: SessionLogAnalysisContent) -> some View {
+        errorOrConfirmationView(for: content, isCompact: true)
+        IOSSessionLogAnalysisRouteSection(
+            state: routeAnalysisState,
+            distanceText: routeDistanceText,
+            send: sendRouteAnalysis
+        )
+        .id(Self.routeScrollID)
+        IOSSessionLogAnalysisRoadRegulationSection(
+            state: roadRegulationReviewState,
+            onFilterChanged: { sendRoadRegulationReview(.filterChanged($0)) },
+            onRowSelected: selectRoadRegulationRow,
+            onRetry: { sendRoadRegulationReview(.retryRequested) }
+        )
+    }
+
     /// 時系列の読込段階に対応する本文を描画します。
-    @ViewBuilder private var timelineContent: some View {
-        switch contentPolicy.content(for: state) {
+    ///
+    /// 責務: `SessionLogAnalysisContent` の各段階に応じて取得確認・進捗・空状態・エラー・解析結果へ分岐します。
+    /// - Parameter content: 解析状態の判定済み本文内容。
+    @ViewBuilder
+    private func timelineContent(for content: SessionLogAnalysisContent) -> some View {
+        switch content {
+        case .awaitingDownloadConfirmation, .failed, .partialFailure:
+            errorOrConfirmationView(for: content, isCompact: false)
         case .downloading(let progress):
             IOSSessionLogAnalysisDownloadProgress(progress: progress)
         case .initialLoading:
-            ProgressView("analysis.loading").frame(maxWidth: .infinity).padding(28)
-        case .failedWithoutData:
-            failure
+            ProgressView("analysis.loading")
+                .tint(DesignColorTokens.accentCyan)
+                .frame(maxWidth: .infinity)
+                .padding(DesignSpacingTokens.xl)
         case .empty:
-            ContentUnavailableView("analysis.empty.title", systemImage: "waveform.slash", description: Text("analysis.empty.body"))
+            ContentUnavailableView(
+                "analysis.empty.title",
+                systemImage: "waveform.slash",
+                description: Text("analysis.empty.body")
+            )
+            .padding(DesignSpacingTokens.lg)
+            .designSurface(.contentCard)
         case .results(let showsProgress):
             if showsProgress {
-                IOSSessionLogAnalysisLoadingProgress(loadedCount: state.timeline.count, totalCount: state.totalSampleCount)
+                IOSSessionLogAnalysisLoadingProgress(
+                    loadedCount: state.timeline.count,
+                    totalCount: state.totalSampleCount
+                )
             }
             modeContent
         }
     }
 
+    /// 失敗・部分失敗・取得確認待ちのカードまたはコンパクトバナーを構築します。
+    ///
+    /// 責務: 該当状態だけをエラー／取得確認 View へ変換し、ルートモードと時系列モードで共通利用します。
+    /// - Parameters:
+    ///   - content: 解析状態の判定済み本文内容。
+    ///   - isCompact: ルートモード上部のコンパクト表示なら `true`。
+    @ViewBuilder
+    private func errorOrConfirmationView(for content: SessionLogAnalysisContent, isCompact: Bool) -> some View {
+        switch content {
+        case .failed(let failureKey):
+            IOSSessionLogAnalysisErrorCard(
+                kind: .failed(failureKey: failureKey),
+                isCompact: isCompact,
+                onRetry: { send(.retryRequested) }
+            )
+        case .partialFailure(let failureKey, let loadedCount, let totalCount):
+            IOSSessionLogAnalysisErrorCard(
+                kind: .partialFailure(failureKey: failureKey, loadedCount: loadedCount, totalCount: totalCount),
+                isCompact: isCompact,
+                onRetry: { send(.retryRequested) }
+            )
+        case .awaitingDownloadConfirmation(let byteCount):
+            IOSSessionLogAnalysisDownloadConfirmationCard(
+                byteCount: byteCount,
+                onConfirm: { send(.downloadConfirmed) }
+            )
+        case .downloading, .initialLoading, .empty, .results:
+            EmptyView()
+        }
+    }
+
     /// 選択中の表示モードの解析結果を描画します。
-    @ViewBuilder private var modeContent: some View {
+    @ViewBuilder
+    private var modeContent: some View {
         switch mode {
         case .overview:
             IOSSessionLogAnalysisOverview(
@@ -130,37 +207,27 @@ struct IOSSessionLogAnalysisView: View {
                 componentInsights: state.componentInsights
             )
         case .trends:
-            IOSSessionLogAnalysisTrendCard(seriesList: state.pidSeries, selectedSeriesID: $selectedSeriesID)
+            IOSSessionLogAnalysisTrendCard(
+                seriesList: state.pidSeries,
+                selectedSeriesID: $selectedSeriesID
+            )
         case .relationships:
             IOSSessionLogAnalysisRelationshipCard(
                 relationships: state.relationships,
                 selectedRelationshipID: $selectedRelationshipID
             )
         case .route:
-            IOSSessionLogAnalysisRouteSection(session: session, state: routeAnalysisState, send: sendRouteAnalysis)
-                .id(Self.routeScrollID)
-            IOSSessionLogAnalysisRoadRegulationSection(
-                state: roadRegulationReviewState,
-                onFilterChanged: { sendRoadRegulationReview(.filterChanged($0)) },
-                onRowSelected: selectRoadRegulationRow,
-                onRetry: { sendRoadRegulationReview(.retryRequested) }
-            )
+            EmptyView()
         }
     }
 
-    /// 時系列が無いまま読込に失敗したことを示します。
-    private var failure: some View {
-        HStack(spacing: 9) {
-            WarningTriangleIcon(size: 18, color: .red)
-            Text("analysis.error.storage")
-        }
-        .foregroundStyle(.red)
-        .padding(20)
+    /// 走行ルート地図の右上ピルに表示する確定または推定距離です。未確定時は `nil` です。
+    private var routeDistanceText: String? {
+        SessionLogAnalysisTextFormatter(locale: locale)
+            .availableDistanceText(session: session, summary: state.performanceSummary)
     }
 
     /// 走行ルートと解析の読込段階から決めた、交通規制の照合を始められるかの段階です。
-    ///
-    /// 別のセッションの状態が残っている間は、そのセッションの段階で照合を始めないよう待ちの段階になります。
     private var reviewReadiness: SessionRoadRegulationReviewReadiness {
         reviewReadinessResolver.readiness(
             for: session.id,
@@ -169,6 +236,28 @@ struct IOSSessionLogAnalysisView: View {
             analysisSessionID: state.sessionID,
             analysisPhase: state.phase
         )
+    }
+
+    /// 画面表示時に 3 モデルへ現在セッションの開始・同期通知を行います。
+    ///
+    /// 責務: 未選択時のみ `sessionSelected` を送り、ルート読込・規制照合準備・初期選択・時系列連携を同期します。
+    private func startSessionAnalysis() {
+        if state.sessionID != session.id {
+            send(.sessionSelected(session))
+        }
+        sendRouteAnalysis(.sessionShown(session))
+        sendRoadRegulationReview(.readinessChanged(session.id, reviewReadiness))
+        selectDefaults()
+        reportLoadedTimeline()
+    }
+
+    /// 画面離脱時に 3 モデルへセッション ID 一致ガード付きクリーンアップを送出します。
+    ///
+    /// 責務: 遅延離脱による他セッション状態の誤消去を防ぎつつ、進行中タスクと保持状態を片付けます。
+    private func cleanupAnalysis() {
+        send(.sessionHidden(session.id))
+        sendRouteAnalysis(.sessionHidden(session.id))
+        sendRoadRegulationReview(.sessionHidden(session.id))
     }
 
     /// 時系列を読み終えていれば、走行ルートのモデルへ渡します。
@@ -181,31 +270,34 @@ struct IOSSessionLogAnalysisView: View {
 
     /// 交通規制の照合の行の選択を送出し、その区間を走行ルートの表示で示します。
     ///
-    /// 責務: 行の選択を照合へ、その種類の重ね合わせの色分けを走行ルートへこの順で送出し、
-    /// 新たに選んだ時だけ(選択の解除では動かさず)走行ルートの表示へスクロールを要求します。
+    /// 責務: 行選択を送出し、解除でなければ対象規制オーバーレイへ色分けを切り替えて走行ルート位置へスクロールします。
     /// - Parameter row: 選ばれた行。
     private func selectRoadRegulationRow(_ row: SessionRoadRegulationReviewRow) {
         let isDeselecting = roadRegulationReviewState.selectedRowID == row.id
         sendRoadRegulationReview(.rowSelected(row.id))
+        guard !isDeselecting else { return }
         sendRouteAnalysis(.colorSourceSelected(.overlay(id: row.overlayID)))
-        if !isDeselecting { routeScrollRequest += 1 }
+        routeScrollRequest += 1
     }
 
     /// 読込済み系列から未選択の折れ線と散布図へ初期値を設定します。
     ///
-    /// 責務: 現在の解析系列を未選択Pickerの先頭選択へ反映します。
+    /// 責務: 現在の解析系列を未選択 Picker の先頭選択へ反映します。
     private func selectDefaults() {
         if selectedSeriesID == nil { selectedSeriesID = state.pidSeries.first?.id }
         if selectedRelationshipID == nil { selectedRelationshipID = state.relationships.first?.id }
     }
 
-    /// 接続履歴画面と同じ抑制された奥行きを与える背景です。
-    private var background: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-            RadialGradient(colors: [Color.accentColor.opacity(0.08), .clear], center: .topTrailing, startRadius: 0, endRadius: 480)
+    /// 走行ルート領域へスクロールします。
+    ///
+    /// 責務: `accessibilityReduceMotion` に配慮してルート先頭へスクロールします。
+    /// - Parameter proxy: `ScrollViewReader` のプロキシ。
+    private func scrollToRouteSection(proxy: ScrollViewProxy) {
+        if accessibilityReduceMotion {
+            proxy.scrollTo(Self.routeScrollID, anchor: .top)
+        } else {
+            withAnimation { proxy.scrollTo(Self.routeScrollID, anchor: .top) }
         }
-        .ignoresSafeArea()
     }
 }
 #endif
