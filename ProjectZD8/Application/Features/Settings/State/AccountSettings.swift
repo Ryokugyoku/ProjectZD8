@@ -70,6 +70,18 @@ enum SettingsLanguage: String, CaseIterable, Codable, Identifiable, Sendable {
 
     /// 選択状態とアクセシビリティ参照に使う安定識別子です。
     var id: String { rawValue }
+
+    /// ロケール生成と SwiftUI の環境ロケールへ渡す言語識別子です。
+    nonisolated var localeIdentifier: String {
+        switch self {
+        case .japanese:
+            "ja"
+        case .english:
+            "en"
+        case .spanish:
+            "es"
+        }
+    }
 }
 
 /// iOSとmacOSで共有するアプリ外観設定です。

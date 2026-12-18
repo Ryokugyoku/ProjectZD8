@@ -20,12 +20,17 @@ struct SessionLogAnalysisTextFormatter {
 
     /// 指定された Locale に対応するローカライズ済みバンドルを解決します。
     ///
-    /// 責務: システム設定追従時はメインバンドルを返し、明示 Locale 指定時は一致する `.lproj` バンドルを返します。
-    /// - Parameter locale: 解決対象の Locale。
+    /// 責務: カスタムバンドルまたはシステム設定追従時は基準バンドルを返し、`.main` かつ明示 Locale 指定時は一致する `.lproj` バンドルを返します。
+    /// - Parameters:
+    ///   - locale: 解決対象の Locale。
+    ///   - baseBundle: 基準とするバンドル。既定は `.main`。
     /// - Returns: 文言解決に使用する `Bundle`。
-    private static func resolvedBundle(for locale: Locale) -> Bundle {
+    nonisolated static func resolvedBundle(for locale: Locale, baseBundle: Bundle = .main) -> Bundle {
+        guard baseBundle == .main else {
+            return baseBundle
+        }
         if locale == .autoupdatingCurrent || locale == .current {
-            return .main
+            return baseBundle
         }
         var preferences = [locale.identifier]
         if let languageCode = locale.language.languageCode?.identifier,
@@ -33,12 +38,12 @@ struct SessionLogAnalysisTextFormatter {
             preferences.append(languageCode)
         }
         guard let match = Bundle.preferredLocalizations(
-            from: Bundle.main.localizations,
+            from: baseBundle.localizations,
             forPreferences: preferences
         ).first,
-              let path = Bundle.main.path(forResource: match, ofType: "lproj"),
+              let path = baseBundle.path(forResource: match, ofType: "lproj"),
               let lprojBundle = Bundle(path: path) else {
-            return .main
+            return baseBundle
         }
         return lprojBundle
     }

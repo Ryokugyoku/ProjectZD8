@@ -46,6 +46,17 @@ struct IOSConnectionHistoryVehicleSessionsView: View {
         .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .navigationTitle(textFormatter.vehicleGroupName(group?.vehicle))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if case let .registered(vehicleID) = groupID {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: IOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
+                        Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+                    }
+                    .tint(DesignColorTokens.accentCyan)
+                    .accessibilityIdentifier("ios-history-sessions-condition-\(vehicleID.rawValue.uuidString)")
+                }
+            }
+        }
     }
 
     /// 同期・Raw削除・自動退避の非破壊エラーバナーセクションです。

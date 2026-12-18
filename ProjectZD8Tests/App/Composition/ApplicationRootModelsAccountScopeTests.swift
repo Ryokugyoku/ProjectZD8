@@ -46,6 +46,7 @@ final class ApplicationRootModelsAccountScopeTests: XCTestCase {
         XCTAssertEqual(harness.uploadedSessionIDs.count, 1)
         XCTAssertEqual(harness.models.vehicleManagement.state.vehicles.map(\.name), ["BRZ"])
         XCTAssertEqual(harness.models.maintenance.state.records.map(\.title), ["Oil Change"])
+        XCTAssertEqual(harness.models.vehicleConditionSummary.accountIdentifier, "user-a")
         XCTAssertEqual(harness.platformEvents, ["platformActivate:user-a"])
     }
 
@@ -88,6 +89,8 @@ final class ApplicationRootModelsAccountScopeTests: XCTestCase {
         XCTAssertTrue(revokingHarness.models.maintenance.state.records.isEmpty)
         XCTAssertTrue(revokingHarness.models.connectionHistory.state.sessions.isEmpty)
         XCTAssertNil(revokingHarness.models.connectionSessionLifecycle.activeSession)
+        XCTAssertNil(revokingHarness.models.vehicleConditionSummary.accountIdentifier)
+        XCTAssertEqual(revokingHarness.models.vehicleConditionSummary.state, VehicleConditionSummaryState())
         XCTAssertEqual(revokingHarness.vehicleOffDelay.section.selectedDelay, .seconds30)
         XCTAssertEqual(
             revokingHarness.platformEvents,

@@ -1,4 +1,6 @@
+import Foundation
 import Observation
+import os
 
 /// アカウント設定操作を保存、復元、端末間同期へ変換します。
 @MainActor
@@ -15,6 +17,10 @@ final class AccountSettingsModel {
     @ObservationIgnored
     private var accountIdentifier: String?
 
+    /// 非 `@MainActor` コンテキストから現在設定のロケールを安全に参照するためのロック付き保持値です。
+    @ObservationIgnored
+    private let currentLocaleLock: OSAllocatedUnfairLock<Locale>
+
     /// 初期設定とユースケースを注入してモデルを生成します。
     ///
     /// 責務: アカウント設定の状態遷移を保存と同期のユースケースへ結び付けます。
@@ -27,6 +33,16 @@ final class AccountSettingsModel {
     ) {
         self.settings = settings
         self.useCase = useCase
+        self.currentLocaleLock = OSAllocatedUnfairLock(
+            initialState: Locale(identifier: settings.language.localeIdentifier)
+        )
+    }
+
+    /// 任意のアクターから現在のアカウント設定言語に対応するロケールを取得します。
+    ///
+    /// 責務: `FoundationModels` 等バックグラウンド実行処理へアプリ内言語設定を安全に提供します。
+    nonisolated var currentLocale: Locale {
+        currentLocaleLock.withLock { $0 }
     }
 
     /// 受け取った設定操作をアカウント状態または保存済み設定へ反映します。
@@ -38,7 +54,9 @@ final class AccountSettingsModel {
         case let .accountIdentifierChanged(identifier):
             activateAccount(identifier)
         case let .languageSelected(language):
-            settings.language = language
+            var updated = settings
+            updated.language = language
+            applySettings(updated)
             saveIfAccountIsActive()
         case let .appearanceSelected(appearance):
             settings.appearance = appearance
@@ -61,7 +79,7 @@ final class AccountSettingsModel {
         guard let accountIdentifier, !accountIdentifier.isEmpty else { return }
         let reloaded = useCase.load(for: accountIdentifier)
         if reloaded != settings {
-            settings = reloaded
+            applySettings(reloaded)
         }
     }
 
@@ -75,14 +93,23 @@ final class AccountSettingsModel {
         accountIdentifier = identifier
 
         guard let identifier, !identifier.isEmpty else {
-            settings = AccountSettings()
+            applySettings(AccountSettings())
             return
         }
 
-        settings = useCase.load(for: identifier)
+        applySettings(useCase.load(for: identifier))
         useCase.startObserving(for: identifier) { [weak self] synchronizedSettings in
-            self?.settings = synchronizedSettings
+            self?.applySettings(synchronizedSettings)
         }
+    }
+
+    /// 設定値を更新し、別アクター参照用の現在ロケールも同期します。
+    ///
+    /// 責務: 画面状態とスレッドセーフなロケール保持値の整合を保ちます。
+    private func applySettings(_ newValue: AccountSettings) {
+        settings = newValue
+        let nextLocale = Locale(identifier: newValue.language.localeIdentifier)
+        currentLocaleLock.withLock { $0 = nextLocale }
     }
 
     /// 認証済みアカウントが存在する場合だけ現在設定を保存します。

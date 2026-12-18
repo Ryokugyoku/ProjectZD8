@@ -193,6 +193,33 @@ final class MacOSConnectionHistoryNavigationStateTests: XCTestCase {
         XCTAssertTrue(nav.path.isEmpty)
     }
 
+    /// 車両コンディション・性能総括ルートが登録車両グループ存在時のみ維持され、消滅時は安全にポップされることを検証します。
+    ///
+    /// 責務: `.vehicleCondition(VehicleID)` の有効性検証と `activeVehicleConditionID` の更新を確認します。
+    func testReconcilePreservesAndPopsVehicleConditionRoute() {
+        let vehicleID = VehicleID()
+        let groupID = ConnectionHistoryVehicleGroupID.registered(vehicleID)
+        var subject = MacOSConnectionHistoryNavigationState()
+        subject.path = [.vehicleSessions(groupID), .vehicleCondition(vehicleID)]
+        XCTAssertEqual(subject.activeVehicleConditionID, vehicleID)
+
+        subject.reconcile(
+            visibleSessionIDs: [],
+            availableSessionIDs: [],
+            availableGroupIDs: [groupID]
+        )
+        XCTAssertEqual(subject.path, [.vehicleSessions(groupID), .vehicleCondition(vehicleID)])
+        XCTAssertEqual(subject.activeVehicleConditionID, vehicleID)
+
+        subject.reconcile(
+            visibleSessionIDs: [],
+            availableSessionIDs: [],
+            availableGroupIDs: [.unassigned]
+        )
+        XCTAssertTrue(subject.path.isEmpty)
+        XCTAssertNil(subject.activeVehicleConditionID)
+    }
+
     /// テスト用セッションを生成します。
     private func makeSession(
         status: ConnectionSession.Status,

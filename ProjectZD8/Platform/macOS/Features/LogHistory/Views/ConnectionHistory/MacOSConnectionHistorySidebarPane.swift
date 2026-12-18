@@ -138,6 +138,17 @@ struct MacOSConnectionHistorySidebarPane: View {
                 Text(group.sessionCount, format: .number)
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textTertiary)
+                if case let .registered(vehicleID) = group.id {
+                    NavigationLink(value: MacOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
+                        Image(systemName: "chart.xyaxis.line")
+                            .font(DesignTypographyTokens.footnote)
+                            .foregroundStyle(DesignColorTokens.accentCyan)
+                    }
+                    .buttonStyle(.plain)
+                    .help("analysis.condition.entry.button")
+                    .accessibilityLabel(Text("analysis.condition.entry.button"))
+                    .accessibilityIdentifier("macos-history-vehicle-condition-\(vehicleID.rawValue.uuidString)")
+                }
                 NavigationLink(value: MacOSConnectionHistoryRoute.vehicleSessions(group.id)) {
                     Image(systemName: "line.3.horizontal.decrease.circle")
                         .font(DesignTypographyTokens.footnote)

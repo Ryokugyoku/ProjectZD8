@@ -31,6 +31,19 @@ struct DecodeSessionLogTimelineUseCase {
         self.batchSize = max(1, batchSize)
     }
 
+    /// 登録済み PID 定義を Service/PID キーのマップとして取得します。
+    ///
+    /// 責務: 単一セッション観察の値域検証とメタデータ補完に使用する定義マップを返します。
+    /// - Returns: Service/PID で索引化した PID 定義マップ。
+    /// - Throws: 定義リポジトリの読込エラー。
+    func definitionMap() throws -> [OBDPIDRequest: OBDPIDDefinition] {
+        let definitions = try definitionRepository.definitions()
+        return Dictionary(
+            definitions.map { (OBDPIDRequest(service: $0.service, pid: $0.pid), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     /// 指定セッションの全Raw PIDを小分けに変換して通知します。
     ///
     /// 責務: 1件のセッションRawログを時系列順の変換済みバッチとして順次公開します。

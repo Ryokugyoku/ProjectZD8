@@ -11,6 +11,8 @@ struct MacOSGarageDetailPane: View {
     let send: (VehicleManagementAction) -> Void
     /// 削除確認の要求コールバックです。
     let onDelete: (VehicleProfile) -> Void
+    /// コンディション・性能総括画面を開くコールバックです。
+    let onOpenConditionSummary: (VehicleID) -> Void
 
     /// ステータスバナーと選択車両の詳細セクション群を中央寄せ最大幅レイアウトで描画します。
     ///
@@ -201,14 +203,23 @@ struct MacOSGarageDetailPane: View {
         }
     }
 
-    /// 車両の編集・削除操作セクションを構築します。
+    /// 車両のコンディション総括・編集・削除操作セクションを構築します。
     ///
-    /// 責務: 詳細ペイン末尾に編集ボタンと破壊的削除ボタンを配置します。
+    /// 責務: 詳細ペイン末尾にコンディション・性能総括ボタン、編集ボタン、破壊的削除ボタンを配置します。
     /// - Parameter vehicle: 対象の車両プロフィール。
     /// - Returns: 操作セクション。
     private func actionsSection(for vehicle: VehicleProfile) -> some View {
         sectionGroup(titleKey: "garage.detail.actions") {
             HStack(spacing: DesignSpacingTokens.md) {
+                Button {
+                    onOpenConditionSummary(vehicle.id)
+                } label: {
+                    Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(DesignColorTokens.accentCyan)
+                .accessibilityIdentifier("macos-garage-condition-summary-\(vehicle.id.rawValue.uuidString)")
+
                 Button {
                     send(.editRequested(vehicle.id))
                 } label: {

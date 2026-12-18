@@ -5,21 +5,43 @@ import SwiftUI
 struct IOSGarageView: View {
     /// 削除確認中の車両です。
     @State private var deletionCandidate: VehicleProfile? = nil
+    /// 車両コンディション・性能総括へ遷移中の車両識別子です。
+    @State private var conditionSummaryVehicleID: VehicleID? = nil
     /// Application が公開する車両管理状態です。
     let state: VehicleManagementState
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
+    /// 車両コンディション・性能総括の公開状態です。
+    let vehicleConditionSummaryState: VehicleConditionSummaryState
+    /// 車両コンディション・性能総括の操作通知先です。
+    let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
 
     /// 登録車両一覧または登録・編集エディタを表示します。
     ///
-    /// 責務: `editingVehicle` 状態に応じた画面切替、ツールバー導線、PID 設定シート、削除確認を統括します。
-    @ViewBuilder
+    /// 責務: `editingVehicle` 状態に応じた画面切替、総括遷移、ツールバー導線、PID 設定シート、削除確認を統括します。
     var body: some View {
-        if let vehicle = state.editingVehicle,
-           state.phase == .registering || state.phase == .editing {
-            editorView(for: vehicle)
-        } else {
-            garageContent
+        Group {
+            if let vehicle = state.editingVehicle,
+               state.phase == .registering || state.phase == .editing {
+                editorView(for: vehicle)
+            } else {
+                garageContent
+            }
+        }
+        .navigationDestination(item: $conditionSummaryVehicleID) { vehicleID in
+            IOSVehicleConditionSummaryView(
+                vehicleID: vehicleID,
+                state: vehicleConditionSummaryState,
+                send: sendVehicleConditionSummary
+            )
+        }
+        .onChange(of: Set(state.vehicles.map(\.id))) { _, availableIDs in
+            reconcileConditionSummary(availableVehicleIDs: availableIDs)
+        }
+        .onChange(of: state.phase) { _, phase in
+            if phase == .registering || phase == .editing {
+                dismissConditionSummaryIfNeeded()
+            }
         }
     }
 
@@ -94,7 +116,8 @@ struct IOSGarageView: View {
                         activity: state.activityByVehicleID[vehicle.id] ?? VehicleActivitySummary(),
                         specialModelCode: state.specialPIDModelCodeByVehicleID[vehicle.id],
                         send: send,
-                        onDelete: { deletionCandidate = $0 }
+                        onDelete: { deletionCandidate = $0 },
+                        onOpenConditionSummary: { conditionSummaryVehicleID = $0.id }
                     )
                 }
             }
@@ -136,6 +159,29 @@ struct IOSGarageView: View {
             get: { deletionCandidate != nil },
             set: { if !$0 { deletionCandidate = nil } }
         )
+    }
+
+    /// 登録車両一覧の変化に追従し、削除された車両の総括画面を安全にポップします。
+    ///
+    /// 責務: 遷移先車両が一覧から消滅した場合に遷移状態を解除し、総括モデルの実行中処理を破棄します。
+    /// - Parameter availableVehicleIDs: 現在有効な登録車両識別子の集合。
+    private func reconcileConditionSummary(availableVehicleIDs: Set<VehicleID>) {
+        guard let targetID = conditionSummaryVehicleID,
+              !availableVehicleIDs.contains(targetID) else {
+            return
+        }
+        dismissConditionSummaryIfNeeded()
+    }
+
+    /// 現在開いている車両コンディション・性能総括を閉じ、必要に応じ `.dismissed` を送出します。
+    ///
+    /// 責務: 車両編集や車両削除に伴う強制ポップ時に総括状態のクリーンアップを保証します。
+    private func dismissConditionSummaryIfNeeded() {
+        guard let targetID = conditionSummaryVehicleID else { return }
+        conditionSummaryVehicleID = nil
+        if vehicleConditionSummaryState.selectedVehicleID == targetID {
+            sendVehicleConditionSummary(.dismissed)
+        }
     }
 
     /// 編集画面を現在状態の関連属性と接続して生成します。

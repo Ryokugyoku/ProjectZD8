@@ -33,6 +33,9 @@ struct MacOSDestinationView: View {
     /// 接続履歴内のPID解析画面へ渡す状態です。
     let sessionLogAnalysisState: SessionLogAnalysisState
 
+    /// 車両コンディション・性能総括画面へ渡す状態です。
+    let vehicleConditionSummaryState: VehicleConditionSummaryState
+
     /// 接続履歴内のセッション詳細の走行ルート(地図)へ渡す状態です。
     let drivingRouteDetailState: DrivingRouteDetailState
 
@@ -68,6 +71,9 @@ struct MacOSDestinationView: View {
 
     /// PID解析操作をAnalysisへ通知します。
     let sendSessionLogAnalysisAction: (SessionLogAnalysisAction) -> Void
+
+    /// 車両コンディション・性能総括操作をAnalysisへ通知します。
+    let sendVehicleConditionSummaryAction: (VehicleConditionSummaryAction) -> Void
 
     /// 走行ルートの操作をLogHistoryへ通知します。
     let sendDrivingRouteDetailAction: (DrivingRouteDetailAction) -> Void
@@ -116,6 +122,8 @@ struct MacOSDestinationView: View {
                 send: sendConnectionHistoryAction,
                 analysisState: sessionLogAnalysisState,
                 sendAnalysis: sendSessionLogAnalysisAction,
+                vehicleConditionSummaryState: vehicleConditionSummaryState,
+                sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
                 drivingRouteState: drivingRouteDetailState,
                 sendDrivingRoute: sendDrivingRouteDetailAction,
                 routeAnalysisState: routeAnalysisState,
@@ -127,7 +135,12 @@ struct MacOSDestinationView: View {
         case .maintenance:
             MacOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)
         case .garage:
-            MacOSGarageView(state: vehicleManagementState, send: sendVehicleManagementAction)
+            MacOSGarageView(
+                state: vehicleManagementState,
+                send: sendVehicleManagementAction,
+                vehicleConditionSummaryState: vehicleConditionSummaryState,
+                sendVehicleConditionSummary: sendVehicleConditionSummaryAction
+            )
         case .settings:
             settingsContent
         }

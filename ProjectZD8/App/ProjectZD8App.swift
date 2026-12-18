@@ -30,6 +30,9 @@ struct ProjectZD8App: App {
     /// 保存済みPIDログの読取専用解析状態を保持するモデルです。
     @State private var sessionLogAnalysisModel: SessionLogAnalysisModel
 
+    /// 車両コンディション・性能総括の状態を保持するモデルです。
+    @State private var vehicleConditionSummaryModel: VehicleConditionSummaryModel
+
     /// セッション詳細の走行ルート(地図)の読み込み状態を保持するモデルです。
     @State private var drivingRouteDetailModel: DrivingRouteDetailModel
 
@@ -109,6 +112,7 @@ struct ProjectZD8App: App {
         _connectionSessionLifecycleModel = State(initialValue: models.connectionSessionLifecycle)
         _connectionHistoryModel = State(initialValue: models.connectionHistory)
         _sessionLogAnalysisModel = State(initialValue: models.sessionLogAnalysis)
+        _vehicleConditionSummaryModel = State(initialValue: models.vehicleConditionSummary)
         _drivingRouteDetailModel = State(initialValue: models.drivingRouteDetail)
         _routeAnalysisModel = State(initialValue: models.routeAnalysis)
         _roadRegulationSettingsModel = State(initialValue: models.roadRegulationSettings)
@@ -209,6 +213,7 @@ struct ProjectZD8App: App {
             connectionHistoryModel: connectionHistoryModel,
             connectionSessionLifecycleModel: connectionSessionLifecycleModel,
             sessionLogAnalysisModel: sessionLogAnalysisModel,
+            vehicleConditionSummaryModel: vehicleConditionSummaryModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
@@ -238,6 +243,7 @@ struct ProjectZD8App: App {
             connectionHistoryModel: connectionHistoryModel,
             connectionSessionLifecycleModel: connectionSessionLifecycleModel,
             sessionLogAnalysisModel: sessionLogAnalysisModel,
+            vehicleConditionSummaryModel: vehicleConditionSummaryModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,

@@ -19,6 +19,8 @@ struct ApplicationRootModels {
     let connectionHistory: ConnectionHistoryModel
     /// 保存済みPIDログ解析のモデルです。
     let sessionLogAnalysis: SessionLogAnalysisModel
+    /// 車両コンディション・性能総括のモデルです。
+    let vehicleConditionSummary: VehicleConditionSummaryModel
     /// セッション詳細の走行ルート(地図)のモデルです。
     let drivingRouteDetail: DrivingRouteDetailModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。
@@ -52,6 +54,7 @@ struct ApplicationRootModels {
         connectionSessionLifecycle: ConnectionSessionLifecycleModel,
         connectionHistory: ConnectionHistoryModel,
         sessionLogAnalysis: SessionLogAnalysisModel,
+        vehicleConditionSummary: VehicleConditionSummaryModel? = nil,
         drivingRouteDetail: DrivingRouteDetailModel,
         routeAnalysis: RouteAnalysisModel,
         sessionLocationRecording: SessionLocationRecordingDriver,
@@ -71,6 +74,7 @@ struct ApplicationRootModels {
         self.connectionSessionLifecycle = connectionSessionLifecycle
         self.connectionHistory = connectionHistory
         self.sessionLogAnalysis = sessionLogAnalysis
+        self.vehicleConditionSummary = vehicleConditionSummary ?? Self.makeFallbackVehicleConditionSummary()
         self.drivingRouteDetail = drivingRouteDetail
         self.routeAnalysis = routeAnalysis
         self.sessionLocationRecording = sessionLocationRecording
@@ -95,7 +99,8 @@ extension ApplicationRootModels {
             connectionSessionLifecycle: connectionSessionLifecycle,
             connectionHistory: connectionHistory,
             vehicleManagement: vehicleManagement,
-            maintenance: maintenance
+            maintenance: maintenance,
+            vehicleConditionSummary: vehicleConditionSummary
         )
     }
 
@@ -161,6 +166,7 @@ extension ApplicationRootModels {
         connectionSessionLifecycle.send(.automaticUploadChanged(automaticUpload))
         connectionSessionLifecycle.send(.accountIdentifierChanged(userIdentifier))
         sessionLogAnalysis.send(.accountIdentifierChanged(userIdentifier))
+        vehicleConditionSummary.send(.accountIdentifierChanged(userIdentifier))
         drivingRouteDetail.send(.accountIdentifierChanged(userIdentifier))
         routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(userIdentifier))
@@ -174,6 +180,7 @@ extension ApplicationRootModels {
         connectionSessionLifecycle.send(.accountIdentifierChanged(nil))
         connectionHistory.send(.accountIdentifierChanged(nil))
         sessionLogAnalysis.send(.accountIdentifierChanged(nil))
+        vehicleConditionSummary.send(.accountIdentifierChanged(nil))
         drivingRouteDetail.send(.accountIdentifierChanged(nil))
         routeAnalysis.send(.accountIdentifierChanged(nil))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(nil))
@@ -193,5 +200,23 @@ extension ApplicationRootModels {
         connectionHistory.send(.refreshRequested)
         maintenance.send(.refreshRequested)
         vehicleManagement.send(.refreshRequested)
+        vehicleConditionSummary.send(.dataChanged(nil))
+    }
+
+    /// 既存テスト互換の未注入時に使用する利用不能境界ベースのフォールバックモデルを生成します。
+    ///
+    /// 責務: 引数省略時も非オプショナルの `vehicleConditionSummary` 契約を安全に満たします。
+    private static func makeFallbackVehicleConditionSummary() -> VehicleConditionSummaryModel {
+        let unavailableSessionRepo = UnavailableConnectionSessionRepository()
+        return VehicleConditionSummaryModel(
+            loadSummary: LoadVehicleConditionSummaryUseCase(
+                vehicleRepository: UnavailableVehicleRepository(),
+                sessionRepository: unavailableSessionRepo,
+                rawLogRepository: unavailableSessionRepo,
+                definitionRepository: UnavailableOBDPIDDefinitionRepository(),
+                environmentRepository: UnavailableDrivingEnvironmentSnapshotRepository(),
+                maintenanceRepository: UnavailableMaintenanceRecordRepository()
+            )
+        )
     }
 }

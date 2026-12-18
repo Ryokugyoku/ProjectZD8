@@ -22,6 +22,8 @@ struct IOSSessionLogAnalysisView: View {
     @State private var mode: SessionLogAnalysisMode = .overview
     /// 折れ線グラフへ表示する PID です。
     @State private var selectedSeriesID: OBDPIDRequest?
+    /// 折れ線グラフ上で強調・選択する時刻です。
+    @State private var selectedTrendDate: Date?
     /// 散布図へ表示する PID 組です。
     @State private var selectedRelationshipID: String?
     /// 交通規制の照合の行を選ぶたびに増やし、走行ルートの表示へのスクロールを要求する番号です。
@@ -204,12 +206,17 @@ struct IOSSessionLogAnalysisView: View {
             IOSSessionLogAnalysisOverview(
                 session: session,
                 summary: state.performanceSummary,
-                componentInsights: state.componentInsights
+                componentInsights: state.componentInsights,
+                observation: state.observation,
+                narrativePhase: state.narrativePhase,
+                onRequestNarrative: { send(.narrativeRequested) },
+                onJumpToTimestamp: jumpToTimestamp
             )
         case .trends:
             IOSSessionLogAnalysisTrendCard(
                 seriesList: state.pidSeries,
-                selectedSeriesID: $selectedSeriesID
+                selectedSeriesID: $selectedSeriesID,
+                selectedDate: $selectedTrendDate
             )
         case .relationships:
             IOSSessionLogAnalysisRelationshipCard(
@@ -243,6 +250,9 @@ struct IOSSessionLogAnalysisView: View {
     /// 責務: 未選択時のみ `sessionSelected` を送り、ルート読込・規制照合準備・初期選択・時系列連携を同期します。
     private func startSessionAnalysis() {
         if state.sessionID != session.id {
+            selectedSeriesID = nil
+            selectedRelationshipID = nil
+            selectedTrendDate = nil
             send(.sessionSelected(session))
         }
         sendRouteAnalysis(.sessionShown(session))
@@ -255,6 +265,7 @@ struct IOSSessionLogAnalysisView: View {
     ///
     /// 責務: 遅延離脱による他セッション状態の誤消去を防ぎつつ、進行中タスクと保持状態を片付けます。
     private func cleanupAnalysis() {
+        selectedTrendDate = nil
         send(.sessionHidden(session.id))
         sendRouteAnalysis(.sessionHidden(session.id))
         sendRoadRegulationReview(.sessionHidden(session.id))
@@ -286,6 +297,52 @@ struct IOSSessionLogAnalysisView: View {
     private func selectDefaults() {
         if selectedSeriesID == nil { selectedSeriesID = state.pidSeries.first?.id }
         if selectedRelationshipID == nil { selectedRelationshipID = state.relationships.first?.id }
+    }
+
+    /// 注目イベント時刻のワンタップジャンプを処理します。
+    ///
+    /// 責務: ルート解析と連動グラフが利用可能ならルートへ遷移・時刻同期・スクロールし、ルート不在時は推移タブの対象 PID・時刻へ同期します。
+    /// - Parameters:
+    ///   - date: ジャンプ対象の実測時刻。
+    ///   - request: 根拠となる OBD PID 要求。
+    private func jumpToTimestamp(_ date: Date, request: OBDPIDRequest?) {
+        if canJumpToRoute {
+            let resolvedDate = clampedRouteTimestamp(for: date)
+            mode = .route
+            sendRouteAnalysis(.timeSelected(resolvedDate))
+            Task { @MainActor in
+                await Task.yield()
+                routeScrollRequest += 1
+            }
+            return
+        }
+        if let request, state.pidSeries.contains(where: { $0.id == request }) {
+            selectedSeriesID = request
+        } else if selectedSeriesID == nil {
+            selectedSeriesID = state.pidSeries.first?.id
+        }
+        selectedTrendDate = date
+        mode = .trends
+    }
+
+    /// ルート画面への時刻ジャンプが有効かを判定します。
+    private var canJumpToRoute: Bool {
+        routeAnalysisState.phase == .ready
+            && (routeAnalysisState.metricChart != nil || routeAnalysisState.elevationChart != nil)
+    }
+
+    /// ルート連動チャートの共通時間軸範囲へイベント時刻を収めます。
+    ///
+    /// 責務: 時計合わせや境界時刻のわずかなズレでカーソル解決が範囲外にならないよう `xDomain` 内にクランプします。
+    private func clampedRouteTimestamp(for date: Date) -> Date {
+        let layout = RouteAnalysisLinkedChartLayout(
+            metricChart: routeAnalysisState.metricChart,
+            elevationChart: routeAnalysisState.elevationChart
+        )
+        guard let domain = layout.xDomain else { return date }
+        if date < domain.lowerBound { return domain.lowerBound }
+        if date > domain.upperBound { return domain.upperBound }
+        return date
     }
 
     /// 走行ルート領域へスクロールします。

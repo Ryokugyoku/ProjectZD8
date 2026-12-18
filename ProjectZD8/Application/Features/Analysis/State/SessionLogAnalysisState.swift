@@ -141,6 +141,10 @@ struct SessionLogAnalysisState: Equatable {
     var componentInsights: [SessionComponentInsight] = []
     /// 近接時刻で対応付けられる代表PID組の散布図状態です。
     var relationships: [SessionPIDRelationship] = []
+    /// 単一セッションに対する決定論的な5系統観察結果です。
+    var observation: SessionTelemetryObservation?
+    /// オンデバイス AI サマリーの生成段階です。
+    var narrativePhase: SessionAnalysisNarrativePhase = .idle
     /// 保存元または変換定義の読込失敗を示すキーです。
     var failureKey: String?
 
@@ -183,15 +187,21 @@ struct SessionLogAnalysisState: Equatable {
         downloadProgress = nil
     }
 
-    /// 構築済みの可視化スナップショットを反映し、読込完了状態へ確定します。
+    /// 構築済みの可視化スナップショットと決定論的観察結果を反映し、読込完了状態へ確定します。
     ///
-    /// 責務: PID系列・走行サマリー・部品観察・相関一覧を一括反映して `.loaded` にします。
-    /// - Parameter visualization: バックグラウンドで集計された可視化スナップショット。
-    mutating func apply(visualization: SessionLogVisualizationSnapshot) {
+    /// 責務: PID系列・走行サマリー・部品観察・相関一覧・5系統観察を一括反映して `.loaded` にします。
+    /// - Parameters:
+    ///   - visualization: バックグラウンドで集計された可視化スナップショット。
+    ///   - observation: バックグラウンドで構築された決定論的5系統観察結果。
+    mutating func apply(
+        visualization: SessionLogVisualizationSnapshot,
+        observation: SessionTelemetryObservation? = nil
+    ) {
         pidSeries = visualization.series
         performanceSummary = visualization.performanceSummary
         componentInsights = visualization.componentInsights
         relationships = visualization.relationships
+        self.observation = observation
         phase = .loaded
     }
 

@@ -20,6 +20,27 @@ final class ApplicationModelObservationDriver {
         let vehicleManagement: VehicleManagementModel
         /// 整備モデルです。
         let maintenance: MaintenanceModel
+        /// 車両コンディション・性能総括モデルです（未指定時は通知しません）。
+        let vehicleConditionSummary: VehicleConditionSummaryModel?
+
+        /// 共通観測ターゲットを初期化します。
+        ///
+        /// 責務: 既存テスト互換のデフォルト引数付きで各モデルを結び付けます。
+        init(
+            accountSettings: AccountSettingsModel,
+            connectionSessionLifecycle: ConnectionSessionLifecycleModel,
+            connectionHistory: ConnectionHistoryModel,
+            vehicleManagement: VehicleManagementModel,
+            maintenance: MaintenanceModel,
+            vehicleConditionSummary: VehicleConditionSummaryModel? = nil
+        ) {
+            self.accountSettings = accountSettings
+            self.connectionSessionLifecycle = connectionSessionLifecycle
+            self.connectionHistory = connectionHistory
+            self.vehicleManagement = vehicleManagement
+            self.maintenance = maintenance
+            self.vehicleConditionSummary = vehicleConditionSummary
+        }
     }
 
     /// 未登録VIN警告と車両不明セッション警告の観測対象です(iOS で使用します)。
@@ -61,6 +82,8 @@ final class ApplicationModelObservationDriver {
     private var lastOdometerReadings: [VehicleID: Double]?
     /// 直近に反映した接続履歴一覧です。
     private var lastHistorySessions: [ConnectionSession]?
+    /// 直近に反映した整備記録一覧です。
+    private var lastMaintenanceRecords: [MaintenanceRecord]?
     #if os(iOS)
     /// 直近に反映した既定アダプター設定です。
     private var lastDefaultAdapterPreference: DefaultAdapterPreference?
@@ -111,9 +134,13 @@ final class ApplicationModelObservationDriver {
         observeAutomaticUpload()
         observeVehicles()
         observeOdometerReadings()
-        if warnings != nil {
+        if warnings != nil || common.vehicleConditionSummary != nil {
             lastHistorySessions = common.connectionHistory.state.sessions
             observeHistorySessions()
+        }
+        if common.vehicleConditionSummary != nil {
+            lastMaintenanceRecords = common.maintenance.state.records
+            observeMaintenanceRecords()
         }
         #if os(iOS)
         if let iosAdapters {
@@ -151,6 +178,7 @@ final class ApplicationModelObservationDriver {
         lastVehicles = current
         common.maintenance.send(.vehiclesChanged(current))
         warnings?.unassignedVINWarning.send(.refreshRequested)
+        common.vehicleConditionSummary?.send(.dataChanged(nil))
     }
 
     /// 車両別集計の次の変化を観測し、走行距離に差分がある場合のみ整備へ伝えます。
@@ -180,6 +208,21 @@ final class ApplicationModelObservationDriver {
         lastHistorySessions = current
         warnings?.unassignedVINWarning.send(.refreshRequested)
         warnings?.vehicleUnknownSessions.send(.refreshRequested)
+        common.vehicleConditionSummary?.send(.dataChanged(nil))
+    }
+
+    /// 整備記録一覧の次の変化を観測し、レコード配列に差分がある場合のみ車両コンディション総括へ通知します。
+    ///
+    /// 責務: `MaintenanceState.records` の `Equatable` 比較により不要な再集計を防ぎつつキャッシュ陳腐化を防止します。
+    private func observeMaintenanceRecords() {
+        let current = withObservationTracking {
+            common.maintenance.state.records
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeMaintenanceRecords() }
+        }
+        guard current != lastMaintenanceRecords else { return }
+        lastMaintenanceRecords = current
+        common.vehicleConditionSummary?.send(.dataChanged(nil))
     }
 
     #if os(iOS)

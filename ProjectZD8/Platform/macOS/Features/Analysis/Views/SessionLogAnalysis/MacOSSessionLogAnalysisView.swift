@@ -27,6 +27,8 @@ struct MacOSSessionLogAnalysisView: View {
     @State private var isInspectorPresented = true
     /// 折れ線グラフへ表示する PID です。
     @State private var selectedSeriesID: OBDPIDRequest?
+    /// 折れ線グラフへ表示・同期する時刻カーソルです。
+    @State private var selectedTrendDate: Date?
     /// 散布図へ表示する PID 組です。
     @State private var selectedRelationshipID: String?
     /// 遷移前画面へ戻す環境操作です。
@@ -191,12 +193,17 @@ struct MacOSSessionLogAnalysisView: View {
                 decodedCount: state.decodedSampleCount,
                 rawOnlyCount: state.rawOnlySampleCount,
                 summary: state.performanceSummary,
-                componentInsights: state.componentInsights
+                componentInsights: state.componentInsights,
+                observation: state.observation,
+                narrativePhase: state.narrativePhase,
+                onRequestNarrative: { send(.narrativeRequested) },
+                onJumpToTimestamp: jumpToTimestamp
             )
         case .trends:
             MacOSSessionLogAnalysisTrendCard(
                 seriesList: state.pidSeries,
-                selectedSeriesID: $selectedSeriesID
+                selectedSeriesID: $selectedSeriesID,
+                selectedDate: $selectedTrendDate
             )
         case .relationships:
             MacOSSessionLogAnalysisRelationshipCard(
@@ -212,6 +219,7 @@ struct MacOSSessionLogAnalysisView: View {
     ///
     /// 責務: Raw 解析・走行ルート・交通規制照合の準備状態を同期起動し、初期選択項目と読込済み時系列を反映します。
     private func startSession() {
+        selectedTrendDate = nil
         if state.sessionID != session.id {
             send(.sessionSelected(session))
         }
@@ -269,6 +277,44 @@ struct MacOSSessionLogAnalysisView: View {
     private func selectDefaults() {
         if selectedSeriesID == nil { selectedSeriesID = state.pidSeries.first?.id }
         if selectedRelationshipID == nil { selectedRelationshipID = state.relationships.first?.id }
+    }
+
+    /// 注目イベント時刻へワンタップでジャンプし、ルート地図・連動チャートまたは折れ線推移を同期します。
+    ///
+    /// 責務: ルート利用可能時は `.route` へ切り替えて共通時間軸内に収めた `timeSelected` を送出し、ルート不在時は `.trends` へ対象 PID と時刻を同期します。
+    /// - Parameters:
+    ///   - date: ジャンプ先の観測時刻。
+    ///   - request: 根拠となった OBD PID 要求。
+    private func jumpToTimestamp(at date: Date, request: OBDPIDRequest?) {
+        let hasReadyRouteCharts = routeAnalysisState.phase == .ready
+            && (routeAnalysisState.metricChart != nil || routeAnalysisState.elevationChart != nil)
+        if hasReadyRouteCharts {
+            let resolvedDate = clampedRouteTimestamp(for: date)
+            mode = .route
+            sendRouteAnalysis(.timeSelected(resolvedDate))
+            return
+        }
+        if let request, state.pidSeries.contains(where: { $0.id == request }) {
+            selectedSeriesID = request
+        } else if selectedSeriesID == nil {
+            selectedSeriesID = state.pidSeries.first?.id
+        }
+        selectedTrendDate = date
+        mode = .trends
+    }
+
+    /// ルート連動チャートの共通時間軸範囲へイベント時刻を収めます。
+    ///
+    /// 責務: 時計合わせや境界時刻のわずかなズレでカーソル解決が範囲外にならないよう `xDomain` 内にクランプします。
+    private func clampedRouteTimestamp(for date: Date) -> Date {
+        let layout = RouteAnalysisLinkedChartLayout(
+            metricChart: routeAnalysisState.metricChart,
+            elevationChart: routeAnalysisState.elevationChart
+        )
+        guard let domain = layout.xDomain else { return date }
+        if date < domain.lowerBound { return domain.lowerBound }
+        if date > domain.upperBound { return domain.upperBound }
+        return date
     }
 }
 #endif

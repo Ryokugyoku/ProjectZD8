@@ -13,6 +13,8 @@ struct IOSGarageVehicleCard: View {
     let send: (VehicleManagementAction) -> Void
     /// 削除確認の要求コールバックです。
     let onDelete: (VehicleProfile) -> Void
+    /// コンディション・性能総括画面を開くコールバックです。
+    let onOpenConditionSummary: (VehicleProfile) -> Void
 
     /// 上段の車両概要と 1pt 区切り線以下の標準操作リストを 1 枚の `contentCard` へ描画します。
     ///
@@ -149,9 +151,19 @@ struct IOSGarageVehicleCard: View {
             .frame(height: 1)
     }
 
-    /// カード下段の標準リスト操作行（PID 設定・車両編集・削除）です。
+    /// カード下段の標準リスト操作行（コンディション総括・PID 設定・車両編集・削除）です。
     private var actionRowsSection: some View {
         VStack(spacing: 0) {
+            listActionRow(
+                titleKey: "analysis.condition.entry.button",
+                systemImage: "chart.xyaxis.line",
+                tint: DesignColorTokens.textPrimary,
+                showsChevron: true
+            ) {
+                onOpenConditionSummary(vehicle)
+            }
+            .accessibilityIdentifier("ios-garage-condition-summary-\(vehicle.id.rawValue.uuidString)")
+            hairlineDivider.padding(.leading, DesignSpacingTokens.lg)
             listActionRow(
                 titleKey: "garage.pid_settings.open",
                 systemImage: "waveform.path.ecg",
