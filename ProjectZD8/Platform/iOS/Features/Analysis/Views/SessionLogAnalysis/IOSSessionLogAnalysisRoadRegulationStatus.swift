@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone の解析の「交通規制との照合」で、結果が出ていない間の段階(待ち・照合中・照合できない理由・失敗)を表示します。
+/// iPhone の解析の「交通規制との照合」で、結果が出ていない間の段階（待ち・照合中・未取得案内・失敗）を表示します。
 struct IOSSessionLogAnalysisRoadRegulationStatus: View {
     /// 照合の段階です。`loaded` では何も描きません。
     let status: SessionRoadRegulationReviewStatus
@@ -12,38 +12,61 @@ struct IOSSessionLogAnalysisRoadRegulationStatus: View {
 
     /// 段階に応じた表示を描画します。
     ///
-    /// 責務: 文言キーがある段階だけ、記号が無ければ進捗、失敗なら赤の警告と再試行、それ以外は記号を文言に添えて中央に置きます。
+    /// 責務: 文言キーがある段階だけ、進捗・未取得時の自動再照合案内・失敗時の再試行を中央に置きます。
     var body: some View {
         if let messageKey = keys.statusMessageKey(for: status) {
             VStack(spacing: IOSRoadRegulationReviewMetrics.statusSpacing) {
                 indicator
                 Text(LocalizedStringKey(messageKey))
-                    .font(.subheadline)
-                    .foregroundStyle(status == .failed ? Color.primary : Color.secondary)
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(textColor)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if status == .failed {
                     Button("history.route.retry", action: onRetry)
                         .buttonStyle(.bordered)
-                        .tint(.cyan)
+                        .tint(DesignColorTokens.accentCyan)
                         .accessibilityIdentifier("ios-analysis-road-regulation-retry")
                 }
             }
+            .padding(DesignSpacingTokens.md)
             .frame(maxWidth: .infinity, minHeight: IOSRoadRegulationReviewMetrics.statusMinHeight)
+            .background(
+                DesignColorTokens.backgroundSecondary,
+                in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+            )
+            .accessibilityIdentifier(status == .noRegulationData ? "ios-analysis-road-regulation-no-data" : "ios-analysis-road-regulation-status")
         }
     }
 
-    /// 段階の記号です。記号の無い段階(車速の読み込み待ち・照合中)は進捗の表示にします。
-    ///
-    /// 責務: 記号が無ければ `ProgressView`、失敗は赤、それ以外は控えめな色の記号を描きます。
-    @ViewBuilder private var indicator: some View {
+    /// 段階の記号または進捗表示です。
+    @ViewBuilder
+    private var indicator: some View {
         if let systemImage = keys.statusSystemImage(for: status) {
             Image(systemName: systemImage)
                 .font(.system(size: IOSRoadRegulationReviewMetrics.statusIconSize))
-                .foregroundStyle(status == .failed ? Color.red : Color.secondary)
+                .foregroundStyle(iconColor)
                 .accessibilityHidden(true)
         } else {
             ProgressView()
+                .tint(DesignColorTokens.accentCyan)
+        }
+    }
+
+    /// 段階に応じたアイコン色です。
+    private var iconColor: Color {
+        switch status {
+        case .failed: DesignColorTokens.destructiveRed
+        case .noRegulationData: DesignColorTokens.accentCyan
+        default: DesignColorTokens.textSecondary
+        }
+    }
+
+    /// 段階に応じた文言色です。
+    private var textColor: Color {
+        switch status {
+        case .failed, .noRegulationData: DesignColorTokens.textPrimary
+        default: DesignColorTokens.textSecondary
         }
     }
 }

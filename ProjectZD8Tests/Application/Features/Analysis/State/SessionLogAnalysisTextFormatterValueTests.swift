@@ -173,6 +173,70 @@ final class SessionLogAnalysisTextFormatterValueTests: XCTestCase {
         XCTAssertEqual(formatter.distanceTitleKey(invalid), "analysis.overview.estimated_distance")
     }
 
+    /// `availableDistanceText` は記録距離または推定距離がある場合のみ文字列を返し、双方欠損時は `nil` を返すことを検証します。
+    ///
+    /// 責務: 記録距離あり・推定距離のみ・不正記録距離かつ推定なし・双方なしの 4 パターンを確認します。
+    func testAvailableDistanceTextBranches() {
+        let recorded = TestSessionLogAnalysisFixtures.makeSession(startingOdometer: 100, endingOdometer: 112.5)
+        let missing = TestSessionLogAnalysisFixtures.makeSession()
+        let invalid = TestSessionLogAnalysisFixtures.makeSession(startingOdometer: 120, endingOdometer: 100)
+        let withEstimate = TestSessionLogAnalysisFixtures.makeSummary(movingDuration: nil, distance: 7.4)
+        let withoutEstimate = TestSessionLogAnalysisFixtures.makeSummary(movingDuration: nil, distance: nil)
+        let enFormatter = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "en_US"))
+
+        XCTAssertEqual(enFormatter.availableDistanceText(session: recorded, summary: withEstimate), "12.5 km")
+        XCTAssertEqual(digits(enFormatter.availableDistanceText(session: missing, summary: withEstimate) ?? ""), "74")
+        XCTAssertNil(enFormatter.availableDistanceText(session: missing, summary: withoutEstimate))
+        XCTAssertNil(enFormatter.availableDistanceText(session: invalid, summary: withoutEstimate))
+    }
+
+    /// `partialFailureDetailText` が総件数有無と明示 Locale に応じて正しく切り替わることを検証します。
+    ///
+    /// 責務: `totalCount` あり・`nil`・境界値 `0` および `ja` / `en` / `es` の文言出力を確認します。
+    func testPartialFailureDetailTextBranchesAndLocales() {
+        let ja = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "ja"))
+        let en = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "en"))
+        let es = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "es"))
+
+        XCTAssertEqual(
+            ja.partialFailureDetailText(loadedCount: 12, totalCount: 50),
+            "12 / 50 件まで読み込み済みです。再試行すると最初から読み込み直します。"
+        )
+        XCTAssertEqual(
+            ja.partialFailureDetailText(loadedCount: 12, totalCount: nil),
+            "12 件まで読み込み済みです。再試行すると最初から読み込み直します。"
+        )
+        XCTAssertEqual(
+            en.partialFailureDetailText(loadedCount: 0, totalCount: 10),
+            "Loaded 0 of 10 samples before the interruption. Tap Retry to load from the beginning."
+        )
+        XCTAssertEqual(
+            en.partialFailureDetailText(loadedCount: 5, totalCount: nil),
+            "Loaded 5 samples before the interruption. Tap Retry to load from the beginning."
+        )
+        XCTAssertEqual(
+            es.partialFailureDetailText(loadedCount: 3, totalCount: nil),
+            "Se cargaron 3 muestras antes de la interrupción. Pulsa Reintentar para cargar desde el inicio."
+        )
+    }
+
+    /// `awaitingDownloadBodyText` がバイト数整形（負値クランプ含む）と明示 Locale に追従することを検証します。
+    ///
+    /// 責務: 正値・`0`・負値のクランプと `ja` / `en` / `es` ロケール適用を確認します。
+    func testAwaitingDownloadBodyTextBoundaryAndLocales() {
+        let ja = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "ja"))
+        let en = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "en"))
+        let es = SessionLogAnalysisTextFormatter(locale: Locale(identifier: "es"))
+
+        let negativeJa = ja.awaitingDownloadBodyText(byteCount: -128)
+        let zeroJa = ja.awaitingDownloadBodyText(byteCount: 0)
+        XCTAssertEqual(negativeJa, zeroJa)
+        XCTAssertTrue(ja.awaitingDownloadBodyText(byteCount: 2_048).contains("iCloud上に保存されています"))
+        XCTAssertTrue(en.awaitingDownloadBodyText(byteCount: 2_048).contains("stored in iCloud"))
+        XCTAssertTrue(es.awaitingDownloadBodyText(byteCount: 2_048).contains("está en iCloud"))
+        XCTAssertNotEqual(ja.awaitingDownloadBodyText(byteCount: 2_048), en.awaitingDownloadBodyText(byteCount: 2_048))
+    }
+
     /// 文字列から数字だけを取り出します。
     ///
     /// 責務: 小数点や桁区切りなどのロケール差を除いて桁を比較できるようにします。

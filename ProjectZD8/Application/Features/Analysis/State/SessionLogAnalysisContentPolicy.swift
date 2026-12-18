@@ -11,18 +11,27 @@ nonisolated struct SessionLogAnalysisContentPolicy: Sendable {
 
     /// 解析状態に対応する本文の内容を返します。
     ///
-    /// 責務: 読込段階と時系列の有無を、取得中・初回読込中・失敗・空・解析結果のいずれかへ変換します。
+    /// 責務: 読込段階と時系列の有無を、確認待ち・取得中・初回読込中・失敗・部分失敗・空・解析結果のいずれかへ変換します。
     /// - Parameter state: 画面へ公開されている解析状態。
-    /// - Returns: 取得中なら取得率付きの `downloading`。時系列が空なら段階に応じた状態。
-    ///   それ以外は読込中だけ進捗を出す `results`。
+    /// - Returns: 段階に応じた本文内容。`.failed` 時は時系列があれば `.partialFailure`、無ければ `.failed` を返します。
     func content(for state: SessionLogAnalysisState) -> SessionLogAnalysisContent {
         let hasTimeline = !state.timeline.isEmpty
         switch state.phase {
-        case .downloading: return .downloading(progress: state.downloadProgress ?? 0)
-        case .loading: return hasTimeline ? .results(showsProgress: true) : .initialLoading
-        case .failed: return hasTimeline ? .results(showsProgress: false) : .failedWithoutData
-        case .loaded: return hasTimeline ? .results(showsProgress: false) : .empty
-        case .idle, .awaitingDownloadConfirmation: return .results(showsProgress: false)
+        case .idle:
+            return .initialLoading
+        case .awaitingDownloadConfirmation:
+            return .awaitingDownloadConfirmation(byteCount: state.downloadPrompt?.byteCount ?? 0)
+        case .downloading:
+            return .downloading(progress: state.downloadProgress ?? 0)
+        case .loading:
+            return hasTimeline ? .results(showsProgress: true) : .initialLoading
+        case .failed:
+            let key = state.failureKey ?? "analysis.timeline.error.storage"
+            return hasTimeline
+                ? .partialFailure(failureKey: key, loadedCount: state.timeline.count, totalCount: state.totalSampleCount)
+                : .failed(failureKey: key)
+        case .loaded:
+            return hasTimeline ? .results(showsProgress: false) : .empty
         }
     }
 }

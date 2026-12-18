@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone の解析の「交通規制との照合」で、一覧に出す区間(確認が必要な区間/すべて)を切り替えます。
+/// iPhone の解析の「交通規制との照合」で、一覧に出す区間（確認が必要な区間/すべて）を切り替えます。
 struct IOSSessionLogAnalysisRoadRegulationFilter: View {
     /// 選んでいる表示の切替です。
     let filter: SessionRoadRegulationReviewFilter
@@ -18,7 +18,7 @@ struct IOSSessionLogAnalysisRoadRegulationFilter: View {
             }
         }
         .pickerStyle(.segmented)
-        .tint(.cyan)
+        .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("ios-analysis-road-regulation-filter")
     }
 

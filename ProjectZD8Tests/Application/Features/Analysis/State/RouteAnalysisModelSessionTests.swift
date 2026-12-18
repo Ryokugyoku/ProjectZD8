@@ -100,4 +100,61 @@ final class RouteAnalysisModelSessionTests: XCTestCase {
         XCTAssertFalse(messageKey.isEmpty)
         XCTAssertTrue(isRetryable)
     }
+
+    /// 責務: `.sessionHidden` は一致セッション ID のみ状態を初期化し、別セッション ID の遅延離脱は無視することを確かめます。
+    func testSessionHiddenGuardsBySessionIDAndResetsMatchingSession() async {
+        let currentSession = DrivingRouteTestValues.session()
+        let otherSession = DrivingRouteTestValues.session()
+        await harness.showReadyRoute(currentSession)
+        harness.model.send(.timelineLoaded(currentSession.id, Values.speedSamples()))
+        await harness.waitUntil("colored") { self.harness.state.selectedColorSource == .metric(.vehicleSpeed) }
+
+        harness.model.send(.sessionHidden(otherSession.id))
+        await LocationRecordingBoundedWaiter.settle()
+        XCTAssertEqual(harness.state.sessionID, currentSession.id)
+        XCTAssertEqual(harness.state.phase, .ready)
+        XCTAssertEqual(harness.state.selectedColorSource, .metric(.vehicleSpeed))
+
+        harness.model.send(.sessionHidden(currentSession.id))
+        XCTAssertEqual(harness.state, RouteAnalysisState())
+    }
+
+    /// 責務: アカウント待ち状態および読込中の `.sessionHidden` でも一致 ID なら即座に待機・読込を破棄することを確かめます。
+    func testSessionHiddenResetsWaitingAndInFlightLoadingWhenSessionMatches() async {
+        let waitingSession = DrivingRouteTestValues.session()
+        harness.model.send(.sessionShown(waitingSession))
+        XCTAssertEqual(harness.state.phase, .waitingForAccount)
+
+        harness.model.send(.sessionHidden(ConnectionSessionID()))
+        XCTAssertEqual(harness.state.phase, .waitingForAccount)
+        harness.model.send(.sessionHidden(waitingSession.id))
+        XCTAssertEqual(harness.state, RouteAnalysisState())
+
+        let loadingSession = DrivingRouteTestValues.session()
+        harness.setResult(.available(Values.route(pointCount: 4), noticeKeys: []), for: loadingSession)
+        harness.port.gate.hold(loadingSession.id)
+        harness.model.send(.accountIdentifierChanged(Values.account))
+        harness.model.send(.sessionShown(loadingSession))
+        await harness.waitForGateWaiting(1)
+
+        harness.model.send(.sessionHidden(loadingSession.id))
+        XCTAssertEqual(harness.state, RouteAnalysisState())
+        harness.port.gate.release(loadingSession.id)
+        await LocationRecordingBoundedWaiter.settle()
+        XCTAssertEqual(harness.state, RouteAnalysisState())
+    }
+
+    /// 責務: `waitUntilIdle()` がルート読み込みおよび作り直しタスクの完了まで待機することを確かめます。
+    func testWaitUntilIdleWaitsForLoadAndRebuildCompletion() async {
+        let session = DrivingRouteTestValues.session()
+        harness.setResult(.available(Values.route(pointCount: 6), noticeKeys: []), for: session)
+        harness.model.send(.accountIdentifierChanged(Values.account))
+        harness.model.send(.sessionShown(session))
+        harness.model.send(.timelineLoaded(session.id, Values.speedSamples()))
+
+        await harness.model.waitUntilIdle()
+
+        XCTAssertEqual(harness.state.phase, .ready)
+        XCTAssertEqual(harness.state.selectedColorSource, .metric(.vehicleSpeed))
+    }
 }

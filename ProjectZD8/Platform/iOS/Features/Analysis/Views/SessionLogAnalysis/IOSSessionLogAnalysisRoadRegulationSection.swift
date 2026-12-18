@@ -16,30 +16,44 @@ struct IOSSessionLogAnalysisRoadRegulationSection: View {
     ///
     /// 責務: 結果が出ていれば注記・まとめ・切替・種類ごとの一覧を、出ていなければ段階の表示を置き、出典と注意書きを常に最後に置きます。
     var body: some View {
-        IOSSessionLogAnalysisCard(title: "analysis.road_regulation.title", subtitle: "analysis.road_regulation.subtitle") {
-            VStack(alignment: .leading, spacing: IOSRoadRegulationReviewMetrics.sectionSpacing) {
-                if state.status == .loaded {
-                    loaded
-                } else {
-                    IOSSessionLogAnalysisRoadRegulationStatus(status: state.status, onRetry: onRetry)
-                }
-                IOSSessionLogAnalysisRoadRegulationAttribution(attribution: state.attribution, showsSource: state.status == .loaded)
+        VStack(alignment: .leading, spacing: IOSRoadRegulationReviewMetrics.sectionSpacing) {
+            Text("analysis.road_regulation.title")
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Text("analysis.road_regulation.subtitle")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if state.status == .loaded {
+                loaded
+            } else {
+                IOSSessionLogAnalysisRoadRegulationStatus(status: state.status, onRetry: onRetry)
             }
+            Divider()
+            IOSSessionLogAnalysisRoadRegulationAttribution(
+                attribution: state.attribution,
+                showsSource: state.status == .loaded
+            )
         }
+        .padding(DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designSurface(.contentCard)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-analysis-road-regulation-section")
     }
 
     /// 照合の結果が出た時の中身です。
-    ///
-    /// 責務: 注記・まとめ・表示の切替・種類ごとの一覧を縦に並べます。
     private var loaded: some View {
         VStack(alignment: .leading, spacing: IOSRoadRegulationReviewMetrics.sectionSpacing) {
             IOSSessionLogAnalysisRoadRegulationNotices(notices: state.notices)
             IOSSessionLogAnalysisRoadRegulationSummary(summaries: state.summaries)
             IOSSessionLogAnalysisRoadRegulationFilter(filter: state.filter, onSelect: onFilterChanged)
             ForEach(state.sections) { section in
-                IOSSessionLogAnalysisRoadRegulationKindList(section: section, selectedRowID: state.selectedRowID, onSelect: onRowSelected)
+                IOSSessionLogAnalysisRoadRegulationKindList(
+                    section: section,
+                    selectedRowID: state.selectedRowID,
+                    onSelect: onRowSelected
+                )
             }
         }
     }

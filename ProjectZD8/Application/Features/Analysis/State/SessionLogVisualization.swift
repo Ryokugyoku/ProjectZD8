@@ -193,32 +193,49 @@ nonisolated enum SessionLogVisualizationBuilder {
             }
     }
 
+    /// Service/PID 識別子ごとの観察ガイドローカライズキー対応表です。
+    private static let interpretationKeys: [OBDPIDRequest: String] = [
+        .init(service: 0x21, pid: 0x02): "analysis.trend.guide.zd8_distance",
+        .init(service: 0x21, pid: 0x17): "analysis.trend.guide.zd8_atf",
+        .init(service: 0x01, pid: 0x0C): "analysis.trend.guide.rpm",
+        .init(service: 0x01, pid: 0x0D): "analysis.trend.guide.speed",
+        .init(service: 0x01, pid: 0x04): "analysis.trend.guide.load",
+        .init(service: 0x01, pid: 0x05): "analysis.trend.guide.coolant",
+        .init(service: 0x01, pid: 0x06): "analysis.trend.guide.fuel_trim",
+        .init(service: 0x01, pid: 0x07): "analysis.trend.guide.fuel_trim",
+        .init(service: 0x01, pid: 0x08): "analysis.trend.guide.fuel_trim",
+        .init(service: 0x01, pid: 0x09): "analysis.trend.guide.fuel_trim",
+        .init(service: 0x01, pid: 0x10): "analysis.trend.guide.maf",
+        .init(service: 0x01, pid: 0x11): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x45): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x47): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x48): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x49): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x4A): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x4B): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x4C): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x5A): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x8D): "analysis.trend.guide.throttle",
+        .init(service: 0x01, pid: 0x1F): "analysis.trend.guide.runtime",
+        .init(service: 0x01, pid: 0x21): "analysis.trend.guide.mil_distance",
+        .init(service: 0x01, pid: 0x31): "analysis.trend.guide.codes_cleared_distance",
+        .init(service: 0x01, pid: 0xA6): "analysis.trend.guide.odometer",
+        .init(service: 0x01, pid: 0x3C): "analysis.trend.guide.exhaust_temperature",
+        .init(service: 0x01, pid: 0x3D): "analysis.trend.guide.exhaust_temperature",
+        .init(service: 0x01, pid: 0x3E): "analysis.trend.guide.exhaust_temperature",
+        .init(service: 0x01, pid: 0x3F): "analysis.trend.guide.exhaust_temperature",
+        .init(service: 0x01, pid: 0x7C): "analysis.trend.guide.exhaust_temperature",
+        .init(service: 0x01, pid: 0x42): "analysis.trend.guide.voltage",
+        .init(service: 0x01, pid: 0x5C): "analysis.trend.guide.oil_temperature"
+    ]
+
     /// PIDの意味と折れ線から観察できる内容を説明キーへ変換します。
     ///
     /// 責務: 1件の標準PID識別子を推測を含まない観察ガイドへ分類します。
     /// - Parameter request: 説明するService/PID識別子。
     /// - Returns: PID固有または用途分類の説明ローカライズキー。
     private static func interpretationKey(for request: OBDPIDRequest) -> String {
-        if request == OBDPIDRequest(service: 0x21, pid: 0x02) { return "analysis.trend.guide.zd8_distance" }
-        if request == OBDPIDRequest(service: 0x21, pid: 0x17) { return "analysis.trend.guide.zd8_atf" }
-        guard request.service == 0x01 else { return "analysis.trend.guide.generic" }
-        switch request.pid {
-        case 0x0C: return "analysis.trend.guide.rpm"
-        case 0x0D: return "analysis.trend.guide.speed"
-        case 0x04: return "analysis.trend.guide.load"
-        case 0x05: return "analysis.trend.guide.coolant"
-        case 0x06...0x09: return "analysis.trend.guide.fuel_trim"
-        case 0x10: return "analysis.trend.guide.maf"
-        case 0x11, 0x45, 0x47...0x4C, 0x5A, 0x8D: return "analysis.trend.guide.throttle"
-        case 0x1F: return "analysis.trend.guide.runtime"
-        case 0x21: return "analysis.trend.guide.mil_distance"
-        case 0x31: return "analysis.trend.guide.codes_cleared_distance"
-        case 0xA6: return "analysis.trend.guide.odometer"
-        case 0x3C...0x3F, 0x7C: return "analysis.trend.guide.exhaust_temperature"
-        case 0x42: return "analysis.trend.guide.voltage"
-        case 0x5C: return "analysis.trend.guide.oil_temperature"
-        default: return "analysis.trend.guide.generic"
-        }
+        interpretationKeys[request] ?? "analysis.trend.guide.generic"
     }
 
     /// 速度帯、回転域、車速積算距離をタイムラインから集計します。

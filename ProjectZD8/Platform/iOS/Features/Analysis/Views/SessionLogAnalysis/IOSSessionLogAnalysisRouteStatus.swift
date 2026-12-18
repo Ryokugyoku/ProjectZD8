@@ -11,32 +11,43 @@ struct IOSSessionLogAnalysisRouteStatus: View {
     /// 内容に応じた表示を描画します。
     ///
     /// 責務: 読み込み中は進捗と文言、描けない理由はアイコンと文言、
-    /// 失敗は警告と文言と(再試行できる時だけ)再試行ボタンを、地図と同じ高さの枠の中央に描画します。
+    /// 失敗は警告と文言と（再試行できる時だけ）再試行ボタンを、カード中央に描画します。
     var body: some View {
-        Group {
-            switch content {
-            case .loading:
-                loading
-            case let .unavailable(reasonKey, systemImage):
-                unavailable(reasonKey: reasonKey, systemImage: systemImage)
-            case let .failed(messageKey, isRetryable):
-                failed(messageKey: messageKey, isRetryable: isRetryable)
-            case .ready:
-                EmptyView()
-            }
+        VStack(alignment: .leading, spacing: IOSRouteAnalysisMetrics.cardSpacing) {
+            Text("analysis.route.title")
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            statusBody
+                .frame(maxWidth: .infinity, minHeight: IOSRouteAnalysisMetrics.statusMinHeight)
         }
-        .frame(maxWidth: .infinity, minHeight: IOSRouteAnalysisMetrics.statusMinHeight)
+        .padding(DesignSpacingTokens.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .designSurface(.contentCard)
+    }
+
+    /// 段階別のステータス本文です。
+    @ViewBuilder
+    private var statusBody: some View {
+        switch content {
+        case .loading:
+            loading
+        case let .unavailable(reasonKey, systemImage):
+            unavailable(reasonKey: reasonKey, systemImage: systemImage)
+        case let .failed(messageKey, isRetryable):
+            failed(messageKey: messageKey, isRetryable: isRetryable)
+        case .ready:
+            EmptyView()
+        }
     }
 
     /// 読み込み中の表示です。
-    ///
-    /// 責務: 進捗の表示と読み込み中の文言を縦に並べます。
     private var loading: some View {
         VStack(spacing: IOSRouteAnalysisMetrics.statusSpacing) {
             ProgressView()
+                .tint(DesignColorTokens.accentCyan)
             Text("history.route.loading")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -52,11 +63,11 @@ struct IOSSessionLogAnalysisRouteStatus: View {
         VStack(spacing: IOSRouteAnalysisMetrics.statusSpacing) {
             Image(systemName: systemImage)
                 .font(.system(size: IOSRouteAnalysisMetrics.statusIconSize))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(reasonKey))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -64,7 +75,7 @@ struct IOSSessionLogAnalysisRouteStatus: View {
 
     /// 読み込みの失敗の表示を作ります。
     ///
-    /// 責務: 赤の警告のアイコンと文言を中央に置き、再試行できる時だけ再試行ボタンを添えます。
+    /// 責務: 赤の警告のアイコンと文言を中央に置き、再試行できる時だけシアン色の再試行ボタンを添えます。
     /// - Parameters:
     ///   - messageKey: 失敗の文言のローカライズキー。
     ///   - isRetryable: 再試行のボタンを出すか。
@@ -73,16 +84,17 @@ struct IOSSessionLogAnalysisRouteStatus: View {
         VStack(spacing: IOSRouteAnalysisMetrics.statusSpacing) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: IOSRouteAnalysisMetrics.statusIconSize))
-                .foregroundStyle(.red)
+                .foregroundStyle(DesignColorTokens.destructiveRed)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(messageKey))
-                .font(.subheadline)
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if isRetryable {
                 Button("history.route.retry", action: onRetry)
                     .buttonStyle(.bordered)
-                    .tint(.cyan)
+                    .tint(DesignColorTokens.accentCyan)
                     .accessibilityIdentifier("ios-analysis-route-retry")
             }
         }

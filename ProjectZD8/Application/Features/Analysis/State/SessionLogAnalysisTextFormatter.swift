@@ -6,13 +6,41 @@ import Foundation
 struct SessionLogAnalysisTextFormatter {
     /// 数値・書式の整形に使う Locale です。
     private let locale: Locale
+    /// 文言解決に使うローカライズ済みバンドルです。
+    private let bundle: Bundle
 
     /// 整形に使う Locale を固定して生成します。
     ///
-    /// 責務: 書式付き文字列と数値の整形に使う Locale を保持します。
+    /// 責務: 書式付き文字列と数値の整形に使う Locale と、対応する言語バンドルを保持します。
     /// - Parameter locale: 整形に使う Locale。既定は現在の設定に追従する Locale。
     init(locale: Locale = .autoupdatingCurrent) {
         self.locale = locale
+        self.bundle = Self.resolvedBundle(for: locale)
+    }
+
+    /// 指定された Locale に対応するローカライズ済みバンドルを解決します。
+    ///
+    /// 責務: システム設定追従時はメインバンドルを返し、明示 Locale 指定時は一致する `.lproj` バンドルを返します。
+    /// - Parameter locale: 解決対象の Locale。
+    /// - Returns: 文言解決に使用する `Bundle`。
+    private static func resolvedBundle(for locale: Locale) -> Bundle {
+        if locale == .autoupdatingCurrent || locale == .current {
+            return .main
+        }
+        var preferences = [locale.identifier]
+        if let languageCode = locale.language.languageCode?.identifier,
+           !preferences.contains(languageCode) {
+            preferences.append(languageCode)
+        }
+        guard let match = Bundle.preferredLocalizations(
+            from: Bundle.main.localizations,
+            forPreferences: preferences
+        ).first,
+              let path = Bundle.main.path(forResource: match, ofType: "lproj"),
+              let lprojBundle = Bundle(path: path) else {
+            return .main
+        }
+        return lprojBundle
     }
 
     /// 部品・系統分類の見出しキーを返します。
@@ -88,7 +116,7 @@ struct SessionLogAnalysisTextFormatter {
     /// - Parameter series: 表示名を求める PID 系列。
     /// - Returns: 定義名。定義名が無ければ Service/PID 識別子。
     func seriesName(_ series: SessionPIDSeries) -> String {
-        series.nameKey.map { String(localized: String.LocalizationValue($0)) }
+        series.nameKey.map { bundle.localizedString(forKey: $0, value: nil, table: nil) }
             ?? pidLabel(service: series.id.service, pid: series.id.pid)
     }
 
@@ -109,7 +137,8 @@ struct SessionLogAnalysisTextFormatter {
     ///   - pid: Service 内 PID 番号。
     /// - Returns: Service と PID を16進表記した文字列。
     func pidLabel(service: UInt8, pid: UInt8) -> String {
-        String(format: String(localized: "analysis.pid.identifier"), locale: locale, service, pid)
+        let format = bundle.localizedString(forKey: "analysis.pid.identifier", value: nil, table: nil)
+        return String(format: format, locale: locale, service, pid)
     }
 
     /// PID 系列の最新・最小・平均・最大を1行へ整形します。
@@ -119,7 +148,7 @@ struct SessionLogAnalysisTextFormatter {
     /// - Returns: 統計値を単位付きで示す文字列。
     func statisticsText(_ series: SessionPIDSeries) -> String {
         String(
-            format: String(localized: "analysis.components.statistics"),
+            format: bundle.localizedString(forKey: "analysis.components.statistics", value: nil, table: nil),
             locale: locale,
             series.latestValue,
             series.minimumValue,
@@ -138,7 +167,7 @@ struct SessionLogAnalysisTextFormatter {
     /// - Returns: 下限以上かつ上限未満を表す文字列。
     func bandText(_ band: SessionDurationBand, key: String) -> String {
         String(
-            format: String(localized: String.LocalizationValue(key)),
+            format: bundle.localizedString(forKey: key, value: nil, table: nil),
             locale: locale,
             band.lowerBound,
             band.upperBound
@@ -158,7 +187,8 @@ struct SessionLogAnalysisTextFormatter {
         formatter.allowedUnits = duration >= 3_600 ? [.hour, .minute] : duration >= 60 ? [.minute, .second] : [.second]
         formatter.unitsStyle = .abbreviated
         formatter.maximumUnitCount = 2
-        return formatter.string(from: duration) ?? String(localized: "analysis.value.unavailable")
+        return formatter.string(from: duration)
+            ?? bundle.localizedString(forKey: "analysis.value.unavailable", value: nil, table: nil)
     }
 
     /// 数値と単位を現在ロケールの短い表示へ変換します。
@@ -178,7 +208,9 @@ struct SessionLogAnalysisTextFormatter {
     /// - Parameter session: 接続時間を表示するセッション。
     /// - Returns: 終了時刻が無ければ進行中の文言、あれば時間表示。
     func sessionDurationText(_ session: ConnectionSession) -> String {
-        guard let endedAt = session.endedAt else { return String(localized: "analysis.value.in_progress") }
+        guard let endedAt = session.endedAt else {
+            return bundle.localizedString(forKey: "analysis.value.in_progress", value: nil, table: nil)
+        }
         return durationText(max(endedAt.timeIntervalSince(session.startedAt), 0))
     }
 
@@ -188,7 +220,8 @@ struct SessionLogAnalysisTextFormatter {
     /// - Parameter summary: 推定走行時間を持つ走行サマリー。
     /// - Returns: 推定値があれば時間表示、無ければ取得不可の文言。
     func movingDurationText(_ summary: SessionPerformanceSummary) -> String {
-        summary.estimatedMovingDuration.map(durationText) ?? String(localized: "analysis.value.unavailable")
+        summary.estimatedMovingDuration.map(durationText)
+            ?? bundle.localizedString(forKey: "analysis.value.unavailable", value: nil, table: nil)
     }
 
     /// 保存済み距離差または車速積算の参考距離を表示文字列へ変換します。
@@ -201,9 +234,10 @@ struct SessionLogAnalysisTextFormatter {
     func distanceText(session: ConnectionSession, summary: SessionPerformanceSummary) -> String {
         if let distance = session.recordedDistanceKilometers { return measurementText(distance, unit: "km") }
         guard let distance = summary.estimatedDistanceKilometers else {
-            return String(localized: "analysis.value.unavailable")
+            return bundle.localizedString(forKey: "analysis.value.unavailable", value: nil, table: nil)
         }
-        return String(format: String(localized: "analysis.value.estimated_distance"), locale: locale, distance)
+        let format = bundle.localizedString(forKey: "analysis.value.estimated_distance", value: nil, table: nil)
+        return String(format: format, locale: locale, distance)
     }
 
     /// 距離値の取得元に対応する見出しキーを返します。
@@ -213,5 +247,46 @@ struct SessionLogAnalysisTextFormatter {
     /// - Returns: 記録距離があれば `analysis.overview.distance`、無ければ `analysis.overview.estimated_distance`。
     func distanceTitleKey(_ session: ConnectionSession) -> String {
         session.recordedDistanceKilometers == nil ? "analysis.overview.estimated_distance" : "analysis.overview.distance"
+    }
+
+    /// 記録距離または推定距離がある場合のみ距離の表示文字列を返します。
+    ///
+    /// 責務: 記録距離と推定距離の双方が欠損している場合は `nil` を返し、いずれかが存在する場合は表示文字列を返します。
+    /// - Parameters:
+    ///   - session: 記録距離を持ち得るセッション。
+    ///   - summary: 推定距離を持ち得る走行サマリー。
+    /// - Returns: 記録距離があれば km 表示、無ければ推定距離の書式、どちらも無ければ `nil`。
+    func availableDistanceText(session: ConnectionSession, summary: SessionPerformanceSummary) -> String? {
+        guard session.recordedDistanceKilometers != nil || summary.estimatedDistanceKilometers != nil else {
+            return nil
+        }
+        return distanceText(session: session, summary: summary)
+    }
+
+    /// 途中失敗時の読み込み済み件数に関する補足文を返します。
+    ///
+    /// 責務: 全件数の有無に応じて進捗比率形式または読み込み済み件数のみの形式へ切り替えて整形します。
+    /// - Parameters:
+    ///   - loadedCount: 読み込み済みのサンプル件数。
+    ///   - totalCount: 全サンプル件数。不明時は `nil`。
+    /// - Returns: ロケール適用済みの補足説明文字列。
+    func partialFailureDetailText(loadedCount: Int, totalCount: Int?) -> String {
+        if let totalCount {
+            let format = bundle.localizedString(forKey: "analysis.timeline.error.partial.progress", value: nil, table: nil)
+            return String(format: format, locale: locale, loadedCount, totalCount)
+        }
+        let format = bundle.localizedString(forKey: "analysis.timeline.error.partial.loaded_only", value: nil, table: nil)
+        return String(format: format, locale: locale, loadedCount)
+    }
+
+    /// iCloud 上の Raw ログ取得確認カードに表示する説明文を返します。
+    ///
+    /// 責務: 予定バイト数をファイル容量表現へ整形し、現在ロケールの確認案内文へ埋め込みます。
+    /// - Parameter byteCount: 取得予定の Raw ログのバイト数。負の値は 0 として扱います。
+    /// - Returns: ロケール適用済みの取得確認説明文字列。
+    func awaitingDownloadBodyText(byteCount: Int64) -> String {
+        let formattedBytes = max(0, byteCount).formatted(.byteCount(style: .file).locale(locale))
+        let format = bundle.localizedString(forKey: "analysis.awaiting_download.body", value: nil, table: nil)
+        return String(format: format, locale: locale, formattedBytes)
     }
 }

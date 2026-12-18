@@ -136,11 +136,8 @@ final class RouteAnalysisModel {
     /// 責務: Action の種類ごとに、アカウント・表示・時系列・色分け・時刻・重ね合わせ・再試行・閉じる処理へ振り分けます。
     /// - Parameter action: 画面からの操作。
     func send(_ action: RouteAnalysisAction) {
+        if handleLifecycleAction(action) { return }
         switch action {
-        case .accountIdentifierChanged(let identifier):
-            changeAccount(to: identifier)
-        case .sessionShown(let session):
-            show(session)
         case .timelineLoaded(let sessionID, let samples):
             receiveTimeline(samples, for: sessionID)
         case .colorSourceSelected(let source):
@@ -152,11 +149,26 @@ final class RouteAnalysisModel {
         case .overlaysChanged(let overlays):
             self.overlays = overlays
             scheduleRebuild()
-        case .retryRequested:
-            retry()
-        case .dismissed:
-            dismiss()
+        default:
+            break
         }
+    }
+
+    /// アカウント・表示開始/終了・再試行に関する操作を処理します。
+    ///
+    /// 責務: ライフサイクル系 Action を処理した時に `true` を返します。
+    /// - Parameter action: 画面からの操作。
+    /// - Returns: この関数で処理した場合は `true`。
+    private func handleLifecycleAction(_ action: RouteAnalysisAction) -> Bool {
+        switch action {
+        case .accountIdentifierChanged(let identifier): changeAccount(to: identifier)
+        case .sessionShown(let session): show(session)
+        case .retryRequested: retry()
+        case .sessionHidden(let sessionID): dismiss(matching: sessionID)
+        case .dismissed: dismiss()
+        default: return false
+        }
+        return true
     }
 
     /// 実行中の読み込みと作り直し(置き換わったものを含む)が終わるまで待ちます。テスト用です。
@@ -248,9 +260,7 @@ final class RouteAnalysisModel {
     ///
     /// 責務: 再試行できる失敗の時だけ読み直します。
     private func retry() {
-        guard case .failed(_, let isRetryable) = state.phase, isRetryable, session != nil else {
-            return
-        }
+        guard case .failed(_, let isRetryable) = state.phase, isRetryable, session != nil else { return }
         resetLoad()
         state = RouteAnalysisState(sessionID: session?.id)
         beginLoad()
@@ -259,7 +269,10 @@ final class RouteAnalysisModel {
     /// ルートの表示を閉じます。
     ///
     /// 責務: 読み込みと作り直しを取り消し、セッション・時系列・重ね合わせ・選択を捨てて初期の状態に戻します。
-    private func dismiss() {
+    /// `matching` 指定時は表示中セッションと一致する場合のみ実行し、遅延離脱による他セッション誤消去を防ぎます。
+    /// - Parameter sessionID: 一致確認に使うセッション ID。無条件で閉じる場合は `nil`。
+    private func dismiss(matching sessionID: ConnectionSessionID? = nil) {
+        if let sessionID, state.sessionID != sessionID && session?.id != sessionID { return }
         resetLoad()
         session = nil
         receivedTimeline = nil
@@ -325,14 +338,6 @@ final class RouteAnalysisModel {
         guard loadGeneration == generation else {
             return
         }
-        applyLoadResult(result)
-    }
-
-    /// 読み込みの結果を状態へ反映します。
-    ///
-    /// 責務: 描ける時はルートと注記を覚えて作り直しを始め、描けない時と失敗はそのまま段階にします。
-    /// - Parameter result: 読み込みの結果。
-    private func applyLoadResult(_ result: RouteAnalysisTrackLoadResult) {
         switch result {
         case .available(let route, let noticeKeys):
             loaded = (route, noticeKeys)
@@ -485,12 +490,8 @@ final class RouteAnalysisModel {
         source: RouteAnalysisColorSource?
     ) -> [String] {
         var noticeKeys: [String] = []
-        if isMetricColoring, !layers.hasMatchedValues {
-            noticeKeys.append(noMatchingValuesKey)
-        }
-        if hasSamples, source == nil {
-            noticeKeys.append(noColorSourceKey)
-        }
+        if isMetricColoring, !layers.hasMatchedValues { noticeKeys.append(noMatchingValuesKey) }
+        if hasSamples, source == nil { noticeKeys.append(noColorSourceKey) }
         return noticeKeys
     }
 }

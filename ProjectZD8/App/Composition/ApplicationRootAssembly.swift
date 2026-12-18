@@ -103,7 +103,14 @@ enum ApplicationRootAssembly {
             repository: storage.sessions,
             synchronizationCoordinator: synchronizationCoordinator
         )
-        let analysis = makeSessionLogAnalysisModel(platform, database: database, repository: storage.sessions)
+        let analysis = makeSessionLogAnalysisModel(
+            platform,
+            database: database,
+            repository: storage.sessions,
+            rawLogRestored: { [weak history] in
+                history?.send(.localDataChanged)
+            }
+        )
         let lifecycle = makeLifecycleModel(
             platform,
             storage: storage,
@@ -193,16 +200,18 @@ enum ApplicationRootAssembly {
 
     /// 保存済みPIDログ解析のモデルを組み立てます。
     ///
-    /// 責務: 接続セッションのRawログとPID定義を解析モデルへ注入します。
+    /// 責務: 接続セッションのRawログとPID定義を解析モデルへ注入し、Rawログ復元完了を履歴モデルへ通知できるようにします。
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
     ///   - database: 製品DB接続。
     ///   - repository: 接続セッションの保存先。
+    ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に発火する通知クロージャ。
     /// - Returns: 保存済みPIDログ解析のモデル。
     private static func makeSessionLogAnalysisModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         database: ApplicationDatabaseConnection,
-        repository: ConnectionSessionStorageDependencies.SessionStorage
+        repository: ConnectionSessionStorageDependencies.SessionStorage,
+        rawLogRestored: @escaping @MainActor () -> Void = {}
     ) -> SessionLogAnalysisModel {
         SessionLogAnalysisModel(
             state: .init(),
@@ -214,7 +223,8 @@ enum ApplicationRootAssembly {
                 sessionRepository: repository,
                 rawLogRepository: repository,
                 transferRepository: CloudKitConnectionSessionTransferRepository()
-            )
+            ),
+            rawLogRestored: rawLogRestored
         )
     }
 

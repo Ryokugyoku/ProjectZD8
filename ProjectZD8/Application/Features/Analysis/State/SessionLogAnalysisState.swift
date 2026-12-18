@@ -143,4 +143,66 @@ struct SessionLogAnalysisState: Equatable {
     var relationships: [SessionPIDRelationship] = []
     /// 保存元または変換定義の読込失敗を示すキーです。
     var failureKey: String?
+
+    /// iCloud Rawログ取得確認待ちの初期状態を構築します。
+    ///
+    /// 責務: 指定セッションの予定バイト数を保持した確認待ち状態を返します。
+    /// - Parameter session: 確認対象の接続セッション概要。
+    /// - Returns: `.awaitingDownloadConfirmation` の解析状態。
+    static func awaitingDownloadConfirmation(for session: ConnectionSession) -> SessionLogAnalysisState {
+        SessionLogAnalysisState(
+            phase: .awaitingDownloadConfirmation,
+            sessionID: session.id,
+            downloadPrompt: DownloadPrompt(
+                sessionID: session.id,
+                byteCount: session.rawLogSummary.byteCount
+            )
+        )
+    }
+
+    /// 新しい解析読込開始のために状態を初期化します。
+    ///
+    /// 責務: 対象セッションIDと取得進捗有無だけを保持し、それ以外の解析結果を空へリセットします。
+    /// - Parameters:
+    ///   - sessionID: 読込対象のセッションID。
+    ///   - downloadsRaw: CloudKit からのRaw取得進捗を伴う場合は `true`。
+    mutating func resetForLoading(sessionID: ConnectionSessionID, downloadsRaw: Bool) {
+        self = SessionLogAnalysisState(
+            phase: downloadsRaw ? .downloading : .loading,
+            sessionID: sessionID,
+            downloadProgress: downloadsRaw ? 0 : nil
+        )
+    }
+
+    /// Raw取得完了後に時系列デコード待機状態へ進めます。
+    ///
+    /// 責務: 取得確認情報と進捗を破棄し、段階を `.loading` へ移行します。
+    mutating func markReadyForDecoding() {
+        phase = .loading
+        downloadPrompt = nil
+        downloadProgress = nil
+    }
+
+    /// 構築済みの可視化スナップショットを反映し、読込完了状態へ確定します。
+    ///
+    /// 責務: PID系列・走行サマリー・部品観察・相関一覧を一括反映して `.loaded` にします。
+    /// - Parameter visualization: バックグラウンドで集計された可視化スナップショット。
+    mutating func apply(visualization: SessionLogVisualizationSnapshot) {
+        pidSeries = visualization.series
+        performanceSummary = visualization.performanceSummary
+        componentInsights = visualization.componentInsights
+        relationships = visualization.relationships
+        phase = .loaded
+    }
+
+    /// 時系列読込または復元失敗時の状態とエラーキーを設定します。
+    ///
+    /// 責務: 既存タイムラインの有無に応じて全失敗キーまたは途中失敗キーを選択し、`.failed` へ遷移させます。
+    /// - Parameters:
+    ///   - emptyKey: 1件も読み込めていない場合に使用するエラーキー。
+    ///   - partialKey: 1件以上読み込んだ後に失敗した場合に使用するエラーキー。
+    mutating func markFailed(emptyKey: String, partialKey: String) {
+        phase = .failed
+        failureKey = timeline.isEmpty ? emptyKey : partialKey
+    }
 }

@@ -5,10 +5,10 @@ import SwiftUI
 extension RouteAnalysisColorCategory {
     /// 線と凡例の色見本の色です。
     ///
-    /// 責務: 基本はアクセントのシアン、段は `SequentialColorRamp`、値なしは灰色、色調は色調ごとの色に対応させます。
+    /// 責務: 基本はシアン、段は `SequentialColorRamp`、値なしは灰色、色調は `DesignColorTokens` に対応させます。
     var color: Color {
         switch self {
-        case .base: .cyan
+        case .base: DesignColorTokens.accentCyan
         case .ramp(let step): SequentialColorRamp.color(step: step)
         case .noValue: .gray
         case .tone(let tone): Self.toneColor(tone)
@@ -31,15 +31,15 @@ extension RouteAnalysisColorCategory {
 
     /// 重ね合わせの色調の色を返します。
     ///
-    /// 責務: 色調ごとの色に対応させます。オレンジは注意(短い区間)に限ります。
+    /// 責務: 色調ごとの `DesignColorTokens` に対応させます。オレンジは注意(短い区間)に限ります。
     /// - Parameter tone: 重ね合わせの色調。
     /// - Returns: 色調の色。
     private static func toneColor(_ tone: RouteAnalysisTone) -> Color {
         switch tone {
-        case .positive: .green
-        case .neutral: .secondary
-        case .caution: .orange
-        case .critical: .red
+        case .positive: DesignColorTokens.connectedGreen
+        case .neutral: DesignColorTokens.textSecondary
+        case .caution: DesignColorTokens.warningPeakOrange
+        case .critical: DesignColorTokens.destructiveRed
         case .unknown: .gray
         }
     }
