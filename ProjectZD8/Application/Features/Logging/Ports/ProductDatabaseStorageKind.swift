@@ -16,4 +16,6 @@ nonisolated enum ProductDatabaseStorageKind: String, Equatable, Sendable, CaseIt
     case roadRegulations
     /// 登録車両プロフィールの保存先です。
     case vehicles
+    /// 走行環境スナップショットおよび地点サンプルの保存先です。
+    case drivingEnvironmentSnapshots
 }

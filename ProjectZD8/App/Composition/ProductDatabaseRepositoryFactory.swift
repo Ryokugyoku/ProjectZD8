@@ -152,4 +152,19 @@ struct ProductDatabaseRepositoryFactory {
             UnavailableRoadRegulationQueryRepository()
         }
     }
+
+    /// 走行環境スナップショットの保存先を生成します。
+    ///
+    /// 責務: 走行環境スナップショットの永続化を利用可能なGRDB実装または明示的な利用不能境界へ変換します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: 走行環境スナップショット Repository。準備失敗時は利用不能Repository。
+    func makeDrivingEnvironmentSnapshotRepository(
+        database: ApplicationDatabaseConnection
+    ) -> any DrivingEnvironmentSnapshotRepository {
+        prepare(.drivingEnvironmentSnapshots) {
+            try GRDBDrivingEnvironmentSnapshotRepository(databaseQueue: database.databaseQueue())
+        } unavailable: {
+            UnavailableDrivingEnvironmentSnapshotRepository()
+        }
+    }
 }

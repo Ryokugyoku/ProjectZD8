@@ -70,4 +70,23 @@ final class SchedulePostSessionProcessingUseCaseTests: XCTestCase {
         XCTAssertEqual(scheduler.requiresNetworkConnectivityRequests, [false])
         XCTAssertEqual(diagnostics.events, [.cancelledScheduled, .scheduled])
     }
+
+    /// 自動アップロードがオフでも自動気象取得がオンなら、ネットワーク条件付き(`true`)で予約することを検証します。
+    ///
+    /// 責務: `automaticUploadEnabled || automaticWeatherFetchEnabled` の全組み合わせがネットワーク条件へ反映されることを確認します。
+    func testAutomaticWeatherFetchOnSchedulesWithNetworkEvenWhenUploadOff() {
+        let scheduler = PostSessionProcessingSchedulerSpy()
+        let diagnostics = PostSessionProcessingDiagnosticsSpy()
+        let useCase = SchedulePostSessionProcessingUseCase(scheduler: scheduler, diagnostics: diagnostics)
+
+        let weatherOnly = useCase.execute(automaticUploadEnabled: false, automaticWeatherFetchEnabled: true)
+        let bothOn = useCase.execute(automaticUploadEnabled: true, automaticWeatherFetchEnabled: true)
+        let bothOff = useCase.execute(automaticUploadEnabled: false, automaticWeatherFetchEnabled: false)
+
+        XCTAssertTrue(weatherOnly)
+        XCTAssertTrue(bothOn)
+        XCTAssertTrue(bothOff)
+        XCTAssertEqual(scheduler.requiresNetworkConnectivityRequests, [true, true, false])
+        XCTAssertEqual(diagnostics.events, [.scheduled, .scheduled, .scheduled])
+    }
 }

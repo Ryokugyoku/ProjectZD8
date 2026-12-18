@@ -1,6 +1,6 @@
 import Foundation
 
-/// 記録セッション終了後の後処理を、Rawのアップロード → 走行ルートのアップロード → Rawキャッシュの整理の順に1回実行します。
+/// 記録セッション終了後の後処理を、Rawのアップロード → 走行ルートのアップロード → 走行環境気象の取得 → Rawキャッシュの整理の順に1回実行します。
 ///
 /// 順序はRawを端末から消す整理の前にCloudKitへの保存を確かめるためです。整理の対象は保存が確認できた
 /// (`cloudState == .uploaded` かつ manifest digest あり)終了済みセッションだけなので、アップロードを先に行うと、
@@ -23,6 +23,10 @@ struct RunPostSessionProcessingUseCase {
     private let uploadLocationTracks: @MainActor (String) async throws -> Void
     /// 指定アカウントの保持期限切れRawキャッシュを整理する処理です。
     private let evictStaleRawLogs: @MainActor (String) async throws -> Void
+    /// 指定アカウントの自動気象取得設定がオンかどうかを返す処理です。
+    private let isAutomaticWeatherFetchEnabled: @MainActor (String) -> Bool
+    /// 指定アカウントの未取得走行環境データを取得・同期する処理です。
+    private let fetchDrivingEnvironment: @MainActor (String) async throws -> Void
     /// 未完了のとき次回の実行を予約するユースケースです。
     private let schedule: SchedulePostSessionProcessingUseCase
     /// 実行の経過を残す診断記録の境界です。
@@ -40,6 +44,8 @@ struct RunPostSessionProcessingUseCase {
     ///   - evictStaleRawLogs: Rawキャッシュを整理する処理(`EvictStaleConnectionSessionRawLogsUseCase` へ結び付けます)。
     ///   - schedule: 未完了のとき次回の実行を予約するユースケース。
     ///   - diagnostics: 実行の経過を残す診断記録の境界。
+    ///   - isAutomaticWeatherFetchEnabled: 指定アカウントの自動気象取得設定を返す処理。既定は常に `false`。
+    ///   - fetchDrivingEnvironment: 未取得走行環境データを取得する処理。既定は何もしません。
     init(
         isRecordingActive: @escaping @MainActor () -> Bool,
         resolveAccountIdentifier: @escaping @MainActor () async -> String?,
@@ -48,7 +54,9 @@ struct RunPostSessionProcessingUseCase {
         uploadLocationTracks: @escaping @MainActor (String) async throws -> Void,
         evictStaleRawLogs: @escaping @MainActor (String) async throws -> Void,
         schedule: SchedulePostSessionProcessingUseCase,
-        diagnostics: any PostSessionProcessingDiagnosticsPort
+        diagnostics: any PostSessionProcessingDiagnosticsPort,
+        isAutomaticWeatherFetchEnabled: @escaping @MainActor (String) -> Bool = { _ in false },
+        fetchDrivingEnvironment: @escaping @MainActor (String) async throws -> Void = { _ in }
     ) {
         self.isRecordingActive = isRecordingActive
         self.resolveAccountIdentifier = resolveAccountIdentifier
@@ -58,6 +66,8 @@ struct RunPostSessionProcessingUseCase {
         self.evictStaleRawLogs = evictStaleRawLogs
         self.schedule = schedule
         self.diagnostics = diagnostics
+        self.isAutomaticWeatherFetchEnabled = isAutomaticWeatherFetchEnabled
+        self.fetchDrivingEnvironment = fetchDrivingEnvironment
     }
 
     /// 後処理を1回実行し、再予約すべき未完了結果なら次回の実行を予約します。
@@ -72,7 +82,12 @@ struct RunPostSessionProcessingUseCase {
         let outcome = await process(resolvedAccountIdentifier: &accountIdentifier)
         diagnostics.finished(outcome)
         if Self.shouldReschedule(for: outcome) {
-            schedule.execute(automaticUploadEnabled: accountIdentifier.map(isAutomaticUploadEnabled) ?? false)
+            let automaticUpload = accountIdentifier.map(isAutomaticUploadEnabled) ?? false
+            let automaticWeatherFetch = accountIdentifier.map(isAutomaticWeatherFetchEnabled) ?? false
+            schedule.execute(
+                automaticUploadEnabled: automaticUpload,
+                automaticWeatherFetchEnabled: automaticWeatherFetch
+            )
         }
         return outcome
     }
@@ -117,11 +132,11 @@ struct RunPostSessionProcessingUseCase {
     /// - Returns: 実行結果。
     private func runSteps(accountIdentifier: String) async -> PostSessionProcessingOutcome {
         let uploadEnabled = isAutomaticUploadEnabled(accountIdentifier)
+        let weatherFetchEnabled = isAutomaticWeatherFetchEnabled(accountIdentifier)
         var failedSteps = Set<PostSessionProcessingStep>()
         for step in PostSessionProcessingStep.allCases {
             if let interruption = interruptionBeforeStep() { return interruption }
-            if step.requiresAutomaticUpload, !uploadEnabled {
-                diagnostics.stepSkippedForAutomaticUploadOff(step)
+            if shouldSkipStep(step, uploadEnabled: uploadEnabled, weatherFetchEnabled: weatherFetchEnabled) {
                 continue
             }
             do {
@@ -136,6 +151,25 @@ struct RunPostSessionProcessingUseCase {
             }
         }
         return failedSteps.isEmpty ? .completed : .stepsFailed(failedSteps)
+    }
+
+    /// ステップごとの実行条件を満たさない場合に省略記録を残し、スキップ可否を返します。
+    ///
+    /// 責務: 自動アップロード・自動気象取得の設定オフによる省略を診断記録と合わせて判定します。
+    private func shouldSkipStep(
+        _ step: PostSessionProcessingStep,
+        uploadEnabled: Bool,
+        weatherFetchEnabled: Bool
+    ) -> Bool {
+        if step.requiresAutomaticUpload, !uploadEnabled {
+            diagnostics.stepSkippedForAutomaticUploadOff(step)
+            return true
+        }
+        if step.requiresAutomaticWeatherFetch, !weatherFetchEnabled {
+            diagnostics.stepSkippedForAutomaticWeatherFetchOff(step)
+            return true
+        }
+        return false
     }
 
     /// ステップの前に、期限切れまたは記録の開始で残りを止めるべきかを判定します。
@@ -171,6 +205,7 @@ struct RunPostSessionProcessingUseCase {
         switch step {
         case .upload: try await upload(accountIdentifier)
         case .locationTrackUpload: try await uploadLocationTracks(accountIdentifier)
+        case .drivingEnvironmentFetch: try await fetchDrivingEnvironment(accountIdentifier)
         case .eviction: try await evictStaleRawLogs(accountIdentifier)
         }
     }

@@ -35,6 +35,7 @@ struct MacOSSessionLogAnalysisRouteMapCard: View {
             RouteMapView(
                 lines: layers.lines,
                 markers: layers.markers,
+                directionMarkers: directionMarkers,
                 bounds: layers.bounds,
                 focus: state.cursor?.coordinate,
                 interaction: .explorable,
@@ -56,6 +57,14 @@ struct MacOSSessionLogAnalysisRouteMapCard: View {
                     .padding(DesignSpacingTokens.md)
             }
         }
+    }
+
+    /// 環境レイヤー選択時または風向矢印存在時に地図へ渡す汎用方向マーカー列です。
+    private var directionMarkers: [RouteMapDirectionMarker] {
+        guard state.selectedColorSource == .environment || !layers.windArrows.isEmpty else {
+            return []
+        }
+        return RouteAnalysisWindArrow.directionMarkers(from: layers.windArrows, locale: locale)
     }
 
     /// 地図直下の色分け指標チップ・詳細凡例・注記です。

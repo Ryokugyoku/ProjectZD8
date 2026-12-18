@@ -82,4 +82,33 @@ final class RouteAnalysisColorSourceMenuContentTests: XCTestCase {
         XCTAssertFalse(content.isSelected(rpm))
         XCTAssertFalse(RouteAnalysisColorSourceMenuContent(options: [speed], selectedSource: nil).isSelected(speed))
     }
+
+    /// 選べない選択肢を理由キーごとに初出順でまとめ、理由なし・空理由・選べる選択肢を除外します。
+    ///
+    /// 責務: `unavailableGroups` のグルーピング順序・同一理由集約・無効入力除外を確認します。
+    func testUnavailableGroupsAggregateByReasonInFirstSeenOrder() {
+        let env = Self.option(.environment, title: "env", enabled: false, reason: "water.reason")
+        let emptyReason = Self.option(.overlay(id: "o1"), title: "empty", enabled: false, reason: "")
+        let enabledWithReason = Self.option(.overlay(id: "o2"), title: "enabled", enabled: true, reason: "ignored.reason")
+        let content = RouteAnalysisColorSourceMenuContent(
+            options: [water, speed, load, rpm, emptyReason, enabledWithReason, env],
+            selectedSource: nil
+        )
+
+        XCTAssertEqual(
+            content.unavailableGroups,
+            [
+                RouteAnalysisColorSourceMenuContent.UnavailableGroup(
+                    reasonKey: "water.reason",
+                    titleKeys: ["water", "env"]
+                ),
+                RouteAnalysisColorSourceMenuContent.UnavailableGroup(
+                    reasonKey: "rpm.reason",
+                    titleKeys: ["rpm"]
+                )
+            ]
+        )
+        XCTAssertEqual(RouteAnalysisColorSourceMenuContent(options: [speed], selectedSource: nil).unavailableGroups, [])
+        XCTAssertEqual(RouteAnalysisColorSourceMenuContent(options: [], selectedSource: nil).unavailableGroups, [])
+    }
 }

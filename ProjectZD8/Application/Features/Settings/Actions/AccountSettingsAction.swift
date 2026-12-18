@@ -12,6 +12,9 @@ enum AccountSettingsAction: Equatable {
     /// セッション終了時のiCloud自動送信設定変更を通知します。
     case automaticSessionUploadChanged(Bool)
 
+    /// 走行終了後の気象データ自動取得設定変更を通知します。
+    case automaticWeatherFetchChanged(Bool)
+
     /// 前面復帰などに伴うアカウント設定の再読込要求を通知します。
     case refreshRequested
 }

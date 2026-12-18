@@ -8,4 +8,16 @@ nonisolated enum RouteAnalysisSectionContent: Equatable, Sendable {
     case failed(messageKey: String, isRetryable: Bool)
     /// 地図に描く内容です。
     case ready(RouteAnalysisMapLayers)
+
+    /// ルート読込が確定状態に達し、走行環境カードを表示できるかを返します。
+    ///
+    /// 責務: `.loading` 中は環境カードを出さず、`.ready`・`.unavailable`・`.failed` の確定状態でのみ表示を許可します。
+    var showsEnvironmentSummary: Bool {
+        switch self {
+        case .loading:
+            false
+        case .unavailable, .failed, .ready:
+            true
+        }
+    }
 }

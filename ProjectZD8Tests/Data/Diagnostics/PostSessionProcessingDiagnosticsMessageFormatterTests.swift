@@ -31,6 +31,10 @@ final class PostSessionProcessingDiagnosticsMessageFormatterTests: XCTestCase {
             formatter.stepSkippedForAutomaticUploadOff(.locationTrackUpload),
             "Post-session processing step location-track-upload skipped: automatic upload off"
         )
+        XCTAssertEqual(
+            formatter.stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
+            "Post-session processing step driving-environment-fetch skipped: automatic weather fetch off"
+        )
     }
 
     /// 予約失敗の文言に domain と code がそのまま入ることを確認します。
@@ -56,6 +60,10 @@ final class PostSessionProcessingDiagnosticsMessageFormatterTests: XCTestCase {
             formatter.stepSucceeded(.locationTrackUpload),
             "Post-session processing step location-track-upload succeeded"
         )
+        XCTAssertEqual(
+            formatter.stepSucceeded(.drivingEnvironmentFetch),
+            "Post-session processing step driving-environment-fetch succeeded"
+        )
         XCTAssertEqual(formatter.stepSucceeded(.eviction), "Post-session processing step eviction succeeded")
     }
 
@@ -70,6 +78,10 @@ final class PostSessionProcessingDiagnosticsMessageFormatterTests: XCTestCase {
         XCTAssertEqual(
             formatter.stepFailed(.locationTrackUpload, errorDomain: "CKErrorDomain", errorCode: 7),
             "Post-session processing step location-track-upload failed: CKErrorDomain 7"
+        )
+        XCTAssertEqual(
+            formatter.stepFailed(.drivingEnvironmentFetch, errorDomain: "WeatherKitErrorDomain", errorCode: 9),
+            "Post-session processing step driving-environment-fetch failed: WeatherKitErrorDomain 9"
         )
         XCTAssertEqual(
             formatter.stepFailed(.eviction, errorDomain: "GRDB.DatabaseError", errorCode: 8),

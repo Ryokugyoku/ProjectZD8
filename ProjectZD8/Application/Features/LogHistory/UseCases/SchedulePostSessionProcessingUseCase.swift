@@ -40,16 +40,20 @@ final class SchedulePostSessionProcessingUseCase {
         isSuspended = false
     }
 
-    /// 後処理の実行を予約します。自動アップロードがオンのときだけネットワーク接続を実行条件にします。
+    /// 後処理の実行を予約します。自動アップロードまたは自動気象取得のいずれかがオンのときネットワーク接続を実行条件にします。
     ///
-    /// 責務: 停止中でないことを確認した上で自動アップロード設定を予約条件へ変換して予約し、成否を診断記録と呼び出し元へ返します。
-    /// - Parameter automaticUploadEnabled: アカウントの自動アップロード設定がオンなら `true`。
+    /// 責務: 停止中でないことを確認した上で自動アップロード設定と自動気象取得設定を予約条件へ変換して予約し、成否を診断記録と呼び出し元へ返します。
+    /// - Parameters:
+    ///   - automaticUploadEnabled: アカウントの自動アップロード設定がオンなら `true`。
+    ///   - automaticWeatherFetchEnabled: アカウントの自動気象取得設定がオンなら `true`。既定は `false`。
     /// - Returns: 予約できた場合は `true`。停止中またはOSが受け付けなかった場合は `false`。
     @discardableResult
-    func execute(automaticUploadEnabled: Bool) -> Bool {
+    func execute(automaticUploadEnabled: Bool, automaticWeatherFetchEnabled: Bool = false) -> Bool {
         guard !isSuspended else { return false }
         do {
-            try scheduler.schedule(requiresNetworkConnectivity: automaticUploadEnabled)
+            try scheduler.schedule(
+                requiresNetworkConnectivity: automaticUploadEnabled || automaticWeatherFetchEnabled
+            )
             diagnostics.scheduled()
             return true
         } catch {

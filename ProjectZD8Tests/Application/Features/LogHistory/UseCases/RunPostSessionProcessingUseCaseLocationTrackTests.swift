@@ -44,6 +44,7 @@ final class RunPostSessionProcessingUseCaseLocationTrackTests: XCTestCase {
             .started,
             .stepSkippedForAutomaticUploadOff(.upload),
             .stepSkippedForAutomaticUploadOff(.locationTrackUpload),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .stepSucceeded(.eviction),
             .finished(.completed)
         ])
@@ -65,6 +66,7 @@ final class RunPostSessionProcessingUseCaseLocationTrackTests: XCTestCase {
             .started,
             .stepSucceeded(.upload),
             .stepFailed(.locationTrackUpload, domain: "LocationTrackTestDomain", code: 33),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .stepSucceeded(.eviction),
             .finished(.stepsFailed([.locationTrackUpload]))
         ])
@@ -128,19 +130,23 @@ final class RunPostSessionProcessingUseCaseLocationTrackTests: XCTestCase {
         ])
     }
 
-    /// `requiresAutomaticUpload` は upload と locationTrackUpload が true、eviction が false です。
+    /// `requiresAutomaticUpload` は upload と locationTrackUpload が true、drivingEnvironmentFetch と eviction が false です。
     ///
-    /// 責務: 3ケースの真偽を確認します。
+    /// 責務: 4ケースの真偽を確認します。
     func testRequiresAutomaticUploadPerStep() {
         XCTAssertTrue(PostSessionProcessingStep.upload.requiresAutomaticUpload)
         XCTAssertTrue(PostSessionProcessingStep.locationTrackUpload.requiresAutomaticUpload)
+        XCTAssertFalse(PostSessionProcessingStep.drivingEnvironmentFetch.requiresAutomaticUpload)
         XCTAssertFalse(PostSessionProcessingStep.eviction.requiresAutomaticUpload)
     }
 
-    /// `allCases` の順序が upload → locationTrackUpload → eviction です。
+    /// `allCases` の順序が upload → locationTrackUpload → drivingEnvironmentFetch → eviction です。
     ///
     /// 責務: 実行順が宣言順であることを確認します。
     func testAllCasesOrder() {
-        XCTAssertEqual(PostSessionProcessingStep.allCases, [.upload, .locationTrackUpload, .eviction])
+        XCTAssertEqual(
+            PostSessionProcessingStep.allCases,
+            [.upload, .locationTrackUpload, .drivingEnvironmentFetch, .eviction]
+        )
     }
 }

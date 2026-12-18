@@ -108,6 +108,7 @@ extension ApplicationRootModels {
         let beginPlatformDrain = beginPlatformBackgroundTransferDrain
         let waitForPlatformDrain = waitForPlatformBackgroundTransferDrain
         let resumePlatformTransfers = resumePlatformBackgroundTransfers
+        let cancelDrivingEnvironment = cancelDrivingEnvironmentWork
         authentication.acquisitionDrain = AccountDeletionAcquisitionDrain(
             liveTelemetry: liveTelemetry,
             suspendAutomaticUpload: {
@@ -117,6 +118,7 @@ extension ApplicationRootModels {
                 beginPlatformDrain()
             },
             drainBackgroundTransfers: {
+                await cancelDrivingEnvironment()
                 await waitForPlatformDrain()
                 await coordinator.suspendAndDrain()
             },

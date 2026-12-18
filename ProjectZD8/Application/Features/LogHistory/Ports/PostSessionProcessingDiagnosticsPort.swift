@@ -42,6 +42,12 @@ protocol PostSessionProcessingDiagnosticsPort: AnyObject {
     /// - Parameter step: 省いたステップ。
     func stepSkippedForAutomaticUploadOff(_ step: PostSessionProcessingStep)
 
+    /// 自動気象取得の設定がオフのため、走行環境取得のステップを省いたことを記録します。
+    ///
+    /// 責務: 1件の気象自動取得オフによるステップ省略を、省いたステップとともに診断記録へ渡します。
+    /// - Parameter step: 省いたステップ。
+    func stepSkippedForAutomaticWeatherFetchOff(_ step: PostSessionProcessingStep)
+
     /// ステップが成功したことを記録します。
     ///
     /// 責務: 1件のステップ成功を診断記録へ渡します。

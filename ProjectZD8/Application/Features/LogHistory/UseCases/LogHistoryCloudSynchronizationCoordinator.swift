@@ -19,7 +19,7 @@ final class LogHistoryCloudSynchronizationCoordinator {
     /// 現在いずれかの処理が排他所有権を保持しているかどうかです。
     private var isExecuting = false
     /// アカウント削除ドレイン等により新規・待機中の処理を受け付けない停止状態かどうかです。
-    private var isSuspended = false
+    private(set) var isSuspended = false
     /// 現在実行中の内側タスクをキャンセルするためのクロージャです。
     private var activeCancellation: (() -> Void)?
     /// 実行順番を待っている待機列です(FIFO)。

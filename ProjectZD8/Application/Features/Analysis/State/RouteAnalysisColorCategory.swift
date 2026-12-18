@@ -8,4 +8,6 @@ nonisolated enum RouteAnalysisColorCategory: Hashable, Sendable {
     case noValue
     /// 重ね合わせの色調。
     case tone(RouteAnalysisTone)
+    /// 走行環境（雨・風）の分類。
+    case environment(RouteAnalysisEnvironmentCategory)
 }

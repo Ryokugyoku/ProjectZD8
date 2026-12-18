@@ -65,6 +65,14 @@ final class OSLogPostSessionProcessingDiagnosticsAdapter: PostSessionProcessingD
         info(formatter.stepSkippedForAutomaticUploadOff(step))
     }
 
+    /// 自動気象取得がオフのため走行環境取得のステップを省いたことを出力します。
+    ///
+    /// 責務: 気象自動取得オフによるステップの省略を info として出力します。
+    /// - Parameter step: 省いたステップ。
+    func stepSkippedForAutomaticWeatherFetchOff(_ step: PostSessionProcessingStep) {
+        info(formatter.stepSkippedForAutomaticWeatherFetchOff(step))
+    }
+
     /// ステップが成功したことを出力します。
     ///
     /// 責務: ステップ成功を info として出力します。

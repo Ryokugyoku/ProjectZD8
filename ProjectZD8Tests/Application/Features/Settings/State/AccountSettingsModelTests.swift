@@ -188,9 +188,45 @@ final class AccountSettingsModelTests: XCTestCase {
         model.send(.languageSelected(.english))
         model.send(.appearanceSelected(.dark))
         model.send(.automaticSessionUploadChanged(true))
+        model.send(.automaticWeatherFetchChanged(false))
 
         XCTAssertEqual(store.saveCount, 0)
         XCTAssertTrue(store.savedSettings.isEmpty)
+    }
+
+    /// `automaticWeatherFetchEnabled` の既定値・旧 JSON 後方互換復号・アクション更新・再読込反映を検証します。
+    ///
+    /// 責務: 既定 `true`、旧 JSON 欠落時 `true` 復号、`.automaticWeatherFetchChanged` 保存、外部同期・再読込反映を確認します。
+    func testAutomaticWeatherFetchSettingDefaultDecodeAndActions() throws {
+        XCTAssertTrue(AccountSettings().automaticWeatherFetchEnabled)
+        let legacyJSON = Data(#"{"language":"english","appearance":"dark","automaticSessionUploadEnabled":true}"#.utf8)
+        let decodedLegacy = try JSONDecoder().decode(AccountSettings.self, from: legacyJSON)
+        XCTAssertEqual(
+            decodedLegacy,
+            AccountSettings(
+                language: .english,
+                appearance: .dark,
+                automaticSessionUploadEnabled: true,
+                automaticWeatherFetchEnabled: true
+            )
+        )
+
+        let store = AccountSettingsStorePortFake()
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+        XCTAssertTrue(model.settings.automaticWeatherFetchEnabled)
+
+        model.send(.automaticWeatherFetchChanged(false))
+        XCTAssertFalse(model.settings.automaticWeatherFetchEnabled)
+        XCTAssertEqual(store.savedSettings["user-a"]?.automaticWeatherFetchEnabled, false)
+        XCTAssertEqual(store.saveCount, 1)
+
+        store.sendExternal(AccountSettings(automaticWeatherFetchEnabled: true))
+        XCTAssertTrue(model.settings.automaticWeatherFetchEnabled)
+
+        store.savedSettings["user-a"] = AccountSettings(automaticWeatherFetchEnabled: false)
+        model.send(.refreshRequested)
+        XCTAssertFalse(model.settings.automaticWeatherFetchEnabled)
     }
 
     /// テスト対象モデルを指定保存境界で生成します。

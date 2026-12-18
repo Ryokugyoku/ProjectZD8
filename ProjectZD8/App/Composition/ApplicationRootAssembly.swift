@@ -60,7 +60,8 @@ enum ApplicationRootAssembly {
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
             sessionRoadRegulationReview: foundation.sessionRoadRegulationReview,
-            logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
+            logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
+            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() }
         )
     }
 
@@ -132,6 +133,10 @@ enum ApplicationRootAssembly {
                 sessionRoadRegulationReview?.send(.regulationDatasetsChanged)
             }
         )
+        let sessionEnvironmentWeather = DrivingEnvironmentComposition.makeSessionWeatherPort(
+            database: database,
+            synchronizationCoordinator: synchronizationCoordinator
+        )
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents,
             database: database,
@@ -141,7 +146,11 @@ enum ApplicationRootAssembly {
             logHistorySynchronizationCoordinator: synchronizationCoordinator,
             analysis: analysis,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
-            routeAnalysis: RouteAnalysisComposition.makeModel(database: database),
+            routeAnalysis: RouteAnalysisComposition.makeModel(
+                database: database,
+                environmentPort: sessionEnvironmentWeather
+            ),
+            sessionEnvironmentWeather: sessionEnvironmentWeather,
             lifecycle: lifecycle,
             sessionLocationRecording: sessionLocation.driver,
             routeRecordingSettings: sessionLocation.settings,

@@ -22,4 +22,6 @@ nonisolated struct RouteAnalysisState: Equatable, Sendable {
     var cursor: RouteAnalysisCursor?
     /// グラフで強調する時刻の範囲です。
     var highlightedTimeRanges: [ClosedRange<Date>] = []
+    /// 走行環境サマリーです（環境ポート未注入時・未表示時は `nil`）。
+    var environmentSummary: RouteAnalysisEnvironmentSummary?
 }
