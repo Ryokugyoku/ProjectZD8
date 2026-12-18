@@ -32,6 +32,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
                 systemIdentifier: "/dev/cu.test"
             )
         )
+        var weatherGridCacheEraseCount = 0
         let eraser = ProjectZD8AccountDataEraser(
             accountSettingsStore: settings,
             defaultAdapterStore: adapter,
@@ -42,7 +43,8 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
-            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            eraseWeatherGridCache: { @MainActor in weatherGridCacheEraseCount += 1 }
         )
 
         try await eraser.eraseAllData(for: "account")
@@ -55,6 +57,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
         XCTAssertNil(settings.load(for: "account"))
         XCTAssertNil(adapter.load())
         XCTAssertTrue(cloud.values.isEmpty)
+        XCTAssertEqual(weatherGridCacheEraseCount, 1)
     }
 
     /// 車両キャッシュが既に消えていても、控えた車両IDの別PID設定を消去することを検証します。
@@ -65,6 +68,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let capabilities = AccountVehiclePIDCapabilityErasureRepositoryFake()
+        var weatherGridCacheEraseCount = 0
         let eraser = ProjectZD8AccountDataEraser(
             accountSettingsStore: UbiquitousKeyValueStoreAccountSettingsStore(
                 defaults: defaults,
@@ -79,13 +83,15 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
-            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            eraseWeatherGridCache: { @MainActor in weatherGridCacheEraseCount += 1 }
         )
         let known = [VehicleID(), VehicleID()]
 
         try await eraser.eraseAllData(for: "account", knownVehicleIDs: known)
 
         XCTAssertEqual(capabilities.deletedVehicleIDs, known)
+        XCTAssertEqual(weatherGridCacheEraseCount, 1)
     }
 }
 

@@ -12,6 +12,7 @@ extension RouteAnalysisColorCategory {
         case .ramp(let step): SequentialColorRamp.color(step: step)
         case .noValue: .gray
         case .tone(let tone): Self.toneColor(tone)
+        case .environment(let environmentCategory): Self.environmentColor(environmentCategory)
         }
     }
 
@@ -24,9 +25,15 @@ extension RouteAnalysisColorCategory {
     ///
     /// 責務: 既定の太さに、段の番号ごとに `IOSRouteAnalysisMetrics.rampWidthIncrement` を足します（段以外は既定の太さ）。
     var lineWidth: CGFloat {
-        guard case .ramp(let step) = self else { return RouteMapMetrics.lineWidth }
-        let clampedStep = min(max(step, 0), SequentialColorRamp.stepCount - 1)
-        return RouteMapMetrics.lineWidth + CGFloat(clampedStep) * IOSRouteAnalysisMetrics.rampWidthIncrement
+        switch self {
+        case .ramp(let step):
+            let clampedStep = min(max(step, 0), SequentialColorRamp.stepCount - 1)
+            return RouteMapMetrics.lineWidth + CGFloat(clampedStep) * IOSRouteAnalysisMetrics.rampWidthIncrement
+        case .environment(.heavyRain):
+            return RouteMapMetrics.lineWidth + 1
+        default:
+            return RouteMapMetrics.lineWidth
+        }
     }
 
     /// 重ね合わせの色調の色を返します。
@@ -41,6 +48,21 @@ extension RouteAnalysisColorCategory {
         case .caution: DesignColorTokens.warningPeakOrange
         case .critical: DesignColorTokens.destructiveRed
         case .unknown: .gray
+        }
+    }
+
+    /// 走行環境（雨・風）の色を返します。
+    ///
+    /// 責務: 晴・穏やかはシアン、雨は青系、強い向かい風は警告オレンジ、追い風はグリーンに対応させます。
+    /// - Parameter category: 環境色分け分類。
+    /// - Returns: 環境色。
+    private static func environmentColor(_ category: RouteAnalysisEnvironmentCategory) -> Color {
+        switch category {
+        case .clearOrCalm: DesignColorTokens.accentCyan
+        case .lightRain: .blue
+        case .heavyRain: .indigo
+        case .strongHeadwind: DesignColorTokens.warningPeakOrange
+        case .tailwind: DesignColorTokens.connectedGreen
         }
     }
 }

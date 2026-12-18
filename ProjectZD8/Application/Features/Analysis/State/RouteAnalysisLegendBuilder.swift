@@ -47,6 +47,21 @@ nonisolated struct RouteAnalysisLegendBuilder: Sendable {
         return entries
     }
 
+    /// 走行環境（雨・風）レイヤー用の凡例項目一覧を返します。
+    ///
+    /// 責務: 環境分類ごとに `textKey` を設定した凡例項目を定義順で構築します（`String(localized:)` は呼び出しません）。
+    /// - Returns: 環境色分け分類の凡例一覧。
+    func environmentLegend() -> [RouteAnalysisLegendEntry] {
+        RouteAnalysisEnvironmentCategory.allCases.enumerated().map { index, category in
+            RouteAnalysisLegendEntry(
+                id: index,
+                category: .environment(category),
+                text: "",
+                textKey: category.legendTextKey
+            )
+        }
+    }
+
     /// 1つの区分の範囲の文字を作ります。
     ///
     /// 責務: 最初の区分は上限だけ、最後の区分は下限だけ、間の区分は下限と上限(単位は上限の後だけ)を書式に入れます。

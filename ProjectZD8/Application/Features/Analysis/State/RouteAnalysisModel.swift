@@ -13,56 +13,6 @@ import Observation
 /// - 隔離はプロジェクト既定の MainActor です(既定の MainActor の `RouteAnalysisCursorResolver()` を既定引数で作るため、明示していません)。
 @Observable
 final class RouteAnalysisModel {
-    /// 作り直しに渡す入力です。
-    nonisolated private struct RebuildInput: Sendable {
-        /// 読み込んだ走行ルートです。
-        let route: DrivingRoute
-        /// 同じセッションの解析の時系列です。届いていなければ `nil` です。
-        let samples: [SessionLogAnalysisState.TimelineSample]?
-        /// 重ね合わせです。
-        let overlays: [RouteAnalysisOverlay]
-        /// 利用者が選んでいる色分けの元です。
-        let preferredSource: RouteAnalysisColorSource?
-    }
-
-    /// 作り直しの結果です。
-    nonisolated private struct RebuildOutput: Sendable {
-        /// 時刻を揃えた時間の軸です。
-        let timeline: RouteAnalysisTimeline
-        /// 色分けの選択肢です。
-        let options: [RouteAnalysisColorSourceOption]
-        /// 実際に使った色分けの元です。
-        let source: RouteAnalysisColorSource?
-        /// 色分け中の指標の値の列です(指標で色分けしていない時は `nil`)。
-        let values: RouteAnalysisValueSeries?
-        /// 色分け中の指標の値の単位です。
-        let unit: String?
-        /// 地図に描く内容です。
-        let layers: RouteAnalysisMapLayers
-        /// 指標のグラフです。
-        let metricChart: RouteAnalysisChartSeries?
-        /// 標高のグラフです。
-        let elevationChart: RouteAnalysisChartSeries?
-        /// 色分けから生じた注記のキーです。
-        let noticeKeys: [String]
-        /// グラフで強調する時刻の範囲です。
-        let highlightedTimeRanges: [ClosedRange<Date>]
-    }
-
-    /// 作り直しに使う純粋な部品の組です。
-    private typealias RebuildParts = (
-        alignmentPolicy: TelemetryTimeAlignmentPolicy,
-        timelineBuilder: RouteAnalysisTimelineBuilder,
-        extractor: RouteAnalysisValueSeriesExtractor,
-        catalog: RouteAnalysisColorSourceCatalog,
-        layerBuilder: RouteAnalysisMapLayerBuilder,
-        chartBuilder: RouteAnalysisChartSeriesBuilder
-    )
-
-    /// 指標で色分けしたのに、位置と時刻の合う値が1つも無い時の注記キーです。
-    nonisolated private static let noMatchingValuesKey = "analysis.route.notice.no_matching_values"
-    /// 時系列はあるが、色分けに使える元が無い時の注記キーです。
-    nonisolated private static let noColorSourceKey = "analysis.route.notice.no_color_source"
     /// ポートが取消以外を投げた時(契約違反)に出す失敗のキーです。
     private static let unexpectedFailureKey = "history.route.failure.load"
 
@@ -71,32 +21,36 @@ final class RouteAnalysisModel {
 
     /// 走行ルートを読み込むポートです。
     @ObservationIgnored private let trackPort: any RouteAnalysisTrackPort
+    /// 走行環境データを読み込むポートです（未注入時は `nil`）。
+    @ObservationIgnored let environmentPort: (any SessionEnvironmentWeatherPort)?
     /// 作り直しに使う純粋な部品です。
     @ObservationIgnored private let parts: RebuildParts
     /// グラフで選んだ時刻の読み出しを求める部品です。
     @ObservationIgnored private let cursorResolver: RouteAnalysisCursorResolver
     /// サインイン中のアカウント識別子です。サインインしていなければ `nil` です。
-    @ObservationIgnored private var accountIdentifier: String?
+    @ObservationIgnored private(set) var accountIdentifier: String?
     /// 表示中のセッションです。表示していなければ `nil` です。
-    @ObservationIgnored private var session: ConnectionSession?
+    @ObservationIgnored private(set) var session: ConnectionSession?
     /// 受け取った解析の時系列と、そのセッション ID です。
-    @ObservationIgnored private var receivedTimeline: (sessionID: ConnectionSessionID, samples: [SessionLogAnalysisState.TimelineSample])?
+    @ObservationIgnored private(set) var receivedTimeline: (sessionID: ConnectionSessionID, samples: [SessionLogAnalysisState.TimelineSample])?
     /// 受け取った重ね合わせです。
     @ObservationIgnored private var overlays: [RouteAnalysisOverlay] = []
     /// 読み込んだ走行ルートと注記のキーです。
-    @ObservationIgnored private var loaded: (route: DrivingRoute, noticeKeys: [String])?
+    @ObservationIgnored private(set) var loaded: (route: DrivingRoute, noticeKeys: [String])?
     /// 最新の作り直しの結果です。
     @ObservationIgnored private var analysis: RebuildOutput?
     /// グラフで選んでいる時刻です。
     @ObservationIgnored private var selectedDate: Date?
     /// 実行中の読み込みです。
-    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
     /// 実行中の作り直しです。
     @ObservationIgnored private var rebuildTask: Task<Void, Never>?
     /// 読み込みの世代の番号です。
     @ObservationIgnored private var loadGeneration = 0
     /// 作り直しの世代の番号です。
     @ObservationIgnored private var rebuildGeneration = 0
+    /// 環境データ読み込みの実行状態と結果です。
+    @ObservationIgnored var environmentRuntime = RouteAnalysisEnvironmentRuntime()
 
     /// ポートと純粋な部品を固定して生成します。
     ///
@@ -110,6 +64,7 @@ final class RouteAnalysisModel {
     ///   - layerBuilder: 地図に描く内容を作る部品。
     ///   - chartBuilder: グラフの系列を作る部品。
     ///   - cursorResolver: グラフで選んだ時刻の読み出しを求める部品。
+    ///   - environmentPort: 走行環境データを読み込むポート（既定は `nil`）。
     init(
         trackPort: any RouteAnalysisTrackPort,
         alignmentPolicy: TelemetryTimeAlignmentPolicy = .init(),
@@ -118,9 +73,11 @@ final class RouteAnalysisModel {
         catalog: RouteAnalysisColorSourceCatalog = .init(),
         layerBuilder: RouteAnalysisMapLayerBuilder = .init(),
         chartBuilder: RouteAnalysisChartSeriesBuilder = .init(),
-        cursorResolver: RouteAnalysisCursorResolver = .init()
+        cursorResolver: RouteAnalysisCursorResolver = .init(),
+        environmentPort: (any SessionEnvironmentWeatherPort)? = nil
     ) {
         self.trackPort = trackPort
+        self.environmentPort = environmentPort
         self.parts = (alignmentPolicy, timelineBuilder, extractor, catalog, layerBuilder, chartBuilder)
         self.cursorResolver = cursorResolver
     }
@@ -129,6 +86,7 @@ final class RouteAnalysisModel {
     deinit {
         loadTask?.cancel()
         rebuildTask?.cancel()
+        cancelEnvironmentWork()
     }
 
     /// 画面からの操作を受け取ります。
@@ -164,6 +122,7 @@ final class RouteAnalysisModel {
         case .accountIdentifierChanged(let identifier): changeAccount(to: identifier)
         case .sessionShown(let session): show(session)
         case .retryRequested: retry()
+        case .retryEnvironmentRequested: retryEnvironment()
         case .sessionHidden(let sessionID): dismiss(matching: sessionID)
         case .dismissed: dismiss()
         default: return false
@@ -175,9 +134,9 @@ final class RouteAnalysisModel {
     ///
     /// 責務: 実行中の Task の終了を順に待ち、同じ Task が残っていれば待つのをやめます。
     func waitUntilIdle() async {
-        while let task = loadTask ?? rebuildTask {
+        while let task = loadTask ?? rebuildTask ?? environmentRuntime.task {
             await task.value
-            if loadTask == task || rebuildTask == task {
+            if loadTask == task || rebuildTask == task || environmentRuntime.task == task {
                 return
             }
         }
@@ -197,8 +156,10 @@ final class RouteAnalysisModel {
         }
         accountIdentifier = normalized
         resetLoad()
+        resetEnvironmentWork()
         state = RouteAnalysisState(sessionID: session?.id)
         beginLoad()
+        beginEnvironmentLoad()
     }
 
     /// セッションの表示を反映します。
@@ -211,9 +172,11 @@ final class RouteAnalysisModel {
             return
         }
         resetLoad()
+        resetEnvironmentWork()
         self.session = session
         state = RouteAnalysisState(sessionID: session.id)
         beginLoad()
+        beginEnvironmentLoad()
     }
 
     /// 解析の時系列を受け取ります。
@@ -224,6 +187,9 @@ final class RouteAnalysisModel {
     ///   - sessionID: 時系列のセッション ID。
     private func receiveTimeline(_ samples: [SessionLogAnalysisState.TimelineSample], for sessionID: ConnectionSessionID) {
         receivedTimeline = (sessionID, samples)
+        if session?.id == sessionID {
+            refreshEnvironmentSummary()
+        }
         guard session?.id == sessionID, loaded != nil else {
             return
         }
@@ -262,8 +228,10 @@ final class RouteAnalysisModel {
     private func retry() {
         guard case .failed(_, let isRetryable) = state.phase, isRetryable, session != nil else { return }
         resetLoad()
+        resetEnvironmentWork()
         state = RouteAnalysisState(sessionID: session?.id)
         beginLoad()
+        beginEnvironmentLoad()
     }
 
     /// ルートの表示を閉じます。
@@ -274,6 +242,7 @@ final class RouteAnalysisModel {
     private func dismiss(matching sessionID: ConnectionSessionID? = nil) {
         if let sessionID, state.sessionID != sessionID && session?.id != sessionID { return }
         resetLoad()
+        resetEnvironmentWork()
         session = nil
         receivedTimeline = nil
         overlays = []
@@ -352,9 +321,9 @@ final class RouteAnalysisModel {
 
     /// 今の入力で作り直しを始めます。
     ///
-    /// 責務: ルートを読み込み済みの時だけ、前の作り直しを取り消し、ルート・同じセッションの時系列・重ね合わせ・選択を入力にして
+    /// 責務: ルートを読み込み済みの時だけ、前の作り直しを取り消し、ルート・同じセッションの時系列・重ね合わせ・選択・環境結果を入力にして
     /// 新しい世代の作り直しを起動します(読み込み前に届いた重ね合わせは、読み込み後の作り直しで使います)。
-    private func scheduleRebuild() {
+    func scheduleRebuild() {
         guard let loaded, let session else {
             return
         }
@@ -362,10 +331,25 @@ final class RouteAnalysisModel {
         rebuildGeneration += 1
         let generation = rebuildGeneration
         let samples = receivedTimeline?.sessionID == session.id ? receivedTimeline?.samples : nil
-        let input = RebuildInput(route: loaded.route, samples: samples, overlays: overlays, preferredSource: state.selectedColorSource)
+        let input = RebuildInput(
+            route: loaded.route,
+            samples: samples,
+            overlays: overlays,
+            preferredSource: state.selectedColorSource,
+            environmentResult: environmentRuntime.result,
+            includesEnvironmentOption: environmentPort != nil
+        )
         rebuildTask = Task { [weak self] in
             await self?.performRebuild(input, generation: generation)
         }
+    }
+
+    /// 環境サマリーを状態へ反映します。
+    ///
+    /// 責務: `private(set)` な公開状態の `environmentSummary` のみを拡張ファイルから安全に更新します。
+    /// - Parameter summary: 反映する環境サマリー。
+    func applyEnvironmentSummary(_ summary: RouteAnalysisEnvironmentSummary?) {
+        state.environmentSummary = summary
     }
 
     /// 作り直しをメインの外で行い、世代が変わっていなければ結果を状態へ反映します。
@@ -398,100 +382,5 @@ final class RouteAnalysisModel {
         state.noticeKeys = loaded.noticeKeys + output.noticeKeys
         state.phase = .ready
         updateCursor(at: selectedDate)
-    }
-
-    /// 入力から、時間の軸・値の列・選択肢・色分けの元を決め、地図とグラフを作ります。
-    ///
-    /// 責務: 時系列がある時だけ時刻合わせと指標ごとの値の列を作り、選んでいる元が選べなければ既定の元にします。
-    /// - Parameters:
-    ///   - input: 作り直しの入力。
-    ///   - parts: 純粋な部品。
-    /// - Returns: 作り直しの結果。
-    nonisolated private static func rebuilt(_ input: RebuildInput, parts: RebuildParts) -> RebuildOutput {
-        var alignment = TelemetryTimeAlignment.wallClock
-        var valueSeries: [RouteAnalysisColorMetric: RouteAnalysisValueSeries] = [:]
-        if let samples = input.samples {
-            let locations = parts.timelineBuilder.clockStamps(of: input.route)
-            alignment = parts.alignmentPolicy.alignment(locations: locations, values: parts.extractor.clockStamps(in: samples))
-            for metric in RouteAnalysisColorMetric.allCases {
-                valueSeries[metric] = parts.extractor.series(for: metric.pid, in: samples, alignment: alignment)
-            }
-        }
-        let timeline = parts.timelineBuilder.timeline(route: input.route, alignment: alignment)
-        let options = parts.catalog.options(valueSeries: valueSeries, overlays: input.overlays)
-        let isPreferredSelectable = options.contains { $0.source == input.preferredSource && $0.isEnabled }
-        let source = isPreferredSelectable ? input.preferredSource : parts.catalog.defaultSource(in: options)
-        return colored(timeline: timeline, valueSeries: valueSeries, options: options, source: source, input: input, parts: parts)
-    }
-
-    /// 決めた色分けの元で、地図・グラフ・注記・強調を作ります。
-    ///
-    /// 責務: 指標なら値の列で色分けして指標のグラフを作り、重ね合わせならその分類と強調の範囲を使い、元が無ければ色なしにします。
-    /// - Parameters:
-    ///   - timeline: 時間の軸。
-    ///   - valueSeries: 指標ごとの値の列。
-    ///   - options: 色分けの選択肢。
-    ///   - source: 使う色分けの元。
-    ///   - input: 作り直しの入力。
-    ///   - parts: 純粋な部品。
-    /// - Returns: 作り直しの結果。
-    nonisolated private static func colored(
-        timeline: RouteAnalysisTimeline,
-        valueSeries: [RouteAnalysisColorMetric: RouteAnalysisValueSeries],
-        options: [RouteAnalysisColorSourceOption],
-        source: RouteAnalysisColorSource?,
-        input: RebuildInput,
-        parts: RebuildParts
-    ) -> RebuildOutput {
-        var coloring = RouteAnalysisColoring.none
-        var metricValues: (metric: RouteAnalysisColorMetric, series: RouteAnalysisValueSeries)?
-        var highlightedTimeRanges: [ClosedRange<Date>] = []
-        if case .metric(let metric)? = source, let series = valueSeries[metric] {
-            coloring = .metric(metric, series)
-            metricValues = (metric, series)
-        } else if case .overlay(let id)? = source, let overlay = input.overlays.first(where: { $0.id == id }) {
-            coloring = .overlay(overlay)
-            highlightedTimeRanges = overlay.highlightedTimeRanges
-        }
-        let layers = parts.layerBuilder.layers(timeline: timeline, coloring: coloring)
-        let noticeKeys = coloringNoticeKeys(
-            isMetricColoring: metricValues != nil,
-            layers: layers,
-            hasSamples: input.samples != nil,
-            source: source
-        )
-        return RebuildOutput(
-            timeline: timeline,
-            options: options,
-            source: source,
-            values: metricValues?.series,
-            unit: metricValues.map { $0.series.unit ?? $0.metric.fallbackUnit },
-            layers: layers,
-            metricChart: metricValues.flatMap { parts.chartBuilder.metricSeries($0.series, metric: $0.metric) },
-            elevationChart: parts.chartBuilder.elevationSeries(timeline),
-            noticeKeys: noticeKeys,
-            highlightedTimeRanges: highlightedTimeRanges
-        )
-    }
-
-    /// 色分けから生じる注記のキーを返します。
-    ///
-    /// 責務: 指標で色分けしたのに値が1つも合わない時と、時系列はあるのに色分けの元が無い時の注記を、この順に並べます。
-    /// - Parameters:
-    ///   - isMetricColoring: 指標で色分けした時に `true`。
-    ///   - layers: 作った地図の内容。
-    ///   - hasSamples: 解析の時系列を受け取っている時に `true`。
-    ///   - source: 使った色分けの元。
-    /// - Returns: 注記のキー。
-    nonisolated private static func coloringNoticeKeys(
-        isMetricColoring: Bool,
-        layers: RouteAnalysisMapLayers,
-        hasSamples: Bool,
-        source: RouteAnalysisColorSource?
-    ) -> [String] {
-        var noticeKeys: [String] = []
-        if isMetricColoring, !layers.hasMatchedValues { noticeKeys.append(noMatchingValuesKey) }
-        if hasSamples, source == nil { noticeKeys.append(noColorSourceKey) }
-        return noticeKeys
     }
 }

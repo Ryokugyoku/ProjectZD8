@@ -148,8 +148,10 @@ struct MacOSSettingsView: View {
 
             MacOSSettingsSyncSection(
                 isAutomaticUploadEnabled: accountSettings.automaticSessionUploadEnabled,
+                isAutomaticWeatherFetchEnabled: accountSettings.automaticWeatherFetchEnabled,
                 roadRegulationSummary: roadRegulationState.summary,
                 changeAutomaticUpload: { sendAccountSettingsAction(.automaticSessionUploadChanged($0)) },
+                changeAutomaticWeatherFetch: { sendAccountSettingsAction(.automaticWeatherFetchChanged($0)) },
                 manageRoadRegulation: { isRoadRegulationDataPresented = true }
             )
             .onAppear { sendRoadRegulationAction(.appeared) }

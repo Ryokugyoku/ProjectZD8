@@ -22,16 +22,22 @@ final class RunPostSessionProcessingUseCaseFixture {
     var accountIdentifier: String? = "account-1"
     /// 自動アップロード設定です(どのアカウントにも同じ値を返します)。
     var automaticUploadEnabled = true
+    /// 自動気象取得設定です(既存テスト互換のため既定は `false`)。
+    var automaticWeatherFetchEnabled = false
     /// アップロードで投げるエラーです。
     var uploadError: (any Error)?
     /// 軌跡アップロードで投げるエラーです。
     var locationTrackUploadError: (any Error)?
+    /// 走行環境気象取得で投げるエラーです。
+    var drivingEnvironmentFetchError: (any Error)?
     /// 整理で投げるエラーです。
     var evictionError: (any Error)?
     /// アップロードの中で、エラーを投げる前に行う処理です。
     var duringUpload: (() -> Void)?
     /// 軌跡アップロードの中で、エラーを投げる前に行う処理です。
     var duringLocationTrackUpload: (() -> Void)?
+    /// 走行環境気象取得の中で、エラーを投げる前に行う処理です。
+    var duringDrivingEnvironmentFetch: (() -> Void)?
     /// 整理の中で、エラーを投げる前に行う処理です。
     var duringEviction: (() -> Void)?
     /// ステップの呼び出し記録です。
@@ -67,7 +73,13 @@ final class RunPostSessionProcessingUseCaseFixture {
                 if let error = self.evictionError { throw error }
             },
             schedule: SchedulePostSessionProcessingUseCase(scheduler: scheduler, diagnostics: diagnostics),
-            diagnostics: diagnostics
+            diagnostics: diagnostics,
+            isAutomaticWeatherFetchEnabled: { _ in self.automaticWeatherFetchEnabled },
+            fetchDrivingEnvironment: { accountIdentifier in
+                self.stepCalls.append(StepCall(step: .drivingEnvironmentFetch, accountIdentifier: accountIdentifier))
+                self.duringDrivingEnvironmentFetch?()
+                if let error = self.drivingEnvironmentFetchError { throw error }
+            }
         )
     }
 

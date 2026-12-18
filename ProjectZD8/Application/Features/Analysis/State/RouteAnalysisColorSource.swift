@@ -4,4 +4,6 @@ nonisolated enum RouteAnalysisColorSource: Hashable, Sendable {
     case metric(RouteAnalysisColorMetric)
     /// 識別子で指す重ね合わせで色分けします。
     case overlay(id: String)
+    /// 走行環境（雨・風）で色分けします。
+    case environment
 }

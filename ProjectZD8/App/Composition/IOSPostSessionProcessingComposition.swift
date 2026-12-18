@@ -92,14 +92,18 @@ final class IOSPostSessionProcessingComposition {
         )
     }
 
-    /// 終了を保存できたセッションの所有アカウントの自動アップロード設定で、後処理を予約し、軌跡の即時送信を起動します。
+    /// 終了を保存できたセッションの所有アカウントの自動アップロード設定と自動気象取得設定で、後処理を予約し、軌跡の即時送信を起動します。
     ///
     /// 責務: 停止ゲートが開いている場合のみ、1件の終了保存の通知を予約要求と軌跡の即時送信の要求へ変換します。
     /// - Parameter session: 終了を保存できたセッション。
     func sessionEndPersisted(_ session: ConnectionSession) {
         guard !isSuspended else { return }
         let automaticUploadEnabled = isAutomaticUploadEnabled(for: session.accountIdentifier)
-        schedule.execute(automaticUploadEnabled: automaticUploadEnabled)
+        let automaticWeatherFetchEnabled = isAutomaticWeatherFetchEnabled(for: session.accountIdentifier)
+        schedule.execute(
+            automaticUploadEnabled: automaticUploadEnabled,
+            automaticWeatherFetchEnabled: automaticWeatherFetchEnabled
+        )
         locationTrackUploadTrigger.sessionDidEnd(session, automaticUploadEnabled: automaticUploadEnabled)
     }
 
@@ -151,6 +155,20 @@ final class IOSPostSessionProcessingComposition {
         let eviction = EvictStaleConnectionSessionRawLogsUseCase(sessionRepository: storage, rawLogRepository: storage)
         let history = foundation.history
         let locationTrackUpload = ConnectionSessionLocationTrackSyncComposition.makeUploadUseCase(database: foundation.database)
+        let fallbackFetchEnvironment = DrivingEnvironmentComposition.makeFetchUseCase(
+            database: foundation.database,
+            synchronizationCoordinator: synchronizationCoordinator,
+            isAccountDeletionActive: { [weak self, weak authentication] accountIdentifier in
+                let isLocalDeletionActive = await MainActor.run {
+                    if self?.isSuspended == true { return true }
+                    guard let phase = authentication?.state.phase else { return false }
+                    return phase == .deletingAccount || phase == .revokingSession
+                }
+                if isLocalDeletionActive { return true }
+                return await DrivingEnvironmentComposition.isRemoteAccountDeleted(accountIdentifier)
+            }
+        )
+        let environmentLoader = foundation.sessionEnvironmentWeather as? LoadSessionDrivingEnvironmentUseCase
         let run = makeRunUseCase(
             isRecordingActive: { liveTelemetry.state.isConnectionActive },
             resolveAccountIdentifier: { await Self.resolveAccountIdentifier(authentication) },
@@ -164,6 +182,24 @@ final class IOSPostSessionProcessingComposition {
             evictStaleRawLogs: { accountIdentifier in
                 try eviction.execute(accountIdentifier: accountIdentifier)
                 history.send(.localDataChanged)
+            },
+            isAutomaticWeatherFetchEnabled: { [weak self] accountIdentifier in
+                self?.isAutomaticWeatherFetchEnabled(for: accountIdentifier) ?? false
+            },
+            fetchDrivingEnvironment: { [weak self, weak authentication] accountIdentifier in
+                let isLocalDeletionActive = await MainActor.run {
+                    if self?.isSuspended == true { return true }
+                    guard let phase = authentication?.state.phase else { return false }
+                    return phase == .deletingAccount || phase == .revokingSession
+                }
+                if isLocalDeletionActive {
+                    throw CancellationError()
+                }
+                if let environmentLoader {
+                    try await environmentLoader.fetchPendingBatch(for: accountIdentifier)
+                } else {
+                    try await fallbackFetchEnvironment.executePending(for: accountIdentifier)
+                }
             }
         )
         registerSchedulerLaunchHandler { await run.execute() == .completed }
@@ -178,13 +214,17 @@ final class IOSPostSessionProcessingComposition {
     ///   - upload: 送信待ちを含むセッション同期処理。
     ///   - uploadLocationTracks: 未送信の走行ルートをアップロードする処理。
     ///   - evictStaleRawLogs: 保持期限切れの Raw キャッシュを整理する処理。
+    ///   - isAutomaticWeatherFetchEnabled: 指定アカウントの自動気象取得設定を返す処理。省略時は保存先を参照します。
+    ///   - fetchDrivingEnvironment: 未取得走行環境データを取得する処理。省略時は何もしません。
     /// - Returns: 各ステップが共有コーディネータで直列化された後処理ユースケース。
     func makeRunUseCase(
         isRecordingActive: @escaping @MainActor () -> Bool,
         resolveAccountIdentifier: @escaping @MainActor () async -> String?,
         upload: @escaping @MainActor (String) async throws -> Void,
         uploadLocationTracks: @escaping @MainActor (String) async throws -> ConnectionSessionLocationTrackUploadReport,
-        evictStaleRawLogs: @escaping @MainActor (String) async throws -> Void
+        evictStaleRawLogs: @escaping @MainActor (String) async throws -> Void,
+        isAutomaticWeatherFetchEnabled: (@MainActor (String) -> Bool)? = nil,
+        fetchDrivingEnvironment: @escaping @MainActor (String) async throws -> Void = { _ in }
     ) -> RunPostSessionProcessingUseCase {
         let coordinator = synchronizationCoordinator
         locationTrackUploadTrigger.connect { accountIdentifier in
@@ -212,7 +252,15 @@ final class IOSPostSessionProcessingComposition {
                 }
             },
             schedule: schedule,
-            diagnostics: diagnostics
+            diagnostics: diagnostics,
+            isAutomaticWeatherFetchEnabled: isAutomaticWeatherFetchEnabled ?? { [weak self] in
+                self?.isAutomaticWeatherFetchEnabled(for: $0) ?? false
+            },
+            fetchDrivingEnvironment: { accountIdentifier in
+                try await coordinator.perform {
+                    try await fetchDrivingEnvironment(accountIdentifier)
+                }
+            }
         )
     }
 
@@ -223,6 +271,15 @@ final class IOSPostSessionProcessingComposition {
     /// - Returns: 自動アップロードがオンなら `true`。
     private func isAutomaticUploadEnabled(for accountIdentifier: String) -> Bool {
         accountSettings.load(for: accountIdentifier).automaticSessionUploadEnabled
+    }
+
+    /// 指定アカウントの自動気象取得設定を保存先から読みます。
+    ///
+    /// 責務: アカウント識別子を保存済みの自動気象取得設定(未保存なら既定のオン)へ変換します。
+    /// - Parameter accountIdentifier: 設定を読むアカウントの識別子。
+    /// - Returns: 自動気象取得がオンなら `true`。
+    private func isAutomaticWeatherFetchEnabled(for accountIdentifier: String) -> Bool {
+        accountSettings.load(for: accountIdentifier).automaticWeatherFetchEnabled
     }
 
     /// サインイン中アカウントの識別子を、保存済みセッションの確認が終わるまで上限付きで待って返します。

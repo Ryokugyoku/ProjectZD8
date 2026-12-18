@@ -76,4 +76,28 @@ final class RouteAnalysisSectionContentPolicyTests: XCTestCase {
             .failed(messageKey: "failure.key", isRetryable: false)
         )
     }
+
+    /// 環境サマリー表示可否は読込中だけ false で、確定状態（ready / unavailable / failed）では true です。
+    ///
+    /// 責務: `showsEnvironmentSummary` が位置情報なし等の確定状態で環境カード露出を許可することを確認します。
+    func testShowsEnvironmentSummaryMatchesResolvedStates() {
+        XCTAssertFalse(RouteAnalysisSectionContent.loading(isLoadingRoute: false).showsEnvironmentSummary)
+        XCTAssertFalse(RouteAnalysisSectionContent.loading(isLoadingRoute: true).showsEnvironmentSummary)
+        XCTAssertTrue(RouteAnalysisSectionContent.unavailable(reasonKey: "reason", systemImage: "map").showsEnvironmentSummary)
+        XCTAssertTrue(RouteAnalysisSectionContent.failed(messageKey: "failure", isRetryable: true).showsEnvironmentSummary)
+        XCTAssertTrue(RouteAnalysisSectionContent.ready(layers).showsEnvironmentSummary)
+    }
+
+    /// 段階ごとの変換結果と環境サマリー表示可否（idle/loading/waitingForAccount は false、ready/unavailable/failed は true）を確かめます。
+    ///
+    /// 責務: `RouteAnalysisSectionContentPolicy` の各段階出力で `showsEnvironmentSummary` が仕様どおりになることを検証します。
+    func testPolicyOutputShowsEnvironmentSummaryMatchesAllPhases() {
+        XCTAssertFalse(content(phase: .idle).showsEnvironmentSummary)
+        XCTAssertFalse(content(phase: .waitingForAccount).showsEnvironmentSummary)
+        XCTAssertFalse(content(phase: .loading).showsEnvironmentSummary)
+        XCTAssertFalse(content(phase: .ready, layers: nil).showsEnvironmentSummary)
+        XCTAssertTrue(content(phase: .ready, layers: layers).showsEnvironmentSummary)
+        XCTAssertTrue(content(phase: .unavailable(reasonKey: "reason", systemImage: "map")).showsEnvironmentSummary)
+        XCTAssertTrue(content(phase: .failed(messageKey: "failure", isRetryable: false)).showsEnvironmentSummary)
+    }
 }

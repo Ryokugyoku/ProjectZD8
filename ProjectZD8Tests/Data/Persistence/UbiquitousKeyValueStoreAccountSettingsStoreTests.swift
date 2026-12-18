@@ -321,7 +321,8 @@ final class UbiquitousKeyValueStoreAccountSettingsStoreTests: XCTestCase {
         let key = try XCTUnwrap(localOnly.cloud.savedData.keys.first)
 
         let jsonObject = try XCTUnwrap(JSONSerialization.jsonObject(with: savedData) as? [String: Any])
-        XCTAssertTrue(["language", "appearance", "automaticSessionUploadEnabled"].allSatisfy { jsonObject[$0] != nil })
+        let requiredKeys = ["language", "appearance", "automaticSessionUploadEnabled", "automaticWeatherFetchEnabled"]
+        XCTAssertTrue(requiredKeys.allSatisfy { jsonObject[$0] != nil })
         let decodedLegacy = try JSONDecoder().decode(AccountSettings.self, from: savedData)
         XCTAssertEqual(decodedLegacy, AccountSettings(language: .english))
 
@@ -405,6 +406,34 @@ final class UbiquitousKeyValueStoreAccountSettingsStoreTests: XCTestCase {
         XCTAssertEqual(receivedCount, 0)
     }
 
+    /// `automaticWeatherFetchEnabled` の旧 JSON 欠落互換と項目単位 LWW マージを検証します。
+    ///
+    /// 責務: キー欠落時の `true`/`.distantPast` 復元と、他項目との独立マージを確認します。
+    func testAutomaticWeatherFetchCompatibilityAndLWWMerge() throws {
+        let json = #"{"language":"english","appearance":"dark","automaticSessionUploadEnabled":true,"#
+            + #""languageUpdatedAt":1000,"appearanceUpdatedAt":1000,"automaticSessionUploadEnabledUpdatedAt":1000}"#
+        let decoded = try XCTUnwrap(TimestampedAccountSettingsPayload.decode(from: Data(json.utf8)))
+        XCTAssertTrue(decoded.automaticWeatherFetchEnabled)
+        XCTAssertEqual(decoded.automaticWeatherFetchEnabledUpdatedAt, .distantPast)
+
+        let cloud = UbiquitousKeyValueStorePortFake()
+        let clockA = ManualDateClock(Date(timeIntervalSince1970: 2_000))
+        let clockB = ManualDateClock(Date(timeIntervalSince1970: 1_000))
+        let deviceA = try makeStore(cloud: cloud, clock: clockA)
+        let deviceB = try makeStore(cloud: cloud, clock: clockB)
+        deviceB.store.save(AccountSettings(), for: "weather-lww")
+        _ = deviceA.store.load(for: "weather-lww")
+        let offlineA = UbiquitousKeyValueStoreAccountSettingsStore(
+            defaults: deviceA.defaults, ubiquitousStore: UbiquitousKeyValueStorePortFake(),
+            notificationCenter: NotificationCenter(), now: { clockA.now() }
+        )
+        offlineA.save(AccountSettings(automaticWeatherFetchEnabled: false), for: "weather-lww")
+        clockB.set(Date(timeIntervalSince1970: 3_000))
+        deviceB.store.save(AccountSettings(language: .spanish, automaticWeatherFetchEnabled: true), for: "weather-lww")
+        let merged = AccountSettings(language: .spanish, automaticWeatherFetchEnabled: false)
+        XCTAssertEqual(deviceA.store.load(for: "weather-lww"), merged)
+    }
+
     /// 独立した `UserDefaults` スイートとストア境界を生成します。
     ///
     /// 責務: テスト終了時に自動掃除される分離ストア一式を構築します。
@@ -437,34 +466,21 @@ private final class UbiquitousKeyValueStorePortFake: UbiquitousKeyValueStorePort
     /// 指定キーのテスト用同期データを返します。
     ///
     /// 責務: 1件のキーに対応するFakeデータを読み込みます。
-    /// - Parameter key: 読込対象の同期キー。
-    /// - Returns: Fakeに保存されているデータ。
-    func data(forKey key: String) -> Data? {
-        savedData[key]
-    }
+    func data(forKey key: String) -> Data? { savedData[key] }
 
     /// 指定キーへテスト用同期データを保存します。
     ///
     /// 責務: 1件の同期保存要求をキー別Fake領域へ記録します。
-    /// - Parameters:
-    ///   - data: 保存要求されたデータ。
-    ///   - key: 保存対象の同期キー。
-    func setData(_ data: Data, forKey key: String) {
-        savedData[key] = data
-    }
+    func setData(_ data: Data, forKey key: String) { savedData[key] = data }
 
     /// 指定キーのテスト用同期データを削除します。
     ///
     /// 責務: 1件の削除要求をFakeのキー別データへ反映します。
-    /// - Parameter key: 削除対象の同期キー。
-    func removeObject(forKey key: String) {
-        savedData.removeValue(forKey: key)
-    }
+    func removeObject(forKey key: String) { savedData.removeValue(forKey: key) }
 
     /// テスト用の同期要求を記録します。
     ///
     /// 責務: 1回の同期要求をテストから観測可能な回数へ加算します。
-    /// - Returns: 常に `true`。
     @discardableResult
     func synchronize() -> Bool {
         synchronizationCount += 1

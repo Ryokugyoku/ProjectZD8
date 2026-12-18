@@ -3,6 +3,8 @@ import SwiftUI
 
 /// iPhone の解析の「ルート」で、色分け地図・Liquid Glass オーバーレイ・指標選択・凡例・注記をまとめるカードです。
 struct IOSSessionLogAnalysisRouteMapCard: View {
+    /// 方向マーカーの日時・風速書式に使う環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 地図に描く線・端の印・表示範囲・凡例です。
     let layers: RouteAnalysisMapLayers
     /// グラフと連動して表示する現在位置です。
@@ -53,6 +55,7 @@ struct IOSSessionLogAnalysisRouteMapCard: View {
         RouteMapView(
             lines: layers.lines,
             markers: layers.markers,
+            directionMarkers: directionMarkers,
             bounds: layers.bounds,
             focus: focus,
             interaction: .explorable,
@@ -74,6 +77,14 @@ struct IOSSessionLogAnalysisRouteMapCard: View {
             }
         }
         .accessibilityIdentifier("ios-analysis-route-map")
+    }
+
+    /// 環境レイヤー選択時または風向矢印存在時に地図へ渡す汎用方向マーカー列です。
+    private var directionMarkers: [RouteMapDirectionMarker] {
+        guard selectedColorSource == .environment || !layers.windArrows.isEmpty else {
+            return []
+        }
+        return RouteAnalysisWindArrow.directionMarkers(from: layers.windArrows, locale: locale)
     }
 
     /// 右上に浮かぶ距離表示ピルです。

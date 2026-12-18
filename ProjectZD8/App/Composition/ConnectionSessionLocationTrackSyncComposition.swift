@@ -4,14 +4,15 @@
 /// アップロード(iPhone だけ)と取得(段階3)には GRDB の同期記録と CloudKit の軌跡 Repository を結び付けます。
 @MainActor
 enum ConnectionSessionLocationTrackSyncComposition {
-    /// 既存の転送 Repository の削除に、軌跡のレコードの削除を足した転送 Repository を生成します。
+    /// 既存の転送 Repository の削除に、軌跡と走行環境のレコードの削除を足した転送 Repository を生成します。
     ///
-    /// 責務: CloudKit の既存の転送 Repository を、軌跡の CloudKit Repository で削除を補うデコレーターで包みます。
-    /// - Returns: `deleteSession` と `deleteAll` が「既存の削除 → 軌跡の削除」の順に実行される転送 Repository。
+    /// 責務: CloudKit の既存の転送 Repository を、軌跡と走行環境の CloudKit Repository で削除を補うデコレーターで包みます。
+    /// - Returns: `deleteSession` と `deleteAll` が「既存の削除 → 軌跡の削除 → 走行環境の削除」の順に実行される転送 Repository。
     static func makeErasingTransferRepository() -> any ConnectionSessionTransferRepository {
         LocationTrackErasingConnectionSessionTransferRepository(
             base: CloudKitConnectionSessionTransferRepository(),
-            locationTracks: CloudKitConnectionSessionLocationTrackRepository()
+            locationTracks: CloudKitConnectionSessionLocationTrackRepository(),
+            drivingEnvironmentStore: CloudKitDrivingEnvironmentSnapshotRepository()
         )
     }
 

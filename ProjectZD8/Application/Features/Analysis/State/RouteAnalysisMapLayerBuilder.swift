@@ -13,7 +13,8 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
         categories: [RouteAnalysisColorCategory],
         mergesShortRuns: Bool,
         hasMatchedValues: Bool,
-        highlightedTimeRanges: [ClosedRange<Date>]
+        highlightedTimeRanges: [ClosedRange<Date>],
+        windArrows: [RouteAnalysisWindArrow]
     )
 
     /// 出発の印の番号です。
@@ -29,6 +30,8 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
     private let legendBuilder: RouteAnalysisLegendBuilder
     /// 強調の線を作る部品です。
     private let highlightBuilder: RouteAnalysisHighlightBuilder
+    /// 環境レイヤーの分類・凡例・風向矢印を作る部品です。
+    private let environmentLayerBuilder: RouteAnalysisEnvironmentLayerBuilder
     /// 強調の線の間引きです。
     private let highlightSimplifier = GeoPolylineSimplifier()
     /// 線の点の合計の上限です。
@@ -42,18 +45,21 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
     ///   - matcher: 点の時刻に値を対応づける部品。
     ///   - legendBuilder: 指標の凡例を作る部品。
     ///   - highlightBuilder: 強調の線を作る部品。
+    ///   - environmentLayerBuilder: 環境レイヤーを作る部品。
     ///   - pointBudget: 線の点の合計の上限(既定は 5,000)。
     init(
         painter: RouteAnalysisLinePainter = .init(),
         matcher: RouteAnalysisValueMatcher = .init(),
         legendBuilder: RouteAnalysisLegendBuilder = .init(),
         highlightBuilder: RouteAnalysisHighlightBuilder = .init(),
+        environmentLayerBuilder: RouteAnalysisEnvironmentLayerBuilder? = nil,
         pointBudget: Int = 5_000
     ) {
         self.painter = painter
         self.matcher = matcher
         self.legendBuilder = legendBuilder
         self.highlightBuilder = highlightBuilder
+        self.environmentLayerBuilder = environmentLayerBuilder ?? RouteAnalysisEnvironmentLayerBuilder(legendBuilder: legendBuilder)
         self.pointBudget = pointBudget
     }
 
@@ -83,13 +89,14 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
             bounds: GeoBoundingBox(enclosing: points.map(\.coordinate)),
             legend: legend(for: coloring, includesNoValue: hasNoValueEdges),
             hasNoValueEdges: hasNoValueEdges,
-            hasMatchedValues: plan.hasMatchedValues
+            hasMatchedValues: plan.hasMatchedValues,
+            windArrows: plan.windArrows
         )
     }
 
     /// 色分けの方法ごとに、点の分類と線の作り方を決めます。
     ///
-    /// 責務: `.none` は基本の色、`.metric` は値の区分、`.overlay` は連番の範囲で分類し、併合の有無・値の対応・強調の範囲を添えます。
+    /// 責務: `.none` は基本の色、`.metric` は値の区分、`.overlay` は連番の範囲、`.environment` は環境分類で決めます。
     /// - Parameters:
     ///   - coloring: 色分けの方法。
     ///   - timeline: 時刻の昇順の点列。
@@ -97,15 +104,20 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
     private func coloringPlan(for coloring: RouteAnalysisColoring, timeline: RouteAnalysisTimeline) -> ColoringPlan {
         switch coloring {
         case .none:
-            return ([RouteAnalysisColorCategory](repeating: .base, count: timeline.points.count), false, false, [])
+            return ([RouteAnalysisColorCategory](repeating: .base, count: timeline.points.count), false, false, [], [])
         case let .metric(metric, series):
             let categories = metricCategories(timeline: timeline, bands: metric.bands, series: series)
-            return (categories, true, categories.contains { $0 != .noValue }, [])
+            return (categories, true, categories.contains { $0 != .noValue }, [], [])
         case let .overlay(overlay):
             let categories = painter.categories(timeline: timeline, runs: overlay.runs, fallback: .base)
             let probe = painter.categories(timeline: timeline, runs: overlay.runs, fallback: .noValue)
             let hasCoveredPoint = zip(categories, probe).contains { $0 == $1 }
-            return (categories, false, hasCoveredPoint, overlay.highlightedTimeRanges)
+            return (categories, false, hasCoveredPoint, overlay.highlightedTimeRanges, [])
+        case let .environment(snapshot):
+            let categories = environmentLayerBuilder.categories(timeline: timeline, snapshot: snapshot)
+            let arrows = environmentLayerBuilder.windArrows(from: snapshot)
+            let hasMatched = !snapshot.samples.isEmpty && !timeline.points.isEmpty
+            return (categories, false, hasMatched, [], arrows)
         }
     }
 
@@ -143,6 +155,8 @@ nonisolated struct RouteAnalysisMapLayerBuilder: Sendable {
             return legendBuilder.legend(metric: metric, unit: series.unit ?? metric.fallbackUnit, includesNoValue: includesNoValue)
         case let .overlay(overlay):
             return overlay.legend
+        case .environment:
+            return environmentLayerBuilder.legend()
         }
     }
 

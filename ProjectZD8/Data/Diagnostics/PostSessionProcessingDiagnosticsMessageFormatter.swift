@@ -60,9 +60,18 @@ struct PostSessionProcessingDiagnosticsMessageFormatter {
     ///
     /// 責務: 設定によるステップの省略を、省いたステップの名前つきの固定文言へ変換します。
     /// - Parameter step: 省いたステップ。
-    /// - Returns: `Post-session processing step <upload|location-track-upload> skipped: automatic upload off`。
+    /// - Returns: `Post-session processing step <step> skipped: automatic upload off`。
     func stepSkippedForAutomaticUploadOff(_ step: PostSessionProcessingStep) -> String {
         "\(Self.prefix) step \(Self.name(of: step)) skipped: automatic upload off"
+    }
+
+    /// 自動気象取得がオフのため走行環境取得のステップを省いたときの文言です。
+    ///
+    /// 責務: 気象自動取得オフによるステップの省略を、省いたステップの名前つきの固定文言へ変換します。
+    /// - Parameter step: 省いたステップ。
+    /// - Returns: `Post-session processing step <step> skipped: automatic weather fetch off`。
+    func stepSkippedForAutomaticWeatherFetchOff(_ step: PostSessionProcessingStep) -> String {
+        "\(Self.prefix) step \(Self.name(of: step)) skipped: automatic weather fetch off"
     }
 
     /// ステップが成功したときの文言です。
@@ -105,13 +114,14 @@ struct PostSessionProcessingDiagnosticsMessageFormatter {
 
     /// ステップの文言上の名前です。
     ///
-    /// 責務: ステップを `upload`・`location-track-upload`・`eviction` のいずれかへ変換します。
+    /// 責務: ステップを `upload`・`location-track-upload`・`driving-environment-fetch`・`eviction` のいずれかへ変換します。
     /// - Parameter step: 名前にするステップ。
     /// - Returns: ステップの名前。
     private static func name(of step: PostSessionProcessingStep) -> String {
         switch step {
         case .upload: "upload"
         case .locationTrackUpload: "location-track-upload"
+        case .drivingEnvironmentFetch: "driving-environment-fetch"
         case .eviction: "eviction"
         }
     }

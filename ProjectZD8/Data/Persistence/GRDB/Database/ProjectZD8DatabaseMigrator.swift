@@ -59,6 +59,7 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v1_add_connection_session_vehicle_sync_columns") { database in
             try addConnectionSessionVehicleSyncColumns(in: database)
         }
+        migrator.registerMigration("release_v1_add_driving_environment_snapshots", migrate: addDrivingEnvironmentSnapshots)
         return migrator
     }
 

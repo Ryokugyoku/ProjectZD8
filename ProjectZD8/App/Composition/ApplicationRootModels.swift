@@ -37,6 +37,8 @@ struct ApplicationRootModels {
     let waitForPlatformBackgroundTransferDrain: @MainActor () async -> Void
     /// プラットフォーム固有のバックグラウンド転送を再開する処理です。
     let resumePlatformBackgroundTransfers: @MainActor () -> Void
+    /// アカウント解除やサインアウト時に走行環境のインフライト作業を停止する処理です。
+    let cancelDrivingEnvironmentWork: @MainActor () async -> Void
 
     /// 共通モデル一式とバックグラウンド転送制御境界を固定して生成します。
     ///
@@ -58,7 +60,8 @@ struct ApplicationRootModels {
         logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
         beginPlatformBackgroundTransferDrain: @escaping @MainActor () -> Void = {},
         waitForPlatformBackgroundTransferDrain: @escaping @MainActor () async -> Void = {},
-        resumePlatformBackgroundTransfers: @escaping @MainActor () -> Void = {}
+        resumePlatformBackgroundTransfers: @escaping @MainActor () -> Void = {},
+        cancelDrivingEnvironmentWork: @escaping @MainActor () async -> Void = {}
     ) {
         self.authentication = authentication
         self.accountSettings = accountSettings
@@ -77,6 +80,7 @@ struct ApplicationRootModels {
         self.beginPlatformBackgroundTransferDrain = beginPlatformBackgroundTransferDrain
         self.waitForPlatformBackgroundTransferDrain = waitForPlatformBackgroundTransferDrain
         self.resumePlatformBackgroundTransfers = resumePlatformBackgroundTransfers
+        self.cancelDrivingEnvironmentWork = cancelDrivingEnvironmentWork
     }
 }
 
@@ -126,6 +130,7 @@ extension ApplicationRootModels {
                 platformDetach()
             },
             resetLocalStateOnSignOut: {
+                Task { await cancelDrivingEnvironmentWork() }
                 resetPlatformSettings()
                 vehicleOffDelay.send(.reloadPreference)
                 platformReloadPreferences()
@@ -165,6 +170,7 @@ extension ApplicationRootModels {
     ///
     /// 責務: 進行中セッション管理を先頭に、全アカウントスコープ付きモデルの識別子を `nil` へ戻します。
     private func detachCommonAccountScope() {
+        Task { await cancelDrivingEnvironmentWork() }
         connectionSessionLifecycle.send(.accountIdentifierChanged(nil))
         connectionHistory.send(.accountIdentifierChanged(nil))
         sessionLogAnalysis.send(.accountIdentifierChanged(nil))

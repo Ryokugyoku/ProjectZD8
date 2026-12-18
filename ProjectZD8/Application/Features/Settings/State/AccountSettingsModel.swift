@@ -46,6 +46,9 @@ final class AccountSettingsModel {
         case let .automaticSessionUploadChanged(isEnabled):
             settings.automaticSessionUploadEnabled = isEnabled
             saveIfAccountIsActive()
+        case let .automaticWeatherFetchChanged(isEnabled):
+            settings.automaticWeatherFetchEnabled = isEnabled
+            saveIfAccountIsActive()
         case .refreshRequested:
             refreshIfAccountIsActive()
         }

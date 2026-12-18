@@ -54,8 +54,8 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
         let key = settingsKey(for: accountIdentifier)
         ubiquitousStore.synchronize()
 
-        let local = decodePayload(defaults.data(forKey: key))
-        let remote = decodePayload(ubiquitousStore.data(forKey: key))
+        let local = TimestampedAccountSettingsPayload.decode(from: defaults.data(forKey: key))
+        let remote = TimestampedAccountSettingsPayload.decode(from: ubiquitousStore.data(forKey: key))
 
         switch (local, remote) {
         case (nil, nil):
@@ -67,7 +67,7 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
             persistLocally(remote, forKey: key)
             return remote.settings
         case let (local?, remote?):
-            let merged = merge(local: local, remote: remote)
+            let merged = TimestampedAccountSettingsPayload.merge(local: local, remote: remote)
             if merged != local {
                 persistLocally(merged, forKey: key)
             }
@@ -86,10 +86,18 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
     ///   - accountIdentifier: Appleがアプリへ割り当てた空でないユーザー識別子。
     func save(_ settings: AccountSettings, for accountIdentifier: String) {
         let key = settingsKey(for: accountIdentifier)
-        let localBase = decodePayload(defaults.data(forKey: key)) ?? .baseline
-        let remote = decodePayload(ubiquitousStore.data(forKey: key))
-        let tracked = trackLocalChanges(settings, against: localBase, remote: remote)
-        let merged = remote.map { merge(local: tracked, remote: $0) } ?? tracked
+        let localBase =
+            TimestampedAccountSettingsPayload.decode(from: defaults.data(forKey: key)) ?? .baseline
+        let remote = TimestampedAccountSettingsPayload.decode(from: ubiquitousStore.data(forKey: key))
+        let tracked = TimestampedAccountSettingsPayload.trackingLocalChanges(
+            settings,
+            against: localBase,
+            remote: remote,
+            currentTimestamp: now()
+        )
+        let merged = remote.map {
+            TimestampedAccountSettingsPayload.merge(local: tracked, remote: $0)
+        } ?? tracked
         persistLocally(merged, forKey: key)
         persistRemotely(merged, forKey: key)
     }
@@ -154,11 +162,15 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
             let changedKeys = notification.userInfo?[NSUbiquitousKeyValueStoreChangedKeysKey]
                 as? [String],
             changedKeys.contains(observedKey),
-            let remote = decodePayload(ubiquitousStore.data(forKey: observedKey))
+            let remote = TimestampedAccountSettingsPayload.decode(
+                from: ubiquitousStore.data(forKey: observedKey)
+            )
         else { return }
 
-        let local = decodePayload(defaults.data(forKey: observedKey))
-        let merged = local.map { merge(local: $0, remote: remote) } ?? remote
+        let local = TimestampedAccountSettingsPayload.decode(from: defaults.data(forKey: observedKey))
+        let merged = local.map {
+            TimestampedAccountSettingsPayload.merge(local: $0, remote: remote)
+        } ?? remote
         if merged != local {
             persistLocally(merged, forKey: observedKey)
         }
@@ -177,28 +189,6 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
         let digest = SHA256.hash(data: Data(accountIdentifier.utf8))
         let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
         return "settings.account.v1.\(fingerprint)"
-    }
-
-    /// 任意の保存データを更新日時付きのアカウント設定エンベロープへ復元します。
-    ///
-    /// 責務: 新形式エンベロープを優先復号し、旧形式JSONは各項目の更新日時を `distantPast` として復元します。
-    /// - Parameter data: iCloudまたはローカル保存先から読み込んだデータ。
-    /// - Returns: 復号できたエンベロープ。不完全または未保存の場合は `nil`。
-    private func decodePayload(_ data: Data?) -> TimestampedAccountSettingsPayload? {
-        guard let data else { return nil }
-        let decoder = JSONDecoder()
-        if let payload = try? decoder.decode(TimestampedAccountSettingsPayload.self, from: data) {
-            return payload
-        }
-        guard let legacySettings = try? decoder.decode(AccountSettings.self, from: data) else {
-            return nil
-        }
-        return TimestampedAccountSettingsPayload(
-            settings: legacySettings,
-            languageUpdatedAt: .distantPast,
-            appearanceUpdatedAt: .distantPast,
-            automaticSessionUploadEnabledUpdatedAt: .distantPast
-        )
     }
 
     /// 統合済みの設定エンベロープをローカル保存へ反映します。
@@ -222,181 +212,5 @@ final class UbiquitousKeyValueStoreAccountSettingsStore: AccountSettingsStorePor
         guard let data = try? JSONEncoder().encode(payload) else { return }
         ubiquitousStore.setData(data, forKey: key)
         ubiquitousStore.synchronize()
-    }
-
-    /// 新しい設定値とローカル基準値を比較し、変更された項目だけを更新日時付きで構築します。
-    ///
-    /// 責務: ローカル基準値から値が変化した項目だけ単調時刻を進め、未変更項目の既存日時を維持します。
-    /// - Parameters:
-    ///   - newSettings: 保存要求された設定値。
-    ///   - localBase: ローカル保存済みエンベロープ、または未保存ベースライン。
-    ///   - remote: 現在のiCloud側エンベロープ。
-    /// - Returns: 変更追跡済みのアカウント設定エンベロープ。
-    private func trackLocalChanges(
-        _ newSettings: AccountSettings,
-        against localBase: TimestampedAccountSettingsPayload,
-        remote: TimestampedAccountSettingsPayload?
-    ) -> TimestampedAccountSettingsPayload {
-        let currentTimestamp = now()
-        let language = trackFieldUpdate(
-            newValue: newSettings.language,
-            localValue: localBase.language,
-            localUpdatedAt: localBase.languageUpdatedAt,
-            remoteUpdatedAt: remote?.languageUpdatedAt,
-            currentTimestamp: currentTimestamp
-        )
-        let appearance = trackFieldUpdate(
-            newValue: newSettings.appearance,
-            localValue: localBase.appearance,
-            localUpdatedAt: localBase.appearanceUpdatedAt,
-            remoteUpdatedAt: remote?.appearanceUpdatedAt,
-            currentTimestamp: currentTimestamp
-        )
-        let automaticUpload = trackFieldUpdate(
-            newValue: newSettings.automaticSessionUploadEnabled,
-            localValue: localBase.automaticSessionUploadEnabled,
-            localUpdatedAt: localBase.automaticSessionUploadEnabledUpdatedAt,
-            remoteUpdatedAt: remote?.automaticSessionUploadEnabledUpdatedAt,
-            currentTimestamp: currentTimestamp
-        )
-        return TimestampedAccountSettingsPayload(
-            settings: AccountSettings(
-                language: language.value,
-                appearance: appearance.value,
-                automaticSessionUploadEnabled: automaticUpload.value
-            ),
-            languageUpdatedAt: language.updatedAt,
-            appearanceUpdatedAt: appearance.updatedAt,
-            automaticSessionUploadEnabledUpdatedAt: automaticUpload.updatedAt
-        )
-    }
-
-    /// 1フィールドの更新有無を判定し、変化した場合だけ単調増加する更新日時を割り当てます。
-    ///
-    /// 責務: 値変化時のみ既存最大時刻より進んだ現在時刻を返し、未変更時はローカル日時を保ちます。
-    private func trackFieldUpdate<Value: Equatable>(
-        newValue: Value,
-        localValue: Value,
-        localUpdatedAt: Date,
-        remoteUpdatedAt: Date?,
-        currentTimestamp: Date
-    ) -> (value: Value, updatedAt: Date) {
-        guard newValue != localValue else {
-            return (localValue, localUpdatedAt)
-        }
-        let existingMaxUpdatedAt = max(localUpdatedAt, remoteUpdatedAt ?? .distantPast)
-        let monotonicTimestamp = max(currentTimestamp, existingMaxUpdatedAt.addingTimeInterval(0.001))
-        return (newValue, monotonicTimestamp)
-    }
-
-    /// ローカルとiCloudの設定エンベロープを項目単位でLWWマージします。
-    ///
-    /// 責務: 3項目それぞれで更新日時が真に新しいローカル値を優先し、同値・同時刻はリモートを採用します。
-    /// - Parameters:
-    ///   - local: ローカル側のアカウント設定エンベロープ。
-    ///   - remote: iCloud側のアカウント設定エンベロープ。
-    /// - Returns: 項目単位で統合されたエンベロープ。
-    private func merge(
-        local: TimestampedAccountSettingsPayload,
-        remote: TimestampedAccountSettingsPayload
-    ) -> TimestampedAccountSettingsPayload {
-        let language = resolveField(
-            localValue: local.language,
-            localUpdatedAt: local.languageUpdatedAt,
-            remoteValue: remote.language,
-            remoteUpdatedAt: remote.languageUpdatedAt
-        )
-        let appearance = resolveField(
-            localValue: local.appearance,
-            localUpdatedAt: local.appearanceUpdatedAt,
-            remoteValue: remote.appearance,
-            remoteUpdatedAt: remote.appearanceUpdatedAt
-        )
-        let automaticUpload = resolveField(
-            localValue: local.automaticSessionUploadEnabled,
-            localUpdatedAt: local.automaticSessionUploadEnabledUpdatedAt,
-            remoteValue: remote.automaticSessionUploadEnabled,
-            remoteUpdatedAt: remote.automaticSessionUploadEnabledUpdatedAt
-        )
-        return TimestampedAccountSettingsPayload(
-            settings: AccountSettings(
-                language: language.value,
-                appearance: appearance.value,
-                automaticSessionUploadEnabled: automaticUpload.value
-            ),
-            languageUpdatedAt: language.updatedAt,
-            appearanceUpdatedAt: appearance.updatedAt,
-            automaticSessionUploadEnabledUpdatedAt: automaticUpload.updatedAt
-        )
-    }
-
-    /// 1フィールドのローカル候補とリモート候補を更新日時で調停します。
-    ///
-    /// 責務: ローカル更新日時がリモートより厳密に新しい場合のみローカルを選択し、その他はリモートを採用します。
-    private func resolveField<Value>(
-        localValue: Value,
-        localUpdatedAt: Date,
-        remoteValue: Value,
-        remoteUpdatedAt: Date
-    ) -> (value: Value, updatedAt: Date) {
-        if localUpdatedAt > remoteUpdatedAt {
-            return (localValue, localUpdatedAt)
-        }
-        return (remoteValue, remoteUpdatedAt)
-    }
-
-    /// 項目別の更新日時と旧バージョン互換3キーを同一階層で保持する内部エンベロープです。
-    private struct TimestampedAccountSettingsPayload: Codable, Equatable {
-        /// 未保存時の初期比較基準となる既定値エンベロープです。
-        static let baseline = Self(
-            settings: AccountSettings(),
-            languageUpdatedAt: .distantPast,
-            appearanceUpdatedAt: .distantPast,
-            automaticSessionUploadEnabledUpdatedAt: .distantPast
-        )
-
-        /// アプリ内表示に使用する言語です。
-        var language: SettingsLanguage
-
-        /// アプリ全体へ適用する外観です。
-        var appearance: SettingsAppearance
-
-        /// セッション終了時にRawログをiCloudへ自動送信するかを示します。
-        var automaticSessionUploadEnabled: Bool
-
-        /// `language` 項目の最終更新日時です。
-        var languageUpdatedAt: Date
-
-        /// `appearance` 項目の最終更新日時です。
-        var appearanceUpdatedAt: Date
-
-        /// `automaticSessionUploadEnabled` 項目の最終更新日時です。
-        var automaticSessionUploadEnabledUpdatedAt: Date
-
-        /// 設定値と項目別更新日時を指定して生成します。
-        ///
-        /// 責務: 3項目の設定値と対応する更新日時を1件の永続化エンベロープへまとめます。
-        init(
-            settings: AccountSettings,
-            languageUpdatedAt: Date,
-            appearanceUpdatedAt: Date,
-            automaticSessionUploadEnabledUpdatedAt: Date
-        ) {
-            self.language = settings.language
-            self.appearance = settings.appearance
-            self.automaticSessionUploadEnabled = settings.automaticSessionUploadEnabled
-            self.languageUpdatedAt = languageUpdatedAt
-            self.appearanceUpdatedAt = appearanceUpdatedAt
-            self.automaticSessionUploadEnabledUpdatedAt = automaticSessionUploadEnabledUpdatedAt
-        }
-
-        /// エンベロープが保持するアカウント設定値へ変換します。
-        var settings: AccountSettings {
-            AccountSettings(
-                language: language,
-                appearance: appearance,
-                automaticSessionUploadEnabled: automaticSessionUploadEnabled
-            )
-        }
     }
 }

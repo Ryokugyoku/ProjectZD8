@@ -19,6 +19,8 @@ final class PostSessionProcessingDiagnosticsSpy: PostSessionProcessingDiagnostic
         case deferredForUnavailableAccount
         /// 設定オフのため、自動アップロードが要るステップを省いた。
         case stepSkippedForAutomaticUploadOff(PostSessionProcessingStep)
+        /// 設定オフのため、自動気象取得のステップを省いた。
+        case stepSkippedForAutomaticWeatherFetchOff(PostSessionProcessingStep)
         /// ステップが成功した。
         case stepSucceeded(PostSessionProcessingStep)
         /// ステップが失敗した。
@@ -87,6 +89,12 @@ final class PostSessionProcessingDiagnosticsSpy: PostSessionProcessingDiagnostic
     /// - Parameter step: 省いたステップ。
     func stepSkippedForAutomaticUploadOff(_ step: PostSessionProcessingStep) {
         events.append(.stepSkippedForAutomaticUploadOff(step))
+    }
+
+    /// 責務: 自動気象取得オフによるステップ省略を、ステップごとに記録します。
+    /// - Parameter step: 省いたステップ。
+    func stepSkippedForAutomaticWeatherFetchOff(_ step: PostSessionProcessingStep) {
+        events.append(.stepSkippedForAutomaticWeatherFetchOff(step))
     }
 
     /// 責務: ステップ成功を記録します。

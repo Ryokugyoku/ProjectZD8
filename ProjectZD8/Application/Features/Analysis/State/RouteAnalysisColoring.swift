@@ -6,4 +6,6 @@ nonisolated enum RouteAnalysisColoring: Equatable, Sendable {
     case metric(RouteAnalysisColorMetric, RouteAnalysisValueSeries)
     /// 重ね合わせの分類で色分けします。
     case overlay(RouteAnalysisOverlay)
+    /// 走行環境（雨・風）のスナップショットで色分けします。
+    case environment(DrivingEnvironmentSnapshot)
 }

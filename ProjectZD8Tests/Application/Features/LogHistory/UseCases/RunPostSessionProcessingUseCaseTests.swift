@@ -52,6 +52,7 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
             fixture.diagnostics.processingEvents,
             [
                 .started, .stepSucceeded(.upload), .stepSucceeded(.locationTrackUpload),
+                .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
                 .stepSucceeded(.eviction), .finished(.completed)
             ]
         )
@@ -76,6 +77,7 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
                 .started,
                 .stepSkippedForAutomaticUploadOff(.upload),
                 .stepSkippedForAutomaticUploadOff(.locationTrackUpload),
+                .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
                 .stepSucceeded(.eviction),
                 .finished(.completed)
             ]
@@ -98,6 +100,7 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
             .started,
             .stepFailed(.upload, domain: "UploadTestDomain", code: 11),
             .stepSucceeded(.locationTrackUpload),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .stepSucceeded(.eviction),
             .finished(.stepsFailed([.upload]))
         ])
@@ -120,6 +123,7 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
             .started,
             .stepSucceeded(.upload),
             .stepSucceeded(.locationTrackUpload),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .stepFailed(.eviction, domain: "EvictionTestDomain", code: 22),
             .finished(.stepsFailed([.eviction]))
         ])
@@ -142,6 +146,7 @@ final class RunPostSessionProcessingUseCaseTests: XCTestCase {
             .started,
             .stepFailed(.upload, domain: "UploadTestDomain", code: 11),
             .stepSucceeded(.locationTrackUpload),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .stepFailed(.eviction, domain: "EvictionTestDomain", code: 22),
             .finished(.stepsFailed([.upload, .eviction]))
         ])

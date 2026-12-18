@@ -138,7 +138,8 @@ struct IOSApplicationRoot {
             logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
             beginPlatformBackgroundTransferDrain: { postSessionProcessing.beginAccountDeletionDrain() },
             waitForPlatformBackgroundTransferDrain: { await postSessionProcessing.waitUntilDrainedForAccountDeletion() },
-            resumePlatformBackgroundTransfers: { postSessionProcessing.resumeAfterAccountDeletion() }
+            resumePlatformBackgroundTransfers: { postSessionProcessing.resumeAfterAccountDeletion() },
+            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() }
         )
     }
 

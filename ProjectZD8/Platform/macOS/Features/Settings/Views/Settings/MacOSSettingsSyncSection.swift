@@ -9,24 +9,33 @@ struct MacOSSettingsSyncSection: View {
     /// セッション終了時のiCloud自動アップロードが有効かどうかです。
     let isAutomaticUploadEnabled: Bool
 
+    /// 走行終了後の気象データ自動取得が有効かどうかです。
+    let isAutomaticWeatherFetchEnabled: Bool
+
     /// 交通規制データの取得状況まとめです。
     let roadRegulationSummary: RoadRegulationSettingsSummary
 
     /// 自動アップロード設定の変更を通知するクロージャです。
     let changeAutomaticUpload: (Bool) -> Void
 
+    /// 気象データ自動取得設定の変更を通知するクロージャです。
+    let changeAutomaticWeatherFetch: (Bool) -> Void
+
     /// 交通規制データ管理画面を開く操作を通知するクロージャです。
     let manageRoadRegulation: () -> Void
 
-    /// 「データと同期」セクションの同期設定と規制データ管理行を提供します。
+    /// 「データと同期」セクションの同期設定・気象取得設定・規制データ管理行を提供します。
     ///
-    /// 責務: iCloud自動アップロードの切り替えと交通規制データの取得状況・管理導線を描画します。
+    /// 責務: iCloud自動アップロード・走行後気象自動取得の切り替え・交通規制データの取得状況と管理導線・Apple Weather 出典を描画します。
     var body: some View {
         Section {
             automaticUploadRow
+            automaticWeatherFetchRow
             roadRegulationRow
         } header: {
             Text("settings.section.sync")
+        } footer: {
+            weatherAttributionFooter
         }
     }
 
@@ -51,6 +60,51 @@ struct MacOSSettingsSyncSection: View {
         .toggleStyle(.switch)
         .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("macos-settings-automatic-upload")
+    }
+
+    /// 走行終了後の気象データ自動取得（WeatherKit）の切り替え行です。
+    private var automaticWeatherFetchRow: some View {
+        Toggle(
+            isOn: Binding(
+                get: { isAutomaticWeatherFetchEnabled },
+                set: { changeAutomaticWeatherFetch($0) }
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("settings.weather.automatic")
+                    .font(DesignTypographyTokens.body)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Text("settings.weather.description")
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .tint(DesignColorTokens.accentCyan)
+        .accessibilityIdentifier("macos-settings-automatic-weather-fetch")
+    }
+
+    /// Apple Weather 法的帰属表示ページの URL です。
+    private static let weatherAttributionURL = URL(string: "https://weatherkit.apple.com/legal-attribution.html")
+
+    /// Apple Weather 出典と法的帰属ページへの常時表示フッターです。
+    private var weatherAttributionFooter: some View {
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Text(verbatim: " Weather")
+                .font(DesignTypographyTokens.footnote.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            Spacer(minLength: 0)
+            if let legalURL = Self.weatherAttributionURL {
+                Link(destination: legalURL) {
+                    Text("settings.weather.attribution.legal")
+                }
+                .font(DesignTypographyTokens.footnote)
+                .tint(DesignColorTokens.accentCyan)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("macos-settings-weather-attribution")
     }
 
     /// 交通規制データの取得状況と管理導線行です。

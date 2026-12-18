@@ -23,8 +23,8 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
             }
             .tint(DesignColorTokens.accentCyan)
             .accessibilityIdentifier("ios-analysis-route-color-source")
-            if let reasonKey = content.unavailableReasonKey {
-                unavailableNote(reasonKey: reasonKey)
+            if !content.unavailableGroups.isEmpty {
+                unavailableNotes(groups: content.unavailableGroups)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,16 +61,20 @@ struct IOSSessionLogAnalysisRouteColorSourceMenu: View {
         }
     }
 
-    /// 選べない指標の案内を作ります。
+    /// 選べない指標の案内を理由キーごとに分けて作ります。
     ///
-    /// 責務: 選べない理由の文言の下に、選べない指標の名前を並べます。
-    /// - Parameter reasonKey: 選べない理由のローカライズキー。
+    /// 責務: 理由の文言ごとに見出しを出し、該当する指標の名前だけをその下に並べます。
+    /// - Parameter groups: 理由キーごとの選べない指標グループ。
     /// - Returns: 案内の View。
-    private func unavailableNote(reasonKey: String) -> some View {
-        VStack(alignment: .leading, spacing: IOSRouteAnalysisMetrics.noticeSpacing) {
-            Text(LocalizedStringKey(reasonKey))
-            ForEach(content.unavailableTitleKeys, id: \.self) { titleKey in
-                Label(LocalizedStringKey(titleKey), systemImage: "minus.circle")
+    private func unavailableNotes(groups: [RouteAnalysisColorSourceMenuContent.UnavailableGroup]) -> some View {
+        VStack(alignment: .leading, spacing: IOSRouteAnalysisMetrics.legendSpacing) {
+            ForEach(groups, id: \.reasonKey) { group in
+                VStack(alignment: .leading, spacing: IOSRouteAnalysisMetrics.noticeSpacing) {
+                    Text(LocalizedStringKey(group.reasonKey))
+                    ForEach(group.titleKeys, id: \.self) { titleKey in
+                        Label(LocalizedStringKey(titleKey), systemImage: "minus.circle")
+                    }
+                }
             }
         }
         .font(DesignTypographyTokens.caption)

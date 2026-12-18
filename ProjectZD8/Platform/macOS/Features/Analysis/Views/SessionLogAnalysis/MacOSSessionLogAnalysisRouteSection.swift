@@ -19,7 +19,7 @@ struct MacOSSessionLogAnalysisRouteSection: View {
 
     /// ルート地図と連動チャート、または読込・不可・失敗状態を描画します。
     ///
-    /// 責務: `.ready` 時は大画面地図カードと上下 2 段連動チャートカードを縦に並べ、それ以外は状態表示カードを配置します。
+    /// 責務: `.ready` 時は大画面地図カードと上下 2 段連動チャートカードを縦に並べ、確定状態では環境カードも描画します。
     var body: some View {
         let content = contentPolicy.content(for: state)
         Group {
@@ -33,6 +33,7 @@ struct MacOSSessionLogAnalysisRouteSection: View {
                         onSelectColorSource: { send(.colorSourceSelected($0)) },
                         onCoordinateSelected: { send(.mapCoordinateSelected($0)) }
                     )
+                    environmentCard
                     MacOSSessionLogAnalysisLinkedChartsCard(
                         metricChart: state.metricChart,
                         elevationChart: state.elevationChart,
@@ -41,15 +42,38 @@ struct MacOSSessionLogAnalysisRouteSection: View {
                         onSelectDate: { send(.timeSelected($0)) }
                     )
                 }
+            } else if content.showsEnvironmentSummary, state.environmentSummary != nil {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+                    statusCard(for: content)
+                    environmentCard
+                }
             } else {
-                MacOSSessionLogAnalysisRouteStatus(content: content) { send(.retryRequested) }
-                    .padding(DesignSpacingTokens.lg)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+                statusCard(for: content)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-analysis-route-section")
+    }
+
+    /// 読込中・利用不可・失敗のステータスカードです。
+    ///
+    /// 責務: `MacOSSessionLogAnalysisRouteStatus` をカードサーフェスで包んで返します。
+    private func statusCard(for content: RouteAnalysisSectionContent) -> some View {
+        MacOSSessionLogAnalysisRouteStatus(content: content) { send(.retryRequested) }
+            .padding(DesignSpacingTokens.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+    }
+
+    /// 走行環境サマリーが存在する場合に表示する環境カードです。
+    @ViewBuilder
+    private var environmentCard: some View {
+        if let environmentSummary = state.environmentSummary {
+            MacOSSessionLogAnalysisEnvironmentCard(
+                summary: environmentSummary,
+                onRetry: { send(.retryEnvironmentRequested) }
+            )
+        }
     }
 }
 #endif

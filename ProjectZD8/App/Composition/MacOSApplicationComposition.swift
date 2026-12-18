@@ -303,7 +303,8 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(),
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(),
-            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore()
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(),
+            eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() }
         )
         return AccountDeletionComposition.makeAuthenticationSessionModel(
             state: initialAuthenticationState,

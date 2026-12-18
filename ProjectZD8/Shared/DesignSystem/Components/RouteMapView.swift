@@ -14,6 +14,8 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
     let lines: [Line]
     /// 端の印(始点・終点)の列です。
     let markers: [Marker]
+    /// 方向を示す汎用矢印マーカーの列です。
+    let directionMarkers: [RouteMapDirectionMarker]
     /// 表示する範囲の外接矩形です。`nil` なら地図の自動の範囲にします。
     let bounds: GeoBoundingBox?
     /// 連動の印を置く座標です。`nil` なら印を出しません。
@@ -34,6 +36,7 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
     /// - Parameters:
     ///   - lines: 描く線の列。
     ///   - markers: 端の印の列。
+    ///   - directionMarkers: 方向矢印マーカーの列（既定は空）。
     ///   - bounds: 表示する範囲。`nil` なら自動。
     ///   - focus: 連動の印の座標。
     ///   - interaction: 利用者に許す操作。
@@ -42,6 +45,7 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
     init(
         lines: [Line],
         markers: [Marker],
+        directionMarkers: [RouteMapDirectionMarker] = [],
         bounds: GeoBoundingBox?,
         focus: GeoCoordinate?,
         interaction: RouteMapInteraction,
@@ -50,6 +54,7 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
     ) {
         self.lines = lines
         self.markers = markers
+        self.directionMarkers = directionMarkers
         self.bounds = bounds
         self.focus = focus
         self.interaction = interaction
@@ -102,6 +107,12 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
                 }
                 .annotationTitles(.hidden)
             }
+            ForEach(directionMarkers) { directionMarker in
+                Annotation("", coordinate: Self.mapCoordinate(directionMarker.coordinate)) {
+                    directionAnnotationView(directionMarker)
+                }
+                .annotationTitles(.hidden)
+            }
             if let focus {
                 Annotation("", coordinate: Self.mapCoordinate(focus)) {
                     focusMarker
@@ -136,6 +147,66 @@ struct RouteMapView<Line: RouteMapLineContent, Marker: RouteMapMarkerContent>: V
             .frame(width: RouteMapMetrics.focusDiameter, height: RouteMapMetrics.focusDiameter)
             .shadow(color: .black.opacity(0.3), radius: 2)
             .accessibilityHidden(true)
+    }
+
+    /// 方向矢印マーカーを描画します。
+    ///
+    /// 責務: 白縁背景のシアン矢印を向きに応じて回転し、任意でコンパクトな速度ラベルを添えます。
+    /// - Parameter marker: 描画対象の方向矢印マーカー。
+    /// - Returns: 方向矢印注釈の View。
+    private func directionAnnotationView(_ marker: RouteMapDirectionMarker) -> some View {
+        let baseView = VStack(spacing: 2) {
+            Image(systemName: "location.north.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .rotationEffect(.degrees(marker.directionDegrees))
+                .frame(width: 22, height: 22)
+                .background(Color.white.opacity(0.95), in: Circle())
+                .overlay { Circle().stroke(Color.white, lineWidth: 1.5) }
+                .shadow(color: .black.opacity(0.28), radius: 2)
+            if let speedLabel = marker.speedLabel, !speedLabel.isEmpty {
+                Text(verbatim: speedLabel)
+                    .font(.caption2.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(Color.black.opacity(0.85))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .background(Color.white.opacity(0.92), in: Capsule())
+                    .overlay { Capsule().stroke(Color.black.opacity(0.12), lineWidth: 0.5) }
+            }
+        }
+        return applyDirectionAccessibility(to: baseView, marker: marker)
+    }
+
+    /// 方向矢印マーカーのアクセシビリティ表現を適用します。
+    ///
+    /// 責務: 分類キーまたは読み上げ説明文がある時だけ単一要素としてラベル・値を設定し、不要時は支援技術から隠します。
+    /// - Parameters:
+    ///   - view: 注釈の本体 View。
+    ///   - marker: 方向矢印マーカー。
+    /// - Returns: アクセシビリティ設定済みの View。
+    @ViewBuilder
+    private func applyDirectionAccessibility<Content: View>(
+        to view: Content,
+        marker: RouteMapDirectionMarker
+    ) -> some View {
+        let categoryKey = marker.accessibilityCategoryKey.flatMap { $0.isEmpty ? nil : $0 }
+        let detailText = marker.accessibilityText.flatMap { $0.isEmpty ? nil : $0 }
+        if let categoryKey, let detailText {
+            view
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(LocalizedStringKey(categoryKey)))
+                .accessibilityValue(Text(verbatim: detailText))
+        } else if let detailText {
+            view
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: detailText))
+        } else if let categoryKey {
+            view
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(LocalizedStringKey(categoryKey)))
+        } else {
+            view.accessibilityHidden(true)
+        }
     }
 
     /// 端の印を描きます。

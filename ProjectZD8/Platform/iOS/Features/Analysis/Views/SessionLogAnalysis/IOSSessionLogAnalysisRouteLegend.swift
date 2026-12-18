@@ -38,18 +38,32 @@ struct IOSSessionLogAnalysisRouteLegend: View {
 
     /// 凡例の 1 項目を作ります。
     ///
-    /// 責務: 分類の色見本（値なしは破線）と範囲の文字を横に並べます。
+    /// 責務: 分類の色見本（値なしは破線）と範囲の文字またはローカライズキーを横に並べます。
     /// - Parameter entry: 凡例の項目。
     /// - Returns: 項目の View。
     private func item(_ entry: RouteAnalysisLegendEntry) -> some View {
         HStack(spacing: IOSRouteAnalysisMetrics.legendSpacing) {
             swatch(entry.category)
-            Text(verbatim: entry.text)
+            legendText(for: entry)
                 .designNumericFont(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// 凡例項目のテキストを描画します。
+    ///
+    /// 責務: `textKey` が指定されている場合は `LocalizedStringKey` で解決し、それ以外は `text` をそのまま描画します。
+    /// - Parameter entry: 凡例の項目。
+    /// - Returns: テキスト View。
+    @ViewBuilder
+    private func legendText(for entry: RouteAnalysisLegendEntry) -> some View {
+        if let textKey = entry.textKey {
+            Text(LocalizedStringKey(textKey))
+        } else {
+            Text(verbatim: entry.text)
+        }
     }
 
     /// 値なしの色見本の破線の描き方です。

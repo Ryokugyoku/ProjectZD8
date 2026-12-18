@@ -6,16 +6,21 @@
 enum RouteAnalysisComposition {
     /// 解析画面の走行ルートのモデルを生成します。
     ///
-    /// 責務: 軌跡の取得のユースケースを読み込みの closure としてアダプターへ結び付け、そのアダプターをモデルへ注入します。
-    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// 責務: 軌跡の取得のユースケースを読み込みの closure としてアダプターへ結び付け、そのアダプターと環境ポートをモデルへ注入します。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - environmentPort: 走行環境データを読み込むポート。省略時は `nil`。
     /// - Returns: `idle` から始まる解析の走行ルートのモデル。アカウントは `accountIdentifierChanged` で受け取ります。
-    static func makeModel(database: ApplicationDatabaseConnection) -> RouteAnalysisModel {
+    static func makeModel(
+        database: ApplicationDatabaseConnection,
+        environmentPort: (any SessionEnvironmentWeatherPort)? = nil
+    ) -> RouteAnalysisModel {
         let loadTrack = ConnectionSessionLocationTrackSyncComposition.makeLoadUseCase(database: database)
         let trackPort = RouteAnalysisTrackAdapter(
             load: { sessionID, accountIdentifier in
                 try await loadTrack.execute(sessionID: sessionID, accountIdentifier: accountIdentifier)
             }
         )
-        return RouteAnalysisModel(trackPort: trackPort)
+        return RouteAnalysisModel(trackPort: trackPort, environmentPort: environmentPort)
     }
 }

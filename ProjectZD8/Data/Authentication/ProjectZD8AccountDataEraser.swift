@@ -31,9 +31,12 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     /// エンジン停止とみなす時間設定の端末ローカル保存先です。
     private let vehicleOffDelayStore: any VehicleOffDetectionDelayPreferencePort
 
+    /// 気象空間格子ローカルキャッシュを消去する処理です。
+    private let eraseWeatherGridCache: @Sendable () async -> Void
+
     /// アカウント設定と端末固有設定の保存先を注入します。
     ///
-    /// 責務: 現在のProjectZD8が永続化するローカル運転データ、同期設定、端末ローカル設定の削除境界を固定します。
+    /// 責務: 現在のProjectZD8が永続化するローカル運転データ、同期設定、端末ローカル設定、気象格子キャッシュの削除境界を固定します。
     /// - Parameters:
     ///   - accountSettingsStore: iCloud共有設定と端末内コピーの保存先。
     ///   - defaultAdapterStore: 端末固有のデフォルトアダプター設定保存先。
@@ -45,6 +48,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     ///   - automaticRecordingPromptStore: 自動記録の選択画面表示済みフラグ保存先。
     ///   - routeRecordingStore: 走行ルート記録設定保存先。
     ///   - vehicleOffDelayStore: エンジン停止とみなす時間設定保存先。
+    ///   - eraseWeatherGridCache: 気象空間格子キャッシュを消去する処理。既定は何もしません。
     init(
         accountSettingsStore: UbiquitousKeyValueStoreAccountSettingsStore,
         defaultAdapterStore: UserDefaultsDefaultAdapterPreferenceStore,
@@ -55,7 +59,8 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         automaticRecordingStore: (any AutomaticRecordingPreferencePort)? = nil,
         automaticRecordingPromptStore: (any AutomaticRecordingChoicePromptCompletionPort)? = nil,
         routeRecordingStore: (any RouteRecordingPreferencePort)? = nil,
-        vehicleOffDelayStore: (any VehicleOffDetectionDelayPreferencePort)? = nil
+        vehicleOffDelayStore: (any VehicleOffDetectionDelayPreferencePort)? = nil,
+        eraseWeatherGridCache: @escaping @Sendable () async -> Void = {}
     ) {
         self.accountSettingsStore = accountSettingsStore
         self.defaultAdapterStore = defaultAdapterStore
@@ -68,6 +73,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
             ?? UserDefaultsAutomaticRecordingChoicePromptCompletionStore()
         self.routeRecordingStore = routeRecordingStore ?? UserDefaultsRouteRecordingPreferenceStore()
         self.vehicleOffDelayStore = vehicleOffDelayStore ?? UserDefaultsVehicleOffDetectionDelayStore()
+        self.eraseWeatherGridCache = eraseWeatherGridCache
     }
 
     /// 指定アカウントのローカル運転データ、整備記録、共有設定、端末内アダプター設定を消去します。
@@ -104,6 +110,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         try await vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
         accountSettingsStore.remove(for: userIdentifier)
         eraseDeviceLocalPreferences()
+        await eraseWeatherGridCache()
     }
 
     /// 端末ローカルに保持している設定4項目と既定アダプター選択をすべて消去します。

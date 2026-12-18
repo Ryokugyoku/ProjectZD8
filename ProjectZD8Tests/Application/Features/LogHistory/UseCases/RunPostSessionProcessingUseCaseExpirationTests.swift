@@ -76,6 +76,7 @@ final class RunPostSessionProcessingUseCaseExpirationTests: XCTestCase {
         XCTAssertEqual(fixture.scheduler.requiresNetworkConnectivityRequests.count, 1)
         XCTAssertEqual(fixture.diagnostics.processingEvents, [
             .started, .stepSucceeded(.upload), .stepSucceeded(.locationTrackUpload),
+            .stepSkippedForAutomaticWeatherFetchOff(.drivingEnvironmentFetch),
             .interruptedByExpiration, .finished(.interruptedByExpiration)
         ])
     }

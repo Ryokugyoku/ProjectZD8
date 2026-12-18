@@ -22,6 +22,8 @@ struct ApplicationRootFoundation {
     let drivingRouteDetail: DrivingRouteDetailModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。
     let routeAnalysis: RouteAnalysisModel
+    /// 解析画面から参照する走行環境データのポートです。
+    let sessionEnvironmentWeather: any SessionEnvironmentWeatherPort
     /// 接続セッションのライフサイクルのモデルです。
     let lifecycle: ConnectionSessionLifecycleModel
     /// 現在のセッション・許可・前面かどうかを走行ルート記録へ伝える型です。`launch()` が未呼出しの状態で渡します。
