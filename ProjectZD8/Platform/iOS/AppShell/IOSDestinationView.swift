@@ -33,6 +33,9 @@ struct IOSDestinationView: View {
     /// 接続履歴内のPID解析画面へ渡す状態です。
     let sessionLogAnalysisState: SessionLogAnalysisState
 
+    /// 車両コンディション・性能総括画面へ渡す状態です。
+    let vehicleConditionSummaryState: VehicleConditionSummaryState
+
     /// 接続履歴内のセッション詳細の走行ルート(地図)へ渡す状態です。
     let drivingRouteDetailState: DrivingRouteDetailState
 
@@ -68,6 +71,9 @@ struct IOSDestinationView: View {
 
     /// PID解析操作をAnalysisへ通知します。
     let sendSessionLogAnalysisAction: (SessionLogAnalysisAction) -> Void
+
+    /// 車両コンディション・性能総括操作をAnalysisへ通知します。
+    let sendVehicleConditionSummaryAction: (VehicleConditionSummaryAction) -> Void
 
     /// 走行ルートの操作をLogHistoryへ通知します。
     let sendDrivingRouteDetailAction: (DrivingRouteDetailAction) -> Void
@@ -149,7 +155,12 @@ struct IOSDestinationView: View {
         case .maintenance:
             IOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)
         case .garage:
-            IOSGarageView(state: vehicleManagementState, send: sendVehicleManagementAction)
+            IOSGarageView(
+                state: vehicleManagementState,
+                send: sendVehicleManagementAction,
+                vehicleConditionSummaryState: vehicleConditionSummaryState,
+                sendVehicleConditionSummary: sendVehicleConditionSummaryAction
+            )
                 .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         case .settings:
             settingsContent
@@ -166,6 +177,8 @@ struct IOSDestinationView: View {
             sendVehicleUnknownSessionWarningAction: sendVehicleUnknownSessionWarningAction,
             analysisState: sessionLogAnalysisState,
             sendAnalysis: sendSessionLogAnalysisAction,
+            vehicleConditionSummaryState: vehicleConditionSummaryState,
+            sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
             drivingRouteState: drivingRouteDetailState,
             sendDrivingRoute: sendDrivingRouteDetailAction,
             routeAnalysisState: routeAnalysisState,

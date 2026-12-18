@@ -1,3 +1,5 @@
+import Foundation
+
 /// iOSとmacOSで共通の、ルートのモデル一式とモデル間の配線を組み立てる手順です。
 ///
 /// OS固有の生成は `ApplicationPlatformComposing` に任せ、生成順序・共有インスタンス・通知クロージャの捕捉先を
@@ -11,7 +13,13 @@ enum ApplicationRootAssembly {
     /// - Parameter platform: OS固有の生成手順。
     /// - Returns: ルートが保持するモデル一式。
     static func makeModels<Platform: ApplicationPlatformComposing>(_ platform: Platform.Type) -> ApplicationRootModels {
-        let foundation = makeFoundation(platform)
+        let accountSettings = Platform.makeAccountSettingsModel()
+        let foundation = makeFoundation(
+            platform,
+            narrativeLocaleProvider: { [weak accountSettings] in
+                accountSettings?.currentLocale ?? .autoupdatingCurrent
+            }
+        )
         let repository = foundation.storage.sessions
         let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
         let liveTelemetry = makeLiveTelemetryModel(
@@ -48,13 +56,14 @@ enum ApplicationRootAssembly {
         )
         return ApplicationRootModels(
             authentication: authentication,
-            accountSettings: Platform.makeAccountSettingsModel(),
+            accountSettings: accountSettings,
             vehicleManagement: vehicleManagement,
             maintenance: maintenance,
             liveTelemetry: liveTelemetry,
             connectionSessionLifecycle: foundation.lifecycle,
             connectionHistory: foundation.history,
             sessionLogAnalysis: foundation.analysis,
+            vehicleConditionSummary: foundation.vehicleConditionSummary,
             drivingRouteDetail: foundation.drivingRouteDetail,
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
@@ -84,11 +93,13 @@ enum ApplicationRootAssembly {
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
     ///   - synchronizationCoordinator: 接続履歴と後処理の CloudKit 操作を直列化する共有コーディネータ。
+    ///   - narrativeLocaleProvider: オンデバイスAI要約で使用する現在ロケールの提供クロージャ。
     ///   - sessionEndPersisted: 自動アップロード設定に関係なく、終了を保存できたセッションの通知先。既定は何もしません。
     /// - Returns: PID継続取得と車両管理のモデルを結び付ける前の土台。
     static func makeFoundation<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
+        narrativeLocaleProvider: @escaping @Sendable () -> Locale = { .autoupdatingCurrent },
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in }
     ) -> ApplicationRootFoundation {
         let performanceEvents = Platform.makeAcquisitionPerformanceEventPort()
@@ -104,13 +115,19 @@ enum ApplicationRootAssembly {
             repository: storage.sessions,
             synchronizationCoordinator: synchronizationCoordinator
         )
-        let analysis = makeSessionLogAnalysisModel(
+        let sessionEnvironmentWeather = DrivingEnvironmentComposition.makeSessionWeatherPort(
+            database: database,
+            synchronizationCoordinator: synchronizationCoordinator
+        )
+        let analysisModels = makeAnalysisModels(
             platform,
             database: database,
-            repository: storage.sessions,
-            rawLogRestored: { [weak history] in
-                history?.send(.localDataChanged)
-            }
+            vehicleRepository: vehicleRepository,
+            storage: storage,
+            history: history,
+            sessionEnvironmentWeather: sessionEnvironmentWeather,
+            synchronizationCoordinator: synchronizationCoordinator,
+            narrativeLocaleProvider: narrativeLocaleProvider
         )
         let lifecycle = makeLifecycleModel(
             platform,
@@ -133,10 +150,6 @@ enum ApplicationRootAssembly {
                 sessionRoadRegulationReview?.send(.regulationDatasetsChanged)
             }
         )
-        let sessionEnvironmentWeather = DrivingEnvironmentComposition.makeSessionWeatherPort(
-            database: database,
-            synchronizationCoordinator: synchronizationCoordinator
-        )
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents,
             database: database,
@@ -144,7 +157,8 @@ enum ApplicationRootAssembly {
             storage: storage,
             history: history,
             logHistorySynchronizationCoordinator: synchronizationCoordinator,
-            analysis: analysis,
+            analysis: analysisModels.analysis,
+            vehicleConditionSummary: analysisModels.vehicleConditionSummary,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
             routeAnalysis: RouteAnalysisComposition.makeModel(
                 database: database,
@@ -207,33 +221,77 @@ enum ApplicationRootAssembly {
         )
     }
 
-    /// 保存済みPIDログ解析のモデルを組み立てます。
+    /// 単一セッション解析モデルと車両コンディション総括モデルを組み立てます。
     ///
-    /// 責務: 接続セッションのRawログとPID定義を解析モデルへ注入し、Rawログ復元完了を履歴モデルへ通知できるようにします。
-    /// - Parameters:
-    ///   - platform: OS固有の生成手順。
-    ///   - database: 製品DB接続。
-    ///   - repository: 接続セッションの保存先。
-    ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に発火する通知クロージャ。
-    /// - Returns: 保存済みPIDログ解析のモデル。
-    private static func makeSessionLogAnalysisModel<Platform: ApplicationPlatformComposing>(
+    /// 責務: PID定義・AI要約ポート・環境ポートを共有しながら解析系2モデルを一括生成します。
+    private static func makeAnalysisModels<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
+        storage: ConnectionSessionStorageDependencies,
+        history: ConnectionHistoryModel,
+        sessionEnvironmentWeather: any SessionEnvironmentWeatherPort,
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
+        narrativeLocaleProvider: @escaping @Sendable () -> Locale
+    ) -> (analysis: SessionLogAnalysisModel, vehicleConditionSummary: VehicleConditionSummaryModel) {
+        let definitionRepository = Platform.makeOBDPIDDefinitionRepository(database: database)
+        let narrativeGenerator = FoundationModelsSessionNarrativeGenerator(localeProvider: narrativeLocaleProvider)
+        let analysis = makeSessionLogAnalysisModel(
+            definitionRepository: definitionRepository,
+            repository: storage.sessions,
+            vehicleRepository: vehicleRepository,
+            environmentPort: sessionEnvironmentWeather,
+            narrativePort: narrativeGenerator,
+            rawLogRestored: { [weak history] in
+                history?.send(.localDataChanged)
+            }
+        )
+        let vehicleConditionSummary = VehicleConditionSummaryComposition.makeModel(
+            database: database,
+            vehicleRepository: vehicleRepository,
+            storage: storage.sessions,
+            definitionRepository: definitionRepository,
+            narrativePort: narrativeGenerator,
+            synchronizationCoordinator: synchronizationCoordinator
+        )
+        return (analysis, vehicleConditionSummary)
+    }
+
+    /// 保存済みPIDログ解析のモデルを組み立てます。
+    ///
+    /// 責務: 接続セッションのRawログ・PID定義・車両/環境参照・オンデバイスAI要約ポートを解析モデルへ注入し、
+    /// Rawログ復元完了を履歴モデルへ通知できるようにします。
+    /// - Parameters:
+    ///   - definitionRepository: PID定義保存先。
+    ///   - repository: 接続セッションの保存先。
+    ///   - vehicleRepository: 車両一般分類取得用の車両保存先。
+    ///   - environmentPort: 保存済み走行環境データ取得ポート。
+    ///   - narrativePort: オンデバイスAIサマリー生成ポート。
+    ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に発火する通知クロージャ。
+    /// - Returns: 保存済みPIDログ解析のモデル。
+    private static func makeSessionLogAnalysisModel(
+        definitionRepository: any OBDPIDDefinitionRepository,
         repository: ConnectionSessionStorageDependencies.SessionStorage,
+        vehicleRepository: any VehicleRepository,
+        environmentPort: any SessionEnvironmentWeatherPort,
+        narrativePort: any SessionAnalysisNarrativePort,
         rawLogRestored: @escaping @MainActor () -> Void = {}
     ) -> SessionLogAnalysisModel {
         SessionLogAnalysisModel(
             state: .init(),
             decodeTimeline: DecodeSessionLogTimelineUseCase(
                 rawLogRepository: repository,
-                definitionRepository: Platform.makeOBDPIDDefinitionRepository(database: database)
+                definitionRepository: definitionRepository
             ),
             prepareRawLog: PrepareConnectionSessionRawLogUseCase(
                 sessionRepository: repository,
                 rawLogRepository: repository,
                 transferRepository: CloudKitConnectionSessionTransferRepository()
             ),
-            rawLogRestored: rawLogRestored
+            rawLogRestored: rawLogRestored,
+            narrativePort: narrativePort,
+            vehicleRepository: vehicleRepository,
+            environmentPort: environmentPort
         )
     }
 

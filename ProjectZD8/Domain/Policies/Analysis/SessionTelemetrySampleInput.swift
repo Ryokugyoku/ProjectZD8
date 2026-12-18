@@ -1,0 +1,63 @@
+import Foundation
+
+/// 単一セッションの決定論的観察へ投入する1件のPID観測入力です。
+nonisolated struct SessionTelemetrySampleInput: Equatable, Sendable {
+    /// セッション内の記録順序です。
+    let sequence: Int64
+    /// 応答を観測した実時刻です。
+    let observedAt: Date
+    /// OBD ServiceとPIDの要求識別子です。
+    let request: OBDPIDRequest
+    /// 表示名へ解決する安定キーです。
+    let nameKey: String?
+    /// 数式変換後の数値です。未デコードまたは欠測時は `nil` です。
+    let value: Double?
+    /// 数値の単位です。
+    let unit: String?
+    /// 車種専用PIDの場合の適用型式コードです。
+    let vehicleModelCode: String?
+    /// PID定義に基づく許容最小値です。制限なしの場合は `nil` です。
+    let minimumValue: Double?
+    /// PID定義に基づく許容最大値です。制限なしの場合は `nil` です。
+    let maximumValue: Double?
+    /// PID定義が数式変換可能な状態であったかを示します。
+    let isDecodable: Bool
+
+    /// 1件のPID観測入力を生成します。
+    ///
+    /// 責務: 生タイムライン行の数値・時刻・定義値域を不変な観察入力値へ固定します。
+    /// - Parameters:
+    ///   - sequence: セッション内の記録順序。
+    ///   - observedAt: 応答観測時刻。
+    ///   - request: OBD Service/PID要求識別子。
+    ///   - nameKey: PID名称のローカライズキー。
+    ///   - value: デコード済み数値。
+    ///   - unit: 数値の単位。
+    ///   - vehicleModelCode: 車種専用PIDの型式コード。
+    ///   - minimumValue: 定義上の許容最小値。
+    ///   - maximumValue: 定義上の許容最大値。
+    ///   - isDecodable: 数式評価可能な定義か。
+    init(
+        sequence: Int64,
+        observedAt: Date,
+        request: OBDPIDRequest,
+        nameKey: String? = nil,
+        value: Double?,
+        unit: String? = nil,
+        vehicleModelCode: String? = nil,
+        minimumValue: Double? = nil,
+        maximumValue: Double? = nil,
+        isDecodable: Bool = true
+    ) {
+        self.sequence = sequence
+        self.observedAt = observedAt
+        self.request = request
+        self.nameKey = nameKey
+        self.value = value
+        self.unit = unit
+        self.vehicleModelCode = vehicleModelCode
+        self.minimumValue = minimumValue
+        self.maximumValue = maximumValue
+        self.isDecodable = isDecodable
+    }
+}

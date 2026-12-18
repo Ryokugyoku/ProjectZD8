@@ -15,15 +15,31 @@ struct MacOSSessionLogAnalysisOverview: View {
     let summary: SessionPerformanceSummary
     /// 部品・系統別の観察結果です。
     let componentInsights: [SessionComponentInsight]
+    /// Layer 1 で構築された決定論的セッション観察結果です。
+    let observation: SessionTelemetryObservation?
+    /// Layer 2 のオンデバイス AI サマリー生成段階です。
+    let narrativePhase: SessionAnalysisNarrativePhase
+    /// AI サマリー生成または再試行を要求します。
+    let onRequestNarrative: () -> Void
+    /// 注目イベント時刻のタップ時にルートまたは推移へジャンプします。
+    let onJumpToTimestamp: (Date, OBDPIDRequest?) -> Void
     /// 環境のロケールです。
     @Environment(\.locale) private var locale
 
-    /// サンプル品質・走行サマリー・2 つのランキング・部品カードを縦に並べます。
+    /// AI 性能サマリー・サンプル品質・走行サマリー・2 つのランキング・部品カードを縦に並べます。
     ///
     /// 責務: 1 件のセッションの概要を Content Card 群として構造化して描画します。
     var body: some View {
         let formatter = SessionLogAnalysisTextFormatter(locale: locale)
         VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+            if observation != nil || narrativePhase != .idle {
+                MacOSSessionLogAnalysisAISummaryCard(
+                    observation: observation,
+                    narrativePhase: narrativePhase,
+                    onRequestNarrative: onRequestNarrative,
+                    onJumpToTimestamp: onJumpToTimestamp
+                )
+            }
             sampleQualityStrip
             summaryCard(formatter: formatter)
             rankings

@@ -12,6 +12,8 @@ enum SessionLogAnalysisAction: Equatable {
     case downloadCancelled
     /// 失敗した解析読込または取得の再試行を要求します。
     case retryRequested
+    /// オンデバイス AI サマリーの生成または再試行を要求します。
+    case narrativeRequested
     /// 指定セッションの解析表示が閉じられました（遅延離脱による他セッション誤消去を防ぐためIDで照合します）。
     case sessionHidden(ConnectionSessionID)
     /// 現在表示中の解析結果を閉じます。

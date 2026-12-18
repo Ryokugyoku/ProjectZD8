@@ -8,8 +8,8 @@ struct MacOSSessionLogAnalysisTrendCard: View {
     let seriesList: [SessionPIDSeries]
     /// 折れ線グラフへ表示する PID の選択です。
     @Binding var selectedSeriesID: OBDPIDRequest?
-    /// グラフ上でなぞって選択した時刻です。
-    @State private var selectedDate: Date?
+    /// グラフ上でなぞって選択、または時刻ジャンプで指定した時刻です。
+    @Binding var selectedDate: Date?
     /// 環境のロケールです。
     @Environment(\.locale) private var locale
     /// 選択時刻から最近傍観測点を二分探索で求める純粋解決器です。
@@ -31,7 +31,6 @@ struct MacOSSessionLogAnalysisTrendCard: View {
             .padding(DesignSpacingTokens.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
-            .onChange(of: selectedSeriesID) { _, _ in selectedDate = nil }
         } else {
             ContentUnavailableView(
                 "analysis.trend.empty.title",
@@ -105,9 +104,17 @@ struct MacOSSessionLogAnalysisTrendCard: View {
 
     /// 表示 PID を切り替えるピッカーです。
     ///
-    /// 責務: 取得済み PID 系列の一覧から表示対象を切り替える選択メニューを構成します。
+    /// 責務: 取得済み PID 系列の一覧から表示対象を切り替える選択メニューを構成し、ユーザー手動変更時のみカーソル時刻をリセットします。
     private func pidPicker(formatter: SessionLogAnalysisTextFormatter) -> some View {
-        Picker("analysis.trend.pid", selection: $selectedSeriesID) {
+        let selection = Binding<OBDPIDRequest?>(
+            get: { selectedSeriesID },
+            set: { newValue in
+                guard selectedSeriesID != newValue else { return }
+                selectedSeriesID = newValue
+                selectedDate = nil
+            }
+        )
+        return Picker("analysis.trend.pid", selection: selection) {
             ForEach(seriesList) { item in
                 Text(verbatim: formatter.seriesName(item)).tag(Optional(item.id))
             }

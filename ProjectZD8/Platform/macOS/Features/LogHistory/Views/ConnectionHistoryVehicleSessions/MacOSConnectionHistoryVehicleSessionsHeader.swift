@@ -18,6 +18,7 @@ struct MacOSConnectionHistoryVehicleSessionsHeader: View {
                 MacOSConnectionHistoryVehicleSessionsIdentity(group: group)
                 Spacer(minLength: DesignSpacingTokens.md)
                 MacOSConnectionHistoryVehicleSessionsSummary(group: group)
+                conditionSummaryButton
             }
 
             VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
@@ -25,6 +26,7 @@ struct MacOSConnectionHistoryVehicleSessionsHeader: View {
                     backButton
                     MacOSConnectionHistoryVehicleSessionsIdentity(group: group)
                     Spacer(minLength: 0)
+                    conditionSummaryButton
                 }
                 Rectangle()
                     .fill(DesignColorTokens.separatorSubtle)
@@ -46,6 +48,19 @@ struct MacOSConnectionHistoryVehicleSessionsHeader: View {
             scale: 1.0,
             action: back
         )
+    }
+
+    /// 登録車両の履歴グループ時のみ表示するコンディション・性能総括への遷移ボタンです。
+    @ViewBuilder
+    private var conditionSummaryButton: some View {
+        if case let .registered(vehicleID) = group?.id {
+            NavigationLink(value: MacOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
+                Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+            }
+            .buttonStyle(.bordered)
+            .tint(DesignColorTokens.accentCyan)
+            .accessibilityIdentifier("macos-history-sessions-condition-\(vehicleID.rawValue.uuidString)")
+        }
     }
 }
 #endif

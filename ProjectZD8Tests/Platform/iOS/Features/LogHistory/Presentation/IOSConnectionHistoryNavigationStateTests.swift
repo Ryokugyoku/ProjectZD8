@@ -84,4 +84,29 @@ final class IOSConnectionHistoryNavigationStateTests: XCTestCase {
 
         XCTAssertTrue(navigation.path.isEmpty)
     }
+
+    /// 車両コンディション・性能総括ルートの重複抑止、維持、およびグループ消失時の安全ポップを検証します。
+    ///
+    /// 責務: `.vehicleCondition(VehicleID)` が登録車両グループ存在時のみ維持され、消滅時は親グループごとポップされることを確認します。
+    func testVehicleConditionRouteOpenPreserveAndPopOnGroupDisappearance() {
+        let vehicleID = VehicleID()
+        let groupID = ConnectionHistoryVehicleGroupID.registered(vehicleID)
+        var navigation = IOSConnectionHistoryNavigationState()
+
+        navigation.openVehicleCondition(for: vehicleID)
+        navigation.openVehicleCondition(for: vehicleID)
+        XCTAssertEqual(navigation.path, [.vehicleCondition(vehicleID)])
+        XCTAssertEqual(navigation.activeVehicleConditionID, vehicleID)
+
+        navigation.reconcile(availableSessionIDs: [], availableGroupIDs: [groupID])
+        XCTAssertEqual(navigation.path, [.vehicleCondition(vehicleID)])
+
+        navigation.reconcile(availableSessionIDs: [], availableGroupIDs: [])
+        XCTAssertTrue(navigation.path.isEmpty)
+        XCTAssertNil(navigation.activeVehicleConditionID)
+
+        navigation.path = [.vehicleSessions(groupID), .vehicleCondition(vehicleID)]
+        navigation.reconcile(availableSessionIDs: [], availableGroupIDs: [.unassigned])
+        XCTAssertTrue(navigation.path.isEmpty)
+    }
 }

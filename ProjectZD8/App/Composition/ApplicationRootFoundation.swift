@@ -18,6 +18,8 @@ struct ApplicationRootFoundation {
     let logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     /// 保存済みPIDログ解析のモデルです。
     let analysis: SessionLogAnalysisModel
+    /// 車両コンディション・性能総括のモデルです。
+    let vehicleConditionSummary: VehicleConditionSummaryModel
     /// セッション詳細の走行ルート(地図)のモデルです。
     let drivingRouteDetail: DrivingRouteDetailModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。

@@ -33,9 +33,13 @@ struct IOSApplicationRoot {
     ///   後処理の起動ハンドラを `BGTaskScheduler` へ登録します(起動完了前に呼ぶこと)。
     static func make() -> IOSApplicationRoot {
         let postSessionProcessing = IOSPostSessionProcessingComposition()
+        let accountSettings = IOSApplicationComposition.makeAccountSettingsModel()
         let foundation = ApplicationRootAssembly.makeFoundation(
             IOSApplicationComposition.self,
             synchronizationCoordinator: postSessionProcessing.synchronizationCoordinator,
+            narrativeLocaleProvider: { [weak accountSettings] in
+                accountSettings?.currentLocale ?? .autoupdatingCurrent
+            },
             sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) }
         )
         let authentication = IOSApplicationComposition.makeAuthenticationSessionModel(
@@ -73,6 +77,7 @@ struct IOSApplicationRoot {
         let models = makeApplicationRootModels(
             foundation: foundation,
             authentication: authentication,
+            accountSettings: accountSettings,
             maintenance: maintenance,
             liveTelemetry: liveTelemetry,
             vehicleManagement: vehicleManagement,
@@ -116,6 +121,7 @@ struct IOSApplicationRoot {
     private static func makeApplicationRootModels(
         foundation: ApplicationRootFoundation,
         authentication: AuthenticationSessionModel,
+        accountSettings: AccountSettingsModel,
         maintenance: MaintenanceModel,
         liveTelemetry: LiveTelemetryModel,
         vehicleManagement: VehicleManagementModel,
@@ -123,13 +129,14 @@ struct IOSApplicationRoot {
     ) -> ApplicationRootModels {
         ApplicationRootModels(
             authentication: authentication,
-            accountSettings: IOSApplicationComposition.makeAccountSettingsModel(),
+            accountSettings: accountSettings,
             vehicleManagement: vehicleManagement,
             maintenance: maintenance,
             liveTelemetry: liveTelemetry,
             connectionSessionLifecycle: foundation.lifecycle,
             connectionHistory: foundation.history,
             sessionLogAnalysis: foundation.analysis,
+            vehicleConditionSummary: foundation.vehicleConditionSummary,
             drivingRouteDetail: foundation.drivingRouteDetail,
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,

@@ -9,7 +9,7 @@ struct IOSSessionLogAnalysisTrendCard: View {
     /// 折れ線グラフへ表示する PID の選択です。
     @Binding var selectedSeriesID: OBDPIDRequest?
     /// チャート上で選択している時刻です。
-    @State private var selectedDate: Date?
+    @Binding var selectedDate: Date?
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
     /// 選択時刻から最近傍観測点を求める解決器です。
@@ -49,7 +49,7 @@ struct IOSSessionLogAnalysisTrendCard: View {
             Text("analysis.trend.subtitle")
                 .font(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textSecondary)
-            Picker("analysis.trend.pid", selection: $selectedSeriesID) {
+            Picker("analysis.trend.pid", selection: manualSeriesSelection) {
                 ForEach(seriesList) { item in
                     Text(verbatim: formatter.seriesName(item)).tag(Optional(item.id))
                 }
@@ -62,7 +62,19 @@ struct IOSSessionLogAnalysisTrendCard: View {
         .padding(DesignSpacingTokens.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .designSurface(.contentCard)
-        .onChange(of: selectedSeriesID) { _, _ in selectedDate = nil }
+    }
+
+    /// ユーザーによる PID ピッカーの手動変更時のみ選択時刻をリセットするバインディングです。
+    private var manualSeriesSelection: Binding<OBDPIDRequest?> {
+        Binding(
+            get: { selectedSeriesID },
+            set: { newValue in
+                if selectedSeriesID != newValue {
+                    selectedDate = nil
+                }
+                selectedSeriesID = newValue
+            }
+        )
     }
 
     /// 現在選択中または先頭の折れ線系列です。

@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone のセッション解析の概要表示です。セッション時間、距離、速度帯、回転域、部品・系統を一覧化します。
+/// iPhone のセッション解析の概要表示です。AI 性能サマリー・セッション時間・距離・速度帯・回転域・部品・系統を整理して表示します。
 struct IOSSessionLogAnalysisOverview: View {
     /// 表示するセッションです。
     let session: ConnectionSession
@@ -9,14 +9,30 @@ struct IOSSessionLogAnalysisOverview: View {
     let summary: SessionPerformanceSummary
     /// 部品・系統別の観察結果です。
     let componentInsights: [SessionComponentInsight]
+    /// 単一セッションに対する決定論的な 5 系統観察結果です。
+    let observation: SessionTelemetryObservation?
+    /// オンデバイス AI サマリーの生成段階です。
+    let narrativePhase: SessionAnalysisNarrativePhase
+    /// AI サマリー生成または再試行を要求するアクションです。
+    let onRequestNarrative: () -> Void
+    /// 注目イベント時刻と根拠 PID へのジャンプを通知するアクションです。
+    let onJumpToTimestamp: (Date, OBDPIDRequest?) -> Void
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
 
-    /// 走行サマリー、2 つのランキング、部品・系統カードを縦に並べます。
+    /// AI サマリーカード・走行サマリー・2 つのランキング・部品・系統カードを縦に並べます。
     ///
-    /// 責務: 1 件のセッションの概要を、走行サマリーとランキングと部品カードの並びへ変換します。
+    /// 責務: 最上部に全体観察と時刻ジャンプを備えた AI 性能サマリーを配置し、下段の数値集計・部品詳細と役割を分担させます。
     var body: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+            if observation != nil || narrativePhase != .idle {
+                IOSSessionLogAnalysisAISummaryCard(
+                    observation: observation,
+                    narrativePhase: narrativePhase,
+                    onRequestNarrative: onRequestNarrative,
+                    onJumpToTimestamp: onJumpToTimestamp
+                )
+            }
             summaryCard
             IOSSessionLogAnalysisDurationRankingCard(
                 title: "analysis.overview.speed_ranking",

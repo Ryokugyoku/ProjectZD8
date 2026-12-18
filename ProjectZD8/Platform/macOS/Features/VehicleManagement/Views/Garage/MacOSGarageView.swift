@@ -9,47 +9,61 @@ struct MacOSGarageView: View {
     @State private var selectedVehicleID: VehicleID? = nil
     /// 削除確認中の車両です。
     @State private var deletionCandidate: VehicleProfile? = nil
+    /// Garage 内の階層ナビゲーション経路です。
+    @State private var navigationState = MacOSGarageNavigationState()
     /// Application が公開する車両管理状態です。
     let state: VehicleManagementState
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
+    /// 車両コンディション・性能総括の公開状態です。
+    let vehicleConditionSummaryState: VehicleConditionSummaryState
+    /// 車両コンディション・性能総括の操作通知先です。
+    let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
 
     /// 車両管理状態に応じて識別確認・編集・2 ペイン一覧詳細を切り替えます。
     ///
-    /// 責務: 2 ペイン選択状態同期、統合ツールバーアクション、PID 設定シート、削除確認を統括します。
+    /// 責務: 2 ペイン選択状態同期、階層ナビゲーション、統合ツールバーアクション、PID 設定シート、削除確認を統括します。
     var body: some View {
         let filtered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
         let selected = MacOSGarageSelectionState.resolvedSelectedVehicle(in: filtered, selectedID: selectedVehicleID)
 
-        Group {
-            if state.phase == .confirmingIdentification, let snapshot = state.pendingIdentification {
-                MacOSGarageIdentificationConfirmationView(snapshot: snapshot, send: send)
-            } else if let vehicle = state.editingVehicle,
-                      state.phase == .registering || state.phase == .editing {
-                editorView(for: vehicle)
-            } else {
-                twoPaneCatalog(filtered: filtered, selected: selected)
+        NavigationStack(path: $navigationState.path) {
+            Group {
+                if state.phase == .confirmingIdentification, let snapshot = state.pendingIdentification {
+                    MacOSGarageIdentificationConfirmationView(snapshot: snapshot, send: send)
+                } else if let vehicle = state.editingVehicle,
+                          state.phase == .registering || state.phase == .editing {
+                    editorView(for: vehicle)
+                } else {
+                    twoPaneCatalog(filtered: filtered, selected: selected)
+                }
             }
+            .navigationTitle("garage.title")
+            .toolbar {
+                garageToolbar(selected: selected)
+            }
+            .navigationDestination(for: MacOSGarageRoute.self, destination: garageDestination)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("macos-garage-screen")
         }
-        .navigationTitle("garage.title")
-        .toolbar {
-            garageToolbar(selected: selected)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("macos-garage-screen")
         .onAppear {
             selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
                 in: filtered,
                 selectedID: selectedVehicleID
             )
+            reconcileNavigation(vehicles: state.vehicles, phase: state.phase)
             send(.refreshRequested)
         }
-        .onChange(of: state.vehicles) { _, _ in
-            let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
+        .onChange(of: state.vehicles) { _, vehicles in
+            let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: vehicles, query: searchQuery)
             selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
                 in: nextFiltered,
                 selectedID: selectedVehicleID
             )
+            reconcileNavigation(vehicles: vehicles, phase: state.phase)
+        }
+        .onChange(of: state.phase) { _, phase in
+            reconcileNavigation(vehicles: state.vehicles, phase: phase)
         }
         .onChange(of: searchQuery) { _, _ in
             let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
@@ -110,7 +124,8 @@ struct MacOSGarageView: View {
                 state: state,
                 selectedVehicle: selected,
                 send: send,
-                onDelete: { deletionCandidate = $0 }
+                onDelete: { deletionCandidate = $0 },
+                onOpenConditionSummary: { navigationState.openVehicleCondition(for: $0) }
             )
         }
     }
@@ -185,6 +200,42 @@ struct MacOSGarageView: View {
             get: { deletionCandidate != nil },
             set: { if !$0 { deletionCandidate = nil } }
         )
+    }
+
+    /// Garage 内の遷移先画面を解決します。
+    ///
+    /// 責務: `MacOSGarageRoute` を対応する macOS 遷移先ビューへ変換します。
+    /// - Parameter route: 表示する遷移ルート。
+    /// - Returns: 遷移先の画面ビュー。
+    @ViewBuilder
+    private func garageDestination(_ route: MacOSGarageRoute) -> some View {
+        switch route {
+        case let .vehicleCondition(vehicleID):
+            MacOSVehicleConditionSummaryView(
+                vehicleID: vehicleID,
+                state: vehicleConditionSummaryState,
+                send: sendVehicleConditionSummary
+            )
+        }
+    }
+
+    /// 車両削除や画面段階切替に応じて Garage ナビゲーション経路を整合させます。
+    ///
+    /// 責務: 対象車両が消滅した場合や編集移行時に総括画面を安全にポップし、必要に応じて `.dismissed` を送出します。
+    /// - Parameters:
+    ///   - vehicles: 最新の登録車両配列。
+    ///   - phase: 現在の車両管理段階。
+    private func reconcileNavigation(vehicles: [VehicleProfile], phase: VehicleManagementState.Phase) {
+        let dismissesAllRoutes = phase == .confirmingIdentification || phase == .registering || phase == .editing
+        guard let dismissedVehicleID = navigationState.reconcile(
+            availableVehicleIDs: Set(vehicles.map(\.id)),
+            dismissesAllRoutes: dismissesAllRoutes
+        ) else {
+            return
+        }
+        if vehicleConditionSummaryState.selectedVehicleID == dismissedVehicleID {
+            sendVehicleConditionSummary(.dismissed)
+        }
     }
 }
 #endif

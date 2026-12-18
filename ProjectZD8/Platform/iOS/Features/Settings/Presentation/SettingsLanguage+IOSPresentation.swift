@@ -14,17 +14,5 @@ extension SettingsLanguage {
             "settings.language.spanish"
         }
     }
-
-    /// SwiftUIのロケール環境へ渡す言語識別子です。
-    var localeIdentifier: String {
-        switch self {
-        case .japanese:
-            "ja"
-        case .english:
-            "en"
-        case .spanish:
-            "es"
-        }
-    }
 }
 #endif
