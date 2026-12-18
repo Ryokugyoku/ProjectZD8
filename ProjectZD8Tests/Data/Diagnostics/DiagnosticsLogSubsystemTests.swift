@@ -15,7 +15,7 @@ final class DiagnosticsLogSubsystemTests: XCTestCase {
         "AcquisitionChunkPersistence", "OBDSerialTransport", "OBDBluetoothRFCOMMTransport", "BLELink",
         "VehicleDetectionNotification", "VehicleRecording", "PostSessionProcessing",
         "Acquisition", "LiveActivity", "AcquisitionPerformance", "ProductDatabasePersistence",
-        "SessionLocationRecording", "LocationTrackSync"
+        "SessionLocationRecording", "LocationTrackSync", "DrivingEnvironmentWeatherCache"
     ]
 
     /// すべての生成箇所が、共通の subsystem を渡しています(1件以上あること)。

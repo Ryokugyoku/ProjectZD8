@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import os
 
 /// アカウント設定操作を保存、復元、端末間同期へ変換します。
 @MainActor
@@ -19,7 +18,7 @@ final class AccountSettingsModel {
 
     /// 非 `@MainActor` コンテキストから現在設定のロケールを安全に参照するためのロック付き保持値です。
     @ObservationIgnored
-    private let currentLocaleLock: OSAllocatedUnfairLock<Locale>
+    private let currentLocaleLock: AccountSettingsLocaleLock
 
     /// 初期設定とユースケースを注入してモデルを生成します。
     ///
@@ -33,8 +32,8 @@ final class AccountSettingsModel {
     ) {
         self.settings = settings
         self.useCase = useCase
-        self.currentLocaleLock = OSAllocatedUnfairLock(
-            initialState: Locale(identifier: settings.language.localeIdentifier)
+        self.currentLocaleLock = AccountSettingsLocaleLock(
+            initialLocale: Locale(identifier: settings.language.localeIdentifier)
         )
     }
 
@@ -42,7 +41,7 @@ final class AccountSettingsModel {
     ///
     /// 責務: `FoundationModels` 等バックグラウンド実行処理へアプリ内言語設定を安全に提供します。
     nonisolated var currentLocale: Locale {
-        currentLocaleLock.withLock { $0 }
+        currentLocaleLock.current()
     }
 
     /// 受け取った設定操作をアカウント状態または保存済み設定へ反映します。
@@ -109,7 +108,7 @@ final class AccountSettingsModel {
     private func applySettings(_ newValue: AccountSettings) {
         settings = newValue
         let nextLocale = Locale(identifier: newValue.language.localeIdentifier)
-        currentLocaleLock.withLock { $0 = nextLocale }
+        currentLocaleLock.update(nextLocale)
     }
 
     /// 認証済みアカウントが存在する場合だけ現在設定を保存します。

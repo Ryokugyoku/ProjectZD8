@@ -125,16 +125,39 @@ final class ProjectZD8DatabaseMigratorRoadRegulationTests: XCTestCase {
         }
         let before = try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM connection_sessions") }
         XCTAssertEqual(before.count, 1)
+        XCTAssertFalse(before[0].hasColumn("vehicleUpdatedAt"))
+        XCTAssertFalse(before[0].hasColumn("metadataPendingPublish"))
 
         try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
 
-        XCTAssertEqual(try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM connection_sessions") }, before)
+        let after = try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM connection_sessions") }
+        assertPreservedSessionRows(before: before, after: after)
         let rows = RoadRegulationSchemaRows(queue: queue)
         try queue.write {
             try rows.insert($0, RoadRegulationSchemaRows.Dataset.active())
             try rows.insert($0, RoadRegulationSchemaRows.Regulation(id: 1))
         }
         XCTAssertEqual(try queue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM road_regulations") }, 1)
+    }
+
+    /// 移行前後のセッション行を比較し、旧列の不変保持と新設同期列の既定値を検証します。
+    ///
+    /// 責務: `release_v1_add_connection_session_vehicle_sync_columns` による列追加後も既存全列値が一致し、追加列が既定値であることを確認します。
+    private func assertPreservedSessionRows(before: [Row], after: [Row]) {
+        XCTAssertEqual(after.count, before.count)
+        for (beforeRow, afterRow) in zip(before, after) {
+            for column in beforeRow.columnNames {
+                XCTAssertEqual(afterRow[column] as DatabaseValue, beforeRow[column] as DatabaseValue, "column: \(column)")
+            }
+            XCTAssertTrue(afterRow.hasColumn("vehicleUpdatedAt"))
+            XCTAssertEqual(afterRow["vehicleUpdatedAt"] as DatabaseValue, .null)
+            XCTAssertTrue(afterRow.hasColumn("metadataPendingPublish"))
+            XCTAssertEqual(afterRow["metadataPendingPublish"] as Int, 0)
+            XCTAssertEqual(
+                Set(afterRow.columnNames),
+                Set(beforeRow.columnNames).union(["vehicleUpdatedAt", "metadataPendingPublish"])
+            )
+        }
     }
 
     /// 全 Migration を再度適用しても、保存済みの規制は変わりません。

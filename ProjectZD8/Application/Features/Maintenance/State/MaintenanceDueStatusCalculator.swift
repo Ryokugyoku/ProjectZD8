@@ -42,16 +42,16 @@ nonisolated enum MaintenanceDueStatusCalculator: Sendable {
             .map(\.element)
     }
 
-    /// 外部走行距離と対象車両の完了済み非削除記録の最大走行距離から、現在走行距離を決定します。
+    /// 外部走行距離と対象車両の完了済み非削除かつ非損傷記録の最大走行距離から、現在走行距離を決定します。
     ///
-    /// 責務: OBD未取得時でも整備記録の走行距離を参照し、双方がある場合はより新しい進捗を表す最大値を採用します。
+    /// 責務: OBD未取得時でも整備記録の走行距離を参照し、双方がある場合はより新しい進捗を表す最大値を採用しつつ、損傷記録の走行距離は除外します。
     private static func effectiveCurrentOdometer(
         records: [MaintenanceRecord],
         vehicleID: VehicleID,
         currentOdometer: Double?
     ) -> Double? {
         let maxRecordOdometer = records
-            .filter { $0.vehicleID == vehicleID && $0.deletedAt == nil && $0.status == .completed }
+            .filter { $0.vehicleID == vehicleID && $0.deletedAt == nil && $0.status == .completed && !$0.isDamageReport }
             .compactMap(\.odometerKilometers)
             .max()
         return [currentOdometer, maxRecordOdometer].compactMap(\.self).max()
