@@ -229,6 +229,56 @@ final class AccountSettingsModelTests: XCTestCase {
         XCTAssertFalse(model.settings.automaticWeatherFetchEnabled)
     }
 
+    /// 言語選択・アカウント切替・サインアウトに応じて `currentLocale` が追従しリセットされることを検証します。
+    ///
+    /// 責務: 初期ロケール、`.languageSelected` による更新、アカウント切替・未認証／空識別子へのリセットで前アカウントのロケールが残留しないことを確認します。
+    func testCurrentLocaleTracksLanguageSelectionAccountSwitchAndSignOut() {
+        let store = AccountSettingsStorePortFake()
+        store.savedSettings["user-a"] = AccountSettings(language: .english, appearance: .dark)
+        store.savedSettings["user-b"] = AccountSettings(language: .spanish, appearance: .light)
+        let model = makeModel(store: store)
+        XCTAssertEqual(model.currentLocale.identifier, "ja")
+
+        model.send(.accountIdentifierChanged("user-a"))
+        XCTAssertEqual(model.currentLocale.identifier, "en")
+
+        model.send(.languageSelected(.japanese))
+        XCTAssertEqual(model.currentLocale.identifier, "ja")
+
+        model.send(.accountIdentifierChanged("user-b"))
+        XCTAssertEqual(model.currentLocale.identifier, "es")
+
+        model.send(.accountIdentifierChanged(nil))
+        XCTAssertEqual(model.currentLocale.identifier, "ja")
+
+        model.send(.accountIdentifierChanged("user-b"))
+        XCTAssertEqual(model.currentLocale.identifier, "es")
+        model.send(.accountIdentifierChanged(""))
+        XCTAssertEqual(model.currentLocale.identifier, "ja")
+    }
+
+    /// 外部同期や前面復帰再読込後の `currentLocale` を非 `@MainActor` コンテキストから読み取れることを検証します。
+    ///
+    /// 責務: 外部同期・`.refreshRequested` 時のロケール同期更新と、`Task.detached` からの安全な参照を確認します。
+    func testCurrentLocaleReflectsExternalSyncRefreshAndDetachedReads() async {
+        let store = AccountSettingsStorePortFake()
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+
+        store.sendExternal(AccountSettings(language: .english, appearance: .dark))
+        let afterExternal = await Task.detached {
+            model.currentLocale.identifier
+        }.value
+        XCTAssertEqual(afterExternal, "en")
+
+        store.savedSettings["user-a"] = AccountSettings(language: .spanish, appearance: .light)
+        model.send(.refreshRequested)
+        let afterRefresh = await Task.detached {
+            model.currentLocale.identifier
+        }.value
+        XCTAssertEqual(afterRefresh, "es")
+    }
+
     /// テスト対象モデルを指定保存境界で生成します。
     ///
     /// 責務: 1件の設定モデルテスト用依存関係を構築します。

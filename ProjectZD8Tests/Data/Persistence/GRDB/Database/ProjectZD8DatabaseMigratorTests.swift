@@ -42,7 +42,8 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 "release_v1_add_road_regulation_datasets",
                 "release_v1_add_vehicles",
                 "release_v1_cascade_acquisition_pid_requests_raw_fk",
-                "release_v1_add_connection_session_vehicle_sync_columns"
+                "release_v1_add_connection_session_vehicle_sync_columns",
+                "release_v1_add_driving_environment_snapshots"
             ]
         )
     }
@@ -65,6 +66,9 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     Date(timeIntervalSince1970: 101)
                 ]
             )
+            try database.drop(table: "driving_environment_samples")
+            try database.execute(sql: "DROP INDEX idx_driving_environment_snapshots_account")
+            try database.drop(table: "driving_environment_snapshots")
             try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN metadataPendingPublish")
             try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN vehicleUpdatedAt")
             try database.drop(table: "vehicles")
@@ -116,6 +120,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     "release_v1_add_connection_session_observed_vin",
                     "release_v1_add_connection_session_segments_gaps_can_frames",
                     "release_v1_add_connection_session_vehicle_sync_columns",
+                    "release_v1_add_driving_environment_snapshots",
                     "release_v1_add_road_regulation_datasets",
                     "release_v1_add_vehicles",
                     "release_v1_cascade_acquisition_pid_requests_raw_fk",

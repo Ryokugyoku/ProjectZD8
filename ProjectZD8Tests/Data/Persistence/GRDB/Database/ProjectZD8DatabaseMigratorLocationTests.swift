@@ -90,11 +90,13 @@ final class ProjectZD8DatabaseMigratorLocationTests: XCTestCase {
         }
         let before = try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM connection_sessions") }
         XCTAssertEqual(before.count, 1)
+        XCTAssertFalse(before[0].hasColumn("vehicleUpdatedAt"))
+        XCTAssertFalse(before[0].hasColumn("metadataPendingPublish"))
 
         try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
 
         let after = try queue.read { try Row.fetchAll($0, sql: "SELECT * FROM connection_sessions") }
-        XCTAssertEqual(after, before)
+        assertPreservedSessionRows(before: before, after: after)
         let sessionID = ConnectionSessionID(rawValue: try XCTUnwrap(UUID(uuidString: SegmentationSchemaFixtures.sessionA)))
         let repository = try GRDBConnectionSessionLocationRepository(databaseQueue: queue)
         let fix = try GRDBConnectionSessionLocationFixtures.fix()
@@ -102,5 +104,25 @@ final class ProjectZD8DatabaseMigratorLocationTests: XCTestCase {
         try repository.appendEvent(.recording, occurredAt: Date(timeIntervalSince1970: 95), for: sessionID)
         XCTAssertEqual(try repository.samples(for: sessionID), [ConnectionSessionLocationSample(sequence: 0, fix: fix)])
         XCTAssertEqual(try repository.events(for: sessionID).map(\.kind), [.recording])
+    }
+
+    /// 移行前後のセッション行を比較し、旧列の不変保持と新設同期列の既定値を検証します。
+    ///
+    /// 責務: `release_v1_add_connection_session_vehicle_sync_columns` による列追加後も既存全列値が一致し、追加列が既定値であることを確認します。
+    private func assertPreservedSessionRows(before: [Row], after: [Row]) {
+        XCTAssertEqual(after.count, before.count)
+        for (beforeRow, afterRow) in zip(before, after) {
+            for column in beforeRow.columnNames {
+                XCTAssertEqual(afterRow[column] as DatabaseValue, beforeRow[column] as DatabaseValue, "column: \(column)")
+            }
+            XCTAssertTrue(afterRow.hasColumn("vehicleUpdatedAt"))
+            XCTAssertEqual(afterRow["vehicleUpdatedAt"] as DatabaseValue, .null)
+            XCTAssertTrue(afterRow.hasColumn("metadataPendingPublish"))
+            XCTAssertEqual(afterRow["metadataPendingPublish"] as Int, 0)
+            XCTAssertEqual(
+                Set(afterRow.columnNames),
+                Set(beforeRow.columnNames).union(["vehicleUpdatedAt", "metadataPendingPublish"])
+            )
+        }
     }
 }

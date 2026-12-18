@@ -227,4 +227,31 @@ final class MaintenanceDueStatusCalculatorTests: XCTestCase {
         XCTAssertEqual(result[0].remainingKilometers, 10_000)
         XCTAssertEqual(result[0].level, .ok)
     }
+
+    /// 完了済み・非削除・対象車両であっても損傷記録の走行距離は現在走行距離に採用されないことを検証します。
+    ///
+    /// 責務: 外部走行距離 `nil` と外部走行距離ありの双方で、高い走行距離を持つ損傷記録が現在値・残距離・段階を汚染しない境界条件を確認します。
+    func testExcludesDamageRecordOdometersFromCurrentOdometer() {
+        let interval = MaintenanceInterval(kilometers: 10_000, months: nil)
+        let oil = completed(F.item(F.oil, nextDue: interval), at: F.date(2025, 1, 1), odometer: 10_000)
+        let highDamage = F.damageRecord(
+            at: F.date(2025, 1, 10),
+            odometer: 99_000,
+            items: [F.item(F.pads, .partReplacement, nextDue: MaintenanceInterval(kilometers: 5_000, months: nil))]
+        )
+
+        let whenExternalIsNil = statuses([oil, highDamage], current: nil)
+        XCTAssertEqual(whenExternalIsNil.count, 1)
+        XCTAssertEqual(whenExternalIsNil[0].partID, F.oil)
+        XCTAssertEqual(whenExternalIsNil[0].remainingKilometers, 10_000)
+        XCTAssertEqual(whenExternalIsNil[0].level, .ok)
+
+        let whenExternalIsPresent = statuses([oil, highDamage], current: 12_000)
+        XCTAssertEqual(whenExternalIsPresent.count, 1)
+        XCTAssertEqual(whenExternalIsPresent[0].partID, F.oil)
+        XCTAssertEqual(whenExternalIsPresent[0].remainingKilometers, 8_000)
+        XCTAssertEqual(whenExternalIsPresent[0].level, .ok)
+
+        XCTAssertTrue(statuses([highDamage], current: nil).isEmpty)
+    }
 }
