@@ -98,7 +98,18 @@ nonisolated enum DesignColorTokens {
     /// AppKit 環境における第2階層システム背景色です。
     nonisolated private static let systemBackgroundSecondary = Color(nsColor: .controlBackgroundColor)
     /// AppKit 環境におけるグループ化システム背景色です。
-    nonisolated private static let systemBackgroundGrouped = Color(nsColor: .underPageBackgroundColor)
+    ///
+    /// `NSColor.underPageBackgroundColor` はライトでも濃いグレー（`#969696`）に解決され、
+    /// 白いカードや文字との階層・コントラストが崩れるため、DESIGN.md の Grouped Background に合わせた固定値を使います。
+    /// Light は `#F2F2F7`、Dark は `#282828` として解決されます。
+    nonisolated private static let systemBackgroundGrouped = Color(
+        AdaptiveColor(
+            light: srgb(0xF2, 0xF2, 0xF7),
+            dark: srgb(0x28, 0x28, 0x28),
+            increasedLight: srgb(0xE5, 0xE5, 0xEA),
+            increasedDark: srgb(0x1C, 0x1C, 0x1E)
+        )
+    )
     /// AppKit 環境における浮き上がった領域の背景色です。
     nonisolated private static let systemBackgroundElevated = Color(nsColor: .textBackgroundColor)
     /// AppKit 環境における区切り線色です。

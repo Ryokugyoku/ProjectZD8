@@ -213,6 +213,8 @@ struct MacOSConnectionHistoryView: View {
                     showsBackButton: true,
                     back: { navigationState.returnToVehicleSessionList() }
                 )
+                // 押し込み表示のときだけ詳細タイトルにし、2 ペイン表示ではウインドウタイトルを「接続履歴」のまま保つ。
+                .navigationTitle("history.detail.title")
             }
         case let .vehicleCondition(vehicleID):
             MacOSVehicleConditionSummaryView(

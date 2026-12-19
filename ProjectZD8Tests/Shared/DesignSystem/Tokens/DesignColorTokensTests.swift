@@ -103,6 +103,31 @@ final class DesignColorTokensTests: XCTestCase {
         }
     }
 
+    #if os(macOS)
+    /// macOS のグループ化背景が外観モードに応じた明るさへ解決されることを検証します。
+    ///
+    /// 責務: `backgroundGrouped` が Light で `#F2F2F7`、Dark で `#282828` になり、
+    /// ライト時に暗いグレー（Issue #46）へ戻らないことを確認します。
+    func testMacOSBackgroundGroupedResolvesLightAndDarkValues() {
+        let light = makeEnvironment(colorScheme: .light, contrast: .standard)
+        let dark = makeEnvironment(colorScheme: .dark, contrast: .standard)
+
+        assertSRGB(DesignColorTokens.backgroundGrouped, in: light, red: 0xF2, green: 0xF2, blue: 0xF7)
+        assertSRGB(DesignColorTokens.backgroundGrouped, in: dark, red: 0x28, green: 0x28, blue: 0x28)
+    }
+
+    /// macOS のグループ化背景が高コントラスト環境で階層差を強めた色へ切り替わることを検証します。
+    ///
+    /// 責務: `backgroundGrouped` が高コントラストで `#E5E5EA`（Light）と `#1C1C1E`（Dark）になることを確認します。
+    func testMacOSBackgroundGroupedResolvesIncreasedContrastVariants() {
+        let increasedLight = makeEnvironment(colorScheme: .light, contrast: .increased)
+        let increasedDark = makeEnvironment(colorScheme: .dark, contrast: .increased)
+
+        assertSRGB(DesignColorTokens.backgroundGrouped, in: increasedLight, red: 0xE5, green: 0xE5, blue: 0xEA)
+        assertSRGB(DesignColorTokens.backgroundGrouped, in: increasedDark, red: 0x1C, green: 0x1C, blue: 0x1E)
+    }
+    #endif
+
     /// 検証用の SwiftUI 環境値を構築します。
     ///
     /// 責務: 指定した外観モードとコントラスト設定を持つ `EnvironmentValues` を返します。
