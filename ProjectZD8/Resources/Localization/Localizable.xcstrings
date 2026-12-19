@@ -15267,7 +15267,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garage"
+            "value" : "ガレージ"
           }
         }
       }
@@ -23700,13 +23700,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Registra primero un vehículo en Garage."
+            "value" : "Registra primero un vehículo en Garaje."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先にGarageで車両を登録してください。"
+            "value" : "先にガレージで車両を登録してください。"
           }
         }
       }
@@ -35881,7 +35881,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garage"
+            "value" : "ガレージ"
           }
         }
       }

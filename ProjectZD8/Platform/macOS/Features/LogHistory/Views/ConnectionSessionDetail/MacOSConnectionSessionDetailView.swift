@@ -69,7 +69,6 @@ struct MacOSConnectionSessionDetailView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(DesignColorTokens.backgroundGrouped)
-        .navigationTitle("history.detail.title")
         .navigationBarBackButtonHidden(showsBackButton)
         .navigationDestination(isPresented: $isAnalysisPresented) { analysisDestination }
         .onChange(of: isAnalysisPresented) { wasPresented, isPresented in
