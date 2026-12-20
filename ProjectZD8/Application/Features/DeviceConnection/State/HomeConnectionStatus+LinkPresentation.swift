@@ -1,4 +1,4 @@
-/// `HomeConnectionStatus` における接続方式バッジと常駐BLEリンク状態・停止理由の表示表現解決です。
+/// `HomeConnectionStatus` における接続方式バッジと常駐リンク（BLE / Bluetooth Classic）状態・停止理由の表示表現解決です。
 extension HomeConnectionStatus {
     /// 接続方式を表す表示用バッジのローカライズキーを返します。
     ///
@@ -16,10 +16,10 @@ extension HomeConnectionStatus {
         }
     }
 
-    /// 常駐BLEリンクの現在状態に対応する表示表現を返します。
+    /// 常駐リンク（BLE / Bluetooth Classic）の現在状態に対応する表示表現を返します。
     ///
     /// 責務: `.idle` を除く `AdapterLinkState` 各段階を文言キー・シンボル・色調へ変換します。
-    /// - Parameter linkState: 常駐BLEリンクの現在状態。
+    /// - Parameter linkState: 常駐リンクの現在状態。
     /// - Returns: `.idle` 時は `nil`、それ以外は対応する表示表現。
     nonisolated static func linkPresentation(for linkState: AdapterLinkState) -> Presentation? {
         switch linkState {
@@ -58,7 +58,7 @@ extension HomeConnectionStatus {
         }
     }
 
-    /// 常駐BLEリンクの切断・停止理由に対応する表示表現を返します。
+    /// 常駐リンク（BLE / Bluetooth Classic）の切断・停止理由に対応する表示表現を返します。
     ///
     /// 責務: 許可/電源/終端系と一時的切断/タイムアウト系を小関数へ振り分け、全理由を区別した表示を返します。
     nonisolated private static func disconnectedPresentation(

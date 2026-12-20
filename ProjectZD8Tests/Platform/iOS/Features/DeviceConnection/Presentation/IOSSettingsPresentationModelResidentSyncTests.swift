@@ -67,13 +67,16 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
         XCTAssertEqual(model.state.selectedAdapters[.primary], demo)
     }
 
-    /// 前面復帰と `.settingsAppeared` で Classic は EA のみ同期照合し、背面時は何もしないことを検証します。
+    /// 前面復帰と `.settingsAppeared` で Classic は常駐リンク優先＋未接続/休止時 `discoverExternalAccessories` フォールバックを行い、背面時は何もしないことを検証します。
     ///
-    /// 責務: Bluetooth Classic 設定時の軽量再照合と `isForeground` 背面ガードを確認します。
+    /// 責務: Bluetooth Classic 設定時の常駐リンク優先、EA フォールバック、`isForeground` 背面ガード、フル探索抑止を確認します。
     func testAppDidBecomeActiveAndSettingsAppearedRefreshClassicWithoutFullDiscovery() {
-        let classic = makeAdapter(id: "classic-id", transport: .bluetoothClassic)
+        let classic = makeAdapter(id: "classic-id", transport: .bluetoothClassic, connectionState: .connected)
+        let classicConnecting = makeAdapter(id: "classic-id", transport: .bluetoothClassic, connectionState: .connecting)
         let port = SpyIOSResidentDiscoveryPort()
         var isForeground = false
+        var residentClassic: DiscoveredAdapter? = classicConnecting
+        var residentCallCount = 0
         var eaConnected: [DiscoveredAdapter] = [classic]
         var eaCallCount = 0
 
@@ -88,23 +91,40 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
             discoverExternalAccessories: {
                 eaCallCount += 1
                 return eaConnected
+            },
+            residentConnectedAdapter: {
+                residentCallCount += 1
+                return residentClassic
             }
         )
 
         classicModel.appDidBecomeActive()
         classicModel.send(.settingsAppeared)
+        XCTAssertEqual(residentCallCount, 0)
         XCTAssertEqual(eaCallCount, 0)
         XCTAssertEqual(port.discoverCallCount, 0)
         XCTAssertNil(classicModel.state.selectedAdapters[.primary])
 
+        // 常駐リンク候補がある場合は EA 照合より優先して反映される
         isForeground = true
         classicModel.appDidBecomeActive()
+        XCTAssertEqual(residentCallCount, 1)
+        XCTAssertEqual(eaCallCount, 0)
+        XCTAssertEqual(port.discoverCallCount, 0)
+        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classicConnecting)
+
+        // 常駐リンクが nil（休止・未接続）時は EA 接続済み一覧へフォールバックする
+        residentClassic = nil
+        classicModel.send(.settingsAppeared)
+        XCTAssertEqual(residentCallCount, 2)
         XCTAssertEqual(eaCallCount, 1)
         XCTAssertEqual(port.discoverCallCount, 0)
         XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classic)
 
+        // EA 側も空になれば未検出へ戻る
         eaConnected = []
         classicModel.send(.settingsAppeared)
+        XCTAssertEqual(residentCallCount, 3)
         XCTAssertEqual(eaCallCount, 2)
         XCTAssertEqual(port.discoverCallCount, 0)
         XCTAssertNil(classicModel.state.selectedAdapters[.primary])
@@ -153,49 +173,55 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
         XCTAssertNil(bleModel.state.selectedAdapters[.primary])
     }
 
-    /// `synchronizeResidentAdapter(_:)` が Classic・デモ・未設定を上書きせず、一致する実機 BLE だけ反映・解除することを検証します。
+    /// `synchronizeResidentAdapter(_:)` がデモ・シリアルを上書きせず、Classic（EAフォールバック付き）・実機 BLE の一致候補を反映・解除することを検証します。
     ///
-    /// 責務: 非 BLE/デモ保護ガードおよび一致/不一致/未接続反映を確認します。
-    func testSynchronizeResidentAdapterGuardsClassicAndDemoAndReflectsMatchingBLE() {
-        let classic = makeAdapter(id: "classic-id", transport: .bluetoothClassic)
+    /// 責務: デモ/シリアル保護ガード、Classic の常駐優先・EAフォールバック、および BLE 一致/不一致/未接続反映を確認します。
+    func testSynchronizeResidentAdapterGuardsDemoAndSerialAndReflectsBLEAndClassic() {
+        let classicEA = makeAdapter(id: "classic-id", transport: .bluetoothClassic, connectionState: .connected)
+        let classicConnecting = makeAdapter(id: "classic-id", transport: .bluetoothClassic, connectionState: .connecting)
         let ble = makeAdapter(id: "ble-id", transport: .bluetoothLowEnergy)
         let otherBLE = makeAdapter(id: "other-ble", transport: .bluetoothLowEnergy)
         let demo = DemoOBDAdapter.bluetoothCandidate
-        let port = SpyIOSResidentDiscoveryPort()
-
-        let classicModel = IOSSettingsPresentationModel(
-            state: IOSSettingsState(),
-            latestDiscovery: LatestAdapterDiscoveryUseCase(discoverAdapters: DiscoverAdaptersUseCase(discoveryPort: port)),
-            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
-                preferencePort: ResidentPreferencePortFake(preference: DefaultAdapterPreference(adapter: classic))
-            ),
-            startsDiscoveryOnInit: false,
-            discoverExternalAccessories: { [classic] }
+        let serial = DiscoveredAdapter(
+            id: "serial-id",
+            transportMode: .usb,
+            connectionTransport: .serial,
+            displayName: "USB Serial",
+            systemIdentifier: "/dev/cu.usbserial",
+            isConnected: true
         )
-        classicModel.synchronizeResidentAdapter(nil)
-        classicModel.synchronizeResidentAdapter(ble)
-        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classic)
 
-        let demoModel = IOSSettingsPresentationModel(
-            state: IOSSettingsState(),
-            latestDiscovery: LatestAdapterDiscoveryUseCase(discoverAdapters: DiscoverAdaptersUseCase(discoveryPort: port)),
-            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
-                preferencePort: ResidentPreferencePortFake(preference: DefaultAdapterPreference(adapter: demo))
-            ),
-            startsDiscoveryOnInit: false,
-            demoBluetoothAdapters: { DemoOBDAdapter.bluetoothCandidates }
+        let classicModel = makeSyncModel(preference: DefaultAdapterPreference(adapter: classicEA), discoverEA: { [classicEA] })
+        classicModel.synchronizeResidentAdapter(classicConnecting)
+        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classicConnecting)
+        classicModel.synchronizeResidentAdapter(nil)
+        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classicEA)
+        classicModel.synchronizeResidentAdapter(ble)
+        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classicEA)
+
+        let classicWithoutEA = makeSyncModel(preference: DefaultAdapterPreference(adapter: classicEA))
+        classicWithoutEA.synchronizeResidentAdapter(classicConnecting)
+        XCTAssertEqual(classicWithoutEA.state.selectedAdapters[.primary], classicConnecting)
+        classicWithoutEA.synchronizeResidentAdapter(nil)
+        XCTAssertNil(classicWithoutEA.state.selectedAdapters[.primary])
+
+        let demoModel = makeSyncModel(
+            preference: DefaultAdapterPreference(adapter: demo),
+            demoAdapters: { DemoOBDAdapter.bluetoothCandidates }
         )
         demoModel.synchronizeResidentAdapter(nil)
         XCTAssertEqual(demoModel.state.selectedAdapters[.primary], demo)
 
-        let bleModel = IOSSettingsPresentationModel(
-            state: IOSSettingsState(),
-            latestDiscovery: LatestAdapterDiscoveryUseCase(discoverAdapters: DiscoverAdaptersUseCase(discoveryPort: port)),
-            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
-                preferencePort: ResidentPreferencePortFake(preference: DefaultAdapterPreference(adapter: ble))
-            ),
-            startsDiscoveryOnInit: false
-        )
+        let serialModel = makeSyncModel(preference: DefaultAdapterPreference(adapter: serial))
+        serialModel.state.selectedAdapters[.primary] = serial
+        serialModel.synchronizeResidentAdapter(ble)
+        XCTAssertEqual(serialModel.state.selectedAdapters[.primary], serial)
+        serialModel.synchronizeResidentAdapter(nil)
+        XCTAssertEqual(serialModel.state.selectedAdapters[.primary], serial)
+        serialModel.appDidBecomeActive()
+        XCTAssertEqual(serialModel.state.selectedAdapters[.primary], serial)
+
+        let bleModel = makeSyncModel(preference: DefaultAdapterPreference(adapter: ble))
         bleModel.synchronizeResidentAdapter(otherBLE)
         XCTAssertNil(bleModel.state.selectedAdapters[.primary])
         bleModel.synchronizeResidentAdapter(ble)
@@ -204,14 +230,38 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
         XCTAssertNil(bleModel.state.selectedAdapters[.primary])
     }
 
-    private func makeAdapter(id: String, transport: OBDConnectionEndpoint.Transport) -> DiscoveredAdapter {
+    private func makeSyncModel(
+        preference: DefaultAdapterPreference?,
+        discoverEA: (@MainActor () -> [DiscoveredAdapter])? = nil,
+        demoAdapters: (@MainActor () -> [DiscoveredAdapter])? = nil
+    ) -> IOSSettingsPresentationModel {
+        IOSSettingsPresentationModel(
+            state: IOSSettingsState(),
+            latestDiscovery: LatestAdapterDiscoveryUseCase(
+                discoverAdapters: DiscoverAdaptersUseCase(discoveryPort: SpyIOSResidentDiscoveryPort())
+            ),
+            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
+                preferencePort: ResidentPreferencePortFake(preference: preference)
+            ),
+            startsDiscoveryOnInit: false,
+            discoverExternalAccessories: discoverEA,
+            demoBluetoothAdapters: demoAdapters
+        )
+    }
+
+    private func makeAdapter(
+        id: String,
+        transport: OBDConnectionEndpoint.Transport,
+        connectionState: DiscoveredAdapterConnectionState = .connected
+    ) -> DiscoveredAdapter {
         DiscoveredAdapter(
             id: id,
             transportMode: .bluetooth,
             connectionTransport: transport,
             displayName: "Adapter \(id)",
             systemIdentifier: id,
-            isConnected: true
+            isConnected: connectionState == .connected,
+            connectionState: connectionState
         )
     }
 }

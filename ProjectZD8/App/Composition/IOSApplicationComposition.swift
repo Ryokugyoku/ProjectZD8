@@ -5,7 +5,7 @@ import UIKit
 /// iOSアプリケーションで使用する実装依存関係を組み立てます。
 @MainActor
 enum IOSApplicationComposition: ApplicationPlatformComposing {
-    /// iOSプロセスに1本だけ存在する常駐BLEリンク一式です。
+    /// iOSプロセスに1本だけ存在する常駐Bluetoothリンク（BLE・Bluetooth Classic）一式です。
     ///
     /// 常駐リンク監視・車両識別・PID継続取得が同じリンクとバイトストリームを共有するため、最初の参照時に1回だけ生成します。
     static let residentLink = IOSResidentAdapterLink.make()
@@ -21,7 +21,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Parameter activeSessionID: 現在Logging sessionの識別子を返す境界。
     /// - Parameter performanceEvents: 方式B取得区間を通知する匿名計測境界。
     ///
-    /// BLE終端が常駐リンクの保持するアダプターなら、常駐リンク上のトランスポートを使います。
+    /// BLEおよびBluetooth Classic終端が常駐リンクの保持するアダプターなら、常駐リンク上のトランスポートを使います。
     static func makeLiveTelemetryModel(
         database: ApplicationDatabaseConnection,
         connectionSessionStorage: ConnectionSessionStorageDependencies,
@@ -441,8 +441,9 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// 選択済みiOS Bluetooth終端に対応するELM/STNバイトストリームを生成します。
     ///
     /// 責務: 1件のBLEまたはBluetooth Classic終端を対応するOBDコマンドTransportへ変換します。
-    /// BLE終端は、常駐リンクが同じアダプターを `ready` で保持していれば常駐リンク上のTransportを、そうでなければ自前のTransportを使います。
-    /// ただしPID取得では、常駐リンクで始めた記録の間は常駐リンクだけを使い、`ready` でなければ自前の接続を開かずに失敗します。
+    /// BLE・Bluetooth Classic終端は、常駐リンクが同じアダプターを `ready` で保持していれば常駐リンク上のTransportを、
+    /// そうでなければ自前のTransportを使います。ただしPID取得では、常駐リンクで始めた記録の間は常駐リンクだけを使い、
+    /// `ready` でなければ自前の接続を開かずに失敗します。
     /// - Parameters:
     ///   - endpoint: 選択済みアダプターの物理終端。
     ///   - configuration: Bluetooth Classic用にInfo.plistから読み取ったExternalAccessoryプロトコル許可集合。
@@ -457,23 +458,19 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         residentLink: IOSResidentAdapterLink,
         isTelemetry: Bool
     ) throws -> any OBDCommandTransport {
+        let makeOwnTransport: (OBDConnectionEndpoint) throws -> any OBDCommandTransport
         switch endpoint.transport {
         case .bluetoothLowEnergy:
-            let makeOwnTransport: (OBDConnectionEndpoint) throws -> any OBDCommandTransport = {
-                try AppleCoreBluetoothOBDTransport(endpoint: $0)
-            }
-            guard isTelemetry else {
-                return try residentLink.transportSelector.transport(for: endpoint, fallback: makeOwnTransport)
-            }
-            return try residentLink.transportSelector.telemetryTransport(for: endpoint, fallback: makeOwnTransport)
+            makeOwnTransport = { try AppleCoreBluetoothOBDTransport(endpoint: $0) }
         case .bluetoothClassic:
-            return try IOSExternalAccessoryOBDTransport(
-                endpoint: endpoint,
-                configuration: configuration
-            )
+            makeOwnTransport = { try IOSExternalAccessoryOBDTransport(endpoint: $0, configuration: configuration) }
         case .serial:
             throw VehicleIdentificationError.transportUnsupported
         }
+        guard isTelemetry else {
+            return try residentLink.transportSelector.transport(for: endpoint, fallback: makeOwnTransport)
+        }
+        return try residentLink.transportSelector.telemetryTransport(for: endpoint, fallback: makeOwnTransport)
     }
 
     /// Debug UIテストまたは単体テストホストが要求した初期状態、または通常の確認中状態です。

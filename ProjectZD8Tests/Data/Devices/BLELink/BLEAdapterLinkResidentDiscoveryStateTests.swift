@@ -31,9 +31,80 @@ final class BLEAdapterLinkResidentDiscoveryStateTests: XCTestCase {
         }
     }
 
-    /// 切断中・待機中・デモ設定・USB設定では候補を返さないことを検証します。
+    /// Bluetooth Classic でも `.ready` / `.discovering` / `.connecting` で `DefaultAdapterPreference.matches` 一致候補を返すことを検証します。
     ///
-    /// 責務: 未接続状態やデモ設定がBLE接続中候補として探索結果へ混入しないことを確認します。
+    /// 責務: Classic 設定時の接続候補生成・空 `adapterID` 時の接頭辞付与・`RoutingAdapterLink` 初期化子経由の参照を確認します。
+    func testReturnsMatchingClassicAdapterAndSupportsRoutingLinkInitializer() {
+        let classicPreference = DefaultAdapterPreference(
+            adapterID: "bluetooth-classic:external-accessory:42",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "OBDLink MX+",
+            systemIdentifier: "external-accessory:42"
+        )
+        for linkState in [AdapterLinkState.ready, .discovering, .connecting] {
+            let provider = BLEAdapterLinkResidentDiscoveryState(
+                linkState: { linkState },
+                activePreference: { classicPreference }
+            )
+            let adapter = provider.connectedBluetoothAdapter()
+            XCTAssertEqual(adapter?.id, "bluetooth-classic:external-accessory:42", "\(linkState)")
+            XCTAssertEqual(adapter?.connectionTransport, .bluetoothClassic, "\(linkState)")
+            XCTAssertEqual(adapter?.connectionState, linkState == .connecting ? .connecting : .connected)
+            XCTAssertTrue(adapter.map(classicPreference.matches) == true, "\(linkState)")
+        }
+
+        let emptyClassicPreference = DefaultAdapterPreference(
+            adapterID: "",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "OBDLink MX+",
+            systemIdentifier: "external-accessory:42"
+        )
+        XCTAssertEqual(
+            BLEAdapterLinkResidentDiscoveryState(linkState: { .ready }, activePreference: { emptyClassicPreference })
+                .connectedBluetoothAdapter()?.id,
+            "bluetooth-classic:external-accessory:42"
+        )
+
+        let uuid = BLEAdapterLinkTestHarness.targetIdentifier
+        let emptyBLEPreference = DefaultAdapterPreference(
+            adapterID: "",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothLowEnergy,
+            displayName: "OBDLink CX",
+            systemIdentifier: uuid.uuidString
+        )
+        XCTAssertEqual(
+            BLEAdapterLinkResidentDiscoveryState(linkState: { .ready }, activePreference: { emptyBLEPreference })
+                .connectedBluetoothAdapter()?.id,
+            "bluetooth-low-energy:\(uuid.uuidString)"
+        )
+
+        let bleRouterSpy = RoutingSpyAdapterLink(label: "ble")
+        let classicRouterSpy = RoutingSpyAdapterLink(label: "classic")
+        classicRouterSpy.stateOnStart = .ready
+        let router = RoutingAdapterLink(
+            bleLink: bleRouterSpy,
+            classicLink: classicRouterSpy,
+            bleTargetSystemIdentifier: { nil },
+            classicTargetSystemIdentifier: { classicPreference.systemIdentifier }
+        )
+        router.start(preference: classicPreference)
+        let routerProvider = BLEAdapterLinkResidentDiscoveryState(link: router)
+        XCTAssertEqual(routerProvider.connectedBluetoothAdapter()?.connectionState, .connected)
+
+        let bleHarness = BLEAdapterLinkTestHarness()
+        defer { bleHarness.tearDown() }
+        bleHarness.driveToReady()
+        let bleLinkProvider = BLEAdapterLinkResidentDiscoveryState(link: bleHarness.link)
+        XCTAssertEqual(bleLinkProvider.connectedBluetoothAdapter()?.connectionTransport, .bluetoothLowEnergy)
+        XCTAssertEqual(bleLinkProvider.connectedBluetoothAdapter()?.connectionState, .connected)
+    }
+
+    /// 切断中・待機中・デモ設定・USB設定・不正識別子では候補を返さないことを検証します。
+    ///
+    /// 責務: 未接続状態やデモ設定・不正識別子が接続中候補として探索結果へ混入しないことを確認します。
     func testReturnsNilWhenInactiveDisconnectedOrDemo() {
         let uuid = BLEAdapterLinkTestHarness.targetIdentifier
         let blePreference = DefaultAdapterPreference(
@@ -41,6 +112,13 @@ final class BLEAdapterLinkResidentDiscoveryStateTests: XCTestCase {
             transportMode: .bluetooth,
             displayName: "OBDLink CX",
             systemIdentifier: uuid.uuidString
+        )
+        let classicPreference = DefaultAdapterPreference(
+            adapterID: "bluetooth-classic:42",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "OBDLink MX+",
+            systemIdentifier: "external-accessory:42"
         )
 
         let nonConnectedStates: [AdapterLinkState] = [
@@ -50,18 +128,43 @@ final class BLEAdapterLinkResidentDiscoveryStateTests: XCTestCase {
             .disconnected(.retryLimitExceeded)
         ]
         for state in nonConnectedStates {
-            let provider = BLEAdapterLinkResidentDiscoveryState(
-                linkState: { state },
-                activePreference: { blePreference }
+            XCTAssertNil(
+                BLEAdapterLinkResidentDiscoveryState(linkState: { state }, activePreference: { blePreference }).connectedBluetoothAdapter(),
+                "ble \(state)"
             )
-            XCTAssertNil(provider.connectedBluetoothAdapter(), "\(state)")
+            XCTAssertNil(
+                BLEAdapterLinkResidentDiscoveryState(linkState: { state }, activePreference: { classicPreference }).connectedBluetoothAdapter(),
+                "classic \(state)"
+            )
         }
 
-        let demoPreference = DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate)
-        let demoProvider = BLEAdapterLinkResidentDiscoveryState(
-            linkState: { .ready },
-            activePreference: { demoPreference }
-        )
-        XCTAssertNil(demoProvider.connectedBluetoothAdapter())
+        let invalidPreferences = [
+            DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate),
+            DefaultAdapterPreference(
+                adapterID: "usb",
+                transportMode: .usb,
+                connectionTransport: .serial,
+                displayName: "USB",
+                systemIdentifier: "/dev/cu.usbserial"
+            ),
+            DefaultAdapterPreference(
+                adapterID: "",
+                transportMode: .bluetooth,
+                connectionTransport: .bluetoothClassic,
+                displayName: "Blank Classic",
+                systemIdentifier: "   "
+            ),
+            DefaultAdapterPreference(
+                adapterID: "",
+                transportMode: .bluetooth,
+                connectionTransport: .bluetoothLowEnergy,
+                displayName: "Bad BLE",
+                systemIdentifier: "not-a-uuid"
+            )
+        ]
+        for preference in invalidPreferences {
+            let provider = BLEAdapterLinkResidentDiscoveryState(linkState: { .ready }, activePreference: { preference })
+            XCTAssertNil(provider.connectedBluetoothAdapter(), preference.displayName)
+        }
     }
 }

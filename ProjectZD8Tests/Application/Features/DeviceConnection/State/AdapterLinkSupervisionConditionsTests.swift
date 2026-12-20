@@ -7,14 +7,18 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
     /// 共通の fixture です。
     private typealias F = AdapterLinkSupervisionFixtures
 
-    /// 開始済み・サインイン済み・既定アダプターがBLEの時だけ接続対象を返します。
+    /// 開始済み・サインイン済み・既定アダプターが非デモのBLEまたはClassicの時だけ接続対象を返します。
     ///
-    /// 責務: 3条件を全て満たした場合に既定アダプター設定がそのまま接続対象になることを確認します。
+    /// 責務: 3条件を全て満たした場合にBLE・Classic双方の既定アダプター設定が接続対象になることを確認します。
     func testOperatingPreferenceIsDefaultWhenAllConditionsHold() {
         XCTAssertEqual(F.conditions(defaultAdapterPreference: F.blePreference).operatingPreference, F.blePreference)
         XCTAssertEqual(
             F.conditions(defaultAdapterPreference: F.otherBLEPreference).operatingPreference,
             F.otherBLEPreference
+        )
+        XCTAssertEqual(
+            F.conditions(defaultAdapterPreference: F.classicPreference).operatingPreference,
+            F.classicPreference
         )
     }
 
@@ -32,12 +36,11 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
         XCTAssertNil(F.conditions(isSignedIn: false).operatingPreference)
     }
 
-    /// 既定アダプター未設定・Bluetooth Classic・シリアルでは接続対象はありません。
+    /// 既定アダプター未設定・シリアルでは接続対象はありません。
     ///
-    /// 責務: BLE以外または未設定の既定アダプターが接続対象にならないことを確認します。
-    func testOperatingPreferenceIsNilWithoutBLEDefaultAdapter() {
+    /// 責務: 未設定およびUSBシリアルの既定アダプターが接続対象にならないことを確認します。
+    func testOperatingPreferenceIsNilWithoutResidentBluetoothDefaultAdapter() {
         XCTAssertNil(F.conditions(defaultAdapterPreference: nil).operatingPreference)
-        XCTAssertNil(F.conditions(defaultAdapterPreference: F.classicPreference).operatingPreference)
         XCTAssertNil(F.conditions(defaultAdapterPreference: F.serialPreference).operatingPreference)
     }
 
@@ -83,10 +86,10 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
         XCTAssertTrue(F.conditions(isSignedIn: false, linkState: .ready).isLinkReady)
     }
 
-    /// Demo BLE アダプター設定は常駐リンクの稼働対象から除外されます。
+    /// Demo BLE / Demo Classic アダプター設定は常駐リンクの稼働対象から除外されます。
     ///
-    /// 責務: 予約済みデモ識別子を持つBLE設定で `operatingPreference` が `nil` になることを確認します。
-    func testOperatingPreferenceExcludesDemoBLEAdapter() {
+    /// 責務: 予約済みデモ識別子を持つBLEおよびClassic設定で `operatingPreference` が `nil` になることを確認します。
+    func testOperatingPreferenceExcludesDemoBluetoothAdapters() {
         let demoBLE = DefaultAdapterPreference(
             adapterID: "demo-ble",
             transportMode: .bluetooth,
@@ -94,7 +97,15 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
             displayName: "Demo BLE",
             systemIdentifier: DemoOBDAdapterIdentifierPolicy.bluetoothSystemIdentifiers[0]
         )
+        let demoClassic = DefaultAdapterPreference(
+            adapterID: "demo-classic",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "Demo Classic",
+            systemIdentifier: DemoOBDAdapterIdentifierPolicy.bluetoothSystemIdentifiers[0]
+        )
         XCTAssertNil(F.conditions(defaultAdapterPreference: demoBLE).operatingPreference)
+        XCTAssertNil(F.conditions(defaultAdapterPreference: demoClassic).operatingPreference)
     }
 
     /// 手動切断終了理由と接続終端が常駐リンク対象と一致する場合のみ抑止対象と判定します。

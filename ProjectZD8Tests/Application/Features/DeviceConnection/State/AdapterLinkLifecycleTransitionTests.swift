@@ -76,13 +76,12 @@ final class AdapterLinkLifecycleTransitionTests: XCTestCase {
 
     /// 稼働条件を満たさず、リンクも未開始なら何もしません。
     ///
-    /// 責務: 未開始・未サインイン・既定なし・Classic・シリアルで待機のままリンクを開始しないことを確認します。
+    /// 責務: 未開始・未サインイン・既定なし・シリアルで待機のままリンクを開始しないことを確認します。
     func testOperatingConditionsWithoutTargetAndWithoutLinkAreIgnored() {
         let variants: [AdapterLinkSupervisionConditions] = [
             F.conditions(isSupervisionStarted: false, linkPreference: nil, linkState: .idle),
             F.conditions(isSignedIn: false, linkPreference: nil, linkState: .idle),
             F.conditions(defaultAdapterPreference: nil, linkPreference: nil, linkState: .idle),
-            F.conditions(defaultAdapterPreference: F.classicPreference, linkPreference: nil, linkState: .idle),
             F.conditions(defaultAdapterPreference: F.serialPreference, linkPreference: nil, linkState: .idle),
         ]
         for conditions in variants {
@@ -115,14 +114,13 @@ final class AdapterLinkLifecycleTransitionTests: XCTestCase {
 
     /// 稼働中に条件が崩れたら、全状態でリンクを停止し通知を取り下げ、記録中なら停止を要求します。
     ///
-    /// 責務: サインアウト・既定削除・Classic・シリアル・監視停止の各条件で、状態ごとの巻き戻しとリンク停止を確認します。
-    /// 記録中の停止理由は、サインアウト=`accountSignedOut`、既定削除=`connectionTargetLost`、Classic・シリアルへの変更=`superseded`
+    /// 責務: サインアウト・既定削除・シリアル・監視停止の各条件で、状態ごとの巻き戻しとリンク停止を確認します。
+    /// 記録中の停止理由は、サインアウト=`accountSignedOut`、既定削除=`connectionTargetLost`、シリアルへの変更=`superseded`
     /// (別のアダプターへの置き換え、管理チャットの決定 i)、監視停止=`supervisionStopped` です。
     func testOperatingConditionsLostTearDownEveryStateAndStopLink() {
         let lostConditions: [(AdapterLinkSupervisionConditions, AdapterLinkRecordingStopReason)] = [
             (F.conditions(isSignedIn: false), .accountSignedOut),
             (F.conditions(defaultAdapterPreference: nil), .connectionTargetLost),
-            (F.conditions(defaultAdapterPreference: F.classicPreference), .superseded),
             (F.conditions(defaultAdapterPreference: F.serialPreference), .superseded),
             (F.conditions(isSupervisionStarted: false), .supervisionStopped),
         ]
@@ -136,22 +134,27 @@ final class AdapterLinkLifecycleTransitionTests: XCTestCase {
         }
     }
 
-    /// 別のBLEアダプターへ変わったら、全状態で巻き戻してリンクを止め、新しい設定で開始し直します。
+    /// 別のBLEまたはClassicアダプターへ変わったら、全状態で巻き戻してリンクを止め、新しい設定で開始し直します。
     ///
     /// 責務: 停止が開始より前に出ること、開始の引数が新しい設定であることを確認します。
     func testOperatingConditionsSwitchToOtherBLERestartsLinkInEveryState() {
-        let conditions = F.conditions(defaultAdapterPreference: F.otherBLEPreference, linkPreference: F.blePreference)
-        for state in F.allStates {
-            let expected = expectedConditionsLostTeardown(from: state, reason: .superseded)
-            let result = transition.operatingConditionsChanged(from: state, conditions: conditions)
-            A.assertResult(
-                result, state: expected.state, effects: expected.effects + [.stopLink, .prepareNotifications, .startLink(F.otherBLEPreference)], "\(state)"
-            )
-            let stopIndex = result.effects.firstIndex(of: .stopLink)
-            let startIndex = result.effects.firstIndex(of: .startLink(F.otherBLEPreference))
-            XCTAssertNotNil(stopIndex, "\(state)")
-            XCTAssertNotNil(startIndex, "\(state)")
-            if let stopIndex, let startIndex { XCTAssertLessThan(stopIndex, startIndex, "\(state)") }
+        for nextPreference in [F.otherBLEPreference, F.classicPreference] {
+            let conditions = F.conditions(defaultAdapterPreference: nextPreference, linkPreference: F.blePreference)
+            for state in F.allStates {
+                let expected = expectedConditionsLostTeardown(from: state, reason: .superseded)
+                let result = transition.operatingConditionsChanged(from: state, conditions: conditions)
+                A.assertResult(
+                    result,
+                    state: expected.state,
+                    effects: expected.effects + [.stopLink, .prepareNotifications, .startLink(nextPreference)],
+                    "\(nextPreference.adapterID) \(state)"
+                )
+                let stopIndex = result.effects.firstIndex(of: .stopLink)
+                let startIndex = result.effects.firstIndex(of: .startLink(nextPreference))
+                XCTAssertNotNil(stopIndex, "\(state)")
+                XCTAssertNotNil(startIndex, "\(state)")
+                if let stopIndex, let startIndex { XCTAssertLessThan(stopIndex, startIndex, "\(state)") }
+            }
         }
     }
 

@@ -261,7 +261,7 @@ final class IOSHomeStateTests: XCTestCase {
 
     /// 既定アダプターの接続方式と常駐リンク状態が `IOSHomeState` から `screen` へ伝播することを検証します。
     ///
-    /// 責務: Classic 手動専用表示および BLE 常駐リンク状態の `IOSHomeState` 経由反映を確かめます。
+    /// 責務: Classic および BLE の常駐リンク状態と方式バッジの `IOSHomeState` 経由反映を確かめます。
     func testTransportAndLinkStatePropagateToScreen() {
         let classic = DiscoveredAdapter(
             id: "classic",
@@ -271,15 +271,26 @@ final class IOSHomeStateTests: XCTestCase {
             systemIdentifier: "external-accessory:42",
             isConnected: false
         )
-        let classicHome = IOSHomeState(
+        let classicIdleHome = IOSHomeState(
             settingsState: settings(saved: classic, detected: nil),
             liveTelemetryState: Fixture.telemetry(phase: .idle),
             supervisionState: .standby,
             linkState: .idle
         )
-        XCTAssertEqual(classicHome.connectionStatus.statusKey, "home.connection_status.classic_manual_not_detected")
-        XCTAssertEqual(classicHome.screen.adapterCard.transportBadgeKey, "device_connection.transport.bluetooth_classic")
-        XCTAssertEqual(classicHome.screen.adapterCard.transportNoticeKey, "home.adapter.classic_manual_only_notice")
+        XCTAssertEqual(classicIdleHome.connectionStatus.statusKey, "home.adapter.not_detected")
+        XCTAssertEqual(classicIdleHome.screen.adapterCard.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertNil(classicIdleHome.screen.adapterCard.transportNoticeKey)
+
+        let classicConnectingHome = IOSHomeState(
+            settingsState: settings(saved: classic, detected: nil),
+            liveTelemetryState: Fixture.telemetry(phase: .idle),
+            supervisionState: .standby,
+            linkState: .connecting
+        )
+        XCTAssertEqual(classicConnectingHome.connectionStatus.kind, .connecting)
+        XCTAssertEqual(classicConnectingHome.connectionStatus.statusKey, "home.connection_status.link_connecting")
+        XCTAssertEqual(classicConnectingHome.screen.adapterCard.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertNil(classicConnectingHome.screen.adapterCard.transportNoticeKey)
 
         let ble = DiscoveredAdapter(
             id: "ble",

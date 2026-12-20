@@ -29,7 +29,7 @@ final class IOSSettingsPresentationModel {
     @ObservationIgnored
     private let discoverExternalAccessories: (@MainActor () -> [DiscoveredAdapter])?
 
-    /// 常駐BLEリンクが接続・探索・接続試行中のアダプターを返すクロージャです。
+    /// 常駐Bluetoothリンクが接続・探索・接続試行中のアダプターを返すクロージャです。
     @ObservationIgnored
     private let residentConnectedAdapter: (@MainActor () -> DiscoveredAdapter?)?
 
@@ -101,35 +101,53 @@ final class IOSSettingsPresentationModel {
 
     /// アプリの前面復帰時に、既定アダプター方式に応じた軽量な状態同期・再照合を行います。
     ///
-    /// 責務: Classic 設定時は ExternalAccessory のみ同期照合し、BLE 設定時は常駐リンク状態だけを同期して
+    /// 責務: デモ設定時はデモ候補を、非デモ BLE / Classic 設定時は常駐リンクおよび Classic フォールバックを同期して
     /// 二重 `CBCentralManager` スキャンによる競合を防ぎます。
     func appDidBecomeActive() {
         refreshForCurrentPreferenceIfReady()
     }
 
-    /// 常駐BLEリンクの最新接続中候補をプライマリー選択状態へ同期します。
+    /// 常駐Bluetoothリンクの最新接続中候補をプライマリー選択状態へ同期します。
     ///
-    /// 責務: 注入された常駐リンク参照から接続中アダプターを取得して `synchronizeResidentAdapter(_:)` へ委譲します。
+    /// 責務: 非デモのBLE・Bluetooth Classic設定時に、常駐リンク参照またはClassicフォールバック照合を用いてプライマリー状態を更新します。
     func synchronizeResidentAdapter() {
-        guard let residentConnectedAdapter else { return }
-        synchronizeResidentAdapter(residentConnectedAdapter())
-    }
-
-    /// 指定された常駐BLEリンクの接続中候補をプライマリー選択状態へ反映します。
-    ///
-    /// 責務: 既定アダプターが非デモ BLE の場合のみ `selectedAdapters[.primary]` を更新し、
-    /// Bluetooth Classic やデモアダプターの設定を誤って上書きしません。
-    /// - Parameter adapter: 常駐リンクが接続・探索・接続試行中として返す候補。未接続時は `nil`。
-    func synchronizeResidentAdapter(_ adapter: DiscoveredAdapter?) {
         guard let preference = state.defaultAdapterPreference,
-              preference.connectionTransport == .bluetoothLowEnergy,
               !preference.isDemoAdapter else {
             return
         }
-        if let adapter, preference.matches(adapter) {
-            state.selectedAdapters[.primary] = adapter
-        } else {
-            state.selectedAdapters[.primary] = nil
+        switch preference.connectionTransport {
+        case .bluetoothLowEnergy:
+            guard let residentConnectedAdapter else { return }
+            synchronizeResidentAdapter(residentConnectedAdapter())
+        case .bluetoothClassic:
+            synchronizeResidentAdapter(residentConnectedAdapter?())
+        case .serial:
+            return
+        }
+    }
+
+    /// 指定された常駐Bluetoothリンクの接続中候補をプライマリー選択状態へ反映します。
+    ///
+    /// 責務: 既定アダプターが非デモのBLEまたはBluetooth Classicの場合に `selectedAdapters[.primary]` を更新します。
+    /// Classicでは常駐リンク候補を優先し、`nil` または不一致時はExternalAccessoryの接続済み一覧へフォールバックして
+    /// 常駐リンク休止中やエラー時に未検出へ落ちることを防ぎます。デモ・シリアル設定は上書きしません。
+    /// - Parameter adapter: 常駐リンクが接続・探索・接続試行中として返す候補。未接続時は `nil`。
+    func synchronizeResidentAdapter(_ adapter: DiscoveredAdapter?) {
+        guard let preference = state.defaultAdapterPreference,
+              !preference.isDemoAdapter else {
+            return
+        }
+        switch preference.connectionTransport {
+        case .bluetoothLowEnergy:
+            state.selectedAdapters[.primary] = resolvedResidentAdapter(adapter, matching: preference)
+        case .bluetoothClassic:
+            if let resident = resolvedResidentAdapter(adapter, matching: preference) {
+                state.selectedAdapters[.primary] = resident
+            } else {
+                refreshExternalAccessories(matching: preference)
+            }
+        case .serial:
+            return
         }
     }
 
@@ -193,21 +211,34 @@ final class IOSSettingsPresentationModel {
 
     /// 前面状態かつ既定アダプター設定がある場合に、通信方式に応じた軽量な状態更新を行います。
     ///
-    /// 責務: Bluetooth Classic 時は ExternalAccessory 照合、デモ時はデモ候補同期、実機 BLE 時は常駐リンク同期のみを行い、追加 BLE スキャンを避けます。
+    /// 責務: デモ時はデモ候補同期、非デモ BLE / Classic 時は常駐リンク（Classic は ExternalAccessory フォールバック付き）同期を行い、追加 BLE スキャンを避けます。
     private func refreshForCurrentPreferenceIfReady() {
         guard isForeground(), let preference = state.defaultAdapterPreference else { return }
+        if preference.isDemoAdapter {
+            refreshDemoBluetoothAdapter(matching: preference)
+            return
+        }
         switch preference.connectionTransport {
-        case .bluetoothClassic:
-            refreshExternalAccessories(matching: preference)
-        case .bluetoothLowEnergy:
-            if preference.isDemoAdapter {
-                refreshDemoBluetoothAdapter(matching: preference)
-            } else {
-                synchronizeResidentAdapter()
-            }
+        case .bluetoothClassic, .bluetoothLowEnergy:
+            synchronizeResidentAdapter()
         case .serial:
             return
         }
+    }
+
+    /// 常駐リンク候補が既定アダプター設定と一致する場合のみ返します。
+    ///
+    /// 責務: 非対象アダプターや不一致候補の誤反映を防ぎます。
+    /// - Parameters:
+    ///   - adapter: 常駐リンクから取得した候補。
+    ///   - preference: 照合対象の既定アダプター設定。
+    /// - Returns: 一致する場合は候補、それ以外は `nil`。
+    private func resolvedResidentAdapter(
+        _ adapter: DiscoveredAdapter?,
+        matching preference: DefaultAdapterPreference
+    ) -> DiscoveredAdapter? {
+        guard let adapter, preference.matches(adapter) else { return nil }
+        return adapter
     }
 
     /// デモBluetooth候補だけを同期照合し、`CoreBluetooth` を起動せずにプライマリー選択状態を復元します。
@@ -228,7 +259,10 @@ final class IOSSettingsPresentationModel {
     /// 責務: `CBCentralManager` を起動せずに接続済み Classic アダプターの有無を即時反映します。
     /// - Parameter preference: 照合対象の既定アダプター設定。
     private func refreshExternalAccessories(matching preference: DefaultAdapterPreference) {
-        guard let discoverExternalAccessories else { return }
+        guard let discoverExternalAccessories else {
+            state.selectedAdapters[.primary] = nil
+            return
+        }
         let accessories = discoverExternalAccessories()
         state.selectedAdapters[.primary] = defaultAdapterPreference.detectedAdapter(
             matching: preference,

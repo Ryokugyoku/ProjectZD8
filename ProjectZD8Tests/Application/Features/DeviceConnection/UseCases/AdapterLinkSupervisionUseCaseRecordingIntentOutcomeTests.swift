@@ -71,11 +71,11 @@ final class AdapterLinkSupervisionUseCaseRecordingIntentOutcomeTests: XCTestCase
         XCTAssertEqual(harness.recordingControl.startRequests, [])
     }
 
-    /// 既定のアダプターが無い、またはBLE以外の時の[記録開始]は捨て、「アダプターが未設定」を知らせます。
+    /// 既定のアダプターが無い、またはシリアルの時の[記録開始]は捨て、「アダプターが未設定」を知らせます。
     ///
-    /// 責務: 既定なし・Classic の両方で理由 `.adapterNotConfigured` が1件出ることを確認します(受け入れ条件 7)。
-    func testSelectionWithoutBLEDefaultAdapterNotifiesAdapterNotConfigured() {
-        for preference in [nil, F.classicPreference] {
+    /// 責務: 既定なし・シリアルの両方で理由 `.adapterNotConfigured` が1件出ることを確認します(受け入れ条件 7)。
+    func testSelectionWithoutResidentDefaultAdapterNotifiesAdapterNotConfigured() {
+        for preference in [nil, F.serialPreference] {
             let harness = makeHarness(defaultAdapter: preference)
             harness.startSignedIn()
 

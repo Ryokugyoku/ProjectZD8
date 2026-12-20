@@ -4,7 +4,7 @@ import GRDB
 import XCTest
 @testable import ProjectZD8
 
-/// `ApplicationModelObservationDriver` の iOS 固有常駐リンク同期（初回同期・リンク状態変化追従・Classic/Demo 非上書きガード）を検証します。
+/// `ApplicationModelObservationDriver` の iOS 固有常駐リンク同期（初回同期・リンク状態変化追従・Demo非上書きガード）を検証します。
 @MainActor
 final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
     private var supervisionHarnesses: [AdapterLinkSupervisionHarness] = []
@@ -53,49 +53,62 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
         XCTAssertEqual(settings.state.selectedAdapters[.primary], bleAdapter)
     }
 
-    /// Bluetooth Classic 設定時は非同期リンク状態観測が発火しても `selectedAdapters[.primary]` を上書きしないことを検証します。
+    /// Bluetooth Classic 設定時も `launch()` と常駐リンク状態変化で同期され、休止・切断時は EA フォールバックが働くことを検証します。
     ///
-    /// 責務: `observeAdapterLinkState()` 実行時に `synchronizeResidentAdapterIfBLE` の非BLEガードが働き `residentConnectedAdapter` を呼ばないことを確認します。
-    func testLinkStateChangesDoNotOverwriteClassicSelection() async throws {
-        let classic = DiscoveredAdapter(
+    /// 責務: `observeAdapterLinkState()` 実行時に `synchronizeResidentAdapterIfSupported` が Classic 状態と EA フォールバックを同期することを確認します。
+    func testLaunchAndLinkStateChangesSynchronizeClassicAdapter() async throws {
+        let classicConnected = DiscoveredAdapter(
             id: "classic-id",
             transportMode: .bluetooth,
             connectionTransport: .bluetoothClassic,
             displayName: "OBDLink MX+",
             systemIdentifier: "external-accessory:42",
-            isConnected: true
+            isConnected: true,
+            connectionState: .connected
         )
-        let classicPreference = DefaultAdapterPreference(adapter: classic)
+        let classicConnecting = DiscoveredAdapter(
+            id: "classic-id",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "OBDLink MX+",
+            systemIdentifier: "external-accessory:42",
+            isConnected: true,
+            connectionState: .connecting
+        )
+        let classicPreference = DefaultAdapterPreference(adapter: classicConnected)
         let supervisionHarness = makeSupervisionHarness(defaultAdapter: classicPreference)
-        var residentCallCount = 0
+        let link = supervisionHarness.link
+        let residentState = BLEAdapterLinkResidentDiscoveryState(
+            linkState: { link.state },
+            activePreference: { classicPreference }
+        )
+        var eaAccessories: [DiscoveredAdapter] = []
         let settings = makeSettingsModel(
             preference: classicPreference,
-            discoverExternalAccessories: { [classic] },
-            residentConnectedAdapter: {
-                residentCallCount += 1
-                return nil
-            }
+            discoverExternalAccessories: { eaAccessories },
+            residentConnectedAdapter: { residentState.connectedBluetoothAdapter() }
         )
         let driver = try makeDriver(supervisionHarness: supervisionHarness, settings: settings)
 
+        link.emit(.connecting)
         driver.launch()
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], classic)
-        XCTAssertEqual(residentCallCount, 0)
+        XCTAssertEqual(settings.state.selectedAdapters[.primary], classicConnecting)
 
-        supervisionHarness.link.emit(.connecting)
-        await drainObservationTasks()
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], classic)
-        XCTAssertEqual(residentCallCount, 0)
+        link.emit(.disconnected(.peripheralDisconnected(errorDescription: nil)))
+        await waitUntil("切断かつEA未接続時のプライマリー解除") { settings.state.selectedAdapters[.primary] == nil }
 
-        supervisionHarness.link.emit(.idle)
-        await drainObservationTasks()
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], classic)
-        XCTAssertEqual(residentCallCount, 0)
+        eaAccessories = [classicConnected]
+        link.emit(.idle)
+        await waitUntil("休止・未接続時のEAフォールバック復元") { settings.state.selectedAdapters[.primary] == classicConnected }
+
+        eaAccessories = []
+        link.emit(.ready)
+        await waitUntil("ready時の常駐Classic同期") { settings.state.selectedAdapters[.primary] == classicConnected }
     }
 
     /// デモ BLE 設定時は非同期リンク状態観測が発火しても `selectedAdapters[.primary]` を上書きしないことを検証します。
     ///
-    /// 責務: `synchronizeResidentAdapterIfBLE` の `!preference.isDemoAdapter` ガードがデモ選択状態を維持することを確認します。
+    /// 責務: `synchronizeResidentAdapterIfSupported` の `!preference.isDemoAdapter` ガードがデモ選択状態を維持することを確認します。
     func testLinkStateChangesDoNotOverwriteDemoSelection() async throws {
         let demo = DemoOBDAdapter.bluetoothCandidate
         let demoPreference = DefaultAdapterPreference(adapter: demo)
@@ -126,35 +139,36 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
         XCTAssertEqual(residentCallCount, 0)
     }
 
-    /// 起動後に既定アダプター設定が Classic から実機 BLE へ変化した場合、監視更新と常駐リンク同期が連動することを検証します。
+    /// 起動後に既定アダプター設定がシリアルから Bluetooth Classic へ変化した場合、監視更新と常駐リンク同期が連動することを検証します。
     ///
-    /// 責務: `observeDefaultAdapterPreference()` 経由の `defaultAdapterPreferenceDidChange()` と `synchronizeResidentAdapterIfBLE` を確認します。
+    /// 責務: `observeDefaultAdapterPreference()` 経由の `defaultAdapterPreferenceDidChange()` と `synchronizeResidentAdapterIfSupported` を確認します。
     func testDefaultAdapterPreferenceChangeAfterLaunchDrivesSupervisionAndResidentSync() async throws {
-        let classic = DiscoveredAdapter(
+        let serial = DiscoveredAdapter(
+            id: "serial-id",
+            transportMode: .usb,
+            connectionTransport: .serial,
+            displayName: "USB OBD",
+            systemIdentifier: "/dev/cu.usbserial",
+            isConnected: true
+        )
+        let classicAdapter = DiscoveredAdapter(
             id: "classic-id",
             transportMode: .bluetooth,
             connectionTransport: .bluetoothClassic,
             displayName: "OBDLink MX+",
             systemIdentifier: "external-accessory:42",
-            isConnected: true
+            isConnected: true,
+            connectionState: .connecting
         )
-        let blePreference = AdapterLinkSupervisionFixtures.blePreference
-        let bleAdapter = DiscoveredAdapter(
-            id: blePreference.adapterID,
-            transportMode: .bluetooth,
-            connectionTransport: .bluetoothLowEnergy,
-            displayName: blePreference.displayName,
-            systemIdentifier: blePreference.systemIdentifier,
-            isConnected: true
-        )
-        let preferencePort = FixedIOSDriverPreferencePort(preference: DefaultAdapterPreference(adapter: classic))
-        let supervisionHarness = makeSupervisionHarness(defaultAdapter: DefaultAdapterPreference(adapter: classic))
+        let classicPreference = DefaultAdapterPreference(adapter: classicAdapter)
+        let preferencePort = FixedIOSDriverPreferencePort(preference: DefaultAdapterPreference(adapter: serial))
+        let supervisionHarness = makeSupervisionHarness(defaultAdapter: DefaultAdapterPreference(adapter: serial))
         supervisionHarness.useCase.authenticationDidChange(isSignedIn: true)
         supervisionHarness.useCase.start()
 
         let residentState = BLEAdapterLinkResidentDiscoveryState(
             linkState: { supervisionHarness.link.state },
-            activePreference: { blePreference }
+            activePreference: { classicPreference }
         )
         let settings = IOSSettingsPresentationModel(
             state: IOSSettingsState(),
@@ -163,22 +177,21 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
             ),
             defaultAdapterPreference: DefaultAdapterPreferenceUseCase(preferencePort: preferencePort),
             startsDiscoveryOnInit: false,
-            discoverExternalAccessories: { [classic] },
             residentConnectedAdapter: { residentState.connectedBluetoothAdapter() }
         )
         let driver = try makeDriver(supervisionHarness: supervisionHarness, settings: settings)
         driver.launch()
         XCTAssertEqual(supervisionHarness.link.startedPreferences, [])
 
-        supervisionHarness.preferenceStore.preference = blePreference
+        supervisionHarness.preferenceStore.preference = classicPreference
         supervisionHarness.link.emit(.connecting)
-        settings.state.defaultAdapterPreference = blePreference
+        settings.state.defaultAdapterPreference = classicPreference
         await waitUntil("既定アダプター変更による常駐リンク開始と同期") {
-            supervisionHarness.link.startedPreferences == [blePreference]
-                && settings.state.selectedAdapters[.primary] == bleAdapter
+            supervisionHarness.link.startedPreferences == [classicPreference]
+                && settings.state.selectedAdapters[.primary] == classicAdapter
         }
-        XCTAssertEqual(supervisionHarness.link.startedPreferences, [blePreference])
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], bleAdapter)
+        XCTAssertEqual(supervisionHarness.link.startedPreferences, [classicPreference])
+        XCTAssertEqual(settings.state.selectedAdapters[.primary], classicAdapter)
     }
 
     private func makeSupervisionHarness(defaultAdapter: DefaultAdapterPreference?) -> AdapterLinkSupervisionHarness {

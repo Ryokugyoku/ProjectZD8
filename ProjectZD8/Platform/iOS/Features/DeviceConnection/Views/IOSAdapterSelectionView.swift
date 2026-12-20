@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhoneで指定スロットへ割り当てるBluetooth Low Energy候補を表示します。
+/// iPhoneで指定スロットへ割り当てるBluetooth候補（BLE・Bluetooth Classic）を表示します。
 struct IOSAdapterSelectionView: View {
     /// 現在の設定ロケール環境です。
     @Environment(\.locale) private var locale
@@ -17,7 +17,7 @@ struct IOSAdapterSelectionView: View {
 
     /// Bluetooth候補一覧と再探索およびキャンセル操作を提供します。
     ///
-    /// 責務: iPhoneで指定スロット向けBLE候補を接続前に確認できる選択画面として描画します。
+    /// 責務: iPhoneで指定スロット向けBluetooth候補を接続前に確認できる選択画面として描画します。
     var body: some View {
         NavigationStack {
             discoveryContent
@@ -107,9 +107,9 @@ struct IOSAdapterSelectionView: View {
         }
     }
 
-    /// 1件のBLE候補を詳細確認へ進める行として生成します。
+    /// 1件のBluetooth候補を詳細確認へ進める行として生成します。
     ///
-    /// 責務: 1件のBluetooth候補を名称と省略したUUIDを持つ44pt以上の選択操作として描画します。
+    /// 責務: 1件のBluetooth候補を名称・接続方式バッジ・システム識別子を持つ44pt以上の選択操作として描画します。
     /// - Parameter adapter: 表示対象のBluetooth候補。
     /// - Returns: VoiceOverで名称、方式、選択操作を判別できる候補ボタン。
     private func candidateButton(for adapter: DiscoveredAdapter) -> some View {
@@ -128,10 +128,14 @@ struct IOSAdapterSelectionView: View {
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(adapter.displayName)
-                        .font(.system(.body, design: .rounded, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    HStack(spacing: DesignSpacingTokens.sm) {
+                        Text(adapter.displayName)
+                            .font(.system(.body, design: .rounded, weight: .semibold))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+
+                        transportBadge(for: adapter.connectionTransport)
+                    }
 
                     Text(adapter.systemIdentifier)
                         .font(.caption.monospaced())
@@ -158,9 +162,26 @@ struct IOSAdapterSelectionView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(adapter.displayName))
-        .accessibilityValue(Text("settings.adapter.transport.bluetooth"))
+        .accessibilityValue(
+            Text(LocalizedStringKey(HomeConnectionStatus.transportBadgeKey(for: adapter.connectionTransport)))
+        )
         .accessibilityHint(Text("ios.settings.adapter.selector.inspect_hint"))
         .accessibilityIdentifier("ios-adapter-candidate-\(adapter.id)")
+    }
+
+    /// 候補行に表示する物理通信方式バッジを生成します。
+    ///
+    /// 責務: `IOSSettingsAdapterRow` と統一されたカプセルデザインで通信方式を描画します。
+    /// - Parameter transport: 候補の物理通信方式。
+    /// - Returns: `.environment(\.locale)` に追従するカプセルバッジ。
+    private func transportBadge(for transport: OBDConnectionEndpoint.Transport) -> some View {
+        Text(LocalizedStringKey(HomeConnectionStatus.transportBadgeKey(for: transport)))
+            .font(.system(size: IOSSettingsMetrics.adapterBadgeFontSize, weight: .semibold))
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .padding(.horizontal, DesignSpacingTokens.sm)
+            .padding(.vertical, 2)
+            .background(DesignColorTokens.backgroundSecondary, in: Capsule())
+            .fixedSize()
     }
 
     /// Bluetooth利用不可理由に対応する説明表示を生成します。

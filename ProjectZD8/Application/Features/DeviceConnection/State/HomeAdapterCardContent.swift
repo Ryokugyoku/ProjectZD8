@@ -23,9 +23,9 @@ nonisolated struct HomeAdapterCardContent: Equatable, Sendable {
     let primaryAction: HomeAdapterPrimaryAction
     /// 接続方式を表すバッジのローカライズキーです。未設定または未指定時は `nil` です。
     let transportBadgeKey: String?
-    /// Bluetooth Classic 登録時などに出す接続方式の補足注記ローカライズキーです。該当しない時は `nil` です。
+    /// 接続方式に応じた補足注記ローカライズキーです。常駐自動接続の統一に伴い現在は常に `nil` です。
     let transportNoticeKey: String?
-    /// 主ステータスとは別に表示する常駐BLEリンクの詳細状態ローカライズキーです。重複または不要時は `nil` です。
+    /// 主ステータスとは別に表示する常駐Bluetoothリンクの詳細状態ローカライズキーです。重複または不要時は `nil` です。
     let linkDetailKey: String?
     /// `linkDetailKey` の意味的色調です。
     let linkDetailTone: HomeConnectionStatus.Tone
@@ -62,8 +62,10 @@ nonisolated struct HomeAdapterCardContent: Equatable, Sendable {
         primaryAction = isDetected ? .connect(connectionEndpoint) : .setupAdapter
         let configuredTransport = availability == .notConfigured ? nil : connectionTransport
         transportBadgeKey = configuredTransport.map(HomeConnectionStatus.transportBadgeKey(for:))
-        transportNoticeKey = configuredTransport == .bluetoothClassic ? "home.adapter.classic_manual_only_notice" : nil
-        let resolvedDetail = configuredTransport == .bluetoothLowEnergy
+        transportNoticeKey = nil
+        let isResidentBluetooth = configuredTransport == .bluetoothLowEnergy
+            || configuredTransport == .bluetoothClassic
+        let resolvedDetail = isResidentBluetooth
             ? linkState.flatMap(HomeConnectionStatus.linkPresentation(for:))
             : nil
         if let resolvedDetail, resolvedDetail.statusKey != presentation.statusKey {

@@ -362,20 +362,12 @@ struct HomeConnectionStatus: Equatable {
 
     /// 検出済みアダプター時のフォールバック表示表現を返します。
     ///
-    /// 責務: Bluetooth Classic 手動接続や常駐リンクの接続/探索中状態を反映した表示表現を返します。
+    /// 責務: BLE / Bluetooth Classic の常駐リンク接続・探索中状態を反映した表示表現を返します。
     nonisolated private static func detectedFallbackPresentation(
         linkState: AdapterLinkState?,
         connectionTransport: OBDConnectionEndpoint.Transport?
     ) -> Presentation {
-        if connectionTransport == .bluetoothClassic {
-            return Presentation(
-                kind: .readyToConnect,
-                statusKey: "home.connection_status.classic_manual_ready",
-                symbolName: "checkmark.circle.fill",
-                tone: .neutral
-            )
-        }
-        if connectionTransport == .bluetoothLowEnergy,
+        if isResidentBluetoothTransport(connectionTransport),
            let linkState,
            linkState == .connecting || linkState == .discovering,
            let activePresentation = linkPresentation(for: linkState) {
@@ -391,20 +383,12 @@ struct HomeConnectionStatus: Equatable {
 
     /// 未検出アダプター時のフォールバック表示表現を返します。
     ///
-    /// 責務: Bluetooth Classic 手動専用表示または常駐BLEリンクの現在状態・停止理由を返します。
+    /// 責務: BLE / Bluetooth Classic の常駐リンク状態・停止理由を反映した未検出表示表現を返します。
     nonisolated private static func notDetectedFallbackPresentation(
         linkState: AdapterLinkState?,
         connectionTransport: OBDConnectionEndpoint.Transport?
     ) -> Presentation {
-        if connectionTransport == .bluetoothClassic {
-            return Presentation(
-                kind: .adapterNotDetected,
-                statusKey: "home.connection_status.classic_manual_not_detected",
-                symbolName: "exclamationmark.circle.fill",
-                tone: .neutral
-            )
-        }
-        if connectionTransport == .bluetoothLowEnergy,
+        if isResidentBluetoothTransport(connectionTransport),
            let linkState,
            let linkPresentation = linkPresentation(for: linkState) {
             return linkPresentation
@@ -415,5 +399,14 @@ struct HomeConnectionStatus: Equatable {
             symbolName: "exclamationmark.circle.fill",
             tone: .neutral
         )
+    }
+
+    /// 常駐リンク監視の対象となるBluetooth接続方式かどうかを判定します。
+    ///
+    /// 責務: `.bluetoothLowEnergy` または `.bluetoothClassic` であるかを返します。
+    nonisolated private static func isResidentBluetoothTransport(
+        _ connectionTransport: OBDConnectionEndpoint.Transport?
+    ) -> Bool {
+        connectionTransport == .bluetoothLowEnergy || connectionTransport == .bluetoothClassic
     }
 }

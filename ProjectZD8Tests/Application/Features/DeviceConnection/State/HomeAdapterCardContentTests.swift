@@ -185,9 +185,9 @@ final class HomeAdapterCardContentTests: XCTestCase {
         }
     }
 
-    /// 接続方式バッジ・Classic 手動専用注記・重複排除付き常駐 BLE リンク詳細表示が正しく解決されることを検証します。
+    /// 接続方式バッジ・注記非表示・重複排除付き常駐 Bluetooth（BLE/Classic）リンク詳細表示が正しく解決されることを検証します。
     ///
-    /// 責務: `transportBadgeKey` / `transportNoticeKey` / `linkDetailKey` / `linkDetailTone` の全分岐を確かめます。
+    /// 責務: `transportBadgeKey` / `transportNoticeKey`（常に `nil`） / `linkDetailKey` / `linkDetailTone` の全分岐を確かめます。
     func testTransportBadgeNoticeAndLinkDetailPresentation() {
         let classic = HomeAdapterCardContent(
             availability: .notDetected(displayName: "OBDLink MX+"),
@@ -197,10 +197,23 @@ final class HomeAdapterCardContentTests: XCTestCase {
             linkState: .awaitingPeripheral
         )
         XCTAssertEqual(classic.transportBadgeKey, "device_connection.transport.bluetooth_classic")
-        XCTAssertEqual(classic.transportNoticeKey, "home.adapter.classic_manual_only_notice")
-        XCTAssertEqual(classic.statusKey, "home.connection_status.classic_manual_not_detected")
+        XCTAssertNil(classic.transportNoticeKey)
+        XCTAssertEqual(classic.statusKey, "home.connection_status.awaiting_peripheral")
         XCTAssertNil(classic.linkDetailKey)
         XCTAssertEqual(classic.linkDetailTone, .neutral)
+
+        let classicDistinctDetail = HomeAdapterCardContent(
+            availability: .detected(displayName: "OBDLink MX+", endpoint: Fixture.endpoint),
+            connectionEndpoint: Fixture.endpoint,
+            supervisionState: .standby,
+            connectionTransport: .bluetoothClassic,
+            linkState: .disconnected(.peripheralDisconnected(errorDescription: nil))
+        )
+        XCTAssertEqual(classicDistinctDetail.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertNil(classicDistinctDetail.transportNoticeKey)
+        XCTAssertEqual(classicDistinctDetail.statusKey, "home.adapter.detected")
+        XCTAssertEqual(classicDistinctDetail.linkDetailKey, "home.connection_status.disconnected.peripheral_disconnected")
+        XCTAssertEqual(classicDistinctDetail.linkDetailTone, .warning)
 
         let bleDuplicateStatus = HomeAdapterCardContent(
             availability: .notDetected(displayName: "OBDLink CX"),

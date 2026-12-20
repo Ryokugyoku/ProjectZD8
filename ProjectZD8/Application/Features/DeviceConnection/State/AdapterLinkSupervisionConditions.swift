@@ -94,12 +94,13 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
 
     /// 稼働条件を満たす場合にリンクの接続対象とすべき既定アダプター設定です。
     ///
-    /// 責務: 「開始済み・サインイン済み・既定アダプターが非デモのBLE」の条件を判定します。
+    /// 責務: 「開始済み・サインイン済み・既定アダプターが非デモのBLEまたはBluetooth Classic」の条件を判定します。
     /// 満たさない場合は `nil` です。
     var operatingPreference: DefaultAdapterPreference? {
         guard isSupervisionStarted, isSignedIn,
               let defaultAdapterPreference,
-              defaultAdapterPreference.connectionTransport == .bluetoothLowEnergy,
+              defaultAdapterPreference.connectionTransport == .bluetoothLowEnergy
+                  || defaultAdapterPreference.connectionTransport == .bluetoothClassic,
               !defaultAdapterPreference.isDemoAdapter else {
             return nil
         }
@@ -134,7 +135,7 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
 
     /// 再試行上限超過の `.terminal` からイベント駆動トリガーで再開始すべき既定アダプター設定です。
     ///
-    /// 責務: 状態が `.retryLimitExceeded`、手動接続非使用中、かつ稼働対象BLE設定が有効である場合のみ接続対象を返します。
+    /// 責務: 状態が `.retryLimitExceeded`、手動接続非使用中、かつ稼働対象Bluetooth設定が有効である場合のみ接続対象を返します。
     var recoverableTerminalTargetPreference: DefaultAdapterPreference? {
         guard linkState.isRecoverableTerminal,
               !isExternalAdapterUseActive,
