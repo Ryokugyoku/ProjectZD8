@@ -108,6 +108,23 @@ final class IOSExternalAccessoryAdapterDiscoveryTests: XCTestCase {
         XCTAssertTrue(adapters.isEmpty)
     }
 
+    /// `connectedAdapters()` が `CoreBluetooth` を介さず同期で Bluetooth Classic 候補を返すことを検証します。
+    ///
+    /// 責務: 前面復帰や設定画面起動時の軽量同期取得経路を確認します。
+    func testConnectedAdaptersReturnsMatchingClassicAdaptersSynchronously() throws {
+        let snapshot = makeSnapshot()
+        let discovery = IOSExternalAccessoryAdapterDiscovery(
+            configuration: IOSExternalAccessoryProtocolConfiguration(protocolStrings: ["com.obdlink"]),
+            loadSnapshots: { [snapshot] }
+        )
+
+        let adapters = discovery.connectedAdapters()
+        let adapter = try XCTUnwrap(adapters.first)
+        XCTAssertEqual(adapters.count, 1)
+        XCTAssertEqual(adapter.connectionTransport, .bluetoothClassic)
+        XCTAssertEqual(adapter.displayName, "OBDLink MX+")
+    }
+
     /// テスト共通のMX+検出値を生成します。
     ///
     /// 責務: 接続状態だけを変更可能なExternalAccessoryテスト入力を構築します。

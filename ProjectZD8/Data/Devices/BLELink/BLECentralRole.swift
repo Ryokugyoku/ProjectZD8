@@ -24,11 +24,11 @@ protocol BLECentralRole: AnyObject {
     /// - Returns: システムが接続中のペリフェラル役。見つからなければ空配列。
     func retrieveConnectedPeripherals(withServices serviceUUIDs: [String]) -> [any BLEPeripheralRole]
 
-    /// 指定Serviceを広告するペリフェラルのスキャンを開始します。
+    /// 周辺ペリフェラルのスキャンを開始します。
     ///
-    /// 責務: Service UUID一覧に限定したスキャンを開始します。
-    /// - Parameter serviceUUIDs: 対象Service UUID文字列。
-    func scanForPeripherals(withServices serviceUUIDs: [String])
+    /// 責務: Service UUID一覧に限定、または全広告（`nil`）のスキャンを開始します。
+    /// - Parameter serviceUUIDs: 対象Service UUID文字列。全広告を対象にする場合は `nil`。
+    func scanForPeripherals(withServices serviceUUIDs: [String]?)
 
     /// 進行中のスキャンを停止します。
     ///

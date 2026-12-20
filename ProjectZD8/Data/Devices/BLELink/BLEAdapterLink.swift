@@ -8,43 +8,21 @@ import OSLog
 /// 全メソッドとイベント処理はメインアクターで動きます。
 @MainActor
 final class BLEAdapterLink: AdapterLinkPort {
-    /// 状態として公開しない内部の進行段階です。
-    private enum Phase: Equatable {
-        /// `start` されていません。
-        case inactive
-        /// Bluetoothが `poweredOn` になるのを待っています。
-        case waitingForPower
-        /// 登録済みアダプターの広告をスキャンしています。
-        case scanning
-        /// 接続要求の結果を待っています。
-        case connecting
-        /// Service探索の結果を待っています。
-        case discoveringServices
-        /// Service別Characteristic探索の結果を待っています。
-        case discoveringCharacteristics
-        /// Notify有効化の結果を待っています。
-        case enablingNotify
-        /// 再試行のために出した接続キャンセルの完了(切断通知)を待っています。
-        case cancellingForRetry
-        /// 送受信できます。
-        case ready
-        /// 終端の失敗で止まっています。`stop()`→`start(preference:)` でやり直します。
-        case terminal
-    }
-
     /// リンク状態が変化したときに新しい状態を受け取る処理です。
     var stateDidChange: (@MainActor (AdapterLinkState) -> Void)?
     /// アダプターから受信したバイトを届いた順にそのまま受け取る処理です。
     var dataDidReceive: (@MainActor (Data) -> Void)?
     /// 現在のリンク状態です。
     private(set) var state: AdapterLinkState = .idle
+    /// 手動接続との競合回避のために現在一時休止中かどうかです。
+    var isSuspendedForExternalUse = false
 
     /// 注入されたBluetooth中央役です。
-    private let central: any BLECentralRole
+    let central: any BLECentralRole
     /// 再試行と探索待機の上限値です。
     private let limits: BLEAdapterLinkLimits
     /// スキャンと探索で指定する既知UART Service UUIDです。
-    private let serviceUUIDs = AppleBluetoothUARTProfile.supported.map(\.serviceUUID)
+    let serviceUUIDs = AppleBluetoothUARTProfile.supported.map(\.serviceUUID)
     /// 全状態遷移を記録するロガーです。
     private let logger = Logger(subsystem: DiagnosticsLogSubsystem.identifier, category: "BLELink")
     /// 探索各段階とキャンセル完了待ちの期限です。
@@ -60,7 +38,9 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// 電源状態遷移と回復可能終端の再開判定規則です。
     private let powerStatePolicy = BLEAdapterLinkPowerStatePolicy()
     /// 内部の進行段階です。
-    private var phase: Phase = .inactive
+    var phase: BLEAdapterLinkPhase = .inactive
+    /// アプリが前面にいるかどうかです。前面の `.scanning` 時は全広告スキャンに切り替えます。
+    var isForeground = false
     /// 接続対象として開始された既定アダプター設定です。`stop()` や不正識別子で `nil` に戻ります。
     private(set) var activePreference: DefaultAdapterPreference?
     /// 登録済みアダプターの識別子です。`start` で判明し、`stop()` で `nil` に戻ります。
@@ -102,9 +82,11 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// 責務: 進行中のリンクを破棄し、識別子を検証して、Bluetooth状態に応じた接続手順を始めます。
     /// - Parameter preference: 接続対象の登録済みアダプター設定。
     func start(preference: DefaultAdapterPreference) {
+        isSuspendedForExternalUse = false
         tearDownActivity(writeError: .stopped)
         retryCounter.reset()
-        guard !DemoOBDAdapterIdentifierPolicy.isDemoSystemIdentifier(preference.systemIdentifier) else {
+        guard preference.connectionTransport == .bluetoothLowEnergy,
+              !DemoOBDAdapterIdentifierPolicy.isDemoSystemIdentifier(preference.systemIdentifier) else {
             activePreference = nil
             targetIdentifier = nil
             phase = .inactive
@@ -129,6 +111,7 @@ final class BLEAdapterLink: AdapterLinkPort {
     ///
     /// 責務: スキャン・接続・期限・書き込み待ちを破棄して未開始状態へ戻します。
     func stop() {
+        isSuspendedForExternalUse = false
         tearDownActivity(writeError: .stopped)
         activePreference = nil
         targetIdentifier = nil
@@ -248,7 +231,7 @@ final class BLEAdapterLink: AdapterLinkPort {
     /// 復元・システム接続済み・識別子取得・スキャンの順で登録済みアダプターを探し、接続手順を始めます。
     ///
     /// 責務: 解決器の結果に応じて即探索・接続待機継続・接続要求・スキャン開始へ進みます。
-    private func beginConnectionProcedure() {
+    func beginConnectionProcedure() {
         guard let targetIdentifier else { return }
         switch targetResolver.resolve(targetIdentifier: targetIdentifier, serviceUUIDs: serviceUUIDs, using: central) {
         case .startDiscovery(let resolved):
@@ -263,7 +246,7 @@ final class BLEAdapterLink: AdapterLinkPort {
         case .startScan:
             phase = .scanning
             transition(to: .awaitingPeripheral)
-            central.scanForPeripherals(withServices: serviceUUIDs)
+            central.scanForPeripherals(withServices: isForeground ? nil : serviceUUIDs)
         }
     }
 
@@ -560,7 +543,7 @@ final class BLEAdapterLink: AdapterLinkPort {
     ///
     /// 責務: Bluetoothが使える時だけスキャン停止と接続キャンセルを呼び、対象と一時資源を手放します。
     /// - Parameter writeError: 待機中の書き込みへ返すエラー。
-    private func tearDownActivity(writeError: AdapterLinkWriteError) {
+    func tearDownActivity(writeError: AdapterLinkWriteError) {
         deadline.cancel()
         writeQueue.failAll(with: writeError)
         channel = nil
@@ -586,7 +569,7 @@ final class BLEAdapterLink: AdapterLinkPort {
     ///
     /// 責務: 変化した時だけ状態を置き換え、遷移をログへ出して通知先へ渡します。
     /// - Parameter newState: 新しい状態。
-    private func transition(to newState: AdapterLinkState) {
+    func transition(to newState: AdapterLinkState) {
         guard newState != state else { return }
         let oldState = state
         state = newState

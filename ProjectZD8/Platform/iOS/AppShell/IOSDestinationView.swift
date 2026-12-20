@@ -24,6 +24,9 @@ struct IOSDestinationView: View {
     /// ホームの状態表示へ渡す常駐リンク監視の現在状態です。
     let supervisionState: AdapterLinkSupervisionState
 
+    /// ホーム・設定画面へ渡す常駐BLEリンク自体の現在状態です。
+    var linkState: AdapterLinkState = .idle
+
     /// ホームのセッション見出しへ渡す記録中の接続セッションです。記録していなければ `nil` です。
     let activeConnectionSession: ConnectionSession?
 
@@ -203,7 +206,8 @@ struct IOSDestinationView: View {
                     liveTelemetryState: liveTelemetryState,
                     activeSession: activeConnectionSession,
                     vehicles: vehicleManagementState.vehicles,
-                    supervisionState: supervisionState
+                    supervisionState: supervisionState,
+                    linkState: linkState
                 ),
                 send: sendHomeAction
             ) {
@@ -230,7 +234,9 @@ struct IOSDestinationView: View {
             accountDeletionFailure: accountDeletionFailure,
             sendAuthenticationAction: sendAuthenticationAction,
             roadRegulationState: roadRegulationSettingsState,
-            sendRoadRegulationAction: sendRoadRegulationSettingsAction
+            sendRoadRegulationAction: sendRoadRegulationSettingsAction,
+            supervisionState: supervisionState,
+            linkState: linkState
         )
     }
 

@@ -99,16 +99,22 @@ struct HomeConnectionStatus: Equatable {
     ///   - defaultAdapterAvailability: 保存済みデフォルトアダプターの可否。
     ///   - connectionEndpoint: OS 規則で解決された接続先。接続不能なら `nil`。
     ///   - supervisionState: iOS 常駐リンク監視の状態。macOS や未連携時は `nil`。
+    ///   - defaultAdapterTransport: 既定アダプターの物理接続方式。未指定時は `nil`。
+    ///   - linkState: iOS 常駐リンクの現在状態。未指定または macOS では `nil`。
     init(
         telemetry: LiveTelemetryState,
         defaultAdapterAvailability: DefaultAdapterAvailability,
         connectionEndpoint: OBDConnectionEndpoint?,
-        supervisionState: AdapterLinkSupervisionState? = nil
+        supervisionState: AdapterLinkSupervisionState? = nil,
+        defaultAdapterTransport: OBDConnectionEndpoint.Transport? = nil,
+        linkState: AdapterLinkState? = nil
     ) {
         let presentation = Self.resolvePresentation(
             telemetry: telemetry,
             availability: defaultAdapterAvailability,
-            supervisionState: supervisionState
+            supervisionState: supervisionState,
+            defaultAdapterTransport: defaultAdapterTransport,
+            linkState: linkState
         )
         kind = presentation.kind
         statusKey = presentation.statusKey
@@ -125,24 +131,36 @@ struct HomeConnectionStatus: Equatable {
         )
     }
 
-    /// 常駐リンク監視状態とデフォルトアダプター可否から未接続時の表示内容を返します。
+    /// 常駐リンク監視状態・デフォルトアダプター可否・常駐リンク状態・接続方式から未接続時の表示内容を返します。
     ///
-    /// 責務: `AdapterLinkSupervisionState` と `DefaultAdapterAvailability` を文言キー・SF Symbol・色調へ変換し、
-    /// アダプターカードと統一ステータス間で判定を共有します。
+    /// 責務: `AdapterLinkSupervisionState`・`AdapterLinkState`・`OBDConnectionEndpoint.Transport`・`DefaultAdapterAvailability` を
+    /// 文言キー・SF Symbol・色調へ変換し、アダプターカードと統一ステータス間で判定を共有します。
     /// - Parameters:
     ///   - supervisionState: iOS 常駐リンク監視の状態。未指定または macOS では `nil`。
     ///   - availability: 保存済みデフォルトアダプターの可否。
+    ///   - linkState: iOS 常駐リンクの現在状態。未指定時は `nil`。
+    ///   - connectionTransport: 既定アダプターの物理接続方式。未指定時は `nil`。
     /// - Returns: 種別・文言キー・シンボル・色調をまとめた表示表現。
     nonisolated static func standbyPresentation(
         for supervisionState: AdapterLinkSupervisionState?,
-        availability: DefaultAdapterAvailability
+        availability: DefaultAdapterAvailability,
+        linkState: AdapterLinkState? = nil,
+        connectionTransport: OBDConnectionEndpoint.Transport? = nil
     ) -> Presentation {
         guard let supervisionState else {
-            return fallbackPresentation(for: availability)
+            return fallbackPresentation(
+                for: availability,
+                linkState: linkState,
+                connectionTransport: connectionTransport
+            )
         }
         switch supervisionState {
         case .standby:
-            return fallbackPresentation(for: availability)
+            return fallbackPresentation(
+                for: availability,
+                linkState: linkState,
+                connectionTransport: connectionTransport
+            )
         case .initializing:
             return Presentation(
                 kind: .initializing,
@@ -174,10 +192,17 @@ struct HomeConnectionStatus: Equatable {
     private static func resolvePresentation(
         telemetry: LiveTelemetryState,
         availability: DefaultAdapterAvailability,
-        supervisionState: AdapterLinkSupervisionState?
+        supervisionState: AdapterLinkSupervisionState?,
+        defaultAdapterTransport: OBDConnectionEndpoint.Transport?,
+        linkState: AdapterLinkState?
     ) -> Presentation {
         guard telemetry.isConnectionActive else {
-            return standbyPresentation(for: supervisionState, availability: availability)
+            return standbyPresentation(
+                for: supervisionState,
+                availability: availability,
+                linkState: linkState,
+                connectionTransport: defaultAdapterTransport
+            )
         }
         switch telemetry.phase {
         case .loaded:
@@ -194,7 +219,12 @@ struct HomeConnectionStatus: Equatable {
         case .stopping:
             return disconnectingPresentation()
         case .idle, .failed:
-            return standbyPresentation(for: supervisionState, availability: availability)
+            return standbyPresentation(
+                for: supervisionState,
+                availability: availability,
+                linkState: linkState,
+                connectionTransport: defaultAdapterTransport
+            )
         }
     }
 
@@ -309,25 +339,17 @@ struct HomeConnectionStatus: Equatable {
 
     /// 常駐監視が待機中または非存在時のフォールバック表示表現を返します。
     ///
-    /// 責務: デフォルトアダプターの検出状態に応じた未接続表示表現を返します。
+    /// 責務: 既定アダプターの検出状態・接続方式・常駐リンク状態に応じた未接続表示表現を返します。
     nonisolated private static func fallbackPresentation(
-        for availability: DefaultAdapterAvailability
+        for availability: DefaultAdapterAvailability,
+        linkState: AdapterLinkState?,
+        connectionTransport: OBDConnectionEndpoint.Transport?
     ) -> Presentation {
         switch availability {
         case .detected:
-            Presentation(
-                kind: .readyToConnect,
-                statusKey: "home.adapter.detected",
-                symbolName: "checkmark.circle.fill",
-                tone: .neutral
-            )
+            detectedFallbackPresentation(linkState: linkState, connectionTransport: connectionTransport)
         case .notDetected:
-            Presentation(
-                kind: .adapterNotDetected,
-                statusKey: "home.adapter.not_detected",
-                symbolName: "exclamationmark.circle.fill",
-                tone: .neutral
-            )
+            notDetectedFallbackPresentation(linkState: linkState, connectionTransport: connectionTransport)
         case .notConfigured:
             Presentation(
                 kind: .adapterNotConfigured,
@@ -336,5 +358,62 @@ struct HomeConnectionStatus: Equatable {
                 tone: .neutral
             )
         }
+    }
+
+    /// 検出済みアダプター時のフォールバック表示表現を返します。
+    ///
+    /// 責務: Bluetooth Classic 手動接続や常駐リンクの接続/探索中状態を反映した表示表現を返します。
+    nonisolated private static func detectedFallbackPresentation(
+        linkState: AdapterLinkState?,
+        connectionTransport: OBDConnectionEndpoint.Transport?
+    ) -> Presentation {
+        if connectionTransport == .bluetoothClassic {
+            return Presentation(
+                kind: .readyToConnect,
+                statusKey: "home.connection_status.classic_manual_ready",
+                symbolName: "checkmark.circle.fill",
+                tone: .neutral
+            )
+        }
+        if connectionTransport == .bluetoothLowEnergy,
+           let linkState,
+           linkState == .connecting || linkState == .discovering,
+           let activePresentation = linkPresentation(for: linkState) {
+            return activePresentation
+        }
+        return Presentation(
+            kind: .readyToConnect,
+            statusKey: "home.adapter.detected",
+            symbolName: "checkmark.circle.fill",
+            tone: .neutral
+        )
+    }
+
+    /// 未検出アダプター時のフォールバック表示表現を返します。
+    ///
+    /// 責務: Bluetooth Classic 手動専用表示または常駐BLEリンクの現在状態・停止理由を返します。
+    nonisolated private static func notDetectedFallbackPresentation(
+        linkState: AdapterLinkState?,
+        connectionTransport: OBDConnectionEndpoint.Transport?
+    ) -> Presentation {
+        if connectionTransport == .bluetoothClassic {
+            return Presentation(
+                kind: .adapterNotDetected,
+                statusKey: "home.connection_status.classic_manual_not_detected",
+                symbolName: "exclamationmark.circle.fill",
+                tone: .neutral
+            )
+        }
+        if connectionTransport == .bluetoothLowEnergy,
+           let linkState,
+           let linkPresentation = linkPresentation(for: linkState) {
+            return linkPresentation
+        }
+        return Presentation(
+            kind: .adapterNotDetected,
+            statusKey: "home.adapter.not_detected",
+            symbolName: "exclamationmark.circle.fill",
+            tone: .neutral
+        )
     }
 }

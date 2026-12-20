@@ -12,6 +12,12 @@ struct IOSSettingsOBDSection: View {
     /// 保存済みのプライマリーアダプター設定です。
     let defaultAdapterPreference: DefaultAdapterPreference?
 
+    /// 常駐リンク監視の現在状態です。
+    var supervisionState: AdapterLinkSupervisionState = .standby
+
+    /// 常駐BLEリンクの現在状態です。
+    var linkState: AdapterLinkState = .idle
+
     /// 注目要求の横振動アニメーション進行値です。
     let attentionProgress: CGFloat
 
@@ -198,6 +204,13 @@ struct IOSSettingsOBDSection: View {
                 slot: slot,
                 selectedAdapters: selectedAdapters,
                 defaultAdapterPreference: defaultAdapterPreference
+            ),
+            status: AdapterSlotSettingsStatus(
+                slot: slot,
+                selectedAdapters: selectedAdapters,
+                defaultAdapterPreference: defaultAdapterPreference,
+                supervisionState: supervisionState,
+                linkState: linkState
             )
         ) {
             requestAdapterSelection(slot)

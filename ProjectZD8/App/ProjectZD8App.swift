@@ -210,6 +210,7 @@ struct ProjectZD8App: App {
             maintenanceModel: maintenanceModel,
             liveTelemetryModel: liveTelemetryModel,
             supervisionState: adapterLinkSupervision.currentState,
+            linkState: adapterLinkSupervision.currentLinkState,
             connectionHistoryModel: connectionHistoryModel,
             connectionSessionLifecycleModel: connectionSessionLifecycleModel,
             sessionLogAnalysisModel: sessionLogAnalysisModel,
@@ -281,6 +282,7 @@ struct ProjectZD8App: App {
         sessionLocationRecording.appDidBecomeActive()
         #if os(iOS)
         adapterLinkSupervision.appDidBecomeActive()
+        iOSSettingsModel.appDidBecomeActive()
         sessionActivity.appDidBecomeActive()
         #endif
         accountScopeDriver.appDidBecomeActive()

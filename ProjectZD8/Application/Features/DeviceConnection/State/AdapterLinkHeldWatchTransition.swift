@@ -251,14 +251,23 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
 
     /// 抑止中に手動接続がアダプターを使い始めたときの遷移を返します。
     ///
-    /// 責務: 見張り中なら進行中の見張りの確認を取り消します(手動接続とバイトストリームを取り合わないため)。状態は変えません。
-    /// - Parameter watch: 現在の見張りの進行状況。
-    /// - Returns: 見張り中なら `[.cancelOperations]`、それ以外は作用なし。
-    func externalAdapterUseBegan(_ watch: AdapterLinkHeldWatch) -> AdapterLinkSupervisionTransitionResult {
-        guard case .watching = watch.phase else {
-            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+    /// 責務: 見張り中なら進行中の見張りの確認を取り消し、常駐リンクが休止対象の非 `ready` 状態なら競合回避のため一時休止します。状態は変えません。
+    /// - Parameters:
+    ///   - watch: 現在の見張りの進行状況。
+    ///   - conditions: リンク状態を含む条件。未指定時は休止判定を行いません。
+    /// - Returns: 見張り中なら `.cancelOperations`、休止対象リンク状態なら `.suspendLinkForExternalUse` を含む作用。
+    func externalAdapterUseBegan(
+        _ watch: AdapterLinkHeldWatch,
+        conditions: AdapterLinkSupervisionConditions? = nil
+    ) -> AdapterLinkSupervisionTransitionResult {
+        var effects: [AdapterLinkSupervisionEffect] = []
+        if case .watching = watch.phase {
+            effects.append(.cancelOperations)
         }
-        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [.cancelOperations])
+        if conditions?.shouldSuspendLinkForExternalUse == true {
+            effects.append(.suspendLinkForExternalUse)
+        }
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: effects)
     }
 
     /// 抑止中に手動接続がアダプターを使い終えたときの遷移を返します。
@@ -266,6 +275,7 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
     /// 責務: 見張り中で、上限を超えておらず、リンクが `ready` なら、前面復帰を待たずに見張りの確認を再開します。
     /// 上限は保持に入った(または前面復帰で取り直した)時点からのままにします。上限を超えていれば見張りをやめます。
     /// 見張りの開始待ち(記録の終了時点で手動接続が使用中だった)で、リンクが `ready` なら、この時刻から上限を設けて見張りを始めます。
+    /// 常駐リンクが一時休止中であれば、稼働条件が有効な場合に限り休止再開も返します。
     /// - Parameters:
     ///   - watch: 現在の見張りの進行状況。
     ///   - conditions: リンク状態と現在時刻を含む条件。
@@ -274,20 +284,25 @@ nonisolated struct AdapterLinkHeldWatchTransition: Sendable {
         _ watch: AdapterLinkHeldWatch,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
+        let resumeEffects: [AdapterLinkSupervisionEffect] =
+            conditions.shouldResumeLinkAfterExternalUse ? [.resumeLinkAfterExternalUse] : []
         if watch.phase == .awaitingStart, canSend(conditions) {
             return started(watch, conditions: conditions)
         }
         guard case .watching = watch.phase else {
-            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: resumeEffects)
         }
         guard isWatching(watch, now: conditions.now) else {
-            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(stoppedIfExpired(watch, now: conditions.now)))
+            return AdapterLinkSupervisionTransitionResult(
+                state: .heldAfterUserStop(stoppedIfExpired(watch, now: conditions.now)),
+                effects: resumeEffects
+            )
         }
         guard canSend(conditions) else {
-            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch))
+            return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: resumeEffects)
         }
         let effect: AdapterLinkSupervisionEffect = watch.needsAdapterReinitialization ? .initializeAdapter : .confirmVehicle(.heldWatch)
-        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [effect])
+        return AdapterLinkSupervisionTransitionResult(state: .heldAfterUserStop(watch), effects: [effect] + resumeEffects)
     }
 
     /// リンク待ちの保持で、同じ走行とみなす上限以内にリンクが `ready` へ戻った時の遷移を返します。

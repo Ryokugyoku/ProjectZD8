@@ -211,5 +211,38 @@ final class IOSAdapterLinkSupervisionDriverTests: XCTestCase {
             sessionRevocation: revocation
         )
     }
+
+    /// `currentLinkState` が常駐リンク状態の変化時のみ `@Observable` 通知を発火し、同値再通知を抑止することを検証します。
+    ///
+    /// 責務: `linkStateDidChange` チェイン維持と `withObservationTracking` 連動を確認します。
+    func testCurrentLinkStateTracksAndNotifiesChangesOnlyWhenDistinct() {
+        let supervisionHarness = makeSupervisionHarness()
+        var chainedLinkStates: [AdapterLinkState] = []
+        supervisionHarness.useCase.linkStateDidChange = { chainedLinkStates.append($0) }
+
+        let driver = IOSAdapterLinkSupervisionDriver(
+            supervision: supervisionHarness.useCase,
+            authentication: makeAuthentication(state: AuthenticationState(phase: .signedOut))
+        )
+        XCTAssertEqual(driver.currentLinkState, .idle)
+
+        let linkChangeCount = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking {
+            _ = driver.currentLinkState
+        } onChange: {
+            linkChangeCount.withLock { $0 += 1 }
+        }
+
+        supervisionHarness.useCase.linkStateDidChange?(.idle)
+        XCTAssertEqual(chainedLinkStates, [.idle])
+        XCTAssertEqual(linkChangeCount.withLock { $0 }, 0)
+
+        supervisionHarness.startSignedIn()
+        supervisionHarness.link.emit(.awaitingPeripheral)
+
+        XCTAssertEqual(driver.currentLinkState, .awaitingPeripheral)
+        XCTAssertEqual(linkChangeCount.withLock { $0 }, 1)
+        XCTAssertEqual(chainedLinkStates.last, .awaitingPeripheral)
+    }
 }
 #endif

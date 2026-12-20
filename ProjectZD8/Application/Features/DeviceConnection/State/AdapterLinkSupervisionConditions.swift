@@ -42,6 +42,9 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
     /// 手動接続で使用していたOBD接続終端です。`externalAdapterUseEnded` で同一アダプター照合を行う際に参照します。
     let externalAdapterUseEndpoint: OBDConnectionEndpoint?
 
+    /// 常駐リンクが手動接続との競合回避のために現在一時休止中かどうかです。
+    let isLinkSuspendedForExternalUse: Bool
+
     /// 遷移の参照条件を固定して生成します。
     ///
     /// 責務: 1件のイベント処理で参照する条件を不変値へまとめます。
@@ -58,6 +61,7 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
     ///   - hasValidRecordingIntent: 有効期限内の記録開始の意思を保持しているか。既定は `false`。
     ///   - externalAdapterUseEndReason: 手動接続終了時の記録終了理由。既定は `nil`。
     ///   - externalAdapterUseEndpoint: 手動接続で使用していたOBD接続終端。既定は `nil`。
+    ///   - isLinkSuspendedForExternalUse: 常駐リンクが手動接続のため一時休止中か。既定は `false`。
     init(
         isSupervisionStarted: Bool,
         isSignedIn: Bool,
@@ -70,7 +74,8 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
         lastVehicleConfirmationSentAt: Date? = nil,
         hasValidRecordingIntent: Bool = false,
         externalAdapterUseEndReason: ConnectionSessionEndReason? = nil,
-        externalAdapterUseEndpoint: OBDConnectionEndpoint? = nil
+        externalAdapterUseEndpoint: OBDConnectionEndpoint? = nil,
+        isLinkSuspendedForExternalUse: Bool = false
     ) {
         self.isSupervisionStarted = isSupervisionStarted
         self.isSignedIn = isSignedIn
@@ -84,6 +89,7 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
         self.hasValidRecordingIntent = hasValidRecordingIntent
         self.externalAdapterUseEndReason = externalAdapterUseEndReason
         self.externalAdapterUseEndpoint = externalAdapterUseEndpoint
+        self.isLinkSuspendedForExternalUse = isLinkSuspendedForExternalUse
     }
 
     /// 稼働条件を満たす場合にリンクの接続対象とすべき既定アダプター設定です。
@@ -136,5 +142,31 @@ nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {
             return nil
         }
         return targetPreference
+    }
+
+    /// 手動接続開始時に常駐リンクを一時休止すべきかどうかです。
+    ///
+    /// 責務: 常駐リンクが開始済みかつ `.idle`・`.ready`・恒久終端(`.unknownUARTProfile`/`.invalidIdentifier`)以外の
+    /// 進行中または回復可能な非 `.ready` 状態であるかを判定します。
+    var shouldSuspendLinkForExternalUse: Bool {
+        guard linkPreference != nil else { return false }
+        switch linkState {
+        case .awaitingPeripheral, .connecting, .discovering:
+            return true
+        case let .disconnected(reason):
+            return reason != .unknownUARTProfile && reason != .invalidIdentifier
+        case .idle, .ready:
+            return false
+        }
+    }
+
+    /// 手動接続終了時に一時休止していた常駐リンクを再開すべきかどうかです。
+    ///
+    /// 責務: 常駐リンクが手動接続のため休止中であり、かつ稼働条件と接続対象設定が有効な場合のみ再開を許可します。
+    var shouldResumeLinkAfterExternalUse: Bool {
+        isLinkSuspendedForExternalUse
+            && !isExternalAdapterUseActive
+            && linkPreference != nil
+            && operatingPreference != nil
     }
 }

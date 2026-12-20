@@ -21,26 +21,34 @@ struct HomeScreenState: Equatable {
     ///   - activeSession: 記録中の接続セッション。なければ `nil`。
     ///   - vehicles: 登録済み車両の一覧。
     ///   - supervisionState: iOS 常駐リンク監視の状態。macOS や未連携時は `nil`。
+    ///   - defaultAdapterTransport: 既定アダプターの物理接続方式。未指定時は `nil`。
+    ///   - linkState: iOS 常駐リンクの現在状態。未指定または macOS では `nil`。
     init(
         defaultAdapterAvailability: DefaultAdapterAvailability,
         connectionEndpoint: OBDConnectionEndpoint?,
         telemetry: LiveTelemetryState,
         activeSession: ConnectionSession?,
         vehicles: [VehicleProfile],
-        supervisionState: AdapterLinkSupervisionState? = nil
+        supervisionState: AdapterLinkSupervisionState? = nil,
+        defaultAdapterTransport: OBDConnectionEndpoint.Transport? = nil,
+        linkState: AdapterLinkState? = nil
     ) {
         layout = telemetry.isConnectionActive ? .connectedSession : .adapterSetup
         let status = HomeConnectionStatus(
             telemetry: telemetry,
             defaultAdapterAvailability: defaultAdapterAvailability,
             connectionEndpoint: connectionEndpoint,
-            supervisionState: supervisionState
+            supervisionState: supervisionState,
+            defaultAdapterTransport: defaultAdapterTransport,
+            linkState: linkState
         )
         connectionStatus = status
         adapterCard = HomeAdapterCardContent(
             availability: defaultAdapterAvailability,
             connectionEndpoint: connectionEndpoint,
-            supervisionState: supervisionState
+            supervisionState: supervisionState,
+            connectionTransport: defaultAdapterTransport,
+            linkState: linkState
         )
         sessionHeader = layout == .connectedSession
             ? HomeSessionHeaderContent(

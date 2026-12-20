@@ -11,6 +11,9 @@ final class IOSAdapterLinkSupervisionDriver {
     /// 常駐リンク監視の現在状態です。画面側の表示状態源として観測できます。
     private(set) var currentState: AdapterLinkSupervisionState
 
+    /// 常駐BLEリンク自体の現在状態です。ホーム・設定の表示と接続状態同期の観測源として公開します。
+    private(set) var currentLinkState: AdapterLinkState
+
     /// 常駐リンク監視です。
     private let supervision: AdapterLinkSupervisionUseCase
 
@@ -34,11 +37,18 @@ final class IOSAdapterLinkSupervisionDriver {
         self.supervision = supervision
         self.authentication = authentication
         self.currentState = supervision.state
+        self.currentLinkState = supervision.currentLinkState
         let previousStateDidChange = supervision.stateDidChange
         supervision.stateDidChange = { [weak self] newState in
             previousStateDidChange?(newState)
             guard let self, self.currentState != newState else { return }
             self.currentState = newState
+        }
+        let previousLinkStateDidChange = supervision.linkStateDidChange
+        supervision.linkStateDidChange = { [weak self] newLinkState in
+            previousLinkStateDidChange?(newLinkState)
+            guard let self, self.currentLinkState != newLinkState else { return }
+            self.currentLinkState = newLinkState
         }
     }
 

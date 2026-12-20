@@ -20,14 +20,14 @@ final class AdapterLinkSupervisionTransitionHeldLinkWaitTests: XCTestCase {
     /// リンク待ちの保持の状態です。
     private var held: AdapterLinkSupervisionState { .heldAfterUserStop(.awaitingLink(userStoppedAt: stoppedAt)) }
 
-    /// 監視が切断の時点に入れる記録の終了の確定・前面復帰・遅れて届いた確認や待ち明け・手動接続の開始と終了・記録開始の選択では、
+    /// 監視が切断の時点に入れる記録の終了の確定・前面復帰・遅れて届いた確認や待ち明け・手動接続の終了・記録開始の選択では、
     /// リンク待ちのまま何も送りません。
     ///
     /// 責務: それぞれのイベントを上限以内(30秒後)にリンクが接続中の条件で受けて、状態不変・作用なしであることを確認します。
     func testEventsWhileWaitingForLinkSendNothing() {
         let events: [AdapterLinkSupervisionEvent] = [
             .recordingEndSettled, .appDidBecomeActive, .vehicleConfirmationCompleted(.responding), .vehicleConfirmationCompleted(.noResponse),
-            .vehicleConfirmationFailed, .vehicleConfirmationIntervalElapsed, .externalAdapterUseBegan, .externalAdapterUseEnded,
+            .vehicleConfirmationFailed, .vehicleConfirmationIntervalElapsed, .externalAdapterUseEnded,
             .recordingStartSelected, .finishingDidComplete,
         ]
         for event in events {
@@ -85,5 +85,34 @@ final class AdapterLinkSupervisionTransitionHeldLinkWaitTests: XCTestCase {
             conditions: F.conditions(linkState: .connecting, now: stoppedAt)
         )
         A.assertResult(result, state: held, effects: [.dismissNotification])
+    }
+
+    /// リンク待ちの保持中に手動接続が始まった場合、休止可能な非 `.ready` リンクでは一時休止し、`.idle`/`.ready`/恒久終端では何もしません。
+    ///
+    /// 責務: `.heldAfterUserStop(.awaitingLink)` 経路の `.externalAdapterUseBegan` による休止制御を確認します。
+    func testExternalAdapterUseBeganInHeldLinkWaitSuspendsOnlyWhenSuspendable() {
+        let suspendableStates: [AdapterLinkState] = [
+            .awaitingPeripheral, .connecting, .discovering, .disconnected(.peripheralDisconnected(errorDescription: nil))
+        ]
+        for linkState in suspendableStates {
+            let result = transition.result(
+                from: held,
+                on: .externalAdapterUseBegan,
+                conditions: F.conditions(linkState: linkState, now: stoppedAt.addingTimeInterval(30))
+            )
+            A.assertResult(result, state: held, effects: [.suspendLinkForExternalUse], "\(linkState)")
+        }
+
+        let nonSuspendableStates: [AdapterLinkState] = [
+            .idle, .ready, .disconnected(.unknownUARTProfile), .disconnected(.invalidIdentifier)
+        ]
+        for linkState in nonSuspendableStates {
+            let result = transition.result(
+                from: held,
+                on: .externalAdapterUseBegan,
+                conditions: F.conditions(linkState: linkState, now: stoppedAt.addingTimeInterval(30))
+            )
+            A.assertIgnored(result, from: held, "\(linkState)")
+        }
     }
 }

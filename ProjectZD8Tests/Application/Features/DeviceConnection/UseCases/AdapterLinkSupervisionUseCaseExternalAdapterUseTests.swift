@@ -225,4 +225,136 @@ final class AdapterLinkSupervisionUseCaseExternalAdapterUseTests: XCTestCase {
 
         XCTAssertEqual(harness.useCase.state, .initializing(linkReadyAt: harness.clock.now))
     }
+
+    /// 非 `.ready` の常駐リンク中に手動接続が始まると一時休止し、終了後に再開されることを検証します。
+    ///
+    /// 責務: `suspendForExternalUse()` → `resumeFromExternalUse()` の実行と `linkPreference` 維持を確認します。
+    func testBeginSuspendsNonReadyLinkAndEndResumesIt() {
+        let harness = makeHarness()
+        harness.startSignedIn()
+        harness.link.emit(.awaitingPeripheral)
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertEqual(harness.link.suspendCount, 1)
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+        XCTAssertEqual(harness.useCase.currentLinkState, .idle)
+        XCTAssertEqual(harness.link.stopCount, 0)
+
+        harness.useCase.externalAdapterUseDidEnd()
+        XCTAssertEqual(harness.link.resumeCount, 1)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+        XCTAssertEqual(harness.link.startedPreferences, [F.blePreference, F.blePreference])
+    }
+
+    /// リンクが `.ready` の時は手動接続開始でも一時休止せず、終了時も再開呼び出しを行いません。
+    ///
+    /// 責務: 共有利用可能な `.ready` リンクを止めない安全ガードを確認します。
+    func testBeginDoesNotSuspendReadyLink() async throws {
+        let harness = makeHarness()
+        harness.startSignedIn()
+        try await harness.makeLinkReady()
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertEqual(harness.link.suspendCount, 0)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.externalAdapterUseDidEnd()
+        XCTAssertEqual(harness.link.resumeCount, 0)
+    }
+
+    /// リンク断後の記録中に手動接続が割り込み、`.finishing` 中に手動接続が終了しても常駐リンクが休止再開されることを検証します。
+    ///
+    /// 責務: `.finishing` 中の `externalAdapterUseDidEnd()` およびその後の `recordingDidFinish(endReason:)` の二重防御を確認します。
+    func testFinishingResumesSuspendedLinkWhenExternalUseEndsBeforeRecordingFinish() async throws {
+        let harness = makeHarness()
+        try await harness.driveToRecording()
+        harness.link.emit(.disconnected(.peripheralDisconnected(errorDescription: nil)))
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertEqual(harness.useCase.state, .finishing)
+        XCTAssertEqual(harness.link.suspendCount, 1)
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.externalAdapterUseDidEnd()
+        XCTAssertEqual(harness.link.resumeCount, 1)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.recordingDidFinish(endReason: nil)
+        XCTAssertEqual(harness.useCase.state, .standby)
+        XCTAssertEqual(harness.link.resumeCount, 1)
+    }
+
+    /// `.finishing` 中に先に記録終了が届いた時は手動接続使用中につき再開せず、後続の手動接続終了で 1 回だけ再開することを検証します。
+    ///
+    /// 責務: `recordingDidFinish` 先着→`externalAdapterUseDidEnd` 後着の順序逆転でも永続休止せず安全に再開することを確認します。
+    func testFinishingResumesSuspendedLinkWhenRecordingFinishesBeforeExternalUseEnds() async throws {
+        let harness = makeHarness()
+        try await harness.driveToRecording()
+        harness.link.emit(.disconnected(.peripheralDisconnected(errorDescription: nil)))
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertEqual(harness.useCase.state, .finishing)
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.recordingDidFinish(endReason: nil)
+        XCTAssertEqual(harness.useCase.state, .standby)
+        XCTAssertEqual(harness.link.resumeCount, 0)
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.externalAdapterUseDidEnd()
+        XCTAssertEqual(harness.link.resumeCount, 1)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+    }
+
+    /// `.heldAfterUserStop(.awaitingLink)` のリンク待ち保持中に手動接続が始まると一時休止し、終了で再開されることを検証します。
+    ///
+    /// 責務: ユーザー切断後のリンク待ち状態での一時休止→再開の一連シナリオを確認します。
+    func testHeldAwaitingLinkSuspendsOnExternalUseBeginAndResumesOnEnd() async throws {
+        let harness = makeHarness()
+        try await harness.driveToRecording()
+        harness.link.emit(.disconnected(.peripheralDisconnected(errorDescription: nil)))
+        harness.useCase.recordingDidFinish(endReason: .userDisconnected)
+        guard case .heldAfterUserStop(let watch) = harness.useCase.state,
+              case .awaitingLink = watch.phase else {
+            return XCTFail("リンク待ち保持へ遷移していません: \(harness.useCase.state)")
+        }
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertEqual(harness.link.suspendCount, 1)
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+
+        harness.useCase.externalAdapterUseDidEnd()
+        XCTAssertEqual(harness.link.resumeCount, 1)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+        guard case .heldAfterUserStop(let resumedWatch) = harness.useCase.state,
+              case .awaitingLink = resumedWatch.phase else {
+            return XCTFail("手動接続終了後もリンク待ち保持を維持するはずです: \(harness.useCase.state)")
+        }
+    }
+
+    /// 一時休止中の手動接続が同一アダプターの `.userDisconnected` で終わった場合、リンク待ち抑止へ移りつつリンクを再開します。
+    ///
+    /// 責務: `shouldHoldAfterExternalUserStop` と `resumeFromExternalUse()` が競合せず両立することを確認します。
+    func testExternalUserDisconnectWhileSuspendedEntersHeldAwaitingLinkAndResumes() {
+        let harness = makeHarness()
+        harness.startSignedIn()
+        harness.link.emit(.connecting)
+
+        harness.useCase.externalAdapterUseDidBegin()
+        XCTAssertTrue(harness.link.isSuspendedForExternalUse)
+
+        let endpoint = OBDConnectionEndpoint(
+            transport: .bluetoothLowEnergy,
+            systemIdentifier: F.blePreference.systemIdentifier,
+            displayName: F.blePreference.displayName
+        )
+        harness.useCase.externalAdapterUseDidEnd(recordingEndReason: .userDisconnected, endpoint: endpoint)
+
+        XCTAssertEqual(
+            harness.useCase.state,
+            .heldAfterUserStop(.awaitingLink(userStoppedAt: harness.clock.now))
+        )
+        XCTAssertEqual(harness.link.resumeCount, 1)
+        XCTAssertFalse(harness.link.isSuspendedForExternalUse)
+    }
 }

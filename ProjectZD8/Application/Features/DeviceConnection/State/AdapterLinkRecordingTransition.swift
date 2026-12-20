@@ -135,11 +135,13 @@ nonisolated struct AdapterLinkRecordingTransition: Sendable {
     ) -> AdapterLinkSupervisionTransitionResult {
         switch state {
         case .recording:
-            finishedWhileRecording(endReason: endReason, conditions: conditions)
+            return finishedWhileRecording(endReason: endReason, conditions: conditions)
         case .finishing:
-            AdapterLinkSupervisionTransitionResult(state: .standby)
+            let effects: [AdapterLinkSupervisionEffect] =
+                conditions.shouldResumeLinkAfterExternalUse ? [.resumeLinkAfterExternalUse] : []
+            return AdapterLinkSupervisionTransitionResult(state: .standby, effects: effects)
         case .standby, .initializing, .confirmingVehicle, .vehicleDetected, .heldAfterUserStop:
-            AdapterLinkSupervisionTransitionResult(state: state)
+            return AdapterLinkSupervisionTransitionResult(state: state)
         }
     }
 
@@ -200,13 +202,20 @@ nonisolated struct AdapterLinkRecordingTransition: Sendable {
 
     /// 終了処理の完了に対する遷移を返します。
     ///
-    /// 責務: 終了中であれば待機へ戻します。
-    /// - Parameter state: 現在の監視状態。
-    /// - Returns: 終了中なら `standby`、それ以外では何もしない遷移。
-    func finishingDidComplete(from state: AdapterLinkSupervisionState) -> AdapterLinkSupervisionTransitionResult {
+    /// 責務: 終了中であれば待機へ戻し、一時休止中の常駐リンクが再開可能なら再開作用を返します。
+    /// - Parameters:
+    ///   - state: 現在の監視状態。
+    ///   - conditions: 休止再開可否を含む条件。未指定時は休止再開を行いません。
+    /// - Returns: 終了中なら `standby`（必要時は `.resumeLinkAfterExternalUse`）、それ以外では何もしない遷移。
+    func finishingDidComplete(
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions? = nil
+    ) -> AdapterLinkSupervisionTransitionResult {
         guard case .finishing = state else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
-        return AdapterLinkSupervisionTransitionResult(state: .standby)
+        let effects: [AdapterLinkSupervisionEffect] =
+            conditions?.shouldResumeLinkAfterExternalUse == true ? [.resumeLinkAfterExternalUse] : []
+        return AdapterLinkSupervisionTransitionResult(state: .standby, effects: effects)
     }
 }

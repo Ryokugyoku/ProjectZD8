@@ -21,20 +21,37 @@ nonisolated struct HomeAdapterCardContent: Equatable, Sendable {
     let isDetected: Bool
     /// カードの主操作です。
     let primaryAction: HomeAdapterPrimaryAction
+    /// 接続方式を表すバッジのローカライズキーです。未設定または未指定時は `nil` です。
+    let transportBadgeKey: String?
+    /// Bluetooth Classic 登録時などに出す接続方式の補足注記ローカライズキーです。該当しない時は `nil` です。
+    let transportNoticeKey: String?
+    /// 主ステータスとは別に表示する常駐BLEリンクの詳細状態ローカライズキーです。重複または不要時は `nil` です。
+    let linkDetailKey: String?
+    /// `linkDetailKey` の意味的色調です。
+    let linkDetailTone: HomeConnectionStatus.Tone
 
-    /// アダプターの接続可否・接続先・常駐リンク監視状態からカードの内容を生成します。
+    /// アダプターの接続可否・接続先・常駐リンク監視状態・接続方式・常駐リンク状態からカードの内容を生成します。
     ///
-    /// 責務: 保存済みアダプターの検出状態と常駐リンク監視状態を、カードの文言キー・記号・色調・主操作へ変換します。
+    /// 責務: 保存済みアダプターの検出状態・接続方式・常駐リンク状態を、カードの文言キー・記号・色調・主操作へ変換します。
     /// - Parameters:
     ///   - availability: 保存済みアダプターの現在の接続可否。
     ///   - connectionEndpoint: OSごとの規則で選んだ接続先。接続できなければ `nil`。
     ///   - supervisionState: iOS 常駐リンク監視の状態。macOS や未連携時は `nil`。
+    ///   - connectionTransport: 既定アダプターの物理接続方式。未指定時は `nil`。
+    ///   - linkState: iOS 常駐リンクの現在状態。未指定または macOS では `nil`。
     init(
         availability: DefaultAdapterAvailability,
         connectionEndpoint: OBDConnectionEndpoint?,
-        supervisionState: AdapterLinkSupervisionState? = nil
+        supervisionState: AdapterLinkSupervisionState? = nil,
+        connectionTransport: OBDConnectionEndpoint.Transport? = nil,
+        linkState: AdapterLinkState? = nil
     ) {
-        let presentation = HomeConnectionStatus.standbyPresentation(for: supervisionState, availability: availability)
+        let presentation = HomeConnectionStatus.standbyPresentation(
+            for: supervisionState,
+            availability: availability,
+            linkState: linkState,
+            connectionTransport: connectionTransport
+        )
         adapterName = availability.displayName
         isDetected = availability.isDetected
         statusKey = presentation.statusKey
@@ -43,5 +60,18 @@ nonisolated struct HomeAdapterCardContent: Equatable, Sendable {
         connectionKind = presentation.kind
         adapterSymbol = isDetected ? "cable.connector.horizontal" : "cable.connector.slash"
         primaryAction = isDetected ? .connect(connectionEndpoint) : .setupAdapter
+        let configuredTransport = availability == .notConfigured ? nil : connectionTransport
+        transportBadgeKey = configuredTransport.map(HomeConnectionStatus.transportBadgeKey(for:))
+        transportNoticeKey = configuredTransport == .bluetoothClassic ? "home.adapter.classic_manual_only_notice" : nil
+        let resolvedDetail = configuredTransport == .bluetoothLowEnergy
+            ? linkState.flatMap(HomeConnectionStatus.linkPresentation(for:))
+            : nil
+        if let resolvedDetail, resolvedDetail.statusKey != presentation.statusKey {
+            linkDetailKey = resolvedDetail.statusKey
+            linkDetailTone = resolvedDetail.tone
+        } else {
+            linkDetailKey = nil
+            linkDetailTone = .neutral
+        }
     }
 }

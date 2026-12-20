@@ -258,5 +258,47 @@ final class IOSHomeStateTests: XCTestCase {
         settingsState.selectedAdapters[.primary] = detected
         return settingsState
     }
+
+    /// 既定アダプターの接続方式と常駐リンク状態が `IOSHomeState` から `screen` へ伝播することを検証します。
+    ///
+    /// 責務: Classic 手動専用表示および BLE 常駐リンク状態の `IOSHomeState` 経由反映を確かめます。
+    func testTransportAndLinkStatePropagateToScreen() {
+        let classic = DiscoveredAdapter(
+            id: "classic",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothClassic,
+            displayName: "OBDLink MX+",
+            systemIdentifier: "external-accessory:42",
+            isConnected: false
+        )
+        let classicHome = IOSHomeState(
+            settingsState: settings(saved: classic, detected: nil),
+            liveTelemetryState: Fixture.telemetry(phase: .idle),
+            supervisionState: .standby,
+            linkState: .idle
+        )
+        XCTAssertEqual(classicHome.connectionStatus.statusKey, "home.connection_status.classic_manual_not_detected")
+        XCTAssertEqual(classicHome.screen.adapterCard.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertEqual(classicHome.screen.adapterCard.transportNoticeKey, "home.adapter.classic_manual_only_notice")
+
+        let ble = DiscoveredAdapter(
+            id: "ble",
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothLowEnergy,
+            displayName: "OBDLink CX",
+            systemIdentifier: "6F1D2C3B-4A59-4E68-8D7C-0123456789AB",
+            isConnected: false
+        )
+        let bleHome = IOSHomeState(
+            settingsState: settings(saved: ble, detected: nil),
+            liveTelemetryState: Fixture.telemetry(phase: .idle),
+            supervisionState: .standby,
+            linkState: .connecting
+        )
+        XCTAssertEqual(bleHome.linkState, .connecting)
+        XCTAssertEqual(bleHome.connectionStatus.kind, .connecting)
+        XCTAssertEqual(bleHome.connectionStatus.statusKey, "home.connection_status.link_connecting")
+        XCTAssertEqual(bleHome.screen.adapterCard.transportBadgeKey, "device_connection.transport.ble")
+    }
 }
 #endif

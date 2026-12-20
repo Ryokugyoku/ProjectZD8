@@ -46,7 +46,15 @@ final class IOSExternalAccessoryAdapterDiscovery: AdapterDiscoveryPort {
         guard mode == .bluetooth else {
             throw AdapterDiscoveryError.transportUnsupported
         }
-        return loadSnapshots().compactMap {
+        return connectedAdapters()
+    }
+
+    /// 接続済みBluetooth Classicアクセサリー候補を同期で返します。
+    ///
+    /// 責務: CoreBluetoothを起動せずに現在接続中のExternalAccessoryだけを候補一覧へ変換します。
+    /// - Returns: 接続済みかつ許可プロトコルを公開するExternalAccessory候補。
+    func connectedAdapters() -> [DiscoveredAdapter] {
+        loadSnapshots().compactMap {
             mapper.makeAdapter(from: $0, configuration: configuration)
         }
     }

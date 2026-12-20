@@ -24,20 +24,29 @@ nonisolated struct AdapterLinkExternalAdapterUseTransition: Sendable {
     /// 手動接続がアダプターを使い始めたときの遷移を返します。
     ///
     /// 責務: 進行中の初期化・車両確認・検知を取り消して待機へ戻し、記録中なら手動接続による置き換え(`.superseded`)として記録停止を要求します。
-    /// - Parameter state: 現在の監視状態。
-    /// - Returns: 待機と抑止中は不変・作用なし。初期化・車両確認・検知済みは待機へ(取り消し・通知取り下げ)。
+    /// 常駐リンクが休止対象の非 `ready` 状態であれば、競合回避のため一時休止の作用も添えます。
+    /// - Parameters:
+    ///   - state: 現在の監視状態。
+    ///   - conditions: リンク状態を含む条件。未指定時は休止判定を行いません。
+    /// - Returns: 待機と抑止中は不変(必要時のみリンク休止)。初期化・車両確認・検知済みは待機へ(取り消し・通知取り下げ)。
     ///   記録中は終了中へ(取り消し・通知取り下げ・記録停止要求)。終了中は終了中のまま(取り消し・通知取り下げ)。
-    func began(from state: AdapterLinkSupervisionState) -> AdapterLinkSupervisionTransitionResult {
+    func began(
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions? = nil
+    ) -> AdapterLinkSupervisionTransitionResult {
+        let extraEffects: [AdapterLinkSupervisionEffect] =
+            conditions?.shouldSuspendLinkForExternalUse == true ? [.suspendLinkForExternalUse] : []
         guard state != .standby, !state.isHeldAfterUserStop else {
-            return AdapterLinkSupervisionTransitionResult(state: state)
+            return AdapterLinkSupervisionTransitionResult(state: state, effects: extraEffects)
         }
-        return recordingStop.stopped(from: state, reason: .superseded)
+        let stopped = recordingStop.stopped(from: state, reason: .superseded)
+        return AdapterLinkSupervisionTransitionResult(state: stopped.state, effects: stopped.effects + extraEffects)
     }
 
     /// 手動接続がアダプターを使い終えたときの遷移を返します。
     ///
     /// 責務: 待機中に同一アダプターのユーザー切断で終わった場合は直接見張り（リンク未readyならリンク待ち保持）へ移し、
-    /// それ以外はリンクが `ready` なら初期化を、再試行上限超過の `.terminal` ならリンク再起動を行います。
+    /// それ以外はリンクが `ready` なら初期化を、一時休止中なら休止再開を、再試行上限超過の `.terminal` ならリンク再起動を行います。
     /// - Parameters:
     ///   - state: 現在の監視状態。
     ///   - conditions: リンク状態・手動接続の使用状況・終了理由・現在時刻を含む条件。
@@ -46,6 +55,12 @@ nonisolated struct AdapterLinkExternalAdapterUseTransition: Sendable {
         from state: AdapterLinkSupervisionState,
         conditions: AdapterLinkSupervisionConditions
     ) -> AdapterLinkSupervisionTransitionResult {
+        if state == .finishing, conditions.shouldResumeLinkAfterExternalUse {
+            return AdapterLinkSupervisionTransitionResult(
+                state: state,
+                effects: [.resumeLinkAfterExternalUse]
+            )
+        }
         guard state == .standby else {
             return AdapterLinkSupervisionTransitionResult(state: state)
         }
@@ -56,6 +71,12 @@ nonisolated struct AdapterLinkExternalAdapterUseTransition: Sendable {
             return AdapterLinkSupervisionTransitionResult(
                 state: .initializing(linkReadyAt: conditions.now),
                 effects: [.initializeAdapter]
+            )
+        }
+        if conditions.shouldResumeLinkAfterExternalUse {
+            return AdapterLinkSupervisionTransitionResult(
+                state: .standby,
+                effects: [.resumeLinkAfterExternalUse]
             )
         }
         if let targetPreference = conditions.recoverableTerminalTargetPreference {
@@ -69,7 +90,7 @@ nonisolated struct AdapterLinkExternalAdapterUseTransition: Sendable {
 
     /// 常駐リンクと同一アダプターでの手動切断終了をユーザー切断抑止へ変換します。
     ///
-    /// 責務: リンクが `ready` なら直接見張り中へ移して見張り確認を開始し、未readyならリンク待ちの保持へ移します。
+    /// 責務: リンクが `ready` なら直接見張り中へ移して見張り確認を開始し、未readyならリンク待ちの保持（必要時は休止再開またはリンク再起動）へ移します。
     /// - Parameter conditions: リンク状態・再起動対象・現在時刻を含む条件。
     /// - Returns: ユーザー切断抑止状態と必要な作用。
     private func heldAfterExternalUserStop(
@@ -89,6 +110,12 @@ nonisolated struct AdapterLinkExternalAdapterUseTransition: Sendable {
             return AdapterLinkSupervisionTransitionResult(state: .standby)
         }
         let awaitingLink = AdapterLinkHeldWatch.awaitingLink(userStoppedAt: conditions.now)
+        if conditions.shouldResumeLinkAfterExternalUse {
+            return AdapterLinkSupervisionTransitionResult(
+                state: .heldAfterUserStop(awaitingLink),
+                effects: [.resumeLinkAfterExternalUse]
+            )
+        }
         if let targetPreference = conditions.recoverableTerminalTargetPreference {
             return AdapterLinkSupervisionTransitionResult(
                 state: .heldAfterUserStop(awaitingLink),

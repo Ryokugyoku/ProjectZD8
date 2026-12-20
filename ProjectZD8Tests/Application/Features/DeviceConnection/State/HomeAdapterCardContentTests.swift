@@ -184,4 +184,56 @@ final class HomeAdapterCardContentTests: XCTestCase {
             XCTAssertEqual(content.primaryAction, .connect(Fixture.endpoint), "\(supervisionState)")
         }
     }
+
+    /// 接続方式バッジ・Classic 手動専用注記・重複排除付き常駐 BLE リンク詳細表示が正しく解決されることを検証します。
+    ///
+    /// 責務: `transportBadgeKey` / `transportNoticeKey` / `linkDetailKey` / `linkDetailTone` の全分岐を確かめます。
+    func testTransportBadgeNoticeAndLinkDetailPresentation() {
+        let classic = HomeAdapterCardContent(
+            availability: .notDetected(displayName: "OBDLink MX+"),
+            connectionEndpoint: nil,
+            supervisionState: .standby,
+            connectionTransport: .bluetoothClassic,
+            linkState: .awaitingPeripheral
+        )
+        XCTAssertEqual(classic.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertEqual(classic.transportNoticeKey, "home.adapter.classic_manual_only_notice")
+        XCTAssertEqual(classic.statusKey, "home.connection_status.classic_manual_not_detected")
+        XCTAssertNil(classic.linkDetailKey)
+        XCTAssertEqual(classic.linkDetailTone, .neutral)
+
+        let bleDuplicateStatus = HomeAdapterCardContent(
+            availability: .notDetected(displayName: "OBDLink CX"),
+            connectionEndpoint: nil,
+            supervisionState: .standby,
+            connectionTransport: .bluetoothLowEnergy,
+            linkState: .awaitingPeripheral
+        )
+        XCTAssertEqual(bleDuplicateStatus.transportBadgeKey, "device_connection.transport.ble")
+        XCTAssertNil(bleDuplicateStatus.transportNoticeKey)
+        XCTAssertEqual(bleDuplicateStatus.statusKey, "home.connection_status.awaiting_peripheral")
+        XCTAssertNil(bleDuplicateStatus.linkDetailKey)
+
+        let bleDistinctDetail = HomeAdapterCardContent(
+            availability: .detected(displayName: "OBDLink CX", endpoint: Fixture.endpoint),
+            connectionEndpoint: Fixture.endpoint,
+            supervisionState: .standby,
+            connectionTransport: .bluetoothLowEnergy,
+            linkState: .disconnected(.peripheralDisconnected(errorDescription: nil))
+        )
+        XCTAssertEqual(bleDistinctDetail.statusKey, "home.adapter.detected")
+        XCTAssertEqual(bleDistinctDetail.linkDetailKey, "home.connection_status.disconnected.peripheral_disconnected")
+        XCTAssertEqual(bleDistinctDetail.linkDetailTone, .warning)
+
+        let notConfigured = HomeAdapterCardContent(
+            availability: .notConfigured,
+            connectionEndpoint: nil,
+            supervisionState: .standby,
+            connectionTransport: .bluetoothClassic,
+            linkState: .connecting
+        )
+        XCTAssertNil(notConfigured.transportBadgeKey)
+        XCTAssertNil(notConfigured.transportNoticeKey)
+        XCTAssertNil(notConfigured.linkDetailKey)
+    }
 }

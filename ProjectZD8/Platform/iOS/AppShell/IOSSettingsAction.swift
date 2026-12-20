@@ -27,5 +27,8 @@ enum IOSSettingsAction: Equatable {
 
     /// 指定した注目要求の強調表示が完了したことを通知します。
     case adapterAttentionConsumed(UInt)
+
+    /// 設定画面の表示時に現在の既定アダプター検出状態の軽量再照合を要求します。
+    case settingsAppeared
 }
 #endif

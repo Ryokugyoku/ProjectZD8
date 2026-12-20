@@ -12,11 +12,17 @@ final class AdapterLinkSupervisionUseCase {
     /// 現在の監視状態です。
     private(set) var state: AdapterLinkSupervisionState = .standby
 
+    /// 現在の常駐リンク状態です。
+    var currentLinkState: AdapterLinkState { linkState }
+
     /// 通知の提示が許可されたかどうかです。準備が完了していない場合は `nil` です。
     private(set) var isNotificationAuthorized: Bool?
 
     /// 監視状態が変化したときに新しい状態を受け取る処理です。
     var stateDidChange: (@MainActor (AdapterLinkSupervisionState) -> Void)?
+
+    /// 常駐リンク状態が変化したときに新しい状態を受け取る処理です。
+    var linkStateDidChange: (@MainActor (AdapterLinkState) -> Void)?
 
     /// 常駐リンクの能力です。
     private let link: any AdapterLinkPort
@@ -170,17 +176,19 @@ final class AdapterLinkSupervisionUseCase {
 
     /// アプリの前面復帰を反映します。
     ///
-    /// 責務: 前面にいることを稼働条件へ反映し、リンクが `ready` の待機・窓切れの車両確認・抑止中の見張りを再開します。
+    /// 責務: 前面にいることを稼働条件と常駐リンクへ反映し、リンクが `ready` の待機・窓切れの車両確認・抑止中の見張りを再開します。
     func appDidBecomeActive() {
         isForeground = true
+        link.setForeground(true)
         send(.appDidBecomeActive)
     }
 
     /// アプリが背面へ移ったことを反映します。
     ///
-    /// 責務: 前面ではないことを稼働条件へ反映します。状態は変えません。背面でも車両確認は窓後の間隔(既定5秒)で続きます。
+    /// 責務: 前面ではないことを稼働条件と常駐リンクへ反映します。状態は変えません。背面でも車両確認は窓後の間隔(既定5秒)で続きます。
     func appDidEnterBackground() {
         isForeground = false
+        link.setForeground(false)
     }
 
     /// ユーザーが通知の[記録開始]を選んだことを反映します。
@@ -287,12 +295,17 @@ final class AdapterLinkSupervisionUseCase {
             pendingExternalAdapterUseEndpoint = nil
         }
         let availabilityChange = recordingLinkAvailability.availabilityChange(on: event, from: state, conditions: conditions)
+        var didLinkStateChange = false
         if case let .linkStateChanged(newLinkState) = event {
+            didLinkStateChange = linkState != newLinkState
             linkState = newLinkState
         }
         if result.state != state {
             state = result.state
             stateDidChange?(state)
+        }
+        if didLinkStateChange {
+            linkStateDidChange?(linkState)
         }
         result.effects.forEach(execute)
         if let availabilityChange {
@@ -350,7 +363,8 @@ final class AdapterLinkSupervisionUseCase {
             lastVehicleConfirmationSentAt: lastVehicleConfirmationSentAt,
             hasValidRecordingIntent: recordingIntents.hasValidIntent,
             externalAdapterUseEndReason: isExternalEnd ? pendingExternalAdapterUseEndReason : nil,
-            externalAdapterUseEndpoint: isExternalEnd ? pendingExternalAdapterUseEndpoint : nil
+            externalAdapterUseEndpoint: isExternalEnd ? pendingExternalAdapterUseEndpoint : nil,
+            isLinkSuspendedForExternalUse: link.isSuspendedForExternalUse
         )
     }
 
@@ -367,6 +381,10 @@ final class AdapterLinkSupervisionUseCase {
             linkPreference = nil
             operations.cancelInitializationRetry()
             link.stop()
+        case .suspendLinkForExternalUse:
+            link.suspendForExternalUse()
+        case .resumeLinkAfterExternalUse:
+            link.resumeFromExternalUse()
         case .prepareNotifications:
             prepareNotificationsIfNeeded()
         case .cancelOperations, .initializeAdapter, .confirmVehicle, .scheduleVehicleConfirmation,
