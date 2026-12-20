@@ -125,14 +125,56 @@ struct GaragePresentationContent {
         return parts.isEmpty ? nil : parts.joined(separator: " • ")
     }
 
-    /// 累積記録秒数を短い時間表記へ変換します。
+    /// 指定された Locale に対応するローカライズ済みバンドルを解決します。
     ///
-    /// 責務: 非負の秒数をカード幅および詳細行に収まる `Xh Ym` または `Ym` 表記へ整形します。
-    /// - Parameter duration: 累積記録秒数。
-    /// - Returns: 時分表記の文字列。
-    static func durationText(_ duration: TimeInterval) -> String {
-        let totalMinutes = max(0, Int(duration) / 60)
-        return totalMinutes >= 60 ? "\(totalMinutes / 60)h \(totalMinutes % 60)m" : "\(totalMinutes)m"
+    /// 責務: カスタムバンドルまたはシステム設定追従時は基準バンドルを返し、`.main` かつ明示 Locale 指定時は一致する `.lproj` バンドルを返します。
+    /// - Parameters:
+    ///   - locale: 解決対象の Locale。
+    ///   - baseBundle: 基準とするバンドル。既定は `.main` です。
+    /// - Returns: 文言解決に使用する `Bundle`。
+    nonisolated static func resolvedBundle(for locale: Locale, baseBundle: Bundle = .main) -> Bundle {
+        guard baseBundle == .main else {
+            return baseBundle
+        }
+        if locale == .autoupdatingCurrent || locale == .current {
+            return baseBundle
+        }
+        var preferences = [locale.identifier]
+        if let languageCode = locale.language.languageCode?.identifier,
+           !preferences.contains(languageCode) {
+            preferences.append(languageCode)
+        }
+        guard let match = Bundle.preferredLocalizations(
+            from: baseBundle.localizations,
+            forPreferences: preferences
+        ).first,
+              let path = baseBundle.path(forResource: match, ofType: "lproj"),
+              let lprojBundle = Bundle(path: path) else {
+            return baseBundle
+        }
+        return lprojBundle
+    }
+
+    /// 累積記録秒数を現在ロケールに応じた短い時間表記へ変換します。
+    ///
+    /// 責務: 非負の秒数を 1 時間以上は時分、1 時間未満は分のみのロケール対応表記へ整形します。
+    /// - Parameters:
+    ///   - duration: 累積記録秒数。
+    ///   - locale: 整形に使うロケール。既定は現在の自動更新ロケールです。
+    /// - Returns: ロケールに応じた時分または分の表記文字列。
+    static func durationText(_ duration: TimeInterval, locale: Locale = .autoupdatingCurrent) -> String {
+        let clamped = max(0, duration)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.allowedUnits = clamped >= 3_600 ? [.hour, .minute] : [.minute]
+        formatter.unitsStyle = .short
+        formatter.zeroFormattingBehavior = .pad
+        if let formatted = formatter.string(from: clamped) {
+            return formatted
+        }
+        return resolvedBundle(for: locale).localizedString(forKey: "garage.duration.zero", value: nil, table: nil)
     }
 
     /// 検索クエリに一致する車両一覧へ絞り込みます。

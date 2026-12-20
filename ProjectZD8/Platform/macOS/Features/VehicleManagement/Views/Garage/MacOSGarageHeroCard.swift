@@ -24,7 +24,7 @@ struct MacOSGarageHeroCard: View {
                         .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 Text(GaragePresentationContent.displayIdentifierText(for: vehicle))
-                    .designNumericFont(DesignTypographyTokens.caption.monospaced())
+                    .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textTertiary)
                     .textSelection(.enabled)
             }
