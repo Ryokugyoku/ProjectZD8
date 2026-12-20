@@ -9,12 +9,24 @@ struct MacOSSidebarView: View {
     /// 正常終了しなかった接続履歴の件数です。
     let interruptedHistoryCount: Int
 
+    /// サイドバー下部に表示する車両セレクターの純粋状態です。
+    let vehicleSelectorState: MacOSSidebarVehicleSelectorState
+
+    /// 車両セレクターで車両を選択したときのコールバックです。
+    let onSelectVehicle: (VehicleID) -> Void
+
+    /// 「ガレージを開く…」または車両未登録時の遷移コールバックです。
+    let onOpenGarage: () -> Void
+
+    /// 車両一覧の読込失敗時に再読込を要求するコールバックです。
+    let onRetryVehicleLoad: () -> Void
+
     /// ポインターが重なっている遷移先を一時的に保持します。
     @State private var hoveredDestination: MacOSSidebarDestination?
 
-    /// ブランド表示、標準サイドバーリスト、フッターを持つサイドバーを提供します。
+    /// ブランド表示、標準サイドバーリスト、車両セレクターを持つサイドバーを提供します。
     ///
-    /// 責務: macOS標準のサイドバーリストを描画し、選択操作をバインディングへ反映します。
+    /// 責務: macOS標準のサイドバーリストと下部車両セレクターを描画し、選択操作を反映します。
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             brandHeader
@@ -23,32 +35,28 @@ struct MacOSSidebarView: View {
                 .padding(.bottom, DesignSpacingTokens.sm)
 
             List(selection: $selection) {
-                Section {
-                    ForEach(MacOSSidebarDestination.allCases) { destination in
-                        MacOSSidebarDestinationRow(
-                            destination: destination,
-                            isSelected: selection == destination,
-                            isHovered: hoveredDestination == destination,
-                            interruptedHistoryCount: interruptedHistoryCount,
-                            onSelect: { selection = destination }
-                        )
-                        .tag(destination)
-                        .onHover { isInside in
-                            hoveredDestination = isInside ? destination : nil
-                        }
+                ForEach(MacOSSidebarDestination.allCases) { destination in
+                    MacOSSidebarDestinationRow(
+                        destination: destination,
+                        isSelected: selection == destination,
+                        isHovered: hoveredDestination == destination,
+                        interruptedHistoryCount: interruptedHistoryCount,
+                        onSelect: { selection = destination }
+                    )
+                    .tag(destination)
+                    .onHover { isInside in
+                        hoveredDestination = isInside ? destination : nil
                     }
-                } header: {
-                    Text("sidebar.section.navigation")
-                        .font(DesignTypographyTokens.caption.weight(.bold))
-                        .tracking(1.4)
-                        .foregroundStyle(DesignColorTokens.textSecondary)
                 }
             }
             .listStyle(.sidebar)
 
-            footer
-                .padding(.horizontal, DesignSpacingTokens.md)
-                .padding(.vertical, DesignSpacingTokens.md)
+            MacOSSidebarVehicleSelector(
+                state: vehicleSelectorState,
+                onSelectVehicle: onSelectVehicle,
+                onOpenGarage: onOpenGarage,
+                onRetryLoad: onRetryVehicleLoad
+            )
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement(children: .contain)
@@ -90,32 +98,16 @@ struct MacOSSidebarView: View {
                 Text("RevTorque Insight")
                     .font(DesignTypographyTokens.cardTitle)
                     .foregroundStyle(DesignColorTokens.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
                 Text("sidebar.brand.tagline")
                     .font(DesignTypographyTokens.caption.weight(.semibold))
-                    .tracking(0.8)
                     .foregroundStyle(DesignColorTokens.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
-    }
-
-    /// サイドバー下端にアプリの表示コンテキストを示すフッターカードです。
-    private var footer: some View {
-        HStack(spacing: DesignSpacingTokens.sm) {
-            Image(systemName: "sparkles")
-                .font(DesignTypographyTokens.callout.weight(.semibold))
-                .foregroundStyle(DesignColorTokens.accentCyan)
-                .frame(width: 28, height: 28)
-                .background(DesignColorTokens.accentCyan.opacity(0.12), in: Circle())
-
-            Text("sidebar.footer.caption")
-                .font(DesignTypographyTokens.footnote.weight(.medium))
-                .foregroundStyle(DesignColorTokens.textSecondary)
-
-            Spacer(minLength: 0)
-        }
-        .padding(DesignSpacingTokens.sm)
-        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
     }
 }
 #endif

@@ -12,6 +12,9 @@ struct MacOSAppShellView: View {
     /// HOMEから開始した車両識別の遷移判断を待っているかを示します。
     @State private var awaitsVehicleConnectionOutcome = false
 
+    /// サイドバー車両セレクター・Maintenance・Garage 間で共有する現在の選択車両 ID です。
+    @State private var selectedVehicleID: VehicleID?
+
     /// Connectionを除くアカウント同期対象設定を提供するモデルです。
     let accountSettingsModel: AccountSettingsModel
 
@@ -153,7 +156,11 @@ struct MacOSAppShellView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             MacOSSidebarView(
                 selection: $selectedDestination,
-                interruptedHistoryCount: connectionHistoryModel.state.interruptedCount
+                interruptedHistoryCount: connectionHistoryModel.state.interruptedCount,
+                vehicleSelectorState: vehicleSelectorState,
+                onSelectVehicle: selectVehicleFromWorkspace,
+                onOpenGarage: { selectedDestination = .garage },
+                onRetryVehicleLoad: { vehicleManagementModel.send(.refreshRequested) }
             )
             .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
         } detail: {
@@ -172,6 +179,39 @@ struct MacOSAppShellView: View {
         .onChange(of: vehicleManagementModel.state.phase) { _, phase in
             handleVehicleManagementPhase(phase)
         }
+        .modifier(
+            VehicleSyncObserverModifier(
+                vehicles: vehicleManagementModel.state.vehicles,
+                activeConnectionVehicleID: activeConnectionVehicleID,
+                accountDeletionPhase: accountDeletionPhase,
+                selectedDestination: selectedDestination,
+                maintenanceState: maintenanceModel.state,
+                onAppearSync: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onVehiclesChange: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onConnectionVehicleChange: { reconcileVehicleSelection(preferActiveConnection: $0 != nil) },
+                onAccountDeletionChange: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onMaintenanceSelectedVehicleChange: adoptMaintenanceSelectionIfNeeded,
+                onMaintenanceSyncOpportunity: syncMaintenanceSelectionIfAllowed
+            )
+        )
+    }
+
+    /// 接続中セッションから確定している車両 ID です（`connectionVehicle` ではなく進行中セッションのみを参照します）。
+    private var activeConnectionVehicleID: VehicleID? {
+        connectionSessionLifecycleModel.activeSession?.vehicle?.id
+    }
+
+    /// サイドバー下部の車両セレクターへ渡す純粋表示状態です。
+    private var vehicleSelectorState: MacOSSidebarVehicleSelectorState {
+        MacOSSidebarVehicleSelectorState.resolve(
+            vehicles: vehicleManagementModel.state.vehicles,
+            selectedVehicleID: selectedVehicleID,
+            activeConnectionVehicleID: activeConnectionVehicleID,
+            vehiclePhase: vehicleManagementModel.state.phase,
+            hasLoadedVehicles: vehicleManagementModel.state.hasLoadedVehicles,
+            failureKey: vehicleManagementModel.state.failureKey,
+            accountDeletionPhase: accountDeletionPhase
+        )
     }
 
     /// 選択中の遷移先に対応する詳細ペインを生成します。
@@ -213,6 +253,12 @@ struct MacOSAppShellView: View {
             accountDeletionFailure: accountDeletionFailure,
             vehicleOffSection: vehicleOffDelayModel.section,
             sendVehicleOffAction: vehicleOffDelayModel.send,
+            selectedVehicleID: selectedVehicleID,
+            onSelectVehicle: { vehicleID in
+                if let vehicleID {
+                    selectVehicleFromWorkspace(vehicleID)
+                }
+            },
             sendAuthenticationAction: sendAuthenticationAction
         )
     }
@@ -282,6 +328,130 @@ struct MacOSAppShellView: View {
         case .idle, .loading, .identifying, .editing, .readyToConnect:
             nil
         }
+    }
+
+    /// サイドバーまたは Garage からの車両選択を AppShell 状態へ反映し、可能なら Maintenance へ同期します。
+    ///
+    /// 責務: アカウント削除中および無効な車両 ID を除外してワークスペース選択を更新します。
+    /// - Parameter vehicleID: ユーザーが選択した登録車両の ID。
+    private func selectVehicleFromWorkspace(_ vehicleID: VehicleID) {
+        guard accountDeletionPhase == .idle else { return }
+        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
+        selectedVehicleID = vehicleID
+        syncMaintenanceSelectionIfAllowed()
+    }
+
+    /// 車両一覧・接続セッション・アカウント削除段階の変化に合わせて選択車両を再解決します。
+    ///
+    /// 責務: AppShell 選択の優先順位を維持し、解決結果を Maintenance へ安全に同期します。
+    /// - Parameter preferActiveConnection: 新しい接続車両が確定した直後のみ接続中車両を最優先する場合は `true`。
+    private func reconcileVehicleSelection(preferActiveConnection: Bool) {
+        let resolved = MacOSSidebarVehicleSelectorState.resolveSelectedVehicleID(
+            currentSelectedVehicleID: selectedVehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            activeConnectionVehicleID: activeConnectionVehicleID,
+            accountDeletionPhase: accountDeletionPhase,
+            preferActiveConnection: preferActiveConnection
+        )
+        if selectedVehicleID != resolved {
+            selectedVehicleID = resolved
+        }
+        syncMaintenanceSelectionIfAllowed()
+    }
+
+    /// 編集・保存・確認アラート中でない場合のみ、AppShell の選択車両を Maintenance へ同期します。
+    ///
+    /// 責務: Maintenance の編集シート強制終了や不要な破棄確認アラートの発生を抑止しつつ選択を揃えます。
+    private func syncMaintenanceSelectionIfAllowed() {
+        guard accountDeletionPhase == .idle, let selectedVehicleID else { return }
+        let maintenanceState = maintenanceModel.state
+        guard MacOSSidebarVehicleSelectorState.canSyncMaintenanceSelection(
+            draftIsActive: maintenanceState.draft != nil,
+            isSaving: maintenanceState.phase == .saving,
+            hasPendingConfirmation: maintenanceState.pendingConfirmation != nil
+        ) else {
+            return
+        }
+        guard maintenanceState.vehicles.contains(where: { $0.id == selectedVehicleID }) else { return }
+        if maintenanceState.selectedVehicleID != selectedVehicleID {
+            maintenanceModel.send(.vehicleSelected(selectedVehicleID))
+        }
+    }
+
+    /// Maintenance 画面内 Picker でのユーザー操作による車両切替を AppShell へ反映します。
+    ///
+    /// 責務: Maintenance 側の自動フォールバックを無視し、有効車両間の明示変更のみを採択します。
+    /// - Parameters:
+    ///   - oldValue: 変更前の Maintenance 選択車両 ID。
+    ///   - newValue: 変更後の Maintenance 選択車両 ID。
+    private func adoptMaintenanceSelectionIfNeeded(oldValue: VehicleID?, newValue: VehicleID?) {
+        let shouldAdopt = MacOSSidebarVehicleSelectorState.shouldAdoptMaintenanceSelection(
+            oldValue: oldValue,
+            newValue: newValue,
+            currentAppShellSelection: selectedVehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            accountDeletionPhase: accountDeletionPhase
+        )
+        if shouldAdopt {
+            selectedVehicleID = newValue
+        }
+    }
+}
+
+/// 車両・接続・Maintenance・画面遷移の変化を監視して選択同期トリガーを発火する内部モディファイアです。
+private struct VehicleSyncObserverModifier: ViewModifier {
+    /// 登録済み車両一覧です。
+    let vehicles: [VehicleProfile]
+    /// アクティブ接続セッションの車両 ID です。
+    let activeConnectionVehicleID: VehicleID?
+    /// アカウント削除段階です。
+    let accountDeletionPhase: AccountDeletionPhase
+    /// 現在のサイドバー遷移先です。
+    let selectedDestination: MacOSSidebarDestination
+    /// Maintenance の現在状態です。
+    let maintenanceState: MaintenanceState
+    /// 初回表示時の再解決コールバックです。
+    let onAppearSync: () -> Void
+    /// 車両一覧変化時の再解決コールバックです。
+    let onVehiclesChange: () -> Void
+    /// 接続車両変化時の再解決コールバックです。
+    let onConnectionVehicleChange: (VehicleID?) -> Void
+    /// アカウント削除段階変化時の再解決コールバックです。
+    let onAccountDeletionChange: () -> Void
+    /// Maintenance 選択変化時の逆同期コールバックです。
+    let onMaintenanceSelectedVehicleChange: (VehicleID?, VehicleID?) -> Void
+    /// Maintenance 編集完了や画面復帰時の再同期コールバックです。
+    let onMaintenanceSyncOpportunity: () -> Void
+
+    /// 各種状態変化の監視モディファイアを接続します。
+    ///
+    /// 責務: 選択状態の再解決と Maintenance との双方向同期トリガーを単一箇所へ集約します。
+    /// - Parameter content: 監視対象のシェルビュー。
+    /// - Returns: 状態同期モディファイアを付与したビュー。
+    func body(content: Content) -> some View {
+        content
+            .onAppear(perform: onAppearSync)
+            .onChange(of: vehicles) { _, _ in onVehiclesChange() }
+            .onChange(of: activeConnectionVehicleID) { _, newValue in onConnectionVehicleChange(newValue) }
+            .onChange(of: accountDeletionPhase) { _, _ in onAccountDeletionChange() }
+            .onChange(of: maintenanceState.selectedVehicleID) { oldValue, newValue in
+                onMaintenanceSelectedVehicleChange(oldValue, newValue)
+            }
+            .onChange(of: maintenanceState.vehicles) { _, _ in onMaintenanceSyncOpportunity() }
+            .onChange(of: selectedDestination) { _, destination in
+                if destination == .maintenance {
+                    onMaintenanceSyncOpportunity()
+                }
+            }
+            .onChange(of: maintenanceState.draft == nil) { _, isNil in
+                if isNil { onMaintenanceSyncOpportunity() }
+            }
+            .onChange(of: maintenanceState.phase) { _, phase in
+                if phase != .saving { onMaintenanceSyncOpportunity() }
+            }
+            .onChange(of: maintenanceState.pendingConfirmation == nil) { _, isNil in
+                if isNil { onMaintenanceSyncOpportunity() }
+            }
     }
 }
 #endif

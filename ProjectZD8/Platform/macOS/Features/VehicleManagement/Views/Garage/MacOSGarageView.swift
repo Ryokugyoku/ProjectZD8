@@ -19,6 +19,29 @@ struct MacOSGarageView: View {
     let vehicleConditionSummaryState: VehicleConditionSummaryState
     /// 車両コンディション・性能総括の操作通知先です。
     let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
+    /// AppShell サイドバーから引き継ぐ外部選択車両 ID です。
+    let externalSelectedVehicleID: VehicleID?
+    /// Garage 内でユーザーが明示的に車両を選択したときに AppShell へ通知するクロージャです。
+    let onSelectVehicle: (VehicleID?) -> Void
+
+    /// 車両管理状態と外部車両選択同期を受け取って macOS Garage 画面を生成します。
+    ///
+    /// 責務: 必須依存と AppShell との任意双方向選択同期コールバックを初期化します。
+    init(
+        state: VehicleManagementState,
+        send: @escaping (VehicleManagementAction) -> Void,
+        vehicleConditionSummaryState: VehicleConditionSummaryState,
+        sendVehicleConditionSummary: @escaping (VehicleConditionSummaryAction) -> Void,
+        externalSelectedVehicleID: VehicleID? = nil,
+        onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in }
+    ) {
+        self.state = state
+        self.send = send
+        self.vehicleConditionSummaryState = vehicleConditionSummaryState
+        self.sendVehicleConditionSummary = sendVehicleConditionSummary
+        self.externalSelectedVehicleID = externalSelectedVehicleID
+        self.onSelectVehicle = onSelectVehicle
+    }
 
     /// 車両管理状態に応じて識別確認・編集・2 ペイン一覧詳細を切り替えます。
     ///
@@ -47,30 +70,19 @@ struct MacOSGarageView: View {
             .accessibilityIdentifier("macos-garage-screen")
         }
         .onAppear {
-            selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
-                in: filtered,
-                selectedID: selectedVehicleID
-            )
-            reconcileNavigation(vehicles: state.vehicles, phase: state.phase)
-            send(.refreshRequested)
+            synchronizeInitialSelection(filtered: filtered)
         }
         .onChange(of: state.vehicles) { _, vehicles in
-            let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: vehicles, query: searchQuery)
-            selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
-                in: nextFiltered,
-                selectedID: selectedVehicleID
-            )
-            reconcileNavigation(vehicles: vehicles, phase: state.phase)
+            synchronizeVehiclesChange(vehicles)
         }
         .onChange(of: state.phase) { _, phase in
             reconcileNavigation(vehicles: state.vehicles, phase: phase)
         }
-        .onChange(of: searchQuery) { _, _ in
-            let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
-            selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
-                in: nextFiltered,
-                selectedID: selectedVehicleID
-            )
+        .onChange(of: searchQuery) { _, newQuery in
+            synchronizeSearchQueryChange(newQuery)
+        }
+        .onChange(of: externalSelectedVehicleID) { _, newID in
+            adoptExternalSelection(newID)
         }
         .sheet(isPresented: pidSettingsBinding) {
             MacOSVehiclePIDSettingsView(items: state.pidSelectionItems, send: send)
@@ -115,7 +127,10 @@ struct MacOSGarageView: View {
                 activityByVehicleID: state.activityByVehicleID,
                 selectedVehicleID: selected?.id,
                 searchQuery: $searchQuery,
-                onSelect: { selectedVehicleID = $0 }
+                onSelect: { id in
+                    selectedVehicleID = id
+                    onSelectVehicle(id)
+                }
             )
             Rectangle()
                 .fill(DesignColorTokens.separator)
@@ -248,6 +263,54 @@ struct MacOSGarageView: View {
         }
         if vehicleConditionSummaryState.selectedVehicleID == dismissedVehicleID {
             sendVehicleConditionSummary(.dismissed)
+        }
+    }
+
+    /// 画面表示時に AppShell 側の選択車両を初期反映し、一覧再取得を要求します。
+    ///
+    /// 責務: 表示開始時の初期選択・階層ナビゲーション整合・一覧再読込を実行します。
+    private func synchronizeInitialSelection(filtered: [VehicleProfile]) {
+        selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
+            in: filtered,
+            selectedID: externalSelectedVehicleID ?? selectedVehicleID
+        )
+        reconcileNavigation(vehicles: state.vehicles, phase: state.phase)
+        send(.refreshRequested)
+    }
+
+    /// 登録車両一覧の変化時にローカル選択と詳細ナビゲーションを整合させます。
+    ///
+    /// 責務: 車両追加・削除後の表示候補に合わせてローカル選択と詳細遷移先を更新します。
+    private func synchronizeVehiclesChange(_ vehicles: [VehicleProfile]) {
+        let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: vehicles, query: searchQuery)
+        selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
+            in: nextFiltered,
+            selectedID: externalSelectedVehicleID ?? selectedVehicleID
+        )
+        reconcileNavigation(vehicles: vehicles, phase: state.phase)
+    }
+
+    /// 検索文字列変更時に候補内の選択を正規化し、検索クリア時は外部選択を優先復帰させます。
+    ///
+    /// 責務: 検索絞り込み中の表示整合を保ちつつ、検索解除時に AppShell 選択と再一致させます。
+    private func synchronizeSearchQueryChange(_ newQuery: String) {
+        let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: newQuery)
+        let isCleared = newQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let preferredID = isCleared ? (externalSelectedVehicleID ?? selectedVehicleID) : selectedVehicleID
+        selectedVehicleID = MacOSGarageSelectionState.synchronizedSelectionID(
+            in: nextFiltered,
+            selectedID: preferredID
+        )
+    }
+
+    /// サイドバーの車両セレクター変更を、検索絞り込みを壊さない範囲で反映します。
+    ///
+    /// 責務: 外部選択車両が現在の絞り込み結果に含まれる場合のみ Garage 側の選択を切り替えます。
+    private func adoptExternalSelection(_ newID: VehicleID?) {
+        guard let newID else { return }
+        let nextFiltered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
+        if nextFiltered.contains(where: { $0.id == newID }) {
+            selectedVehicleID = newID
         }
     }
 }

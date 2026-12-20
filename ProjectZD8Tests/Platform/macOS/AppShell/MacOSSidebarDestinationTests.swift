@@ -42,7 +42,7 @@ final class MacOSSidebarDestinationTests: XCTestCase {
 
     /// ショートカットは home ⌘1、history ⌘2、maintenance ⌘3、garage ⌘4、settings ⌘5 です。
     ///
-    /// 責務: 全遷移先の `shortcut` と `shortcutLabel` の対応を確かめます。
+    /// 責務: 全遷移先の `shortcut` の対応を確かめます。
     func testShortcutsAreCommandOneThroughFive() {
         let expected: [MacOSSidebarDestination: Character] = [
             .home: "1",
@@ -55,36 +55,33 @@ final class MacOSSidebarDestinationTests: XCTestCase {
         XCTAssertEqual(expected.count, MacOSSidebarDestination.allCases.count)
         for (destination, number) in expected {
             XCTAssertEqual(destination.shortcut.character, number, "\(destination)")
-            XCTAssertEqual(destination.shortcutLabel, "⌘\(number)", "\(destination)")
         }
     }
 
-    /// ショートカットとその表記は遷移先どうしで重複しません。
+    /// ショートカットは遷移先どうしで重複しません。
     ///
-    /// 責務: `shortcut` と `shortcutLabel` の一意性を確かめます。
+    /// 責務: `shortcut` の一意性を確かめます。
     func testShortcutsAreUnique() {
         let destinations = MacOSSidebarDestination.allCases
 
         XCTAssertEqual(Set(destinations.map(\.shortcut.character)).count, destinations.count)
-        XCTAssertEqual(Set(destinations.map(\.shortcutLabel)).count, destinations.count)
     }
 
-    /// タイトルと補足文は遷移先ごとのローカライズキーです。
+    /// タイトルは遷移先ごとのローカライズキーです。
     ///
-    /// 責務: 全遷移先の `title` と `subtitle` を確かめます。
-    func testTitleAndSubtitleKeys() {
-        let expected: [MacOSSidebarDestination: (title: LocalizedStringKey, subtitle: LocalizedStringKey)] = [
-            .home: ("sidebar.home", "sidebar.home.subtitle"),
-            .history: ("sidebar.connection_history", "sidebar.connection_history.subtitle"),
-            .maintenance: ("sidebar.maintenance", "sidebar.maintenance.subtitle"),
-            .garage: ("sidebar.garage", "sidebar.garage.subtitle"),
-            .settings: ("sidebar.settings", "sidebar.settings.subtitle")
+    /// 責務: 全遷移先の `title` を確かめます。
+    func testTitleKeys() {
+        let expected: [MacOSSidebarDestination: LocalizedStringKey] = [
+            .home: "sidebar.home",
+            .history: "sidebar.connection_history",
+            .maintenance: "sidebar.maintenance",
+            .garage: "sidebar.garage",
+            .settings: "sidebar.settings"
         ]
 
         XCTAssertEqual(expected.count, MacOSSidebarDestination.allCases.count)
-        for (destination, keys) in expected {
-            XCTAssertEqual(destination.title, keys.title, "\(destination)")
-            XCTAssertEqual(destination.subtitle, keys.subtitle, "\(destination)")
+        for (destination, key) in expected {
+            XCTAssertEqual(destination.title, key, "\(destination)")
         }
     }
 

@@ -99,6 +99,12 @@ struct MacOSDestinationView: View {
     /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
     let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
+    /// サイドバーの車両セレクターと共有している現在の選択車両 ID です。
+    let selectedVehicleID: VehicleID?
+
+    /// 車両選択が変わったときに AppShell へ通知するクロージャです。
+    let onSelectVehicle: (VehicleID?) -> Void
+
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -139,7 +145,9 @@ struct MacOSDestinationView: View {
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
                 vehicleConditionSummaryState: vehicleConditionSummaryState,
-                sendVehicleConditionSummary: sendVehicleConditionSummaryAction
+                sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
+                externalSelectedVehicleID: selectedVehicleID,
+                onSelectVehicle: onSelectVehicle
             )
         case .settings:
             settingsContent

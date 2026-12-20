@@ -18,14 +18,14 @@ struct MacOSSidebarDestinationRow: View {
     /// 行の選択時にAppShellの選択状態を更新するクロージャです。
     let onSelect: () -> Void
 
-    /// 遷移先のアイコン、タイトル、補助表示を含む標準サイドバー行を提供します。
+    /// 遷移先のアイコン、タイトル、必要時の警告バッジを含む 1 行サイドバー行を提供します。
     ///
-    /// 責務: 1件の遷移先を描画し、UIテスト互換の識別子と選択操作を維持します。
+    /// 責務: 1件の遷移先を 1 行シンプル表示で描画し、UIテスト互換の識別子と選択操作を維持します。
     var body: some View {
         Button(action: onSelect) {
             HStack(spacing: DesignSpacingTokens.md) {
                 iconBadge
-                titleColumn
+                titleLabel
                 Spacer(minLength: DesignSpacingTokens.xs)
                 trailingAccessory
             }
@@ -53,31 +53,20 @@ struct MacOSSidebarDestinationRow: View {
         .frame(width: 32, height: 32)
     }
 
-    /// 遷移先のタイトルと補足説明を縦に並べた列です。
-    private var titleColumn: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(destination.title)
-                .font(DesignTypographyTokens.body.weight(.semibold))
-                .foregroundStyle(DesignColorTokens.textPrimary)
-                .lineLimit(1)
-
-            Text(destination.subtitle)
-                .font(DesignTypographyTokens.caption)
-                .foregroundStyle(DesignColorTokens.textSecondary)
-                .lineLimit(1)
-        }
+    /// 遷移先の 1 行タイトルです。
+    private var titleLabel: some View {
+        Text(destination.title)
+            .font(DesignTypographyTokens.body.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.textPrimary)
+            .lineLimit(1)
+            .truncationMode(.tail)
     }
 
-    /// 行右端に警告バッジまたはショートカット表記を表示します。
+    /// 行右端に要確認セッションがあるときだけ警告バッジを表示します。
     @ViewBuilder
     private var trailingAccessory: some View {
         if destination == .history, interruptedHistoryCount > 0 {
             historyWarningBadge
-        } else {
-            Text(destination.shortcutLabel)
-                .font(DesignTypographyTokens.caption.weight(.medium))
-                .foregroundStyle(DesignColorTokens.textTertiary)
-                .opacity(isHovered || isSelected ? 1 : 0)
         }
     }
 
