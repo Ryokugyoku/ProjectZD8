@@ -37,22 +37,6 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
         }
     }
 
-    /// 遷移先の役割を補足するローカライズ済み短文です。
-    var subtitle: LocalizedStringKey {
-        switch self {
-        case .home:
-            "sidebar.home.subtitle"
-        case .history:
-            "sidebar.connection_history.subtitle"
-        case .maintenance:
-            "sidebar.maintenance.subtitle"
-        case .garage:
-            "sidebar.garage.subtitle"
-        case .settings:
-            "sidebar.settings.subtitle"
-        }
-    }
-
     /// 遷移先を表すSF Symbol名です。
     var systemImage: String {
         switch self {
@@ -82,22 +66,6 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
             "4"
         case .settings:
             "5"
-        }
-    }
-
-    /// サイドバーに表示するキーボードショートカットの表記です。
-    var shortcutLabel: String {
-        switch self {
-        case .home:
-            "⌘1"
-        case .history:
-            "⌘2"
-        case .maintenance:
-            "⌘3"
-        case .garage:
-            "⌘4"
-        case .settings:
-            "⌘5"
         }
     }
 }

@@ -36177,19 +36177,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DRIVE INTELLIGENCE"
+            "value" : "OBD-II Telemetry"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "INTELIGENCIA DE CONDUCCIÓN"
+            "value" : "OBD-II Telemetry"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DRIVE INTELLIGENCE"
+            "value" : "OBD-II Telemetry"
           }
         }
       }
@@ -36216,50 +36216,6 @@
         }
       }
     },
-    "sidebar.connection_history.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sessions and driving records"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sesiones y registros de conducción"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セッションと走行記録"
-          }
-        }
-      }
-    },
-    "sidebar.footer.caption" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modern driving workspace"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Espacio de conducción moderno"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モダン・ドライビング・ワークスペース"
-          }
-        }
-      }
-    },
     "sidebar.garage" : {
       "localizations" : {
         "en" : {
@@ -36278,28 +36234,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ガレージ"
-          }
-        }
-      }
-    },
-    "sidebar.garage.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vehicles and profiles"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vehículos y perfiles"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "車両とプロフィール"
           }
         }
       }
@@ -36326,28 +36260,6 @@
         }
       }
     },
-    "sidebar.home.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Overview and highlights"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resumen y destacados"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "概要とハイライト"
-          }
-        }
-      }
-    },
     "sidebar.maintenance" : {
       "localizations" : {
         "en" : {
@@ -36366,50 +36278,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "整備"
-          }
-        }
-      }
-    },
-    "sidebar.maintenance.subtitle" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Service insights"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Información de servicio"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整備インサイト"
-          }
-        }
-      }
-    },
-    "sidebar.section.navigation" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NAVIGATION"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NAVEGACIÓN"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NAVIGATION"
           }
         }
       }
@@ -36436,24 +36304,134 @@
         }
       }
     },
-    "sidebar.settings.subtitle" : {
+    "sidebar.vehicle_selector.accessibility_label" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personalize your workspace"
+            "value" : "Selected vehicle"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Personaliza tu espacio"
+            "value" : "Vehículo seleccionado"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ワークスペースを調整"
+            "value" : "選択中の車両"
+          }
+        }
+      }
+    },
+    "sidebar.vehicle_selector.connected_badge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中"
+          }
+        }
+      }
+    },
+    "sidebar.vehicle_selector.empty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No vehicle registered"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin vehículos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両未登録"
+          }
+        }
+      }
+    },
+    "sidebar.vehicle_selector.loading" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading vehicles…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando vehículos…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両を読み込み中…"
+          }
+        }
+      }
+    },
+    "sidebar.vehicle_selector.open_garage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Garage…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Garaje…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ガレージを開く…"
+          }
+        }
+      }
+    },
+    "sidebar.vehicle_selector.unavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to load vehicles"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden cargar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両を読み込めません"
           }
         }
       }
