@@ -7,8 +7,8 @@ import Foundation
 final class AdapterLinkOBDTransportSelector {
     /// 常駐リンクの受信を引き受けるバイトストリームです。
     private let stream: AdapterLinkByteStream
-    /// 常駐リンクの接続対象のPeripheral UUIDを返す処理です。
-    private let linkTargetIdentifier: @MainActor () -> UUID?
+    /// 常駐リンクの接続対象のシステム識別子を返す処理です。
+    private let linkTargetSystemIdentifier: @MainActor () -> String?
     /// 選択の判定方針です。
     private let policy = AdapterLinkTransportSelectionPolicy()
     /// 常駐リンクで始めた記録の取得中かどうかを返す処理です。取得用の選択(`telemetryTransport(for:fallback:)`)だけが参照します。
@@ -21,10 +21,10 @@ final class AdapterLinkOBDTransportSelector {
     /// 責務: 選択に必要な常駐リンクの情報源を結び付けます。
     /// - Parameters:
     ///   - stream: 常駐リンクの受信を引き受けるバイトストリーム。
-    ///   - linkTargetIdentifier: 常駐リンクの接続対象を返す処理(例: `{ [weak link] in link?.targetIdentifier }`)。
-    init(stream: AdapterLinkByteStream, linkTargetIdentifier: @escaping @MainActor () -> UUID?) {
+    ///   - linkTargetSystemIdentifier: 常駐リンクの接続対象システム識別子を返す処理(例: `{ [weak link] in link?.targetSystemIdentifier }`)。
+    init(stream: AdapterLinkByteStream, linkTargetSystemIdentifier: @escaping @MainActor () -> String?) {
         self.stream = stream
-        self.linkTargetIdentifier = linkTargetIdentifier
+        self.linkTargetSystemIdentifier = linkTargetSystemIdentifier
     }
 
     /// 終端に合うトランスポートを返します。
@@ -41,7 +41,7 @@ final class AdapterLinkOBDTransportSelector {
     ) rethrows -> any OBDCommandTransport {
         let usesResidentLink = policy.usesResidentLink(
             for: endpoint,
-            linkTargetIdentifier: linkTargetIdentifier(),
+            linkTargetSystemIdentifier: linkTargetSystemIdentifier(),
             linkState: stream.linkState
         )
         guard usesResidentLink else { return try fallback(endpoint) }
@@ -64,7 +64,7 @@ final class AdapterLinkOBDTransportSelector {
     ) throws -> any OBDCommandTransport {
         let selection = policy.selection(
             for: endpoint,
-            linkTargetIdentifier: linkTargetIdentifier(),
+            linkTargetSystemIdentifier: linkTargetSystemIdentifier(),
             linkState: stream.linkState,
             requiresResidentLink: isResidentLinkRecordingActive()
         )

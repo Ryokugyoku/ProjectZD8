@@ -92,31 +92,48 @@ final class HomeConnectionStatusLinkPresentationTests: XCTestCase {
         }
     }
 
-    /// Bluetooth Classic 登録時は検出有無に応じて手動接続専用のステータスを返すことを検証します。
+    /// Bluetooth Classic 登録時も BLE と同様に常駐リンク状態を反映し、`.idle` 時のみ検出有無へフォールバックすることを検証します。
     ///
-    /// 責務: 常駐リンク状態の有無にかかわらず Classic 専用キーが選ばれることを確かめます。
+    /// 責務: Classic での `.connecting`/`.awaitingPeripheral`/`.ready`/`.disconnected`/`.idle` 分岐を確かめます。
     func testStandbyPresentationForBluetoothClassic() {
-        let detected = HomeConnectionStatus.standbyPresentation(
+        let detectedConnecting = HomeConnectionStatus.standbyPresentation(
             for: .standby,
             availability: .detected(displayName: "OBDLink MX+", endpoint: Fixture.endpoint),
+            linkState: .connecting,
+            connectionTransport: .bluetoothClassic
+        )
+        XCTAssertEqual(detectedConnecting.kind, .connecting)
+        XCTAssertEqual(detectedConnecting.statusKey, "home.connection_status.link_connecting")
+
+        let detectedIdle = HomeConnectionStatus.standbyPresentation(
+            for: .standby,
+            availability: .detected(displayName: "OBDLink MX+", endpoint: Fixture.endpoint),
+            linkState: .idle,
+            connectionTransport: .bluetoothClassic
+        )
+        XCTAssertEqual(detectedIdle.kind, .readyToConnect)
+        XCTAssertEqual(detectedIdle.statusKey, "home.adapter.detected")
+        XCTAssertEqual(detectedIdle.tone, .neutral)
+
+        let notDetectedAwaiting = HomeConnectionStatus.standbyPresentation(
+            for: .standby,
+            availability: .notDetected(displayName: "OBDLink MX+"),
             linkState: .awaitingPeripheral,
             connectionTransport: .bluetoothClassic
         )
-        XCTAssertEqual(detected.kind, .readyToConnect)
-        XCTAssertEqual(detected.statusKey, "home.connection_status.classic_manual_ready")
-        XCTAssertEqual(detected.symbolName, "checkmark.circle.fill")
-        XCTAssertEqual(detected.tone, .neutral)
+        XCTAssertEqual(notDetectedAwaiting.kind, .adapterNotDetected)
+        XCTAssertEqual(notDetectedAwaiting.statusKey, "home.connection_status.awaiting_peripheral")
+        XCTAssertEqual(notDetectedAwaiting.tone, .accent)
 
-        let notDetected = HomeConnectionStatus.standbyPresentation(
+        let notDetectedIdle = HomeConnectionStatus.standbyPresentation(
             for: .standby,
             availability: .notDetected(displayName: "OBDLink MX+"),
-            linkState: .disconnected(.bluetoothPoweredOff),
+            linkState: .idle,
             connectionTransport: .bluetoothClassic
         )
-        XCTAssertEqual(notDetected.kind, .adapterNotDetected)
-        XCTAssertEqual(notDetected.statusKey, "home.connection_status.classic_manual_not_detected")
-        XCTAssertEqual(notDetected.symbolName, "exclamationmark.circle.fill")
-        XCTAssertEqual(notDetected.tone, .neutral)
+        XCTAssertEqual(notDetectedIdle.kind, .adapterNotDetected)
+        XCTAssertEqual(notDetectedIdle.statusKey, "home.adapter.not_detected")
+        XCTAssertEqual(notDetectedIdle.tone, .neutral)
     }
 
     /// BLE 登録時は検出済みでも `.connecting`/`.discovering` を反映し、未検出時は全非 `.idle` リンク状態を反映します。
@@ -170,11 +187,11 @@ final class HomeConnectionStatusLinkPresentationTests: XCTestCase {
         XCTAssertEqual(notDetectedIdle.statusKey, "home.adapter.not_detected")
     }
 
-    /// `HomeConnectionStatus.init` が非接続時に `defaultAdapterTransport` と `linkState` を正しく反映することを検証します。
+    /// `HomeConnectionStatus.init` が非接続時に `defaultAdapterTransport`（BLE・Classic）と `linkState` を正しく反映することを検証します。
     ///
     /// 責務: イニシャライザから `resolvePresentation` への引数伝播を確かめます。
     func testHomeConnectionStatusInitPropagatesTransportAndLinkState() {
-        let status = HomeConnectionStatus(
+        let bleStatus = HomeConnectionStatus(
             telemetry: Fixture.telemetry(phase: .idle),
             defaultAdapterAvailability: .notDetected(displayName: "OBDLink CX"),
             connectionEndpoint: nil,
@@ -183,9 +200,23 @@ final class HomeConnectionStatusLinkPresentationTests: XCTestCase {
             linkState: .disconnected(.discoveryTimedOut)
         )
 
-        XCTAssertEqual(status.kind, .recovering)
-        XCTAssertEqual(status.statusKey, "home.connection_status.disconnected.discovery_timed_out")
-        XCTAssertEqual(status.tone, .warning)
-        XCTAssertEqual(status.toolbarAction, .setupAdapter)
+        XCTAssertEqual(bleStatus.kind, .recovering)
+        XCTAssertEqual(bleStatus.statusKey, "home.connection_status.disconnected.discovery_timed_out")
+        XCTAssertEqual(bleStatus.tone, .warning)
+        XCTAssertEqual(bleStatus.toolbarAction, .setupAdapter)
+
+        let classicStatus = HomeConnectionStatus(
+            telemetry: Fixture.telemetry(phase: .idle),
+            defaultAdapterAvailability: .notDetected(displayName: "OBDLink MX+"),
+            connectionEndpoint: nil,
+            supervisionState: .standby,
+            defaultAdapterTransport: .bluetoothClassic,
+            linkState: .disconnected(.peripheralDisconnected(errorDescription: nil))
+        )
+
+        XCTAssertEqual(classicStatus.kind, .recovering)
+        XCTAssertEqual(classicStatus.statusKey, "home.connection_status.disconnected.peripheral_disconnected")
+        XCTAssertEqual(classicStatus.tone, .warning)
+        XCTAssertEqual(classicStatus.toolbarAction, .setupAdapter)
     }
 }

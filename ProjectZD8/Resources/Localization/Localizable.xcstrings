@@ -20495,28 +20495,6 @@
         }
       }
     },
-    "home.adapter.classic_manual_only_notice" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic supports manual connection only (not eligible for background auto-connection)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic solo admite conexión manual (no es compatible con la conexión automática)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic は手動接続専用です（自動接続の対象外）"
-          }
-        }
-      }
-    },
     "home.adapter.detected" : {
       "localizations" : {
         "en" : {
@@ -20667,50 +20645,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "車両を検知済み（記録開始待ち）"
-          }
-        }
-      }
-    },
-    "home.connection_status.classic_manual_not_detected" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic not connected (manual connection)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic no conectado (conexión manual)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth Classic 未接続（手動接続のみ）"
-          }
-        }
-      }
-    },
-    "home.connection_status.classic_manual_ready" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detected (Bluetooth Classic manual connection)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detectado (conexión manual Bluetooth Classic)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検出済み（Bluetooth Classic 手動接続）"
           }
         }
       }
@@ -21116,19 +21050,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connecting BLE link…"
+            "value" : "Connecting adapter link…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conectando enlace BLE…"
+            "value" : "Conectando enlace del adaptador…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "BLE リンクへ接続中…"
+            "value" : "アダプターリンクへ接続中…"
           }
         }
       }
@@ -21657,6 +21591,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切断中"
+          }
+        }
+      }
+    },
+    "ios.settings.adapter.details.accessory_identifier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessory identifier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identificador del accesorio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセサリー識別子"
           }
         }
       }
@@ -35347,50 +35303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プライマリーアダプターを選択"
-          }
-        }
-      }
-    },
-    "settings.adapter.status.classic_manual_not_detected" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manual connection only (not connected via iOS Bluetooth)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo conexión manual (sin conexión Bluetooth de iOS)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "手動接続専用（iOS Bluetooth 未接続）"
-          }
-        }
-      }
-    },
-    "settings.adapter.status.classic_manual_ready" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detected (manual connection only; auto-connection unavailable)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detectado (solo conexión manual; sin conexión automática)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検出済み（手動接続専用・自動接続対象外）"
           }
         }
       }

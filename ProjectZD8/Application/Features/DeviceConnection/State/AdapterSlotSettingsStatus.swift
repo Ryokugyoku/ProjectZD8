@@ -14,7 +14,7 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
 
     /// 接続方式を表すバッジのローカライズキーです。未設定時は `nil` です。
     let transportBadgeKey: String?
-    /// プライマリー行に出す常駐リンク状態・停止理由・Classic 手動専用注記のローカライズキーです。不要時は `nil` です。
+    /// プライマリー行に出す常駐リンク状態・停止理由のローカライズキーです。不要時は `nil` です。
     let statusKey: String?
     /// `statusKey` に添える SF Symbol 名です。不要時は `nil` です。
     let statusSymbol: String?
@@ -39,7 +39,7 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
     /// スロット・選択済みアダプター・既定アダプター設定・常駐監視状態・常駐リンク状態から設定行ステータスを解決します。
     ///
     /// 責務: 選択アダプターまたはプライマリー保存設定から接続方式バッジを解決し、
-    /// プライマリースロットに限って常駐リンク状態・停止理由または Bluetooth Classic 手動専用注記を付加します。
+    /// プライマリースロットの非デモ Bluetooth 方式に限って常駐リンク状態・停止理由を付加します。
     /// - Parameters:
     ///   - slot: 表示対象のスロット。
     ///   - selectedAdapters: 現在検出・選択されているアダプター辞書。
@@ -79,7 +79,7 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
 
     /// プライマリースロットの状態表示・記号・色調を接続方式に応じて解決します。
     ///
-    /// 責務: Classic は手動専用注記、非デモ BLE は常駐監視・リンク状態、その他は表示なしへ振り分けます。
+    /// 責務: 非デモの BLE / Bluetooth Classic は共通の常駐監視・リンク状態へ、USB シリアルやデモ設定は表示なしへ振り分けます。
     private static func resolvePrimaryStatus(
         transport: OBDConnectionEndpoint.Transport,
         selectedAdapter: DiscoveredAdapter?,
@@ -88,20 +88,12 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
         linkState: AdapterLinkState
     ) -> (statusKey: String?, statusSymbol: String?, statusTone: HomeConnectionStatus.Tone) {
         switch transport {
-        case .bluetoothClassic:
-            let isDetected = selectedAdapter != nil
-            return (
-                statusKey: isDetected
-                    ? "settings.adapter.status.classic_manual_ready"
-                    : "settings.adapter.status.classic_manual_not_detected",
-                statusSymbol: isDetected ? "checkmark.circle.fill" : "hand.raised.circle",
-                statusTone: .neutral
-            )
-        case .bluetoothLowEnergy:
+        case .bluetoothLowEnergy, .bluetoothClassic:
             if preference?.isDemoAdapter == true {
                 return (nil, nil, .neutral)
             }
-            return resolvePrimaryBLEStatus(
+            return resolvePrimaryResidentStatus(
+                transport: transport,
                 selectedAdapter: selectedAdapter,
                 preference: preference,
                 supervisionState: supervisionState,
@@ -112,10 +104,11 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
         }
     }
 
-    /// プライマリーBLEアダプターの常駐監視・リンク状態を解決します。
+    /// プライマリーBluetoothアダプターの常駐監視・リンク状態を解決します。
     ///
     /// 責務: 監視が非待機なら監視状態を優先し、待機中なら常駐リンク状態（`ready`・探索・切断理由）を返します。
-    private static func resolvePrimaryBLEStatus(
+    private static func resolvePrimaryResidentStatus(
+        transport: OBDConnectionEndpoint.Transport,
         selectedAdapter: DiscoveredAdapter?,
         preference: DefaultAdapterPreference?,
         supervisionState: AdapterLinkSupervisionState,
@@ -127,7 +120,7 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
                 for: supervisionState,
                 availability: availability,
                 linkState: linkState,
-                connectionTransport: .bluetoothLowEnergy
+                connectionTransport: transport
             )
             return (presentation.statusKey, presentation.symbolName, presentation.tone)
         }
@@ -138,7 +131,7 @@ nonisolated struct AdapterSlotSettingsStatus: Equatable, Sendable {
             for: .standby,
             availability: availability,
             linkState: linkState,
-            connectionTransport: .bluetoothLowEnergy
+            connectionTransport: transport
         )
         return (fallback.statusKey, fallback.symbolName, fallback.tone)
     }

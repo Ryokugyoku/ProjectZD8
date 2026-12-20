@@ -56,13 +56,15 @@ final class AdapterLinkSupervisionUseCaseOperatingConditionsTests: XCTestCase {
         try await assertLinkStaysIdle(harness)
     }
 
-    /// 既定アダプターがBluetooth Classicならリンクを開始しません。
+    /// 既定アダプターがBluetooth Classicならリンクを1回開始します。
     ///
-    /// 責務: BLE以外の方式で待機のままであることを確認します。
-    func testBluetoothClassicDoesNotStartLink() async throws {
+    /// 責務: Classic 設定時も常駐リンクが開始されることを確認します。
+    func testBluetoothClassicStartsLinkOnce() {
         let harness = makeHarness(defaultAdapter: F.classicPreference)
         harness.startSignedIn()
-        try await assertLinkStaysIdle(harness)
+        XCTAssertEqual(harness.link.startedPreferences, [F.classicPreference])
+        XCTAssertEqual(harness.link.stopCount, 0)
+        XCTAssertEqual(harness.useCase.state, .standby)
     }
 
     /// 既定アダプターがシリアルならリンクを開始しません。
@@ -149,18 +151,28 @@ final class AdapterLinkSupervisionUseCaseOperatingConditionsTests: XCTestCase {
         XCTAssertEqual(harness.link.startedPreferences, [F.blePreference])
     }
 
-    /// 既定アダプターをBLE以外(Classic・シリアル)へ変えたらリンクを止めます。
+    /// 既定アダプターをシリアルへ変えたらリンクを止めます。
     ///
-    /// 責務: 方式の変更で停止し、新しいリンクを開始しないことを確認します。
-    func testChangingDefaultAdapterToNonBLEStopsLink() {
-        for preference in [F.classicPreference, F.serialPreference] {
-            let harness = makeHarness()
-            harness.startSignedIn()
-            harness.preferenceStore.preference = preference
-            harness.useCase.defaultAdapterPreferenceDidChange()
-            XCTAssertEqual(harness.link.stopCount, 1, "\(preference.connectionTransport)")
-            XCTAssertEqual(harness.link.startedPreferences, [F.blePreference], "\(preference.connectionTransport)")
-        }
+    /// 責務: 非Bluetooth方式への変更で停止し、新しいリンクを開始しないことを確認します。
+    func testChangingDefaultAdapterToSerialStopsLink() {
+        let harness = makeHarness()
+        harness.startSignedIn()
+        harness.preferenceStore.preference = F.serialPreference
+        harness.useCase.defaultAdapterPreferenceDidChange()
+        XCTAssertEqual(harness.link.stopCount, 1)
+        XCTAssertEqual(harness.link.startedPreferences, [F.blePreference])
+    }
+
+    /// 既定アダプターをBLEからClassicへ変えたら、止めてからClassic設定で開始し直します。
+    ///
+    /// 責務: BLEからClassicへの方式切替で停止→開始の順序になることを確認します。
+    func testSwitchingToClassicAdapterRestartsLink() {
+        let harness = makeHarness()
+        harness.startSignedIn()
+        harness.preferenceStore.preference = F.classicPreference
+        harness.useCase.defaultAdapterPreferenceDidChange()
+        XCTAssertEqual(harness.link.calls, ["start:ble-a", "stop", "start:classic"])
+        XCTAssertEqual(harness.link.startedPreferences, [F.blePreference, F.classicPreference])
     }
 
     /// 別のBLEアダプターへ変えたら、止めてから新しい設定で開始し直し、新しいリンクの `ready` で初期化します。

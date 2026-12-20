@@ -49,22 +49,26 @@ final class AdapterLinkRecordingIntentPolicyTests: XCTestCase {
 
     /// 待機・初期化中・確認中・VIN読取中に届いた選択は、処理できる条件なら意思として保持します。
     ///
-    /// 責務: 稼働中・サインイン済み・既定BLEありで `.keepAsIntent` になることを確認します(受け入れ条件 5)。
+    /// 責務: 稼働中・サインイン済み・既定BLE/Classicありで `.keepAsIntent` になることを確認します(受け入れ条件 5)。
     func testCandidateStatesKeepIntentWhenOperating() {
         for state in intentCandidateStates {
             XCTAssertEqual(policy.disposition(for: state, conditions: F.conditions()), .keepAsIntent, "\(state)")
+            XCTAssertEqual(
+                policy.disposition(for: state, conditions: F.conditions(defaultAdapterPreference: F.classicPreference)),
+                .keepAsIntent,
+                "classic \(state)"
+            )
         }
     }
 
     /// 待機・初期化中・確認中・VIN読取中に届いた選択は、処理できない条件なら理由つきで捨てます。
     ///
-    /// 責務: 監視停止・未サインイン・既定アダプターなし・既定がBLE以外で、それぞれの理由の `.reject` になることを確認します(受け入れ条件 7)。
+    /// 責務: 監視停止・未サインイン・既定アダプターなし・既定がシリアルで、それぞれの理由の `.reject` になることを確認します(受け入れ条件 7)。
     func testCandidateStatesRejectWithReasonWhenNotOperating() {
         let cases: [(AdapterLinkSupervisionConditions, AdapterLinkRecordingStartFailureReason)] = [
             (F.conditions(isSupervisionStarted: false), .vehicleNotDetected),
             (F.conditions(isSignedIn: false), .signInRequired),
             (F.conditions(defaultAdapterPreference: nil), .adapterNotConfigured),
-            (F.conditions(defaultAdapterPreference: F.classicPreference), .adapterNotConfigured),
             (F.conditions(defaultAdapterPreference: F.serialPreference), .adapterNotConfigured),
         ]
         for state in intentCandidateStates {

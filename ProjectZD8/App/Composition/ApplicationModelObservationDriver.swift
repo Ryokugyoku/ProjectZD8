@@ -58,7 +58,7 @@ final class ApplicationModelObservationDriver {
     struct IOSAdapterTargets {
         /// 既定アダプター選択状態を保持するiOS設定モデルです。
         let settings: IOSSettingsPresentationModel
-        /// 常駐BLEリンク監視ドライバーです。
+        /// 常駐Bluetoothリンク監視ドライバーです。
         let adapterLinkSupervision: IOSAdapterLinkSupervisionDriver
     }
     #endif
@@ -87,7 +87,7 @@ final class ApplicationModelObservationDriver {
     #if os(iOS)
     /// 直近に反映した既定アダプター設定です。
     private var lastDefaultAdapterPreference: DefaultAdapterPreference?
-    /// 直近に反映した常駐BLEリンク状態です。
+    /// 直近に反映した常駐Bluetoothリンク状態です。
     private var lastAdapterLinkState: AdapterLinkState?
     #endif
 
@@ -149,7 +149,7 @@ final class ApplicationModelObservationDriver {
             lastDefaultAdapterPreference = iosAdapters.settings.state.defaultAdapterPreference
             observeDefaultAdapterPreference()
             lastAdapterLinkState = iosAdapters.adapterLinkSupervision.currentLinkState
-            synchronizeResidentAdapterIfBLE(using: iosAdapters)
+            synchronizeResidentAdapterIfSupported(using: iosAdapters)
             observeAdapterLinkState()
         }
         #endif
@@ -244,12 +244,12 @@ final class ApplicationModelObservationDriver {
         guard current != lastDefaultAdapterPreference else { return }
         lastDefaultAdapterPreference = current
         iosAdapters.adapterLinkSupervision.defaultAdapterPreferenceDidChange()
-        synchronizeResidentAdapterIfBLE(using: iosAdapters)
+        synchronizeResidentAdapterIfSupported(using: iosAdapters)
     }
 
-    /// 常駐BLEリンク状態の次の変化を観測し、非デモ BLE 設定時のみ設定モデルのプライマリー状態を即時同期します。
+    /// 常駐Bluetoothリンク状態の次の変化を観測し、常駐対応方式の非デモ設定時に設定モデルのプライマリー状態を即時同期します。
     ///
-    /// 責務: 常駐リンクが接続・探索・切断した変化を設定画面・ホーム画面の表示へ遅延なく反映し、Classic 設定時は上書きしません。
+    /// 責務: 常駐リンク（BLE・Bluetooth Classic）が接続・探索・切断した変化を設定画面・ホーム画面の表示へ遅延なく反映します。
     private func observeAdapterLinkState() {
         guard let iosAdapters else { return }
         let current = withObservationTracking {
@@ -259,15 +259,16 @@ final class ApplicationModelObservationDriver {
         }
         guard current != lastAdapterLinkState else { return }
         lastAdapterLinkState = current
-        synchronizeResidentAdapterIfBLE(using: iosAdapters)
+        synchronizeResidentAdapterIfSupported(using: iosAdapters)
     }
 
-    /// 既定アダプターが非デモ BLE の場合に限り、常駐リンク状態を `settings` へ同期します。
+    /// 既定アダプターが非デモのBLEまたはBluetooth Classicの場合に限り、常駐リンク状態を `settings` へ同期します。
     ///
-    /// 責務: Bluetooth Classic 設定時の `selectedAdapters[.primary]` を誤って消去しないよう種別を検査します。
-    private func synchronizeResidentAdapterIfBLE(using iosAdapters: IOSAdapterTargets) {
+    /// 責務: デモアダプターやシリアル設定時の `selectedAdapters[.primary]` を誤って消去しないよう種別を検査します。
+    private func synchronizeResidentAdapterIfSupported(using iosAdapters: IOSAdapterTargets) {
         guard let preference = iosAdapters.settings.state.defaultAdapterPreference,
-              preference.connectionTransport == .bluetoothLowEnergy,
+              preference.connectionTransport == .bluetoothLowEnergy
+                || preference.connectionTransport == .bluetoothClassic,
               !preference.isDemoAdapter else {
             return
         }

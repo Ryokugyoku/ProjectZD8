@@ -101,40 +101,70 @@ final class AdapterSlotSettingsStatusTests: XCTestCase {
         XCTAssertEqual(demoStatus.statusTone, .neutral)
     }
 
-    /// Bluetooth Classic プライマリーは検出有無に応じて手動専用ステータスとシンボルを切り替えます。
+    /// Bluetooth Classic プライマリーも BLE と同様に常駐監視・リンク状態を表示し、`.idle` 時のみ検出有無へフォールバックします。
     ///
-    /// 責務: Classic 検出時と未検出時の双方で接続方式バッジと専用文言・シンボル・色調が一致することを確かめます。
-    func testPrimaryClassicShowsDetectedAndNotDetectedManualStatus() {
+    /// 責務: Classic 設定時のバッジ・監視状態・リンク状態（`.awaitingPeripheral` / `.ready`）・`.idle` フォールバックを確かめます。
+    func testPrimaryClassicUsesResidentSupervisionAndLinkStatus() {
         let classic = makeAdapter(
             id: "classic",
             transportMode: .bluetooth,
-            connectionTransport: .bluetoothClassic
+            connectionTransport: .bluetoothClassic,
+            systemIdentifier: "external-accessory:42"
         )
         let preference = DefaultAdapterPreference(adapter: classic)
 
-        let detected = AdapterSlotSettingsStatus(
+        let initializing = AdapterSlotSettingsStatus(
+            slot: .primary,
+            selectedAdapters: [.primary: classic],
+            defaultAdapterPreference: preference,
+            supervisionState: .initializing(linkReadyAt: SupervisionFixture.referenceDate),
+            linkState: .ready
+        )
+        XCTAssertEqual(initializing.transportBadgeKey, "device_connection.transport.bluetooth_classic")
+        XCTAssertEqual(initializing.statusKey, "home.connection_status.initializing")
+        XCTAssertEqual(initializing.statusSymbol, "antenna.radiowaves.left.and.right")
+        XCTAssertEqual(initializing.statusTone, .accent)
+
+        let awaiting = AdapterSlotSettingsStatus(
+            slot: .primary,
+            selectedAdapters: [:],
+            defaultAdapterPreference: preference,
+            supervisionState: .standby,
+            linkState: .awaitingPeripheral
+        )
+        XCTAssertEqual(awaiting.statusKey, "home.connection_status.awaiting_peripheral")
+        XCTAssertEqual(awaiting.statusTone, .accent)
+
+        let ready = AdapterSlotSettingsStatus(
+            slot: .primary,
+            selectedAdapters: [.primary: classic],
+            defaultAdapterPreference: preference,
+            supervisionState: .standby,
+            linkState: .ready
+        )
+        XCTAssertEqual(ready.statusKey, "home.adapter.detected")
+        XCTAssertEqual(ready.statusSymbol, "checkmark.circle.fill")
+        XCTAssertEqual(ready.statusTone, .connected)
+
+        let idleDetected = AdapterSlotSettingsStatus(
             slot: .primary,
             selectedAdapters: [.primary: classic],
             defaultAdapterPreference: preference,
             supervisionState: .standby,
             linkState: .idle
         )
-        XCTAssertEqual(detected.transportBadgeKey, "device_connection.transport.bluetooth_classic")
-        XCTAssertEqual(detected.statusKey, "settings.adapter.status.classic_manual_ready")
-        XCTAssertEqual(detected.statusSymbol, "checkmark.circle.fill")
-        XCTAssertEqual(detected.statusTone, .neutral)
+        XCTAssertEqual(idleDetected.statusKey, "home.adapter.detected")
+        XCTAssertEqual(idleDetected.statusTone, .neutral)
 
-        let notDetected = AdapterSlotSettingsStatus(
+        let idleMissing = AdapterSlotSettingsStatus(
             slot: .primary,
             selectedAdapters: [:],
             defaultAdapterPreference: preference,
             supervisionState: .standby,
             linkState: .idle
         )
-        XCTAssertEqual(notDetected.transportBadgeKey, "device_connection.transport.bluetooth_classic")
-        XCTAssertEqual(notDetected.statusKey, "settings.adapter.status.classic_manual_not_detected")
-        XCTAssertEqual(notDetected.statusSymbol, "hand.raised.circle")
-        XCTAssertEqual(notDetected.statusTone, .neutral)
+        XCTAssertEqual(idleMissing.statusKey, "home.adapter.not_detected")
+        XCTAssertEqual(idleMissing.statusTone, .neutral)
     }
 
     /// 実機 BLE プライマリーは非待機中の監視状態を常駐リンク状態より優先して表示することを検証します。
