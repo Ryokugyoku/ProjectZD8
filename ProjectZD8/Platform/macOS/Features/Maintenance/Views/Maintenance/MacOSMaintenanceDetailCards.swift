@@ -75,9 +75,7 @@ struct MacOSMaintenanceDetailCards: View {
                 nextDueLabel(nextDue)
             }
             if let cost = item.cost {
-                MacOSMaintenanceCostText(cost: cost)
-                    .designNumericFont(DesignTypographyTokens.caption)
-                    .foregroundStyle(DesignColorTokens.textSecondary)
+                itemCostRow(cost)
             }
             if !item.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(item.notes)
@@ -105,6 +103,20 @@ struct MacOSMaintenanceDetailCards: View {
                     .designNumericFont(DesignTypographyTokens.caption.weight(.medium))
                     .foregroundStyle(DesignColorTokens.accentCyan)
             }
+        }
+    }
+
+    /// 作業項目の個別費用をラベル付きで 1 行表示します。
+    private func itemCostRow(_ cost: Decimal) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.sm) {
+            Text("maintenance.field.item_cost")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .frame(width: MacOSMaintenanceMetrics.fieldLabelWidth, alignment: .leading)
+            MacOSMaintenanceCostText(cost: cost)
+                .designNumericFont(DesignTypographyTokens.callout)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer(minLength: 0)
         }
     }
 

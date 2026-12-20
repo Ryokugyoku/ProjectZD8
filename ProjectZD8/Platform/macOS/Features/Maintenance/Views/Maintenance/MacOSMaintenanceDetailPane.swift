@@ -14,7 +14,7 @@ struct MacOSMaintenanceDetailPane: View {
 
     /// ステータスバナー・未修理傷/期限サマリー・選択記録の詳細または案内を表示します。
     ///
-    /// 責務: 読み取り専用の記録詳細表示と、編集・削除への安全な導線を提供します。
+    /// 責務: 読み取り専用の記録詳細表示と、削除への安全な導線を提供します。
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
@@ -90,33 +90,24 @@ struct MacOSMaintenanceDetailPane: View {
         actionsCard(record)
     }
 
-    /// 選択中記録のヒーロー見出しとカテゴリ/状態バッジ、編集ボタンです。
+    /// 選択中記録のヒーロー見出しとカテゴリ/状態バッジです。
     private func heroHeaderCard(_ record: MaintenanceRecord) -> some View {
         let areaKey = MaintenancePresentationContent.primaryAreaLocalizationKey(for: record, catalog: state.catalog)
-        return HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
-            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                MacOSMaintenanceRecordHeadlineText(record: record, catalog: state.catalog)
-                    .font(DesignTypographyTokens.sectionTitle)
-                    .foregroundStyle(DesignColorTokens.textPrimary)
-                HStack(spacing: DesignSpacingTokens.xs) {
-                    if let areaKey {
-                        pill(key: areaKey, color: DesignColorTokens.accentCyan)
-                    }
-                    if let damageStatus = record.damage?.status {
-                        pill(key: damageStatus.localizationKey, color: damageStatus.macOSColor)
-                    }
-                    if MaintenanceRecordEditing.isInProgress(record.status) {
-                        pill(key: "maintenance.status.in_progress", color: DesignColorTokens.warningPeakOrange)
-                    }
+        return VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            MacOSMaintenanceRecordHeadlineText(record: record, catalog: state.catalog)
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            HStack(spacing: DesignSpacingTokens.xs) {
+                if let areaKey {
+                    pill(key: areaKey, color: DesignColorTokens.accentCyan)
+                }
+                if let damageStatus = record.damage?.status {
+                    pill(key: damageStatus.localizationKey, color: damageStatus.macOSColor)
+                }
+                if MaintenanceRecordEditing.isInProgress(record.status) {
+                    pill(key: "maintenance.status.in_progress", color: DesignColorTokens.warningPeakOrange)
                 }
             }
-            Spacer(minLength: DesignSpacingTokens.md)
-            Button {
-                send(.editRequested(record.id))
-            } label: {
-                Label("maintenance.edit", systemImage: "pencil")
-            }
-            .buttonStyle(.bordered)
         }
         .padding(DesignSpacingTokens.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,16 +146,9 @@ struct MacOSMaintenanceDetailPane: View {
         .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
     }
 
-    /// 編集・削除アクションカードです。
+    /// 削除アクションカードです。
     private func actionsCard(_ record: MaintenanceRecord) -> some View {
-        HStack(spacing: DesignSpacingTokens.md) {
-            Button {
-                send(.editRequested(record.id))
-            } label: {
-                Label("maintenance.edit", systemImage: "pencil")
-            }
-            .buttonStyle(.bordered)
-
+        HStack {
             Spacer()
 
             Button(role: .destructive) {

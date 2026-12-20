@@ -84,6 +84,8 @@ struct MacOSMaintenanceView: View {
                 } label: {
                     Label("maintenance.edit", systemImage: "pencil")
                 }
+                .help("maintenance.edit")
+                .accessibilityIdentifier("macos-maintenance-edit")
             }
             Button {
                 send(.refreshRequested)
