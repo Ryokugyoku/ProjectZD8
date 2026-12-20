@@ -13,6 +13,8 @@ struct MacOSMaintenanceSidebarList: View {
     @Binding var searchQuery: String
     /// 操作の通知先です。
     let send: (MaintenanceAction) -> Void
+    /// 領域フィルタの横スクロールフェード状態です。
+    @State private var areaFilterFadeState = MacOSMaintenanceHorizontalScrollFadeState.none
 
     /// 車両選択、検索バー、フィルタ、緊急交換期限バー、整備記録一覧を縦に並べます。
     ///
@@ -98,6 +100,25 @@ struct MacOSMaintenanceSidebarList: View {
                     filterChip(titleKey: area.localizationKey, areaID: area.id)
                 }
             }
+        }
+        .onScrollGeometryChange(for: MacOSMaintenanceHorizontalScrollFadeState.self) { geometry in
+            MacOSMaintenanceHorizontalScrollFadeState.resolve(
+                offsetX: geometry.visibleRect.minX + geometry.contentInsets.leading,
+                visibleWidth: geometry.visibleRect.width,
+                contentWidth: geometry.contentSize.width,
+                fadeWidth: MacOSMaintenanceMetrics.areaFilterFadeWidth
+            )
+        } action: { _, nextState in
+            areaFilterFadeState = nextState
+        }
+        .mask {
+            LinearGradient(
+                stops: areaFilterFadeState.stops.map {
+                    Gradient.Stop(color: .black.opacity($0.opacity), location: $0.location)
+                },
+                startPoint: .leading,
+                endPoint: .trailing
+            )
         }
     }
 

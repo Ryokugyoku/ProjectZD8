@@ -55,5 +55,7 @@ enum MacOSMaintenanceMetrics {
     static let diagramMarkerStep: CGFloat = 8
     /// 傷の種類チップの最小幅です。
     static let damageChipMinWidth: CGFloat = 110
+    /// 領域フィルタバー左右端フェードの幅です。
+    static let areaFilterFadeWidth: CGFloat = 20
 }
 #endif
