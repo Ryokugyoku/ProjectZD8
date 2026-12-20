@@ -229,4 +229,33 @@ final class AdapterLinkRecordingTransitionTests: XCTestCase {
             }
         }
     }
+
+    /// `.finishing` 中に `recordingDidFinish` または `finishingDidComplete` が届いた際、一時休止中かつ再開可能なら休止再開を返します。
+    ///
+    /// 責務: `.finishing` 経路での休止再開漏れ防止および非休止時の作用なしを確認します。
+    func testFinishingResumesSuspendedLinkWhenEligible() {
+        let resumeConditions = F.conditions(linkState: .idle, isLinkSuspendedForExternalUse: true)
+        A.assertResult(
+            transition.recordingDidFinish(endReason: nil, from: .finishing, conditions: resumeConditions),
+            state: .standby,
+            effects: [.resumeLinkAfterExternalUse]
+        )
+        A.assertResult(
+            transition.finishingDidComplete(from: .finishing, conditions: resumeConditions),
+            state: .standby,
+            effects: [.resumeLinkAfterExternalUse]
+        )
+
+        let supervision = AdapterLinkSupervisionTransition()
+        A.assertResult(
+            supervision.result(from: .finishing, on: .finishingDidComplete, conditions: resumeConditions),
+            state: .standby,
+            effects: [.resumeLinkAfterExternalUse]
+        )
+        A.assertResult(
+            supervision.result(from: .finishing, on: .recordingDidFinish(endReason: nil), conditions: resumeConditions),
+            state: .standby,
+            effects: [.resumeLinkAfterExternalUse]
+        )
+    }
 }

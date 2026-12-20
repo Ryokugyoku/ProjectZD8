@@ -16,6 +16,9 @@ final class ScriptedAdapterLinkFake: AdapterLinkPort {
     /// 受信バイトを受け取る処理です。テスト対象のバイトストリームが設定します。
     var dataDidReceive: (@MainActor (Data) -> Void)?
 
+    /// 手動接続との競合回避のために現在一時休止中かどうかです。
+    var isSuspendedForExternalUse = false
+
     /// コマンド(復帰文字を除き大文字化)ごとの応答テキストです。無いコマンドには何も返しません。
     var replies: [String: String] = [:]
 
@@ -75,6 +78,15 @@ final class ScriptedAdapterLinkFake: AdapterLinkPort {
     func stop() {
         stopCount += 1
     }
+
+    /// 責務: 前面通知を受け付けます(このテストでは使用しません)。
+    func setForeground(_ isForeground: Bool) {}
+
+    /// 責務: 一時休止を受け付けます(このテストでは使用しません)。
+    func suspendForExternalUse() {}
+
+    /// 責務: 休止再開を受け付けます(このテストでは使用しません)。
+    func resumeFromExternalUse() {}
 
     /// 書き込みを記録し、台本どおりに受信を返します。
     ///

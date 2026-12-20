@@ -142,4 +142,27 @@ final class HomeScreenStateTests: XCTestCase {
         let header = try XCTUnwrap(state.sessionHeader)
         XCTAssertEqual(header.connectionStatus.kind, .connected)
     }
+
+    /// `defaultAdapterTransport` と `linkState` が `connectionStatus` および `adapterCard` の双方へ伝播することを検証します。
+    ///
+    /// 責務: 新設の接続方式と常駐リンク状態引数が `HomeScreenState` の統合表示に反映されることを確かめます。
+    func testDefaultAdapterTransportAndLinkStatePropagateToStatusAndCard() {
+        let state = HomeScreenState(
+            defaultAdapterAvailability: .notDetected(displayName: "OBDLink CX"),
+            connectionEndpoint: nil,
+            telemetry: Fixture.telemetry(phase: .idle),
+            activeSession: nil,
+            vehicles: [],
+            supervisionState: .standby,
+            defaultAdapterTransport: .bluetoothLowEnergy,
+            linkState: .disconnected(.bluetoothPoweredOff)
+        )
+
+        XCTAssertEqual(state.connectionStatus.kind, .adapterNotDetected)
+        XCTAssertEqual(state.connectionStatus.statusKey, "home.connection_status.disconnected.bluetooth_powered_off")
+        XCTAssertEqual(state.connectionStatus.tone, .warning)
+        XCTAssertEqual(state.adapterCard.transportBadgeKey, "device_connection.transport.ble")
+        XCTAssertEqual(state.adapterCard.statusKey, "home.connection_status.disconnected.bluetooth_powered_off")
+        XCTAssertNil(state.adapterCard.linkDetailKey)
+    }
 }

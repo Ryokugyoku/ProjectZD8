@@ -38,7 +38,8 @@ final class BLEAdapterLinkConnectionTests: XCTestCase {
         XCTAssertEqual(harness.central.calls.count, 3)
         XCTAssertEqual(harness.central.calls.first, .retrieveConnectedPeripherals(Harness.supportedServiceUUIDs))
         XCTAssertEqual(harness.central.calls.dropFirst().first, .retrievePeripherals([Harness.targetIdentifier]))
-        guard case .scanForPeripherals(let services) = try XCTUnwrap(harness.central.calls.last) else {
+        guard case .scanForPeripherals(let scannedServices) = try XCTUnwrap(harness.central.calls.last),
+              let services = scannedServices else {
             return XCTFail("取得が空ならスキャンを始める必要があります: \(harness.central.calls)")
         }
         let expected = Set(AppleBluetoothUARTProfile.supported.map { $0.serviceUUID.uppercased() })

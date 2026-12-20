@@ -63,13 +63,13 @@ final class AppleCoreBluetoothCentralRole: NSObject, BLECentralRole, CBCentralMa
             .map(wrapper(for:))
     }
 
-    /// Service限定スキャンを開始します。
+    /// スキャンを開始します。
     ///
-    /// 責務: UUID文字列を `CBUUID` へ変換して重複通知なしのスキャンを開始します。
-    /// - Parameter serviceUUIDs: 対象Service UUID文字列。
-    func scanForPeripherals(withServices serviceUUIDs: [String]) {
+    /// 責務: UUID文字列を `CBUUID` へ変換し（`nil` 時は全広告スキャン）、重複通知なしのスキャンを開始します。
+    /// - Parameter serviceUUIDs: 対象Service UUID文字列。全広告スキャン時は `nil`。
+    func scanForPeripherals(withServices serviceUUIDs: [String]?) {
         centralManager.scanForPeripherals(
-            withServices: serviceUUIDs.map { CBUUID(string: $0) },
+            withServices: serviceUUIDs?.map { CBUUID(string: $0) },
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
         )
     }

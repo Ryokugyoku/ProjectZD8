@@ -49,10 +49,7 @@ struct IOSHomeAdapterCard: View {
     /// デフォルトアダプターの名称と常駐監視を反映した状態です。
     private var adapterIdentity: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-            Text("home.adapter.eyebrow")
-                .font(DesignTypographyTokens.caption.weight(.semibold))
-                .tracking(1.0)
-                .foregroundStyle(DesignColorTokens.textSecondary)
+            adapterEyebrowRow
             adapterTitle
                 .font(DesignTypographyTokens.sectionTitle)
                 .foregroundStyle(DesignColorTokens.textPrimary)
@@ -65,6 +62,40 @@ struct IOSHomeAdapterCard: View {
             .font(DesignTypographyTokens.footnote.weight(.semibold))
             .foregroundStyle(content.statusTone.color)
             .fixedSize(horizontal: false, vertical: true)
+            if let linkDetailKey = content.linkDetailKey {
+                Label {
+                    Text(LocalizedStringKey(linkDetailKey))
+                } icon: {
+                    Image(systemName: "antenna.radiowaves.left.and.right")
+                }
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(content.linkDetailTone.color)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let transportNoticeKey = content.transportNoticeKey {
+                Text(LocalizedStringKey(transportNoticeKey))
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// アダプター種別見出しと物理接続方式バッジの行です。
+    private var adapterEyebrowRow: some View {
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Text("home.adapter.eyebrow")
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .tracking(1.0)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            if let transportBadgeKey = content.transportBadgeKey {
+                Text(LocalizedStringKey(transportBadgeKey))
+                    .font(DesignTypographyTokens.caption.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .padding(.horizontal, DesignSpacingTokens.sm)
+                    .padding(.vertical, 2)
+                    .background(DesignColorTokens.accentCyan.opacity(0.12), in: Capsule())
+            }
         }
     }
 

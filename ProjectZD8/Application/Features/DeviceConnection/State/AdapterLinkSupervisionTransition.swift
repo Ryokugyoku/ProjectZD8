@@ -60,7 +60,7 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
              .recordingStartSelected, .recordingDidFinish, .finishingDidComplete, .recordingStartConfirmed:
             recordingResult(from: state, on: event, conditions: conditions)
         case .externalAdapterUseBegan:
-            externalAdapterUseBeganResult(from: state)
+            externalAdapterUseBeganResult(from: state, conditions: conditions)
         case .externalAdapterUseEnded:
             externalAdapterUseEndedResult(from: state, conditions: conditions)
         }
@@ -102,13 +102,18 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
     /// 手動接続の使用開始を、抑止中の見張りか手動接続の遷移へ渡します。
     ///
     /// 責務: 抑止中だけ見張りの遷移へ、それ以外は手動接続の遷移へ委ねます。
-    /// - Parameter state: 現在の監視状態。
+    /// - Parameters:
+    ///   - state: 現在の監視状態。
+    ///   - conditions: 状態以外の現在の条件。
     /// - Returns: 次の状態と作用。
-    private func externalAdapterUseBeganResult(from state: AdapterLinkSupervisionState) -> AdapterLinkSupervisionTransitionResult {
+    private func externalAdapterUseBeganResult(
+        from state: AdapterLinkSupervisionState,
+        conditions: AdapterLinkSupervisionConditions
+    ) -> AdapterLinkSupervisionTransitionResult {
         if case let .heldAfterUserStop(watch) = state {
-            return heldWatch.externalAdapterUseBegan(watch)
+            return heldWatch.externalAdapterUseBegan(watch, conditions: conditions)
         }
-        return externalAdapterUse.began(from: state)
+        return externalAdapterUse.began(from: state, conditions: conditions)
     }
 
     /// 手動接続の使用終了を、抑止中の見張りか手動接続の遷移へ渡します。
@@ -237,7 +242,7 @@ nonisolated struct AdapterLinkSupervisionTransition: Sendable {
         case let .recordingDidFinish(endReason):
             recording.recordingDidFinish(endReason: endReason, from: state, conditions: conditions)
         case .finishingDidComplete:
-            recording.finishingDidComplete(from: state)
+            recording.finishingDidComplete(from: state, conditions: conditions)
         case let .recordingStartConfirmed(announcesStart):
             recording.recordingStartConfirmed(announcesStart: announcesStart, from: state)
         default:

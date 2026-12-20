@@ -148,4 +148,50 @@ final class AdapterLinkSupervisionConditionsTests: XCTestCase {
         XCTAssertNil(F.conditions(linkState: .disconnected(.unknownUARTProfile)).recoverableTerminalTargetPreference)
         XCTAssertNil(F.conditions(linkState: .ready).recoverableTerminalTargetPreference)
     }
+
+    /// 手動接続開始時の常駐リンク一時休止判定は、開始済みかつ非 `.ready`/`.idle`/恒久終端の時だけ真を返します。
+    ///
+    /// 責務: `shouldSuspendLinkForExternalUse` の全リンク状態および `linkPreference == nil` の境界を確認します。
+    func testShouldSuspendLinkForExternalUse() {
+        let suspendable: [AdapterLinkState] = [
+            .awaitingPeripheral, .connecting, .discovering,
+            .disconnected(.bluetoothPoweredOff), .disconnected(.bluetoothUnauthorized),
+            .disconnected(.bluetoothUnsupported), .disconnected(.retryLimitExceeded),
+            .disconnected(.peripheralDisconnected(errorDescription: nil)),
+            .disconnected(.connectionFailed(errorDescription: nil)),
+            .disconnected(.discoveryFailed(errorDescription: nil)),
+            .disconnected(.discoveryTimedOut), .disconnected(.writeTimedOut)
+        ]
+        for state in suspendable {
+            XCTAssertTrue(F.conditions(linkState: state).shouldSuspendLinkForExternalUse, "\(state)")
+            XCTAssertFalse(F.conditions(linkPreference: nil, linkState: state).shouldSuspendLinkForExternalUse, "\(state)")
+        }
+
+        let nonSuspendable: [AdapterLinkState] = [
+            .idle, .ready, .disconnected(.unknownUARTProfile), .disconnected(.invalidIdentifier)
+        ]
+        for state in nonSuspendable {
+            XCTAssertFalse(F.conditions(linkState: state).shouldSuspendLinkForExternalUse, "\(state)")
+        }
+    }
+
+    /// 手動接続終了時の休止再開判定は、休止中・非使用中・リンク設定あり・稼働条件ありの4条件すべてを要求します。
+    ///
+    /// 責務: `shouldResumeLinkAfterExternalUse` が各条件欠落時に `false` になることを確認します。
+    func testShouldResumeLinkAfterExternalUseRequiresAllFourConditions() {
+        XCTAssertTrue(F.conditions(linkState: .idle, isLinkSuspendedForExternalUse: true).shouldResumeLinkAfterExternalUse)
+        XCTAssertFalse(F.conditions(linkState: .idle, isLinkSuspendedForExternalUse: false).shouldResumeLinkAfterExternalUse)
+        XCTAssertFalse(
+            F.conditions(linkState: .idle, isExternalAdapterUseActive: true, isLinkSuspendedForExternalUse: true)
+                .shouldResumeLinkAfterExternalUse
+        )
+        XCTAssertFalse(
+            F.conditions(linkPreference: nil, linkState: .idle, isLinkSuspendedForExternalUse: true)
+                .shouldResumeLinkAfterExternalUse
+        )
+        XCTAssertFalse(
+            F.conditions(isSignedIn: false, linkState: .idle, isLinkSuspendedForExternalUse: true)
+                .shouldResumeLinkAfterExternalUse
+        )
+    }
 }

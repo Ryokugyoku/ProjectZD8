@@ -10,8 +10,8 @@ final class BLECentralRoleFake: BLECentralRole {
         case retrievePeripherals([UUID])
         /// Service指定での接続済み取得です。
         case retrieveConnectedPeripherals([String])
-        /// Service限定スキャンの開始です。
-        case scanForPeripherals([String])
+        /// スキャンの開始です。全広告スキャン時は `nil` を記録します。
+        case scanForPeripherals([String]?)
         /// スキャンの停止です。
         case stopScan
         /// 接続要求です。
@@ -79,8 +79,8 @@ final class BLECentralRoleFake: BLECentralRole {
 
     /// スキャン開始を記録します。
     ///
-    /// 責務: 指定Service UUIDとともに呼び出しを記録します。
-    func scanForPeripherals(withServices serviceUUIDs: [String]) {
+    /// 責務: 指定Service UUID（または全広告スキャン時は `nil`）とともに呼び出しを記録します。
+    func scanForPeripherals(withServices serviceUUIDs: [String]?) {
         calls.append(.scanForPeripherals(serviceUUIDs))
     }
 

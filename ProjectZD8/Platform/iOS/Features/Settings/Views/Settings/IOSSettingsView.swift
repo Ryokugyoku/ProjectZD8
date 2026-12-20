@@ -67,6 +67,12 @@ struct IOSSettingsView: View {
     /// 交通規制データの管理画面の操作をRoadRegulationへ通知するクロージャです。
     let sendRoadRegulationAction: (RoadRegulationSettingsAction) -> Void
 
+    /// 常駐リンク監視の現在状態です。
+    var supervisionState: AdapterLinkSupervisionState = .standby
+
+    /// 常駐BLEリンクの現在状態です。
+    var linkState: AdapterLinkState = .idle
+
     /// 現在の設定言語から生成したロケールです。
     private var currentLocale: Locale {
         Locale(identifier: accountSettings.language.localeIdentifier)
@@ -79,6 +85,7 @@ struct IOSSettingsView: View {
         ScrollViewReader { scrollProxy in
             settingsList
                 .onAppear {
+                    send(.settingsAppeared)
                     presentAdapterAttentionIfNeeded(
                         sequence: state.adapterAttentionSequence,
                         isPending: state.hasPendingAdapterAttention,
@@ -133,6 +140,8 @@ struct IOSSettingsView: View {
             IOSSettingsOBDSection(
                 selectedAdapters: state.selectedAdapters,
                 defaultAdapterPreference: state.defaultAdapterPreference,
+                supervisionState: supervisionState,
+                linkState: linkState,
                 attentionProgress: accessibilityReduceMotion ? 0 : adapterAttentionProgress,
                 automaticRecordingSection: automaticRecordingSection,
                 routeRecordingSection: routeRecordingSection,

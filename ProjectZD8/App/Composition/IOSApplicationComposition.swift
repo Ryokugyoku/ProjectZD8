@@ -354,13 +354,19 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// iOS Bluetooth探索とConnection設定保存を注入した設定プレゼンテーションモデルを生成します。
     ///
     /// 責務: iOSの探索・保存実装をDeviceConnectionユースケースと設定表示境界へ結び付けます。
+    /// バックグラウンド状態復元起動時の二重 `CBCentralManager` 起動を防ぐため、初期化時の自動BLE探索は無効化します。
     /// - Returns: 接続済みExternalAccessoryとBLE探索およびデフォルト設定保存を使用するモデル。
     static func makeSettingsPresentationModel() -> IOSSettingsPresentationModel {
         let externalAccessoryConfiguration = IOSExternalAccessoryProtocolConfiguration()
+        let externalAccessoryDiscovery = IOSExternalAccessoryAdapterDiscovery(
+            configuration: externalAccessoryConfiguration
+        )
+        let residentDiscoveryState = residentLink.discoveryState
         let discovery = DemoIncludedAdapterDiscovery(
             wrapping: IOSBluetoothAdapterDiscovery(
-                externalAccessoryConfiguration: externalAccessoryConfiguration,
-                residentAdapterState: residentLink.discoveryState
+                externalAccessoryDiscovery: externalAccessoryDiscovery,
+                lowEnergyDiscovery: AppleCoreBluetoothAdapterDiscovery(),
+                residentAdapterState: residentDiscoveryState
             ),
             demoCandidates: DemoOBDAdapter.bluetoothCandidates
         )
@@ -372,7 +378,12 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             latestDiscovery: latestDiscovery,
             defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
                 preferencePort: preferenceStore
-            )
+            ),
+            startsDiscoveryOnInit: false,
+            isForeground: { UIApplication.shared.applicationState != .background },
+            discoverExternalAccessories: { externalAccessoryDiscovery.connectedAdapters() },
+            residentConnectedAdapter: { residentDiscoveryState.connectedBluetoothAdapter() },
+            demoBluetoothAdapters: { DemoOBDAdapter.bluetoothCandidates }
         )
     }
 

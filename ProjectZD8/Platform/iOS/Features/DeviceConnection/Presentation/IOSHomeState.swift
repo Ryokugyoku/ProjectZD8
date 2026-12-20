@@ -21,6 +21,8 @@ struct IOSHomeState: Equatable {
     let defaultAdapterAvailability: DefaultAdapterAvailability
     /// 常駐リンク監視の現在状態です。
     let supervisionState: AdapterLinkSupervisionState
+    /// 常駐BLEリンク自体の現在状態です。
+    let linkState: AdapterLinkState?
     /// ホームの配置、統一接続ステータス、アダプターカード、セッション見出しの内容です。
     let screen: HomeScreenState
 
@@ -73,12 +75,14 @@ struct IOSHomeState: Equatable {
     ///   - activeSession: 記録中の接続セッション。記録していなければ `nil`。
     ///   - vehicles: 車両名の解決に使う登録車両。
     ///   - supervisionState: iOS 常駐リンク監視の現在状態。既定値は `.standby`。
+    ///   - linkState: iOS 常駐BLEリンクの現在状態。既定値は `nil`。
     init(
         settingsState: IOSSettingsState,
         liveTelemetryState: LiveTelemetryState = .init(),
         activeSession: ConnectionSession? = nil,
         vehicles: [VehicleProfile] = [],
-        supervisionState: AdapterLinkSupervisionState = .standby
+        supervisionState: AdapterLinkSupervisionState = .standby,
+        linkState: AdapterLinkState? = nil
     ) {
         let availability = DefaultAdapterAvailability(
             preference: settingsState.defaultAdapterPreference,
@@ -86,13 +90,16 @@ struct IOSHomeState: Equatable {
         )
         defaultAdapterAvailability = availability
         self.supervisionState = supervisionState
+        self.linkState = linkState
         screen = HomeScreenState(
             defaultAdapterAvailability: availability,
             connectionEndpoint: availability.connectionEndpoint,
             telemetry: liveTelemetryState,
             activeSession: activeSession,
             vehicles: vehicles,
-            supervisionState: supervisionState
+            supervisionState: supervisionState,
+            defaultAdapterTransport: settingsState.defaultAdapterPreference?.connectionTransport,
+            linkState: linkState
         )
     }
 }

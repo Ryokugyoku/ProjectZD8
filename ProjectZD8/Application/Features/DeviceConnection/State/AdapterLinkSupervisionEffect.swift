@@ -6,6 +6,12 @@ nonisolated enum AdapterLinkSupervisionEffect: Equatable, Sendable {
     /// 常駐リンクを停止します。
     case stopLink
 
+    /// 手動接続との `CBCentralManager` 競合を避けるため、非 `ready` の常駐リンクを一時休止します。
+    case suspendLinkForExternalUse
+
+    /// 手動接続の終了後に一時休止していた常駐リンクを再開します。
+    case resumeLinkAfterExternalUse
+
     /// 車両検知通知の許可・カテゴリ・[記録開始]の受け口を準備します(初回だけ実行されます)。
     case prepareNotifications
 

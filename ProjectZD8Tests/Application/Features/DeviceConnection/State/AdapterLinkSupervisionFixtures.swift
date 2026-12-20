@@ -129,6 +129,7 @@ enum AdapterLinkSupervisionFixtures {
     ///   - hasValidRecordingIntent: 有効期限内の記録開始の意思を保持しているか。
     ///   - externalAdapterUseEndReason: 手動接続終了時の記録終了理由。
     ///   - externalAdapterUseEndpoint: 手動接続で使用していたOBD接続終端。
+    ///   - isLinkSuspendedForExternalUse: 常駐リンクが手動接続のため一時休止中か。
     /// - Returns: 遷移の条件。
     static func conditions(
         isSupervisionStarted: Bool = true,
@@ -142,7 +143,8 @@ enum AdapterLinkSupervisionFixtures {
         lastVehicleConfirmationSentAt: Date? = nil,
         hasValidRecordingIntent: Bool = false,
         externalAdapterUseEndReason: ConnectionSessionEndReason? = nil,
-        externalAdapterUseEndpoint: OBDConnectionEndpoint? = nil
+        externalAdapterUseEndpoint: OBDConnectionEndpoint? = nil,
+        isLinkSuspendedForExternalUse: Bool = false
     ) -> AdapterLinkSupervisionConditions {
         AdapterLinkSupervisionConditions(
             isSupervisionStarted: isSupervisionStarted,
@@ -156,7 +158,8 @@ enum AdapterLinkSupervisionFixtures {
             lastVehicleConfirmationSentAt: lastVehicleConfirmationSentAt,
             hasValidRecordingIntent: hasValidRecordingIntent,
             externalAdapterUseEndReason: externalAdapterUseEndReason,
-            externalAdapterUseEndpoint: externalAdapterUseEndpoint
+            externalAdapterUseEndpoint: externalAdapterUseEndpoint,
+            isLinkSuspendedForExternalUse: isLinkSuspendedForExternalUse
         )
     }
 

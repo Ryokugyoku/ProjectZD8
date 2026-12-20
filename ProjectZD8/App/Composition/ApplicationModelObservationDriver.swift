@@ -87,6 +87,8 @@ final class ApplicationModelObservationDriver {
     #if os(iOS)
     /// 直近に反映した既定アダプター設定です。
     private var lastDefaultAdapterPreference: DefaultAdapterPreference?
+    /// 直近に反映した常駐BLEリンク状態です。
+    private var lastAdapterLinkState: AdapterLinkState?
     #endif
 
     #if os(iOS)
@@ -146,6 +148,9 @@ final class ApplicationModelObservationDriver {
         if let iosAdapters {
             lastDefaultAdapterPreference = iosAdapters.settings.state.defaultAdapterPreference
             observeDefaultAdapterPreference()
+            lastAdapterLinkState = iosAdapters.adapterLinkSupervision.currentLinkState
+            synchronizeResidentAdapterIfBLE(using: iosAdapters)
+            observeAdapterLinkState()
         }
         #endif
     }
@@ -239,6 +244,34 @@ final class ApplicationModelObservationDriver {
         guard current != lastDefaultAdapterPreference else { return }
         lastDefaultAdapterPreference = current
         iosAdapters.adapterLinkSupervision.defaultAdapterPreferenceDidChange()
+        synchronizeResidentAdapterIfBLE(using: iosAdapters)
+    }
+
+    /// 常駐BLEリンク状態の次の変化を観測し、非デモ BLE 設定時のみ設定モデルのプライマリー状態を即時同期します。
+    ///
+    /// 責務: 常駐リンクが接続・探索・切断した変化を設定画面・ホーム画面の表示へ遅延なく反映し、Classic 設定時は上書きしません。
+    private func observeAdapterLinkState() {
+        guard let iosAdapters else { return }
+        let current = withObservationTracking {
+            iosAdapters.adapterLinkSupervision.currentLinkState
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.observeAdapterLinkState() }
+        }
+        guard current != lastAdapterLinkState else { return }
+        lastAdapterLinkState = current
+        synchronizeResidentAdapterIfBLE(using: iosAdapters)
+    }
+
+    /// 既定アダプターが非デモ BLE の場合に限り、常駐リンク状態を `settings` へ同期します。
+    ///
+    /// 責務: Bluetooth Classic 設定時の `selectedAdapters[.primary]` を誤って消去しないよう種別を検査します。
+    private func synchronizeResidentAdapterIfBLE(using iosAdapters: IOSAdapterTargets) {
+        guard let preference = iosAdapters.settings.state.defaultAdapterPreference,
+              preference.connectionTransport == .bluetoothLowEnergy,
+              !preference.isDemoAdapter else {
+            return
+        }
+        iosAdapters.settings.synchronizeResidentAdapter()
     }
     #endif
 

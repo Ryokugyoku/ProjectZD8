@@ -12911,6 +12911,72 @@
         }
       }
     },
+    "device_connection.transport.ble" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth LE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth LE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth LE"
+          }
+        }
+      }
+    },
+    "device_connection.transport.bluetooth_classic" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic"
+          }
+        }
+      }
+    },
+    "device_connection.transport.usb_serial" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USB Serial"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USB Serie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "USB シリアル"
+          }
+        }
+      }
+    },
     "garage.activity.duration" : {
       "localizations" : {
         "en" : {
@@ -20429,6 +20495,28 @@
         }
       }
     },
+    "home.adapter.classic_manual_only_notice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic supports manual connection only (not eligible for background auto-connection)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic solo admite conexión manual (no es compatible con la conexión automática)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic は手動接続専用です（自動接続の対象外）"
+          }
+        }
+      }
+    },
     "home.adapter.detected" : {
       "localizations" : {
         "en" : {
@@ -20539,6 +20627,28 @@
         }
       }
     },
+    "home.connection_status.awaiting_peripheral" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for adapter signal…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando señal del adaptador…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アダプターの信号を待機中…"
+          }
+        }
+      }
+    },
     "home.connection_status.awaiting_recording_start" : {
       "localizations" : {
         "en" : {
@@ -20557,6 +20667,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "車両を検知済み（記録開始待ち）"
+          }
+        }
+      }
+    },
+    "home.connection_status.classic_manual_not_detected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic not connected (manual connection)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic no conectado (conexión manual)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth Classic 未接続（手動接続のみ）"
+          }
+        }
+      }
+    },
+    "home.connection_status.classic_manual_ready" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected (Bluetooth Classic manual connection)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectado (conexión manual Bluetooth Classic)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検出済み（Bluetooth Classic 手動接続）"
           }
         }
       }
@@ -20671,6 +20825,248 @@
         }
       }
     },
+    "home.connection_status.disconnected.bluetooth_powered_off" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: Bluetooth is turned off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: Bluetooth está desactivado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中：Bluetooth がオフです"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.bluetooth_unauthorized" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: Bluetooth permission is required"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: se requiere permiso de Bluetooth"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中：Bluetooth の許可が必要です"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.bluetooth_unsupported" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: Bluetooth LE is unavailable on this device"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: Bluetooth LE no está disponible en este dispositivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中：この端末では Bluetooth LE を利用できません"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.connection_failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection failed; retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de conexión; reintentando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続に失敗しました（再試行中）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.discovery_failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service discovery failed; retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error al descubrir el servicio; reintentando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サービス探索に失敗しました（再試行中）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.discovery_timed_out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service discovery timed out; retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de espera agotado en el descubrimiento; reintentando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サービス探索がタイムアウトしました（再試行中）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.invalid_identifier" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: Invalid adapter identifier (reselect adapter)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: identificador de adaptador no válido"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中：アダプター識別子が不正です（再選択が必要）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.peripheral_disconnected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected from adapter; retrying…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectado del adaptador; reintentando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アダプターから切断されました（再接続中）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.retry_limit_exceeded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto-reconnect paused after retry limit (reopens in foreground)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconexión automática en pausa por límite de reintentos"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試行上限のため一時停止中（前面復帰で再開）"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.unknown_uart_profile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: Unsupported BLE UART profile"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: perfil BLE UART no compatible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止中：非対応の BLE UART プロファイルです"
+          }
+        }
+      }
+    },
+    "home.connection_status.disconnected.write_timed_out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command write timed out; reconnecting…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de espera agotado al escribir; reconectando…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンド送信がタイムアウトしました（再接続中）"
+          }
+        }
+      }
+    },
     "home.connection_status.held_after_user_stop" : {
       "localizations" : {
         "en" : {
@@ -20711,6 +21107,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "アダプターを準備中…"
+          }
+        }
+      }
+    },
+    "home.connection_status.link_connecting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting BLE link…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando enlace BLE…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE リンクへ接続中…"
+          }
+        }
+      }
+    },
+    "home.connection_status.link_discovering" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discovering BLE UART services…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descubriendo servicios BLE UART…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BLE UART サービスを探索中…"
           }
         }
       }
@@ -34907,6 +35347,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "プライマリーアダプターを選択"
+          }
+        }
+      }
+    },
+    "settings.adapter.status.classic_manual_not_detected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual connection only (not connected via iOS Bluetooth)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo conexión manual (sin conexión Bluetooth de iOS)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動接続専用（iOS Bluetooth 未接続）"
+          }
+        }
+      }
+    },
+    "settings.adapter.status.classic_manual_ready" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected (manual connection only; auto-connection unavailable)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detectado (solo conexión manual; sin conexión automática)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検出済み（手動接続専用・自動接続対象外）"
           }
         }
       }

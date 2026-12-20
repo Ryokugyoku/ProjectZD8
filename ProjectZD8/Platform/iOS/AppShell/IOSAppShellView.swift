@@ -27,6 +27,9 @@ struct IOSAppShellView: View {
     /// 常駐リンク監視の現在状態です。
     let supervisionState: AdapterLinkSupervisionState
 
+    /// 常駐BLEリンク自体の現在状態です。
+    let linkState: AdapterLinkState
+
     /// 接続セッション履歴を提供するモデルです。
     let connectionHistoryModel: ConnectionHistoryModel
 
@@ -88,6 +91,7 @@ struct IOSAppShellView: View {
     ///   - maintenanceModel: 車両別の整備一覧、編集、同期状態を提供するモデル。
     ///   - liveTelemetryModel: 主要PID読取状態を提供するモデル。
     ///   - supervisionState: 常駐リンク監視の現在状態。既定値は `.standby`。
+    ///   - linkState: 常駐BLEリンクの現在状態。既定値は `.idle`。
     ///   - connectionHistoryModel: アカウント単位の接続履歴を提供するモデル。
     ///   - connectionSessionLifecycleModel: 記録中の接続セッションを提供するモデル。
     ///   - sessionLogAnalysisModel: 保存済みPID時系列解析を提供するモデル。
@@ -112,6 +116,7 @@ struct IOSAppShellView: View {
         maintenanceModel: MaintenanceModel,
         liveTelemetryModel: LiveTelemetryModel,
         supervisionState: AdapterLinkSupervisionState = .standby,
+        linkState: AdapterLinkState = .idle,
         connectionHistoryModel: ConnectionHistoryModel,
         connectionSessionLifecycleModel: ConnectionSessionLifecycleModel,
         sessionLogAnalysisModel: SessionLogAnalysisModel,
@@ -136,6 +141,7 @@ struct IOSAppShellView: View {
         self.maintenanceModel = maintenanceModel
         self.liveTelemetryModel = liveTelemetryModel
         self.supervisionState = supervisionState
+        self.linkState = linkState
         self.connectionHistoryModel = connectionHistoryModel
         self.connectionSessionLifecycleModel = connectionSessionLifecycleModel
         self.sessionLogAnalysisModel = sessionLogAnalysisModel
@@ -221,6 +227,7 @@ struct IOSAppShellView: View {
             maintenanceState: maintenanceModel.state,
             liveTelemetryState: liveTelemetryModel.state,
             supervisionState: supervisionState,
+            linkState: linkState,
             activeConnectionSession: connectionSessionLifecycleModel.activeSession,
             connectionHistoryState: connectionHistoryModel.state,
             sessionLogAnalysisState: sessionLogAnalysisModel.state,
