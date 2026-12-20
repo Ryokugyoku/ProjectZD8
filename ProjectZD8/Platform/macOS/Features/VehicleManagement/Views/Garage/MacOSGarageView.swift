@@ -132,39 +132,52 @@ struct MacOSGarageView: View {
 
     /// 一覧表示時に統合ツールバーへ配置する操作ボタン群です。
     ///
-    /// 責務: 選択車両の編集・PID 設定、一覧同期、新規追加ボタンを統合ツールバーへ接続します。
+    /// 責務: `MacOSGarageToolbarState` に基づき、選択車両操作群と一覧全体操作群をツールバーへ配置します。
     /// - Parameter selected: 現在選択中の車両プロフィール。
     /// - Returns: ツールバー項目群。
     @ToolbarContentBuilder
     private func garageToolbar(selected: VehicleProfile?) -> some ToolbarContent {
-        if state.editingVehicle == nil, state.phase != .confirmingIdentification {
+        let toolbarState = MacOSGarageToolbarState(state: state, selectedVehicle: selected)
+        if toolbarState.isVisible {
+            if !toolbarState.selectionItems.isEmpty {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    ForEach(toolbarState.selectionItems) { item in
+                        toolbarButton(for: item)
+                    }
+                }
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
             ToolbarItemGroup(placement: .primaryAction) {
-                if let selected {
-                    Button {
-                        send(.editRequested(selected.id))
-                    } label: {
-                        Label("garage.edit", systemImage: "slider.horizontal.3")
-                    }
-                    Button {
-                        send(.pidSettingsRequested(selected.id))
-                    } label: {
-                        Label("garage.pid_settings.open", systemImage: "waveform.path.ecg")
-                    }
+                ForEach(toolbarState.catalogItems) { item in
+                    toolbarButton(for: item)
                 }
-                Button {
-                    send(.refreshRequested)
-                } label: {
-                    Label("garage.refresh", systemImage: "arrow.clockwise")
-                }
-                Button {
-                    send(.manualRegistrationRequested)
-                } label: {
-                    Label("garage.add_vehicle", systemImage: "plus")
-                }
+            }
+        }
+    }
+
+    /// 1 件のツールバー項目仕様をスタイル・ツールチップ付きのボタンへ変換します。
+    ///
+    /// 責務: アイコン＋タイトル表示、ツールチップ、無効状態、アクセシビリティ識別子を統一的に適用します。
+    /// - Parameter item: 描画対象のツールバー項目仕様。
+    /// - Returns: 設定済みのツールバーボタンビュー。
+    @ViewBuilder
+    private func toolbarButton(for item: MacOSGarageToolbarState.ToolbarItemContent) -> some View {
+        let baseButton = Button {
+            send(item.action.managementAction)
+        } label: {
+            Label(LocalizedStringKey(item.titleKey), systemImage: item.symbolName)
+        }
+        .labelStyle(.titleAndIcon)
+        .help(LocalizedStringKey(item.helpKey))
+        .disabled(!item.isEnabled)
+        .accessibilityIdentifier(item.accessibilityIdentifier)
+
+        if item.isProminent {
+            baseButton
                 .buttonStyle(.borderedProminent)
                 .tint(DesignColorTokens.accentCyan)
-                .accessibilityIdentifier("macos-garage-add")
-            }
+        } else {
+            baseButton
         }
     }
 

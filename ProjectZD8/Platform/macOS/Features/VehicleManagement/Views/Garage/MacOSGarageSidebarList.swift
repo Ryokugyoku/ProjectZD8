@@ -17,6 +17,8 @@ struct MacOSGarageSidebarList: View {
     @Binding var searchQuery: String
     /// 車両選択時の通知コールバックです。
     let onSelect: (VehicleID) -> Void
+    /// セッション数単位の解決に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
 
     /// 検索バー、全体サマリー、車両行リストを縦に並べて左ペインを構築します。
     ///
@@ -135,8 +137,8 @@ struct MacOSGarageSidebarList: View {
                             )
                     }
                 }
-                Text(rowSubtitle(for: vehicle, activity: activity))
-                    .font(DesignTypographyTokens.caption)
+                Text(MacOSGarageSidebarPresentation.rowSubtitle(for: vehicle, activity: activity, locale: locale))
+                    .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
                     .lineLimit(1)
             }
@@ -170,19 +172,6 @@ struct MacOSGarageSidebarList: View {
         case let .localizedKey(key):
             Text(LocalizedStringKey(key))
         }
-    }
-
-    /// 左ペイン行の 2 行目に表示する補足文字列を返します。
-    ///
-    /// 責務: スペック副題がある場合はそれを、ない場合は識別子を表示します。
-    /// - Parameters:
-    ///   - vehicle: 対象の車両プロフィール。
-    ///   - activity: 活動集計。
-    /// - Returns: 2 行目の表示文字列。
-    private func rowSubtitle(for vehicle: VehicleProfile, activity: VehicleActivitySummary) -> String {
-        let subtitle = GaragePresentationContent.subtitleText(for: vehicle)
-        let base = subtitle ?? GaragePresentationContent.displayIdentifierText(for: vehicle)
-        return activity.sessionCount > 0 ? "\(base) • \(activity.sessionCount)" : base
     }
 
     /// 1pt の境界線です。

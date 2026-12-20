@@ -15,6 +15,8 @@ struct IOSGarageVehicleCard: View {
     let onDelete: (VehicleProfile) -> Void
     /// コンディション・性能総括画面を開くコールバックです。
     let onOpenConditionSummary: (VehicleProfile) -> Void
+    /// 表示書式・時間表記に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
 
     /// 上段の車両概要と 1pt 区切り線以下の標準操作リストを 1 枚の `contentCard` へ描画します。
     ///
@@ -106,7 +108,7 @@ struct IOSGarageVehicleCard: View {
                 .designNumericFont(DesignTypographyTokens.caption.weight(.medium))
                 .foregroundStyle(DesignColorTokens.textPrimary)
             if activity.totalRecordedDuration > 0 {
-                Text(GaragePresentationContent.durationText(activity.totalRecordedDuration))
+                Text(GaragePresentationContent.durationText(activity.totalRecordedDuration, locale: locale))
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
             }

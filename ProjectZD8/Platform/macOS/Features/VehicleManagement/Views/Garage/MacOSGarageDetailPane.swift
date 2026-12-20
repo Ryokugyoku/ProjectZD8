@@ -13,6 +13,8 @@ struct MacOSGarageDetailPane: View {
     let onDelete: (VehicleProfile) -> Void
     /// コンディション・性能総括画面を開くコールバックです。
     let onOpenConditionSummary: (VehicleID) -> Void
+    /// 日時・数値・時間表記に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
 
     /// ステータスバナーと選択車両の詳細セクション群を中央寄せ最大幅レイアウトで描画します。
     ///
@@ -69,7 +71,7 @@ struct MacOSGarageDetailPane: View {
             detailRow(
                 labelKey: LocalizedStringKey(identifierKey),
                 value: GaragePresentationContent.displayIdentifierText(for: vehicle),
-                monospaced: true
+                isNumeric: true
             )
             hairlineDivider
             detailRow(
@@ -93,14 +95,14 @@ struct MacOSGarageDetailPane: View {
             }
             if let year = vehicle.modelYear {
                 hairlineDivider
-                detailRow(labelKey: "garage.field.model_year", value: String(year), monospaced: true)
+                detailRow(labelKey: "garage.field.model_year", value: String(year), isNumeric: true)
             }
             if let tank = vehicle.tankCapacityLiters {
                 hairlineDivider
                 detailRow(
                     labelKey: "garage.field.tank",
-                    value: tank.formatted(.number.precision(.fractionLength(0...1))) + " L",
-                    monospaced: true
+                    value: tank.formatted(.number.precision(.fractionLength(0...1)).locale(locale)) + " L",
+                    isNumeric: true
                 )
             }
             if !vehicle.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -137,20 +139,20 @@ struct MacOSGarageDetailPane: View {
             detailRow(
                 labelKey: "garage.activity.sessions",
                 valueKey: "garage.activity.session_count_value \(activity.sessionCount)",
-                monospaced: true
+                isNumeric: true
             )
             hairlineDivider
             detailRow(
                 labelKey: "garage.activity.duration",
-                value: GaragePresentationContent.durationText(activity.totalRecordedDuration),
-                monospaced: true
+                value: GaragePresentationContent.durationText(activity.totalRecordedDuration, locale: locale),
+                isNumeric: true
             )
             if let odometer = activity.latestOdometerKilometers {
                 hairlineDivider
                 detailRow(
                     labelKey: "garage.activity.odometer",
-                    value: odometer.formatted(.number.precision(.fractionLength(0...1))) + " km",
-                    monospaced: true
+                    value: odometer.formatted(.number.precision(.fractionLength(0...1)).locale(locale)) + " km",
+                    isNumeric: true
                 )
             }
             hairlineDivider
@@ -301,40 +303,74 @@ struct MacOSGarageDetailPane: View {
     ///   - labelKey: 項目ラベルのローカライズキー。
     ///   - valueKey: 値のローカライズキー（`value` より優先）。
     ///   - value: 表示する文字列値。
-    ///   - monospaced: 等幅数字表示を有効にするかどうか。
+    ///   - isNumeric: 等幅数字フォントを適用するかどうか。
     /// - Returns: 詳細行ビュー。
     private func detailRow(
         labelKey: LocalizedStringKey,
         valueKey: LocalizedStringKey? = nil,
         value: String? = nil,
-        monospaced: Bool = false
+        isNumeric: Bool = false
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.md) {
             Text(labelKey)
                 .font(DesignTypographyTokens.body)
                 .foregroundStyle(DesignColorTokens.textPrimary)
             Spacer(minLength: DesignSpacingTokens.md)
-            if let valueKey {
-                Text(valueKey)
-                    .font(DesignTypographyTokens.body)
-                    .foregroundStyle(DesignColorTokens.textSecondary)
-                    .monospacedDigit()
-            } else if let value {
-                Text(value)
-                    .font(monospaced ? DesignTypographyTokens.body.monospaced() : DesignTypographyTokens.body)
-                    .foregroundStyle(DesignColorTokens.textSecondary)
-                    .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
-                    .textSelection(.enabled)
-            }
+            detailValueText(valueKey: valueKey, value: value, isNumeric: isNumeric)
         }
         .padding(.horizontal, DesignSpacingTokens.lg)
         .padding(.vertical, DesignSpacingTokens.md)
     }
 
+    /// 等幅数字の有無を切り替えて詳細行の値ビューを構築します。
+    ///
+    /// 責務: 数値・識別子には `.designNumericFont` を、通常テキストには標準本文フォントを適用します。
+    /// - Parameters:
+    ///   - valueKey: 値のローカライズキー。
+    ///   - value: 表示する文字列値。
+    ///   - isNumeric: 等幅数字フォントを適用するかどうか。
+    /// - Returns: フォント適用済みの値ビュー。
+    @ViewBuilder
+    private func detailValueText(
+        valueKey: LocalizedStringKey?,
+        value: String?,
+        isNumeric: Bool
+    ) -> some View {
+        if isNumeric {
+            rawDetailValueText(valueKey: valueKey, value: value)
+                .designNumericFont(DesignTypographyTokens.body)
+        } else {
+            rawDetailValueText(valueKey: valueKey, value: value)
+                .font(DesignTypographyTokens.body)
+        }
+    }
+
+    /// 値キーまたは文字列から共通テキスト装飾済みの詳細値ビューを生成します。
+    ///
+    /// 責務: `valueKey` を優先しつつ、`value` の右寄せ・テキスト選択可否を整えます。
+    /// - Parameters:
+    ///   - valueKey: 値のローカライズキー。
+    ///   - value: 表示する文字列値。
+    /// - Returns: 装飾済みの詳細値 `Text` ビュー。
+    @ViewBuilder
+    private func rawDetailValueText(
+        valueKey: LocalizedStringKey?,
+        value: String?
+    ) -> some View {
+        if let valueKey {
+            Text(valueKey)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+        } else if let value {
+            Text(value)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .multilineTextAlignment(.trailing)
+                .textSelection(.enabled)
+        }
+    }
+
     /// 日時フォーマットを表示する詳細行を構築します。
     ///
-    /// 責務: 年月日時分を等幅数字で整列表示します。
+    /// 責務: 年月日時分を現在ロケールかつ等幅数字で整列表示します。
     /// - Parameters:
     ///   - labelKey: 項目ラベルのローカライズキー。
     ///   - date: 表示する日時。
@@ -345,7 +381,7 @@ struct MacOSGarageDetailPane: View {
                 .font(DesignTypographyTokens.body)
                 .foregroundStyle(DesignColorTokens.textPrimary)
             Spacer(minLength: DesignSpacingTokens.md)
-            Text(date, format: .dateTime.year().month().day().hour().minute())
+            Text(date, format: .dateTime.year().month().day().hour().minute().locale(locale))
                 .designNumericFont(DesignTypographyTokens.body)
                 .foregroundStyle(DesignColorTokens.textSecondary)
         }
