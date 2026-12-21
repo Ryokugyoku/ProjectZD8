@@ -23,7 +23,7 @@ public enum ConnectionSessionLocationTrackValueFixtures {
     /// 責務: マイクロ秒で正確に表せる時刻と、任意項目の有無が混ざった位置を決定的に作ります。
     /// - Parameter index: 値を変える添字。
     /// - Returns: 不変条件を満たす位置。
-    /// - Throws: 生成できない場合の `XCTUnwrap` 失敗。
+    /// - Throws: `LocationFix` の不変条件を満たさない場合の `FixtureError.invalidLocationFix`。
     public static func fix(_ index: Int) throws -> LocationFix {
         let hasOptionals = index % 2 == 0
         guard let result = LocationFix(

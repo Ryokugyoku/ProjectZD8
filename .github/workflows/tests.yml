@@ -118,25 +118,27 @@ jobs:
 
           # Swift Package (ZD8Domain) のカバレッジを lcov.info に統合する。
           codecov_json="$(swift test --package-path Packages --show-codecov-path || true)"
-          if [ -n "$codecov_json" ]; then
+          if [ -n "$codecov_json" ] && [ -f "$codecov_json" ]; then
             codecov_dir="$(dirname "$codecov_json")"
             debug_dir="$(dirname "$codecov_dir")"
             pkg_profdata="${codecov_dir}/default.profdata"
-            pkg_bin="$(find "$debug_dir" -maxdepth 4 -path '*.xctest/Contents/MacOS/*' -type f -print -quit || true)"
+            pkg_bin="$(find "$debug_dir" -maxdepth 4 -path '*.xctest/Contents/MacOS/*' -type f -perm -u+x -print -quit || true)"
             if [ -f "$pkg_profdata" ] && [ -n "$pkg_bin" ]; then
               xcrun llvm-cov export \
                 -format=lcov \
                 -instr-profile "$pkg_profdata" \
-                -ignore-filename-regex '/(Tests|TestSupport|\.build)/' \
+                -ignore-filename-regex '/Packages/(Tests|TestSupport)/|/\.build/' \
                 "$pkg_bin" \
                 >> "$COVERAGE_DIR/lcov.info"
             else
               echo "::warning::Swift package coverage data was not found; skipping ZD8Domain lcov export."
             fi
+          else
+            echo "::warning::Swift package codecov json was not found; skipping ZD8Domain lcov export."
           fi
 
           exported_count="$(grep -c '^SF:' "$COVERAGE_DIR/lcov.info" || true)"
-          echo "Exported ${exported_count} source files to $COVERAGE_DIR/lcov.info"
+          echo "Exported ${exported_count:-0} source files to $COVERAGE_DIR/lcov.info"
 
       - name: Upload coverage report
         if: ${{ !cancelled() }}
