@@ -74,6 +74,9 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Run Swift package unit tests
+        run: swift test --package-path Packages --enable-code-coverage
+
       # カバレッジの書き出しはテストの成否判定に影響させない(失敗しても job を落とさない)。
       - name: Export coverage report (lcov)
         if: ${{ !cancelled() }}
@@ -84,37 +87,56 @@ jobs:
           set -euo pipefail
           derived_data_root="${HOME}/Library/Developer/Xcode/DerivedData"
           mkdir -p "$COVERAGE_DIR"
+          : > "$COVERAGE_DIR/lcov.info"
 
           profdata="$(find "$derived_data_root" -path '*/Build/ProfileData/*' -name Coverage.profdata -print0 \
-            | xargs -0 ls -t | head -n 1)"
-          if [ -z "$profdata" ]; then
-            echo "::warning::Coverage.profdata was not found; skipping lcov export."
-            exit 0
-          fi
+            | xargs -0 ls -t | head -n 1 || true)"
           test_bundle="$(find "$derived_data_root" \
             -path '*/Build/Products/Debug/*.app/Contents/PlugIns/ProjectZD8Tests.xctest' \
-            -type d -print -quit)"
-          if [ -z "$test_bundle" ]; then
-            echo "::warning::ProjectZD8Tests.xctest was not found; skipping lcov export."
-            exit 0
+            -type d -print -quit || true)"
+
+          if [ -n "$profdata" ] && [ -n "$test_bundle" ]; then
+            app_macos_dir="$(dirname "$(dirname "$test_bundle")")/MacOS"
+
+            # アプリ本体(Debug では *.debug.dylib にコードが入る)とテストバンドルを計測対象にする。
+            objects=()
+            while IFS= read -r -d '' binary; do
+              objects+=(-object "$binary")
+            done < <(find "$app_macos_dir" "$test_bundle/Contents/MacOS" -maxdepth 1 -type f \
+              \( -name '*.debug.dylib' -o -perm -u+x \) ! -name '__preview.dylib' -print0)
+
+            # パスはランナー上の絶対パスのまま出力する。依存パッケージ・テスト・Packages は除外する。
+            xcrun llvm-cov export \
+              -format=lcov \
+              -instr-profile "$profdata" \
+              -ignore-filename-regex '/(DerivedData|SourcePackages|ProjectZD8Tests|Packages)/' \
+              "${objects[@]}" \
+              > "$COVERAGE_DIR/lcov.info"
+          else
+            echo "::warning::Xcode coverage data was not found; skipping Xcode target lcov export."
           fi
-          app_macos_dir="$(dirname "$(dirname "$test_bundle")")/MacOS"
 
-          # アプリ本体(Debug では *.debug.dylib にコードが入る)とテストバンドルを計測対象にする。
-          objects=()
-          while IFS= read -r -d '' binary; do
-            objects+=(-object "$binary")
-          done < <(find "$app_macos_dir" "$test_bundle/Contents/MacOS" -maxdepth 1 -type f \
-            \( -name '*.debug.dylib' -o -perm -u+x \) ! -name '__preview.dylib' -print0)
+          # Swift Package (ZD8Domain) のカバレッジを lcov.info に統合する。
+          codecov_json="$(swift test --package-path Packages --show-codecov-path || true)"
+          if [ -n "$codecov_json" ]; then
+            codecov_dir="$(dirname "$codecov_json")"
+            debug_dir="$(dirname "$codecov_dir")"
+            pkg_profdata="${codecov_dir}/default.profdata"
+            pkg_bin="$(find "$debug_dir" -maxdepth 4 -path '*.xctest/Contents/MacOS/*' -type f -print -quit || true)"
+            if [ -f "$pkg_profdata" ] && [ -n "$pkg_bin" ]; then
+              xcrun llvm-cov export \
+                -format=lcov \
+                -instr-profile "$pkg_profdata" \
+                -ignore-filename-regex '/(Tests|TestSupport|\.build)/' \
+                "$pkg_bin" \
+                >> "$COVERAGE_DIR/lcov.info"
+            else
+              echo "::warning::Swift package coverage data was not found; skipping ZD8Domain lcov export."
+            fi
+          fi
 
-          # パスはランナー上の絶対パスのまま出力する。依存パッケージとテストコード自体は除外する。
-          xcrun llvm-cov export \
-            -format=lcov \
-            -instr-profile "$profdata" \
-            -ignore-filename-regex '/(DerivedData|SourcePackages|ProjectZD8Tests)/' \
-            "${objects[@]}" \
-            > "$COVERAGE_DIR/lcov.info"
-          echo "Exported $(grep -c '^SF:' "$COVERAGE_DIR/lcov.info") source files to $COVERAGE_DIR/lcov.info"
+          exported_count="$(grep -c '^SF:' "$COVERAGE_DIR/lcov.info" || true)"
+          echo "Exported ${exported_count} source files to $COVERAGE_DIR/lcov.info"
 
       - name: Upload coverage report
         if: ${{ !cancelled() }}
@@ -124,9 +146,6 @@ jobs:
           path: ${{ runner.temp }}/coverage/lcov.info
           if-no-files-found: warn
           retention-days: 30
-
-      - name: Run Swift package unit tests
-        run: swift test --package-path Packages --enable-code-coverage
 
       - name: Upload test results
         if: ${{ failure() }}
