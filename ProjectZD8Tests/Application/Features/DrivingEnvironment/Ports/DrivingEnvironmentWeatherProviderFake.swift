@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DrivingEnvironmentWeatherProviderPort` のテストダブルです。
 nonisolated final class DrivingEnvironmentWeatherProviderFake: DrivingEnvironmentWeatherProviderPort, @unchecked Sendable {

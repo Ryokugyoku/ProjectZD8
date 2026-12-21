@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1件の進行中セッションを記録状態と自動更新の経過時間で示す行カードです。
 struct IOSConnectionHistoryActiveSessionCard: View {

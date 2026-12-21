@@ -1,4 +1,4 @@
-import Foundation
+import Foundation; import ZD8Domain
 import GRDB
 import XCTest
 @testable import ProjectZD8

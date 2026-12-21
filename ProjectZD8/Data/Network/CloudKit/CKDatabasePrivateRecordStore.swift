@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// `CKContainer` の private database で `CloudKitPrivateRecordStore` を実現します。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// PIDの現在値を、指定したロケールの数値文字列へ整形します。
 ///

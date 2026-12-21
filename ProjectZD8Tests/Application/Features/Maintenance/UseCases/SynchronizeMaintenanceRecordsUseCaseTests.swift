@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両別整備記録の双方向統合規則を検証します。
 @MainActor

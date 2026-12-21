@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 読込・保存・削除の非同期完了をテストから手動再開できる車両リポジトリ Fake です。
 @MainActor

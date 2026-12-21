@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの CloudKit 符号化・レコード変換のテストが共有する値と、ペイロードを組み立てる補助です。
 enum CloudKitLocationTrackTestValues {

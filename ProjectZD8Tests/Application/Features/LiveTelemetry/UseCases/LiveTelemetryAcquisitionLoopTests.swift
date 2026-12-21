@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 取得ループが応答1件につき次の要求を1件だけ送り、応答が無ければ次を送らないことを検証します。

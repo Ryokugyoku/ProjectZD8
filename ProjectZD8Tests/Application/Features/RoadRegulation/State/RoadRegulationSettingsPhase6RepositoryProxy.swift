@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationDatasetRepositorySpy` へ `purge` 単位の停止ゲートと実行イベントログを差し込む検証用プロキシです。
 nonisolated final class RoadRegulationSettingsPhase6RepositoryProxy: RoadRegulationDatasetRepository, @unchecked Sendable {

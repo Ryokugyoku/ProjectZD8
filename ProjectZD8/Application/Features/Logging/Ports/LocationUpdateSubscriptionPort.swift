@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 位置の受け手(保存・将来の音声案内)が購読する口です。
 @MainActor
 protocol LocationUpdateSubscriptionPort: AnyObject {

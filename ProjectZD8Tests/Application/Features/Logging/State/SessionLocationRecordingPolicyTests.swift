@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingPolicy` の判定を、上から順の評価と優先順位を含めて検証します。
 final class SessionLocationRecordingPolicyTests: XCTestCase {

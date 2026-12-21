@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 区分ごとにまとめた入力項目の定義です。
 nonisolated struct MaintenanceFieldGroup: Equatable, Sendable {

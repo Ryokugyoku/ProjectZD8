@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `release_v1_add_connection_session_acquisition_adapter_probe` の既存行保全、CHECK制約、不変性triggerを検証します。
 ///

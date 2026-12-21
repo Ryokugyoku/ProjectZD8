@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ZIP の CSV を1行解釈した結果です。
 nonisolated enum RoadRegulationArchiveRecord: Equatable, Sendable {

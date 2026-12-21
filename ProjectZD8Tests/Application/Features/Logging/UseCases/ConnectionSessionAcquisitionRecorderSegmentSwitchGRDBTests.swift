@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// メモリ上のGRDBへ、区間の切替・欠損・連番・単調時計が制約を満たして保存されることを検証します。
 @MainActor

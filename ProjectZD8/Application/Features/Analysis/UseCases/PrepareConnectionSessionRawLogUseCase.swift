@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// セッション解析前にRawログをローカルで利用可能にします。
 @MainActor

@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 旧形式のpayloadで保存された整備記録行を、GRDBリポジトリ経由で新形式として読めることを検証します。
 @MainActor

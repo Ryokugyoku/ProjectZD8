@@ -1,5 +1,6 @@
 #if os(iOS)
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// iOS ExternalAccessoryの構成、候補判定、識別値保護を検証します。

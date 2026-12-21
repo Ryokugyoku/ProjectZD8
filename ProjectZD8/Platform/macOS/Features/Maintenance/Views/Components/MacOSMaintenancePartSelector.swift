@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 領域、部位、部品、作業の型の順に選ぶ部品選択です。
 struct MacOSMaintenancePartSelector: View {

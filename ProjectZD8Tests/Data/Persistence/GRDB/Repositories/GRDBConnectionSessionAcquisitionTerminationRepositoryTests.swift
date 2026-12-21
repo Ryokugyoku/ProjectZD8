@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// session、open batch、取得境界の原子終了と回復を検証します。
+@MainActor
 final class GRDBConnectionSessionAcquisitionTerminationRepositoryTests: XCTestCase {
     /// graceful、切断、取得cancel相当の終了が開いた証拠を残しません。
     ///

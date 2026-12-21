@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// プロセス復帰時に未終了だったセッションの処理結果です。
 nonisolated enum ConnectionSessionRelaunchOutcome: Equatable, Sendable {

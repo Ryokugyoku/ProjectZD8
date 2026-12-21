@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車両別履歴の文脈と戻る操作を一体化した固定ヘッダーです。
 struct MacOSConnectionHistoryVehicleSessionsHeader: View {

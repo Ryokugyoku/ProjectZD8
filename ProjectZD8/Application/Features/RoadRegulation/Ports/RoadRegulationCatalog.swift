@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの配布の一覧です。
 nonisolated struct RoadRegulationCatalog: Equatable, Sendable {

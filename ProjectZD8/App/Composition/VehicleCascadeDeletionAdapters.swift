@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両削除に伴う整備記録・PID設定・アカウント車両データのカスケード削除アダプターを生成します。
 @MainActor

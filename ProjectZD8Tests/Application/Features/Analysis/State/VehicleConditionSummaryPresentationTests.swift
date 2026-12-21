@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleConditionSummaryPresentation` 群・5系統折りたたみ・チャート・環境要約・ロケール解決を検証します。
 @MainActor

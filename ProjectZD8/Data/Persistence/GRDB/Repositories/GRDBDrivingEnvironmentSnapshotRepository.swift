@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLite へ走行環境スナップショットおよび地点サンプルを保存・検索・削除します。
 nonisolated final class GRDBDrivingEnvironmentSnapshotRepository: DrivingEnvironmentSnapshotRepository {

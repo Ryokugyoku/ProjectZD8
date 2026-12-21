@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備入力の開始、明細の変更、写真の削除、締結証跡に関する状態遷移です。
 enum MaintenanceDraftTransitions {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析の交通規制の照合(`SessionRoadRegulationReviewPort`)を、RoadRegulation の判定と版の一覧で実装します。
 ///

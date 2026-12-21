@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionDrivingKPIModel` の遅延集計・世代管理・キャンセル・アカウント切替順序・失敗分離を検証します。
 @MainActor

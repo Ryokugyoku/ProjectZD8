@@ -1,10 +1,12 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LoadVehicleUnknownConnectionSessionsUseCase` が保存先の照会結果を返し、失敗を空の一覧に潰さないことを検証します。
 ///
 /// 仕様: U4 受け入れ条件 11・15。
+@MainActor
 final class LoadVehicleUnknownConnectionSessionsUseCaseTests: XCTestCase {
     /// 共通の fixture です。
     private typealias F = VehicleUnknownSessionFixture

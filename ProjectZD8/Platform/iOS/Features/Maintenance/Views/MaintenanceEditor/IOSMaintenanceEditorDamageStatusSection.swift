@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の修理状態(未修理・修理予定・修理済み)を選ぶセクションです。
 struct IOSMaintenanceEditorDamageStatusSection: View {

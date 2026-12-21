@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// DB準備不可時の区間・欠損Repositoryが、すべての操作を明示的な利用不能として失敗させることを検証します。
 final class UnavailableConnectionSessionSegmentationRepositoryTests: XCTestCase {

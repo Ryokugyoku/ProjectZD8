@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 交通規制データの版を、小分けの書込みトランザクションで削除します。
 ///

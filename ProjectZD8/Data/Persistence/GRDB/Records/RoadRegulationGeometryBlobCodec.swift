@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制の形状を版つきの2進形式(BLOB)へ符号化・復号します。
 ///

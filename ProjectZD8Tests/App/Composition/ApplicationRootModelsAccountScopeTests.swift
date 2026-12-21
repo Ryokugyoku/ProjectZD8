@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationRootModels.makeAccountScopeTargets` と `AccountScopeDriver` の結合配線を検証します。
 @MainActor

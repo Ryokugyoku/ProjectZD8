@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRegulationRowParser` の §3.1 の規則7(点・線・面の形状の検査と、面の自動の閉じ)を検証します。
 @MainActor

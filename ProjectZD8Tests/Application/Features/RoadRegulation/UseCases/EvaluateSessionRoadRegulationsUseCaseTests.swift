@@ -1,5 +1,7 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `EvaluateSessionRoadRegulationsUseCase` が、位置・版・Raw ログ・規制を読んで1セッションの結果を返すことを検証します
 /// (設計書 §3.7「判定」、TB9)。失敗の扱いは `EvaluateSessionRoadRegulationsUseCaseFailureTests` を参照してください。

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UnassignedObservedVINWarningModel` がアカウントと照会結果を警告の状態へ反映することを検証します。
 @MainActor

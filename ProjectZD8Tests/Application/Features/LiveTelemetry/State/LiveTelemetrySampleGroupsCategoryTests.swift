@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 分類の表示順・分類内の抽出・代表値・選択中の分類の補正の規則を検証します。

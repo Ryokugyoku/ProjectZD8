@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 認証段階の変化で取得を終わらせる理由が、サインアウトの時だけ `accountSignedOut` になることを検証します。

@@ -1,6 +1,7 @@
 #if os(iOS)
 @preconcurrency import ExternalAccessory
 import Foundation
+import ZD8Domain
 
 /// iOS ExternalAccessoryセッションをELM/STN連続バイトストリームとして公開します。
 @MainActor

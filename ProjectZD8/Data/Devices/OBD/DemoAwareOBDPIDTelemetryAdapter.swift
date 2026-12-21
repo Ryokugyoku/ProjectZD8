@@ -1,3 +1,4 @@
+import ZD8Domain
 /// デモ終端と実終端を対応するPID取得境界へ振り分けます。
 struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
     /// 実OBD通信を行うPID取得境界です。

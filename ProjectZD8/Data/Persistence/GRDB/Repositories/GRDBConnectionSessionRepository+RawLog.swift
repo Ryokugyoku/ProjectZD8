@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 extension GRDBConnectionSessionRepository {
     /// セッション内のRaw応答を記録順で復元します。

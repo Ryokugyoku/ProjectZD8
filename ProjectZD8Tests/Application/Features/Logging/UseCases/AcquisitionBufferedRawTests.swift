@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存待ちのRawを、連番付きのRaw entryへ変換することを検証します。
 final class AcquisitionBufferedRawTests: XCTestCase {

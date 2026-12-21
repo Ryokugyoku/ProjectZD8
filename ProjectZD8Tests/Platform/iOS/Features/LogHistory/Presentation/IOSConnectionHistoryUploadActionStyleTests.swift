@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOS の車両別一覧の、手動アップロード欄の表示の種類の判定を検証します。
 @MainActor

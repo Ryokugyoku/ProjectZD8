@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両不明ログ(終了済み・車両なし・観測VINなし)のテストで使うセッションと車両を作ります。
 enum VehicleUnknownSessionFixture {

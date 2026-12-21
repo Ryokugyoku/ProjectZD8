@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備写真の画像を、記録とは別に遠隔へ保存する境界です。
 @MainActor

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionUseCase` の自動記録・通知からの手動記録開始・記録終了・リンク断と前面復帰を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingUseCase` がセッション開始時の条件から購読の有無と事象を決めることを検証します。
 @MainActor

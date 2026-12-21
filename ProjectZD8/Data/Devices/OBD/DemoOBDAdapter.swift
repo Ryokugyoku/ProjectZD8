@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 物理通信を行わない製品内デモOBDアダプターを定義します。
 enum DemoOBDAdapter {

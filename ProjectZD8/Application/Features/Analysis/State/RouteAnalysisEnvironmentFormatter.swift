@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境サマリーと風向矢印を画面表示用（テキスト・ローカライズキー）へ整形する純粋型です。
 ///

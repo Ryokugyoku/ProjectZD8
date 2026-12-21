@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel を、要求を待たせるフェイク・手動時計・通知履歴と組み立てたテスト部品です。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 損傷の内容の編集操作です。
 nonisolated enum MaintenanceDamageEditing: Sendable {

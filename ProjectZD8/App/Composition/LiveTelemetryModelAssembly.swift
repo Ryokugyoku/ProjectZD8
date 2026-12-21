@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOSとmacOSで共通の、応答駆動の取得ループと取得記録を組み立てる手順です。
 ///

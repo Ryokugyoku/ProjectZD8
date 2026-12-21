@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iPhone 接続履歴タブの階層ナビゲーション整合（`reconcile`）を検証します。
 @MainActor

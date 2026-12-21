@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ImportRoadRegulationDatasetUseCase` が、どの段階で失敗しても、有効な版を変えず、取り込み途中の版とダウンロードしたファイルを
 /// 残さず、エラーを正しく分類して伝えることを、段階ごとに失敗を注入して検証します。

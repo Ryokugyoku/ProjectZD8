@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS AppShell専用の標準サイドバーナビゲーションを描画します。
 struct MacOSSidebarView: View {

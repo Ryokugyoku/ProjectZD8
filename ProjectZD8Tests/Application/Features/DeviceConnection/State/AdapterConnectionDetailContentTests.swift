@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterConnectionDetailContent` の方式・識別子・メタデータ・接続状態・スロット表示構築を検証します。
 final class AdapterConnectionDetailContentTests: XCTestCase {

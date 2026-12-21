@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 主要値と分類に対応する SF Symbol 名の規則を検証します。
 @MainActor

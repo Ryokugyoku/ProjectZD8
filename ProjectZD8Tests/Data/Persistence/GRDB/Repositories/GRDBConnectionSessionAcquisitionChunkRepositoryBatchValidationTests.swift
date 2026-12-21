@@ -1,9 +1,11 @@
 import Foundation
 import GRDB
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 取得チャンクのbatch検証失敗を、行を書かないことと併せて検証します。
+@MainActor
 final class GRDBConnectionSessionAcquisitionChunkRepositoryBatchValidationTests: XCTestCase {
     /// 型名を短く参照するための別名です。
     private typealias Fixture = GRDBConnectionSessionAcquisitionChunkRepositoryFixture

@@ -3,6 +3,7 @@ import Foundation
 import IOBluetooth
 import IOKit
 import IOKit.serial
+import ZD8Domain
 
 /// macOSのIORegistryとBluetooth Classicスタックからアダプター候補を取得します。
 @MainActor

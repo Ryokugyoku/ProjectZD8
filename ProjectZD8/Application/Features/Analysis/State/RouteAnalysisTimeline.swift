@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 時刻の昇順に並べた走行ルートの点と、その時刻を揃えた時計の選び方です。
 nonisolated struct RouteAnalysisTimeline: Equatable, Sendable {

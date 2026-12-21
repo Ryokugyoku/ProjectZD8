@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 読込完了タイミングを `CheckedContinuation` で制御できる車両リポジトリ Fake です。
 @MainActor

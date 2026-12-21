@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ受信CANフレームを保存します。
 nonisolated final class GRDBConnectionSessionCANFrameRepository: ConnectionSessionCANFrameRepository {

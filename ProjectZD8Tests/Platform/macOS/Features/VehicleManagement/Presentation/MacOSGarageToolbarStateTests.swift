@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MacOSGarageToolbarState` の表示条件・選択車両有無・同期中状態・各ボタン仕様・アクション変換を検証します。
 @MainActor

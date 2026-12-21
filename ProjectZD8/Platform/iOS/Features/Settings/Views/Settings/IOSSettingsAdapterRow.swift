@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iOS設定画面で1件のアダプタースロットの役割と選択状態を行として描画します。
 struct IOSSettingsAdapterRow: View {

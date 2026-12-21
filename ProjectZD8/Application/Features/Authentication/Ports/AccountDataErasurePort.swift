@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 認証済みアカウントに属するアプリ保存データの消去を抽象化します。
 @MainActor
 protocol AccountDataErasurePort: AnyObject {

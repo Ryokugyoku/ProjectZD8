@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationGeometryBlobCodec` の往復・バイト列の形式・壊れた入力の拒否を検証します。
 @MainActor

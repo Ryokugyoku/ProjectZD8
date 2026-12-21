@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの一時停止中の猶予、復帰の試行、起床の種類ごとの動作、猶予切れの終了を検証します。
 ///

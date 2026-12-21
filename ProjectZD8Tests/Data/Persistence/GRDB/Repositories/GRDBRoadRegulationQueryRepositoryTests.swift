@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBRoadRegulationQueryRepository` の升目の key による検索を検証します(有効な版だけ・重複なし・id 昇順・分割して問い合わせ)。
 @MainActor

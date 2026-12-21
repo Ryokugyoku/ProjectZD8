@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置記録Repositoryのテストが共有する、同一Queue上のRepository群と値生成の部品です。
+@MainActor
 struct GRDBConnectionSessionLocationFixtures {
     /// 接続セッションRepositoryの共有部品です(親セッションの保存と終了済みセッションの用意に使います)。
     let base: GRDBConnectionSessionRepositoryFixtures
@@ -71,7 +73,7 @@ struct GRDBConnectionSessionLocationFixtures {
     ///   - monotonic: 単調時計のナノ秒。
     /// - Returns: 不変条件を満たす位置。
     /// - Throws: 不変条件を満たさず生成できない場合の `XCTUnwrap` 失敗。
-    static func fix(
+    nonisolated static func fix(
         latitude: Double = 35.5,
         longitude: Double = 139.25,
         observedAt: Date = Date(timeIntervalSince1970: 2_000.5),
@@ -92,7 +94,7 @@ struct GRDBConnectionSessionLocationFixtures {
     /// - Parameter observedAt: 観測時刻(マイクロ秒精度で正確に表せる値)。
     /// - Returns: 任意項目が `nil` の位置。
     /// - Throws: 生成できない場合の `XCTUnwrap` 失敗。
-    static func fixWithoutOptionals(observedAt: Date = Date(timeIntervalSince1970: 2_001.25)) throws -> LocationFix {
+    nonisolated static func fixWithoutOptionals(observedAt: Date = Date(timeIntervalSince1970: 2_001.25)) throws -> LocationFix {
         try XCTUnwrap(
             LocationFix(
                 latitude: -33.5, longitude: -70.25, altitudeMeters: nil, horizontalAccuracyMeters: 0,

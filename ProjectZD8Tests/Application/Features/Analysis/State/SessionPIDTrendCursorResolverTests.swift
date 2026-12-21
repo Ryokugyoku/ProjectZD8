@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionPIDTrendCursorResolver` の二分探索による最近傍観測点解決と境界値を検証します。
 @MainActor

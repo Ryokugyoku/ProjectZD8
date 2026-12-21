@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityUseCase` のテスト用に偽の境界・時刻・前面状態を束ねます。
 @MainActor

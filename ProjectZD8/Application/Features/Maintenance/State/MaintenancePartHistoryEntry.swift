@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 部品別履歴の1行です。
 nonisolated struct MaintenancePartHistoryEntry: Equatable, Identifiable, Sendable {

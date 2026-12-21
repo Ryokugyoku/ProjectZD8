@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 照合の判定を、表示の順に並べた一覧の行へ変えます。
 ///

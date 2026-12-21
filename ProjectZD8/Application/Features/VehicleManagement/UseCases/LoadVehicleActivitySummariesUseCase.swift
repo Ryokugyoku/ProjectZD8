@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴をGarage表示用の車両別アクティビティへ縮約します。
 struct LoadVehicleActivitySummariesUseCase {

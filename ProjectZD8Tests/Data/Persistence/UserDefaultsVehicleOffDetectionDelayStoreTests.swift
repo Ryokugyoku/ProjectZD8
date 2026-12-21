@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UserDefaultsVehicleOffDetectionDelayStore` の既定値・保存の往復・不正な保存値の扱い・保存先の分離を検証します。
 ///

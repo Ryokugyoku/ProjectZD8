@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `UserDefaults`を使ってデフォルトアダプター設定を保持します。
 final class UserDefaultsDefaultAdapterPreferenceStore: DefaultAdapterPreferencePort {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 約 5 km 四方の空間格子と UTC 1 時間バケットで気象キャッシュを一意に識別するキーです。
 nonisolated struct WeatherGridCacheKey: Hashable, Codable, Sendable {

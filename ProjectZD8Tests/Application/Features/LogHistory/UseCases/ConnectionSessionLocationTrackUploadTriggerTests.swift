@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 終了直後の走行ルートの即時送信トリガーが、条件・多重実行の抑止・診断を仕様どおりに扱うことを検証します。
 ///

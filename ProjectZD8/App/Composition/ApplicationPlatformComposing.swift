@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOSとmacOSの組み立てが共通のルート組み立てへ提供する、OS固有の生成手順です。
 ///

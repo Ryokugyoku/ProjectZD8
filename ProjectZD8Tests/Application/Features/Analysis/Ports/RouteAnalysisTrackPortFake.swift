@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の走行ルートの読み込みポートの Fake です。セッションごとに返す結果を置き、呼び出しと完了を記録します。
 ///

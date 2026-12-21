@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `HomeConnectionStatus` の接続方式バッジ、常駐 BLE リンク状態・全切断理由表現、Classic 手動専用表示を検証します。

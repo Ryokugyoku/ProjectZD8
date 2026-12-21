@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得開始時の連続取得区間の開始と、未終了区間の後始末、欠損番号の続きを検証します。
 final class AcquisitionSegmentOpenerTests: XCTestCase {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 接続履歴一覧の各セッション行に出す保管操作の可否を判定します。
 struct ConnectionHistorySessionActionPolicy {
     /// 1件のセッションがiCloudアップロードの対象条件を満たすかを返します。

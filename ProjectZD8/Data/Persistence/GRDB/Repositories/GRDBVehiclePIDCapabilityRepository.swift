@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 車両別対応PIDと収集選択をGRDBへ保存します。
 final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, AccountVehiclePIDCapabilityErasureRepository, @unchecked Sendable {

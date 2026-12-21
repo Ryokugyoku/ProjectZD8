@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存待ちバッファ内の1周回分の取得batchと、その周回で受信した応答です。
 nonisolated struct AcquisitionBufferedBatch: Equatable, Sendable {

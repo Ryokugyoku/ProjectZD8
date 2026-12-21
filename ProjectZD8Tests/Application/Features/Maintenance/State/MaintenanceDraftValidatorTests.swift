@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceDraftValidator` の入力チェックを検証します。
 final class MaintenanceDraftValidatorTests: XCTestCase {

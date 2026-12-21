@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 区切った走行ルートから、時刻を揃えた位置の時間の軸を作る規則を検証します(設計書 §2.1 標高の垂直精度、§3.4)。
 @MainActor

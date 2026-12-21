@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import OSLog
+import ZD8Domain
 
 /// GRDB/SQLiteへ取得チャンクのRawと取得証跡を1つの書き込みトランザクションで保存します。
 nonisolated final class GRDBConnectionSessionAcquisitionChunkRepository: ConnectionSessionAcquisitionChunkRepository {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除の端末内消去が整備記録を対象に含めることを検証します。
 ///

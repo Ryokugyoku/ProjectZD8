@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 規制の判定の文言キー(`RoadRegulationVerdictTextKeys`)が返すすべてのキーが、ja / en / es で訳されていることを検証します。
 @MainActor

@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import Observation
+import ZD8Domain
 
 /// macOS設定画面の操作をアダプター探索ユースケースと表示状態へ変換します。
 @MainActor

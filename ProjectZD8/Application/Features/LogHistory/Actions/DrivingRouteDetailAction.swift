@@ -1,3 +1,4 @@
+import ZD8Domain
 /// セッション詳細の走行ルート(地図)への操作です。
 enum DrivingRouteDetailAction: Equatable {
     /// サインイン中のアカウントが変わりました(サインアウトでは `nil`)。

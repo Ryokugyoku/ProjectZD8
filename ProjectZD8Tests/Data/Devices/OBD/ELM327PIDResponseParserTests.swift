@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 実車で確認したService 01応答形式の解析を検証します。

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 一次資料で数式まで確認できた標準PID定義を提供します。
 enum StandardOBDPIDSeed {

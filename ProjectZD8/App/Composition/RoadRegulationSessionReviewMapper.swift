@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// RoadRegulation の判定の報告(Domain)を、Analysis の照合結果(`SessionRoadRegulationReview`)へ写します。
 ///

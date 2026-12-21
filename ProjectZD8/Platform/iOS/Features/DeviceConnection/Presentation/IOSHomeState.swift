@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOSホームの表示状態です。iOSの接続先の規則だけを持ち、配置と内容は共通の `HomeScreenState` に任せます。
 struct IOSHomeState: Equatable {

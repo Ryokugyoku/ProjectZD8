@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 空き容量の偽物です。ダウンロードの前と後で別の値を返します(帳面にダウンロードが記録されたかで切り替えます)。
 ///

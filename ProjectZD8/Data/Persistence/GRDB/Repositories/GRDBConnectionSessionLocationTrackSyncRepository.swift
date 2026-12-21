@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ走行ルートの同期記録を保存し、アップロード候補と復元を扱います。
 nonisolated final class GRDBConnectionSessionLocationTrackSyncRepository: ConnectionSessionLocationTrackSyncRepository {

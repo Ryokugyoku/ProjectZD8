@@ -1,3 +1,4 @@
+import ZD8Domain
 /// HOME接続要求から車両接続開始ワークフローを起動します。
 @MainActor
 struct StartVehicleConnectionUseCase {

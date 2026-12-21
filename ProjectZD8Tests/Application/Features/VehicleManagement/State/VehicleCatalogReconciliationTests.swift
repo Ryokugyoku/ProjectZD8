@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 端末側の車両一覧と読込結果が、更新日時で正しく突き合わされることを検証します。
 @MainActor

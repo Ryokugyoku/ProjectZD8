@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車の上面図(車の前が上)の領域配置と、タップ位置の判定です。
 nonisolated enum MaintenanceDamageDiagramLayout: Sendable {

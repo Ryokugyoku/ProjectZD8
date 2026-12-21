@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MacOSGarageNavigationState` の車両コンディション遷移・重複抑止・削除時ポップ整合を検証します。
 @MainActor

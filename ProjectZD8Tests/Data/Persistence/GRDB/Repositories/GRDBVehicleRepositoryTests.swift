@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBVehicleRepository` の v10 スキーマ、複合 PK アカウント分離、墓石管理、冪等削除を検証します。
 @MainActor

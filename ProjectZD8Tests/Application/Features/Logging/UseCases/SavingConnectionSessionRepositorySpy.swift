@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存された接続セッションを順に記録し、指定時だけ保存を失敗させる Repository の spy です。
 @MainActor

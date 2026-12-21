@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel の停止で、取得ループに結び付けた停止理由が取り出されないまま溜まらないこと(取得が動いていない時の停止・
 /// 準備の失敗・準備中の取り消し・通常の終了)と、先の停止が終わった後の新しい取得の停止は受け付けることを検証します。

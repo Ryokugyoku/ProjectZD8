@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Maintenance の第 3 カラムで同期状態・交換期限・未修理傷概要・選択記録の閲覧詳細を表示します。
 struct MacOSMaintenanceDetailPane: View {

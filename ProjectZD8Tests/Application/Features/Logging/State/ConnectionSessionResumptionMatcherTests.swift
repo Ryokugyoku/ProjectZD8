@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// プロセス復帰後の続行可能なセッションを次の接続で続けるかの判定を検証します。
 ///

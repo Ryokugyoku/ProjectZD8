@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionConditions` の稼働条件とリンク準備の判定を検証します。
 @MainActor

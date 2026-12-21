@@ -1,7 +1,9 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// PID定義取得と数値変換のApplication境界を検証します。
+@MainActor
 final class DecodeOBDPIDValueUseCaseTests: XCTestCase {
     /// 登録済み式と単位を変換結果へ反映します。
     ///

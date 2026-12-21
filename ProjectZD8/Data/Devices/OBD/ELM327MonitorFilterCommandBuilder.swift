@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 受信監視で受け取るCAN IDを絞るフィルターコマンド列を、チップ系統に応じて生成します。
 nonisolated struct ELM327MonitorFilterCommandBuilder: Sendable {
     /// CAN ID集合とチップ系統からフィルターコマンド列を生成します。

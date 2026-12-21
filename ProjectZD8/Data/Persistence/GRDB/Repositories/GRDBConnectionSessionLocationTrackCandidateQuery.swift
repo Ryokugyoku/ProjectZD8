@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// アップロード候補のセッションとローカル水位を問い合わせます。
 nonisolated struct GRDBConnectionSessionLocationTrackCandidateQuery {

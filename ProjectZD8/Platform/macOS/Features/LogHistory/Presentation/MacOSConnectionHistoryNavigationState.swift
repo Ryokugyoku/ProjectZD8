@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS接続履歴内で表示できる階層遷移先です。
 enum MacOSConnectionHistoryRoute: Hashable {

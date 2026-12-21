@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置の取得元の fake です。流れを作った回数と流れの終了回数を数え、テストから手動で位置を流せます。
 @MainActor

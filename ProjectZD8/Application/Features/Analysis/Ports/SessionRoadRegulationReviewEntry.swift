@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1件の判定(1区間または1地点)です。
 nonisolated struct SessionRoadRegulationReviewEntry: Equatable, Sendable {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部位の進み具合・警告・規定の段階締め・番号つきチェックリストです。
 struct IOSMaintenanceEditorFastenerChecklistView: View {

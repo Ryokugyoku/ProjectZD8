@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryAction.startRequested` のアダプター判定結果が、取得ループを通って記録ポートの開始入力まで届くことと、
 /// 再試行が直前の車両と判定結果で再開することを検証します。

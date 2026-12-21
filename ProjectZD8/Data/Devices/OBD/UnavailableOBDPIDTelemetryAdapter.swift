@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 実PID読取手段がないプラットフォームの明示的境界です。
 struct UnavailableOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
     /// 全要求を利用不能として終了します。

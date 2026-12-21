@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続履歴の時間・距離表示変換を検証します。
 @MainActor

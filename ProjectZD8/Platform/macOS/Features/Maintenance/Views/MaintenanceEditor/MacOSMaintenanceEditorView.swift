@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS のシート内で整備記録を編集する画面です。未保存変更・削除確認アラートもシート側で受けます。
 struct MacOSMaintenanceEditorView: View {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション・性能総括画面向けの iOS / macOS 共通表示データを構築する純粋プレゼンテーションモデルです。
 nonisolated struct VehicleConditionSummaryPresentation: Equatable, Sendable {

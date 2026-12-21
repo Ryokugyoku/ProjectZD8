@@ -2,6 +2,7 @@
 import SwiftUI
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 共通の接続履歴 alert 記述が iOS で Shared の汎用 alert 契約として読めることを検証します。
 @MainActor

@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBRoadRegulationErrorTranslator` の分類(素通し・制約違反・SQLITE_FULL・その他)を検証します。
 @MainActor

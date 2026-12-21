@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの理由と注記の判定(設計書 §3.2 の規則1〜5と理由の優先度)を検証します。
 @MainActor

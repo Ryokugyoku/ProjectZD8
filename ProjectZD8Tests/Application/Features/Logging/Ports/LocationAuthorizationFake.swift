@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置情報の許可境界の fake です。現在の許可を差し替え、要求の呼出しを順に記録し、許可の変化を流せます。
 @MainActor

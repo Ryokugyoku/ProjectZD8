@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceDueStatusCalculator` の段階判定の境界(0・10%・30日)と基準なしの扱いを検証します。
 final class MaintenanceDueStatusCalculatorBoundaryTests: XCTestCase {

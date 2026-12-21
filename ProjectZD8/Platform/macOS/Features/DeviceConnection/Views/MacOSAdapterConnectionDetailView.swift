@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 検出したアダプター候補のシステム接続情報を表示します。
 struct MacOSAdapterConnectionDetailView: View {

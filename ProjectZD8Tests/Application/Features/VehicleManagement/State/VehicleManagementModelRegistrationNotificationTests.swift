@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModel` の注入点 `vehicleDidRegister` が、新規登録の完了時だけ登録車両で1回呼ばれ、
 /// 紐付けの失敗が登録を取り消さずに状態へ現れることを検証します。

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 添付済みの写真から、明細に紐づけるものを選ぶ行です。
 struct IOSMaintenanceEditorPhotoLinkRow: View {

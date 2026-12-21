@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置と位置記録の状態変化をセッションごとにメモリ上へ保持し、メソッドごとに失敗を注入できる Repository です。
 nonisolated final class ConnectionSessionLocationRepositorySpy: ConnectionSessionLocationRepository, @unchecked Sendable {

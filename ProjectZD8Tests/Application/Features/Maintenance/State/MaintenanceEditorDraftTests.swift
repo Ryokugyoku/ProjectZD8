@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceEditorDraft` の未保存判定と記録への変換を検証します。
 final class MaintenanceEditorDraftTests: XCTestCase {

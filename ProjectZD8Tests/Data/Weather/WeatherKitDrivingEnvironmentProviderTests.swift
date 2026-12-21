@@ -2,6 +2,7 @@ import os
 import WeatherKit
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `WeatherKitDrivingEnvironmentProvider` の点数制限・キャッシュ連携・エラー変換・風向投影統合を検証します。
 final class WeatherKitDrivingEnvironmentProviderTests: XCTestCase {

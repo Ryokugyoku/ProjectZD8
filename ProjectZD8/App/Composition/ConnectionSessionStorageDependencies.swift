@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 同じ製品DB Queueを共有する接続session側と取得証拠側の保存先を束ねます。
 struct ConnectionSessionStorageDependencies {

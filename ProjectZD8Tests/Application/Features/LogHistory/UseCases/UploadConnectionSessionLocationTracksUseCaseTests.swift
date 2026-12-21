@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの送信ユースケースが、送る対象の選び方・送信済みの記録・削除済みの掃除を仕様どおりに行うことを検証します。
 ///

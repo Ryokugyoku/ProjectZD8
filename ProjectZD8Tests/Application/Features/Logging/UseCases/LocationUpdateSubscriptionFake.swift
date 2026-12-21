@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置の購読口の fake です。購読回数と各流れの終了回数を数え、テストから手動で位置を流せます。
 @MainActor

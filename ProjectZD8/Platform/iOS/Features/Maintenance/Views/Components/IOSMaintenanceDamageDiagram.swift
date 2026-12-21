@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車の上面図に傷の場所を描きます。入力では場所のタップを、一覧では未修理の印のタップを受けます。
 struct IOSMaintenanceDamageDiagram: View {

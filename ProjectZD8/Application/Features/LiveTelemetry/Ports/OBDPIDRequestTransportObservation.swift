@@ -1,3 +1,4 @@
+import ZD8Domain
 /// DomainのPID通信境界結果 `AcquisitionPIDTransportOutcome` への互換エイリアスです。
 typealias OBDPIDRequestTransportOutcome = AcquisitionPIDTransportOutcome
 

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionUseCase` を fake のリンク・ポート・時計で組み立て、仕様の段階まで進める手段です。
 ///

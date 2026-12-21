@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import Foundation
+import ZD8Domain
 
 /// AppleプラットフォームのBLE探索結果を既知のOBDアダプター信号へ限定する判定規則です。
 nonisolated struct AppleOBDBluetoothCandidatePolicy: Sendable {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 認証系テストでCloudKit運転データ(接続セッション)の全削除を記録する共有Fakeです。
 @MainActor

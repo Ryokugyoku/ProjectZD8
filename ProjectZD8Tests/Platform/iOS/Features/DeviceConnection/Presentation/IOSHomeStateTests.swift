@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOS HOMEのアダプター表示状態と、共通のホーム表示状態への変換を検証します。
 @MainActor

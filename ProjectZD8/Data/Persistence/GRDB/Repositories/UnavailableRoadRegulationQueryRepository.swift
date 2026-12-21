@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの保存先DBを準備できない場合に、検索で明示的失敗を返します。
 nonisolated struct UnavailableRoadRegulationQueryRepository: RoadRegulationQueryRepository {

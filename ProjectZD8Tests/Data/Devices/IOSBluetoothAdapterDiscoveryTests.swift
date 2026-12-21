@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOSのBluetooth Classic候補とLow Energy候補の統合規則を検証します。
 @MainActor

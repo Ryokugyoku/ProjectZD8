@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 判定の報告を解析の照合結果へ写す Mapper の、最高速度の写しと報告全体の受け渡しを検証します(設計書 §3.6・§7 TC2)。
 ///

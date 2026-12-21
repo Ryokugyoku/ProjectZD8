@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBRoadRegulationDatasetRepository` の退役・破棄・掃除(小分けの削除)を検証します。
 @MainActor

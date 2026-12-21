@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 記録中表示に載せる1項目の計測値です。値が無いことを `nil` ではなく明示ケースで表します。
 nonisolated enum RecordingSessionActivityMetric: Equatable, Codable, Sendable {
     /// 取得済みの数値です(単位はPID定義の単位)。

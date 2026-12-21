@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone 向けの独立画面「車両コンディション・性能総括 v2」のルートビューです。
 struct IOSVehicleConditionSummaryView: View {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteAnalysisModel` における走行環境読込・閲覧時再通信禁止・再試行・OBD 外気温合成・世代管理を検証します。
 @MainActor

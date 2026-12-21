@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS の接続履歴一覧行における日時見出し・指標文字列・要確認バッジ判定を算出する純粋型です。
 struct MacOSConnectionHistorySessionRowPresentation: Sendable {

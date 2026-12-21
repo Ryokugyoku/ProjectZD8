@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationSettingsModel` の表示時の読み込みと掃除、「更新を確認」と更新ありの判定を検証します。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 古い世代の評価が `.noTrack` / `.noRegulationData` を返した時も、state に反映されないことを検証します(設計書 §6.3・§7 TC3)。
 ///

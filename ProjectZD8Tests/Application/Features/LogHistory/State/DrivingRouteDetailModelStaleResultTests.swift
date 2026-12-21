@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 計算まで終わった古い読み込みの結果が、切り替え・閉じる・アカウントの変化の後に届いても反映されないこと(世代の照合)を検証します。
 ///

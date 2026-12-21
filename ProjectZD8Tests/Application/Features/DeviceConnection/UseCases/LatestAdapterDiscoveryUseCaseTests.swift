@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 最新要求だけを通知するアダプター探索ライフサイクルを検証します。
 @MainActor

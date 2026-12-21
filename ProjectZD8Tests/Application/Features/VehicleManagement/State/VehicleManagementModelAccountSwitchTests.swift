@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModel` のアカウント切替時タスクキャンセルと世代管理による状態非汚染を検証します。
 @MainActor

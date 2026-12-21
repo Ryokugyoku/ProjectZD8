@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import OSLog
+import ZD8Domain
 
 /// 同じGRDB Queueへ接続session、Rawログ、端末間転送状態を保存します。
 ///

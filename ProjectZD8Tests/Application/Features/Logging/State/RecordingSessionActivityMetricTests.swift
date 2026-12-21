@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 記録中表示の計測値が、観測の有無で値と「未取得」を分けることを検証します。
 final class RecordingSessionActivityMetricTests: XCTestCase {

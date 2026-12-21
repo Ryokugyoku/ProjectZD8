@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// アダプター初期化から車両検知までと、前面復帰による再開を決める純粋な遷移です。
 ///

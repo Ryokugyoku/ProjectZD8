@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// UserDefaultsへアプリインストール識別子を保持します。
 struct UserDefaultsInstallationIdentityStore {

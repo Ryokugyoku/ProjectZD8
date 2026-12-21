@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator` が、常駐リンクの記録のユーザー切断を理由付きで監視へ伝え、
 /// 切断の後も手動記録を始められることを検証します。

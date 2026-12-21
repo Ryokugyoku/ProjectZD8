@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション詳細で、車両・日時・状態・識別情報を示す主ヘッダーです。
 struct IOSConnectionSessionDetailHero: View {

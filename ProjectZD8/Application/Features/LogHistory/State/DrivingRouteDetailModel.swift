@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// セッション詳細の走行ルート(地図)の読み込みと状態を持ちます。
 ///

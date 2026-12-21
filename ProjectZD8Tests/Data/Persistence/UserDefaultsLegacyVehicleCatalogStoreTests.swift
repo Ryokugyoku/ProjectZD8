@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UserDefaultsLegacyVehicleCatalogStore` の旧キャッシュ読出・破損耐性・削除を検証します。
 @MainActor

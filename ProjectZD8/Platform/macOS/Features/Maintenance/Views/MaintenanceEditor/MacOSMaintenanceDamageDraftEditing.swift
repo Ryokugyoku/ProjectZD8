@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の記録の入力を読み書きする Binding を作ります。変更は `draftChanged` として送ります。
 struct MacOSMaintenanceDamageDraftEditing {

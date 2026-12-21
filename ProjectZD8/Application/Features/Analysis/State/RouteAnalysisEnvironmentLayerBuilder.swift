@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境スナップショットから地図上の環境色分け分類・凡例・風向矢印を構築する純粋型です。
 nonisolated struct RouteAnalysisEnvironmentLayerBuilder: Sendable {

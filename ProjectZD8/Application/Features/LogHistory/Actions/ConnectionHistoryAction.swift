@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴の読込範囲、絞り込み、更新、削除をLogHistoryへ通知します。
 enum ConnectionHistoryAction: Equatable, Sendable {

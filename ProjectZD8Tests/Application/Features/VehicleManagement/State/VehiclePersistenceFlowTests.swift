@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehiclePersistenceFlow` の保存前正規化、途中登録判定、読込・同期・削除フローを検証します。
 @MainActor

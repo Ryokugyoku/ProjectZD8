@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(macOS)
 /// macOS設定画面からAppShellへ通知するConnection操作です。
 enum MacOSSettingsAction: Equatable {

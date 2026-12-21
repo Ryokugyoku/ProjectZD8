@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 画面保持中の車両一覧と読込結果を更新日時で突合した同期方針です。
 struct VehicleCatalogReconciliation: Equatable {

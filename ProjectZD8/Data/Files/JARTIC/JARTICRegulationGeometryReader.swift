@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の CSV の1行から、規制の形状(本体・進入方向・除外)を読む型です。
 ///

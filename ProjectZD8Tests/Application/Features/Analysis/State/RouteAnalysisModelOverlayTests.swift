@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 解析の走行ルートのモデルで、重ね合わせ(軌跡の区間 → 分類)の受け取り・選択・保持を検証します(設計書 §1-4、§3.4)。

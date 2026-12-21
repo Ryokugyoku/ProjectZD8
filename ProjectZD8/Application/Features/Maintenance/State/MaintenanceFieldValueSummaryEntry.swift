@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 値のある入力項目1つの表示用要約です。
 nonisolated struct MaintenanceFieldValueSummaryEntry: Equatable, Sendable {

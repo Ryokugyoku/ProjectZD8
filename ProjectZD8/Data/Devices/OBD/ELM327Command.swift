@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ELM/STNへ送信できる読取専用コマンドの符号化契約です。
 protocol ELM327CommandEncoding: Sendable {

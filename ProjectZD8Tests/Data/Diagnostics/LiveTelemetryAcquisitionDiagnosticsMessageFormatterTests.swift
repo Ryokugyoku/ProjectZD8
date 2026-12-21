@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの診断文言が、実機テスト手順書が参照する固定文字列と完全一致することを検証します。
 @MainActor

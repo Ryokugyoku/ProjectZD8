@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存値を持ち、呼び出しを記録する「エンジン停止とみなす時間」の保存ポートのフェイクです。
 nonisolated final class VehicleOffDetectionDelayPreferencePortFake: VehicleOffDetectionDelayPreferencePort, @unchecked Sendable {

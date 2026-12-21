@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの詳細のモデルが、読み込みの結果に応じて状態を変えることを検証します。
 ///

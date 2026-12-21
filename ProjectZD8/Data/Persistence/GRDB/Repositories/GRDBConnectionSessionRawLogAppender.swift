@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 既存Raw表への採番追記と親session集計更新を同じGRDB境界で実行します。
 struct GRDBConnectionSessionRawLogAppender {

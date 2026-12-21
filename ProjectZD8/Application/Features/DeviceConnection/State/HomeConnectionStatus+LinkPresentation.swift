@@ -1,3 +1,4 @@
+import ZD8Domain
 /// `HomeConnectionStatus` における接続方式バッジと常駐リンク（BLE / Bluetooth Classic）状態・停止理由の表示表現解決です。
 extension HomeConnectionStatus {
     /// 接続方式を表す表示用バッジのローカライズキーを返します。

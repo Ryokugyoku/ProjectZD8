@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 取得ループから受けた要求結果をメモリ上に積み、チャンク単位で保存します。
 ///

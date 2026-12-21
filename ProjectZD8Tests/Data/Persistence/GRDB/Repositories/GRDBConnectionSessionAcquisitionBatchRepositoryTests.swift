@@ -1,10 +1,10 @@
-import Foundation
+import Foundation; import ZD8Domain
 import GRDB
 import XCTest
 @testable import ProjectZD8
 
 /// GRDB batch/request evidenceのpartial、Raw FK、readbackを検証します。
-final class GRDBConnectionSessionAcquisitionBatchRepositoryTests: XCTestCase {
+@MainActor final class GRDBConnectionSessionAcquisitionBatchRepositoryTests: XCTestCase {
     /// responded Rawとrequest terminalを原子的に保存してbatchをsealします。
     ///
     /// 責務: batch開始、dispatch、Raw採番、terminal readbackが同じidentityで成立することを確認します。

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 整備記録の見出しを、手入力の表題または部品・作業の型・残りの件数から1行にします。
 struct IOSMaintenanceRecordHeadlineText: View {

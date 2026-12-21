@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する、交通規制1件の永続化表現です。
 nonisolated struct RoadRegulationRecord: Codable, FetchableRecord, PersistableRecord {

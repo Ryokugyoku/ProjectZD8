@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 表示状態のフェーズからホームの配置を選び、アダプターカードとセッション見出しを組み立てる規則を検証します。
 @MainActor

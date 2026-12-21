@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録ログ照会 `LoadUnassignedObservedVINConnectionSessionsUseCase` を検証します。
 @MainActor

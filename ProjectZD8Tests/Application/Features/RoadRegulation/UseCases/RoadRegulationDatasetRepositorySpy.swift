@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の版の Repository をメモリ上で再現し、呼び出しを記録して、メソッドごとに失敗を注入できる Spy です。
 ///

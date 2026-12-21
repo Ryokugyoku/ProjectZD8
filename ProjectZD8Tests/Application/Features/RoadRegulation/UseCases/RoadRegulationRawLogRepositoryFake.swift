@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 規制の判定のテストで使う Raw ログの Repository の偽物です。
 ///

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選択肢から複数を選ぶ入力欄です。
 struct IOSMaintenanceMultiChoiceInput: View {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 軌跡と、iCloud の Asset に入れるバイト列(LZFSE で圧縮した JSON)を相互に変換します。
 ///

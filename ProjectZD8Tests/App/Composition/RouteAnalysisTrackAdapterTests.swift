@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 段階2の読み込みと段階3の状態の決定の結果を、解析用の読み込み結果へ写すアダプターを検証します(設計書 §3.7、§9 T4-9)。
 ///

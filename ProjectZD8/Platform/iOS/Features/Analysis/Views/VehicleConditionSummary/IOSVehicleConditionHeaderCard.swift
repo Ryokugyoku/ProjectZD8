@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両コンディション・性能総括画面で車両識別・解析件数・ローカル未保持件数・PID カバレッジ・信頼度を示すヘッダーカードです。
 struct IOSVehicleConditionHeaderCard: View {

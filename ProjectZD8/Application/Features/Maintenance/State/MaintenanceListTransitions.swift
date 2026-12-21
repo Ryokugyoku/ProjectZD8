@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両の選択、絞り込み、走行距離、部品別履歴に関する状態遷移です。
 enum MaintenanceListTransitions {

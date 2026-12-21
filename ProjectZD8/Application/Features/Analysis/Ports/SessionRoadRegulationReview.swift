@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1回の走行の交通規制の照合結果です。文言は持たず、判定と数値と出典の材料だけを持ちます。
 nonisolated struct SessionRoadRegulationReview: Equatable, Sendable {

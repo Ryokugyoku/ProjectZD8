@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `Analysis` Feature が走行環境データへアクセスするための狭いポートです。
 ///

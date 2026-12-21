@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 観測したVINまたは非VINのOBD識別子に一致する登録済み車両を、サインイン中アカウントの車両一覧から探します。
 @MainActor
 struct FindRegisteredVehicleByVINUseCase {

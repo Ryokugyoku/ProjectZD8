@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 標準PID探索の最後の範囲(PID E0 のビットマップ)の境界で、PID 0xFF を結果に含め、0xFF を超えるPIDを作らないことを検証します。
 @MainActor

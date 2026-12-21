@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRegulationRowParser` の §3.1 の規則1〜5(項目数・種別・廃止・ユニークキー・形状コード)を、上から順の優先も含めて検証します。
 @MainActor

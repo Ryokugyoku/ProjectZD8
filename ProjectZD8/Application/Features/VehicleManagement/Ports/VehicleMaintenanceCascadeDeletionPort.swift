@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両削除時に該当車両へ紐づく整備記録および整備写真をカスケード削除する境界です。
 @MainActor

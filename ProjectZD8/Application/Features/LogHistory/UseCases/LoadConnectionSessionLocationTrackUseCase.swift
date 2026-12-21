@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1セッションの走行ルート(位置の軌跡)を、ローカルか iCloud から表示用に用意します。
 ///

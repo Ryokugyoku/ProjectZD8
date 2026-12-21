@@ -1,4 +1,4 @@
-import Foundation
+import Foundation; import ZD8Domain
 import XCTest
 @testable import ProjectZD8
 

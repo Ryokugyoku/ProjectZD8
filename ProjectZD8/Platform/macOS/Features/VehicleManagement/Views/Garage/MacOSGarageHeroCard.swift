@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Garage 詳細ペイン先頭の車両ヒーローカードです。
 struct MacOSGarageHeroCard: View {

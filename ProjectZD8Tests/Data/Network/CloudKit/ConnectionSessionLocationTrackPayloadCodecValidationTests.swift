@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLocationTrackPayloadCodec` の符号化・復号時の検証を確認します。
 ///

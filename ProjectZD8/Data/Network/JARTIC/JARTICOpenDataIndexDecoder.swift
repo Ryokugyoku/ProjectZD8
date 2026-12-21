@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 配布の一覧 JSON(`opendata.json`)を `RoadRegulationCatalog` へ解読する純粋な型です。
 nonisolated struct JARTICOpenDataIndexDecoder: Sendable {

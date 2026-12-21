@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続履歴一覧の保管操作可否判定を検証します。
 @MainActor

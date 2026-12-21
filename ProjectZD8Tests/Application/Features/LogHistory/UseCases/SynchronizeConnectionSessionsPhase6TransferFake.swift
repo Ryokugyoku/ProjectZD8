@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Phase 6 同期テスト向けの CloudKit 転送境界 Fake です。
 @MainActor

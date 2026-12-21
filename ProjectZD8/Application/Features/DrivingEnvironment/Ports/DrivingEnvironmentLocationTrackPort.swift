@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 気象サンプリングのために走行セッションの位置観測列を読み込むポートです。
 nonisolated protocol DrivingEnvironmentLocationTrackPort: Sendable {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 登録車両ごとの車種専用PID型式を求める処理を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRoadRegulationArchiveReader` が、テストで組み立てた ZIP から記録を行の順に渡し、要約・進捗を正しく返すことを検証します。
 ///

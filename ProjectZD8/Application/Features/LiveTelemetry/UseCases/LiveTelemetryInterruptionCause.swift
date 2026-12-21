@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 取得が途切れた直接原因です。
 nonisolated enum LiveTelemetryInterruptionCause: Equatable, Sendable {
     /// 最後の正応答から途絶閾値以上、車両の応答がありません。

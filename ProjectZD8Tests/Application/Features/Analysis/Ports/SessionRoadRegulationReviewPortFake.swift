@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合のポートの Fake です。呼び出しを記録し、呼び出しの順番ごとに結果と門を決められます。
 ///

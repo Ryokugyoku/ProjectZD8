@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// プロセス復帰後のアカウント有効化で、未終了セッションを続行・終了し、指定された終了時刻でセッションを終えることを検証します。
 @MainActor

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 対応PIDビットマップ(PID 00/20/40…)の問い合わせへ、予約したビットマップを返す取得境界のフェイクです。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 記録を受け付け中の1世代について、保存先の識別子と区間・欠損・commitの進行状態を保持します。
 nonisolated struct AcquisitionRecordingSession: Equatable, Sendable {

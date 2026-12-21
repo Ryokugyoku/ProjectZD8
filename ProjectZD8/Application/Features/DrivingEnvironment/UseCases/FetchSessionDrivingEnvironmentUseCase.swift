@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行セッションの気象・環境データを取得し、GRDB および CloudKit へ永続化するユースケースです。
 ///

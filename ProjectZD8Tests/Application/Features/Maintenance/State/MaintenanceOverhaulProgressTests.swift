@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceOverhaulProgress` の入切・並び・要約と、表示用キーを検証します。
 final class MaintenanceOverhaulProgressTests: XCTestCase {

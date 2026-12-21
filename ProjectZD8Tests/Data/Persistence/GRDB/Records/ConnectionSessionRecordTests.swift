@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionRecord` の永続化列変換と `makeDomainSession()` の全復元分岐を検証します。
 final class ConnectionSessionRecordTests: XCTestCase {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ComputeConnectionSessionDrivingKPIUseCase` のページング集計・スキップ条件・保存・キャンセル・エラー伝播を検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension UnavailableConnectionSessionRepository {
     /// 車両ID一覧の取得を利用不能として失敗させます。

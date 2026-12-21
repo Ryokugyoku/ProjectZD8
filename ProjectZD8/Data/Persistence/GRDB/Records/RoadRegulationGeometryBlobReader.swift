@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 形状の BLOB をリトルエンディアンの整数として先頭から読みます。
 nonisolated struct RoadRegulationGeometryBlobReader {

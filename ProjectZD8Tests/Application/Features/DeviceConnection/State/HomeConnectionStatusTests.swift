@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `HomeConnectionStatus` の状態裏付け・常駐リンク監視連携・ツールバー操作の判定規則を検証します。
 @MainActor

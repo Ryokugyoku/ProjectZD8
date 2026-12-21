@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DrivingEnvironmentSnapshotRepository` のインメモリテストダブルです。
 nonisolated final class DrivingEnvironmentSnapshotRepositoryFake: DrivingEnvironmentSnapshotRepository, @unchecked Sendable {

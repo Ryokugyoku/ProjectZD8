@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkTransportSelectionPolicy` が、リンクが `ready` で同じ BLE または Classic アダプターを対象にしている時だけ常駐リンクを選ぶことを検証します。
 final class AdapterLinkTransportSelectionPolicyTests: XCTestCase {

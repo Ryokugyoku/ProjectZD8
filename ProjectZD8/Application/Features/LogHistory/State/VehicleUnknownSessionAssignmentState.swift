@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両不明ログを登録済みの車両へ紐付ける画面の状態です。
 nonisolated struct VehicleUnknownSessionAssignmentState: Equatable, Sendable {
     /// 画面を表示中かどうかです。

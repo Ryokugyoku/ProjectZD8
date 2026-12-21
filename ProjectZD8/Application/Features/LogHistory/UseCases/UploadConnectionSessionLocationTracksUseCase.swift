@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 未送信または送信後に変化した走行ルート(位置の軌跡)を iCloud へアップロードします。iPhone だけに配線します。
 ///

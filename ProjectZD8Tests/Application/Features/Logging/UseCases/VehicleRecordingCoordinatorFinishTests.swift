@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator` が常駐リンクから始めた記録の停止と終了を扱い、
 /// 状態機械へ記録終了をちょうど1回伝え、手動記録との競合を仕様どおりに解決することを検証します。

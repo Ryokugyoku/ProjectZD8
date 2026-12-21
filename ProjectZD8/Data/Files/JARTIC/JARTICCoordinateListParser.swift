@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の CSV の座標の項目(「規制場所の経度緯度」「進入方向(座標)」「除外区間及び区域の経度緯度」)を読む型です。
 ///

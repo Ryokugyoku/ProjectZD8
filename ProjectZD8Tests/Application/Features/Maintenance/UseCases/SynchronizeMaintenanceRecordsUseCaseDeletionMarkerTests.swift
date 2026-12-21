@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 整備記録の同期が、実行の冒頭で削除済みの印を確認することを仕様から検証します。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 記録の状態と実施者を入力欄の値へ、入力欄の値を記録の値へ変換します。
 nonisolated enum MaintenanceRecordEditing {

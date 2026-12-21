@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルート記録のテストが共有する有効な位置の値を生成します。
 enum ConnectionSessionLocationTestValues {

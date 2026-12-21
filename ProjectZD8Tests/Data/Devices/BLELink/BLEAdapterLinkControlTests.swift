@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `BLEAdapterLink` の前面・背面スキャン切替、外部使用時の一時休止・再開、非BLE防御ガードを検証します。

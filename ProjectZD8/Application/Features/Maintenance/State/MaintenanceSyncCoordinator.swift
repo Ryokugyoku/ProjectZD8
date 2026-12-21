@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備記録のローカル読込・CloudKit 同期タスクの世代管理・編集中保護・保留同期再開を調整します。
 @MainActor

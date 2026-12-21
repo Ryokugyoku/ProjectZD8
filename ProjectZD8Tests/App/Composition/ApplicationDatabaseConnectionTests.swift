@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 製品DBを起動時1回だけ開く共有接続の回数・同一性・失敗保持・Repository共有を検証します。
+@MainActor
 final class ApplicationDatabaseConnectionTests: XCTestCase {
     /// DB Queueを開けない場合に投げるテスト用エラーです。
     private struct OpenFailure: Error, Equatable {

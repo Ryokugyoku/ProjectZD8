@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 応答駆動の取得ループを1世代開始するための確定済み入力です。
 nonisolated struct LiveTelemetryAcquisitionLoopInput: Equatable, Sendable {
     /// 古いループを無効化するための世代です。

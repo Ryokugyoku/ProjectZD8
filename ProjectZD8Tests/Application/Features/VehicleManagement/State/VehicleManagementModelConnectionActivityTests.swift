@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Garage の「接続中」表示が、セッションの終了後の再読込で解除されることを検証します。
 @MainActor

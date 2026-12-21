@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 解析の地図に描く色の区間の線1本です。
 nonisolated struct RouteAnalysisMapLine: Identifiable, Equatable, Sendable {
     /// 地図の中で一意な番号です。

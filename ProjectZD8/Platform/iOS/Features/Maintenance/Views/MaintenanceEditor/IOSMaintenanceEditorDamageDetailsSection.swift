@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の大きさ・cm・発見場所・原因・修理の記録を入力するセクションです。
 struct IOSMaintenanceEditorDamageDetailsSection: View {

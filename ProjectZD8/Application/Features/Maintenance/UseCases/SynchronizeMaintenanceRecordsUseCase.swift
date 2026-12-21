@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ローカルと CloudKit の車両別整備記録を最終更新日時で双方向統合します。
 @MainActor

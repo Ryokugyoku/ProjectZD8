@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOSで指定された接続役割の利用可能な接続済みアダプター候補を接続方式別に表示します。
 struct MacOSAdapterSelectionView: View {

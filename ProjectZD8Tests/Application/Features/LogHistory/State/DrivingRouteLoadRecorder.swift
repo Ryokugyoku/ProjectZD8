@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートのモデルが呼んだ読み込みを、開始と再開(取消の有無)に分けて記録します。
 @MainActor

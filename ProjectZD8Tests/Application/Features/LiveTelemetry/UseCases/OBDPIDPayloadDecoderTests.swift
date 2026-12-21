@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 正応答payloadの評価が、値の分類と表示用観測を仕様どおりに返すことを検証します。
 final class OBDPIDPayloadDecoderTests: XCTestCase {

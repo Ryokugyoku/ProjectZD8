@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 解析が走行ルートを読み込むためのポートです。App 層のアダプターが LogHistory の処理で実装します。
 @MainActor protocol RouteAnalysisTrackPort {
     /// セッションの走行ルートを読み込みます。

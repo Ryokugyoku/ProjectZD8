@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// CloudKit の private database を差し替えるための狭い口です。
 ///

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション解析画面で、対象車両・開始日時・サンプル品質をコンパクトに示すヘッダーカードです。
 struct IOSSessionLogAnalysisHeaderCard: View {

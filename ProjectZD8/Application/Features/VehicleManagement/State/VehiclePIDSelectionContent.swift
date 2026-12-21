@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOS / macOS 共通で PID 設定画面の絞り込み・検索・表記整形を担う SwiftUI 非依存の純粋ロジックです。
 enum VehiclePIDSelectionContent {

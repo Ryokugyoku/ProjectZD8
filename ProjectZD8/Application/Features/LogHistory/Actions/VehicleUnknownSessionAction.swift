@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両不明ログの警告と紐付け画面への操作です。
 enum VehicleUnknownSessionAction: Equatable, Sendable {
     /// サインイン中のアカウントが変わりました(サインアウトでは `nil`)。

@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// GRDB整備記録Repositoryの写真と締結証跡を含む往復保存を検証します。
 @MainActor

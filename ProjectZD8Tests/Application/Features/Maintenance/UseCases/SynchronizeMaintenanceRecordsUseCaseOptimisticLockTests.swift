@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SynchronizeMaintenanceRecordsUseCase` の楽観ロック競合リトライ・カタログ確定後物理削除・未変更スキップを検証します。
 @MainActor

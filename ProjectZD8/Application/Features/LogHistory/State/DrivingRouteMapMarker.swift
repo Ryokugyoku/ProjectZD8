@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 地図に置く走行ルートの端の印です。
 nonisolated struct DrivingRouteMapMarker: Identifiable, Equatable, Sendable {
     /// 地図の中で一意な番号です。

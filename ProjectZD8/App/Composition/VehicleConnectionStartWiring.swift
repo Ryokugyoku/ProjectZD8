@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両識別の結果を、接続セッションの開始・車両の関連付けとPID継続取得の開始へつなぐ配線です。
 ///

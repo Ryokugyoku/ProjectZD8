@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両を特定できずに保存したログを、ユーザーが選んだ登録済みの車両へ紐付けます。
 ///
 /// 紐付けの後は、VINが一致するログを紐付ける既存の処理(`AssignVehicleToObservedVINConnectionSessionsUseCase`)と同じく、

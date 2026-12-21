@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkOBDTransportSelector` が、常駐リンクが同じ BLE または Classic アダプターを `ready` で保持する時だけ常駐リンクを使うことを検証します。
 @MainActor

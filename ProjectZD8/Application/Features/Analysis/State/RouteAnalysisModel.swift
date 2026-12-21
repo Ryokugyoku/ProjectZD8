@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 解析の走行ルートの表示(色分け・グラフ・グラフから地図への連動)の読み込みと状態を持ちます。
 ///

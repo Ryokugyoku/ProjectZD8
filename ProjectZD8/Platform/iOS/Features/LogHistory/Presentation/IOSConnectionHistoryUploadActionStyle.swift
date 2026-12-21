@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOSの車両別一覧で、1件のセッションの手動アップロード欄に出す表示の種類です。
 enum IOSConnectionHistoryUploadActionStyle: Equatable {

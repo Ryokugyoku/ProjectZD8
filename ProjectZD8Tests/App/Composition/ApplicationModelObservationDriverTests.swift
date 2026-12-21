@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationModelObservationDriver` が画面表示(`.onAppear` / `.onChange`)なしでモデル間連携を駆動することを検証します。
 @MainActor

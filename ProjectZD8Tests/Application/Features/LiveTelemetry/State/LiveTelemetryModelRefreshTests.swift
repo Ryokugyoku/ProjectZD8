@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel が観測の表示更新を間引き、フェーズ変化では間引かないことを検証します。
 @MainActor

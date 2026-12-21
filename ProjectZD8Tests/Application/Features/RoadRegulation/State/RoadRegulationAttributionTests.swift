@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `RoadRegulationAttribution` が、出典(データ名と JARTIC の名称)・ページ URL・利用日・加工した旨・注意書きを必ず持つことを検証します。

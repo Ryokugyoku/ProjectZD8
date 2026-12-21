@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1回の走行の軌跡・車速・規制から、規制の判定結果を作ります(純粋な計算)。
 ///

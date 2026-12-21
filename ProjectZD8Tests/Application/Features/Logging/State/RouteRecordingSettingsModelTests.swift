@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteRecordingSettingsModel` が設定の保存・2段階の許可要求・表示状態を扱うことを検証します。
 @MainActor

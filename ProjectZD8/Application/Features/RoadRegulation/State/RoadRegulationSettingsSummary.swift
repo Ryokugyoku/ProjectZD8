@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 設定画面のカードに出す、交通規制データのまとめです。
 nonisolated struct RoadRegulationSettingsSummary: Equatable, Sendable {

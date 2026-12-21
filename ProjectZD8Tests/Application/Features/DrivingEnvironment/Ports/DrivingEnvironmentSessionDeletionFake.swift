@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DrivingEnvironmentSessionDeletionPort` のテストダブルです。
 nonisolated final class DrivingEnvironmentSessionDeletionFake: DrivingEnvironmentSessionDeletionPort, @unchecked Sendable {

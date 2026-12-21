@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 観測VINによる車両紐付け `AssignVehicleToObservedVINConnectionSessionsUseCase` を検証します。
 @MainActor

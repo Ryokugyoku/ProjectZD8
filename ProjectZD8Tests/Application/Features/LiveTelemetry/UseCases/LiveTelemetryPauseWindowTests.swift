@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 一時停止の猶予判定・猶予の期限・定期試行の予定を検証します。

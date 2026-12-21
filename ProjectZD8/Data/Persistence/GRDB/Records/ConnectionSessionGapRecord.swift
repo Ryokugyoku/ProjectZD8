@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する取得の空白の永続化表現です。
 nonisolated struct ConnectionSessionGapRecord: Codable, FetchableRecord, PersistableRecord {

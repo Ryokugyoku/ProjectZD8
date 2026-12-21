@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ELM/STNの単一Service 01応答からPIDデータバイトを抽出します。
 nonisolated struct ELM327PIDResponseParser {

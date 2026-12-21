@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 区切った走行ルートを、解析の時間の軸(時刻を揃えた点の列)にします。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// ルートと解析の状態が表示中のセッションのものかを照らして、照合の準備の段階を決める規則を検証します
 /// (`readiness(for:routeSessionID:routePhase:analysisSessionID:analysisPhase:)`。管理役の確定仕様)。

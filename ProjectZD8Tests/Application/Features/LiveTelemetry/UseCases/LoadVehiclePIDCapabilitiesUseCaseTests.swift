@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両別対応PIDの再利用とService 01範囲探索を検証します。
 @MainActor

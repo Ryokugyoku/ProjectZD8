@@ -1,10 +1,10 @@
-import Foundation
+import Foundation; import ZD8Domain
 import GRDB
 import XCTest
 @testable import ProjectZD8
 
 /// file-backed synthetic SQLiteで取得証拠保存の性能、容量、原子性を検証します。
-final class GRDBAcquisitionEvidenceSyntheticMeasurementTests: XCTestCase {
+@MainActor final class GRDBAcquisitionEvidenceSyntheticMeasurementTests: XCTestCase {
     /// 明示実行時だけfull workload matrixを測定してJSONへ保存します。
     ///
     /// 責務: Phase 4Fの全synthetic組合せを独立fixtureで反復測定します。
@@ -448,7 +448,7 @@ private struct Phase4FValidationResult {
 }
 
 /// Phase 4F workloadを独立file-backed fixtureで実行します。
-private struct Phase4FSyntheticMeasurementRunner {
+@MainActor private struct Phase4FSyntheticMeasurementRunner {
     /// full matrixをwarm-up後に複数回測定します。
     ///
     /// 責務: 全要求数、batch数、transport、value、payload軸をA/B両経路の反復結果へ変換します。
@@ -890,7 +890,7 @@ private struct Phase4FIntegrity {
 }
 
 /// 方式A/Bが共有する独立file-backed synthetic repository fixtureです。
-private final class Phase4FRepositoryFixture {
+@MainActor private final class Phase4FRepositoryFixture {
     /// fixture root directoryです。
     private let directoryURL: URL
     /// SQLite本体URLです。

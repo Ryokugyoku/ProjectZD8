@@ -1,6 +1,7 @@
 #if os(macOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS HOMEのアダプター表示状態と、USBに限る接続先の規則による共通のホーム表示状態への変換を検証します。
 @MainActor

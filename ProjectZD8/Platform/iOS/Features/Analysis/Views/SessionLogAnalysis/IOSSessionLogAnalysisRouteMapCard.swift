@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の解析の「ルート」で、色分け地図・Liquid Glass オーバーレイ・指標選択・凡例・注記をまとめるカードです。
 struct IOSSessionLogAnalysisRouteMapCard: View {

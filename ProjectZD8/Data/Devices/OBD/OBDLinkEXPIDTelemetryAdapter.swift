@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// OBDLink EXまたはMX+でPID定義DB由来のService 01要求を読み取り、途絶時の回復操作を提供します。
 ///

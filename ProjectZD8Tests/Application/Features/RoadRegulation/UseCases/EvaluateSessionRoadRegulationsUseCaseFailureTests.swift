@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `EvaluateSessionRoadRegulationsUseCase` が、位置・版・Raw ログ・規制の各 Repository の失敗を、
 /// 空の結果に潰さずそのまま投げることを検証します(設計書 §3.7「判定」の 7、TB9)。結果は期限(2秒)つきで待ちます。

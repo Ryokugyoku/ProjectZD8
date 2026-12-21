@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 受けた要求を記録し、テストが明示的に応答を解放するまで待たせるPID取得境界のフェイクです。
 ///

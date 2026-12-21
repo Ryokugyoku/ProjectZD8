@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続session側と取得証拠側が同じ製品DB Queueを共有する組立と、準備失敗時の利用不能境界を検証します。
+@MainActor
 final class ConnectionSessionStorageDependenciesTests: XCTestCase {
     /// DB Queueを開けない場合に投げるテスト用エラーです。
     private struct OpenFailure: Error {}

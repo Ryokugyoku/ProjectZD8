@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 規制の判定・判定できない理由・規制の種類から、ローカライズキー(`String`)を返します。
 ///

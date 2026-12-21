@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 設定の画面のモデルを、偽物(配布元・読み取り・空き容量・版の Repository)から作った本物のユースケースで組み立てる補助です。
 ///

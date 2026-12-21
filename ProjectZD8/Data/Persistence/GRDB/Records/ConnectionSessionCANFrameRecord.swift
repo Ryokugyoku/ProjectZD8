@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する受信CANフレームの永続化表現です。
 nonisolated struct ConnectionSessionCANFrameRecord: Codable, FetchableRecord, PersistableRecord {

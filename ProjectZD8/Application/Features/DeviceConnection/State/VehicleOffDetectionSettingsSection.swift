@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 設定画面の「エンジン停止の判定時間」区画に表示する内容です。
 ///
 /// SwiftUI に依存せず、文言はローカライズキーで返します(View で `LocalizedStringKey` に変換します)。

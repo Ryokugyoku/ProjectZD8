@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// プロセス復帰時に未終了だったセッションへ、プロセス終了の欠損を記録して続行か終了かを決めます。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// session取得manifestを作成する決定済みApplication入力です。
 nonisolated struct CreateConnectionSessionAcquisitionManifestInput: Sendable {

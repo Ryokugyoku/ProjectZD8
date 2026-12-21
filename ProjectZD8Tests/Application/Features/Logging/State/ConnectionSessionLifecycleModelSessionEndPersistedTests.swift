@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// セッションの終了を保存できた全経路で、自動アップロード設定に関係なく `sessionEndPersisted` が
 /// 終了したセッションごとに1回呼ばれ、保存に失敗したときは呼ばれないことを検証します。

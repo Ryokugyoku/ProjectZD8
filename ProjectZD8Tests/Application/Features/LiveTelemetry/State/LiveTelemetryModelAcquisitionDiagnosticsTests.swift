@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel が、取得の開始・段階の変化・終了を診断記録へ1回ずつ、流れた順と同じ値で渡すことを検証します。
 ///

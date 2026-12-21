@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` のアカウント消去向け車両ID収集（`vehicleIDs(for:)`）を検証します。
 @MainActor

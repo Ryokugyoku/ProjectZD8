@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone で 1 台の対応 PID を検索と収集状態条件で絞り込み、有効／停止を切り替えます。
 struct IOSVehiclePIDSettingsView: View {

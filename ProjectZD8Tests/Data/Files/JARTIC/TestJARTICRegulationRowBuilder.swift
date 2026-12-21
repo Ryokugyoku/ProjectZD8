@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の CSV の1行の解釈のテストで、170列の見出しと1行を、テストコードの中で組み立てる補助です。架空の座標だけを使います。
 nonisolated enum TestJARTICRegulationRowBuilder {

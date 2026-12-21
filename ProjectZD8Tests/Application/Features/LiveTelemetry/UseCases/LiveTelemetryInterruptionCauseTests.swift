@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 途絶の原因から区間の終了理由・欠損の原因・セッションの終了原因への変換を検証します。

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 照合結果の上に出す注記(車速なし・データの範囲外・指定なし)を選ぶ規則を検証します(設計書 §3.4 Notices、§7 TC1b)。

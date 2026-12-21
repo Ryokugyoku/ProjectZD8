@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アダプター探索ユースケースの候補整形を検証します。
 @MainActor

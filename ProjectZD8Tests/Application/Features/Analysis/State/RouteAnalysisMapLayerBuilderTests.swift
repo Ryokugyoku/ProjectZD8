@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 時間の軸と色分けの指定から、地図の層(線・印・範囲・凡例・値の有無)を作る規則を検証します(設計書 §2.2〜§2.4、§3.4)。
 ///

@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存するPID request evidenceの永続化表現です。
 struct ConnectionSessionAcquisitionPIDRequestRecord: Codable, FetchableRecord, PersistableRecord {

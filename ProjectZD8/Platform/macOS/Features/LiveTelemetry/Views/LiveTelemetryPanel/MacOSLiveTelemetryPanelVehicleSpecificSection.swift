@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車種専用 PID を標準 PID から区別して並べる区画です。
 struct MacOSLiveTelemetryPanelVehicleSpecificSection: View {

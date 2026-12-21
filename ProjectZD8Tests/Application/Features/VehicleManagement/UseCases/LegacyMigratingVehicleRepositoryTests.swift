@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LegacyMigratingVehicleRepository` のオフライン・非空 DB 移行、失敗時旧キャッシュ保持、並行移行排他を検証します。
 @MainActor

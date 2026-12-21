@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの管理画面の、都道府県1行の状態です。
 ///

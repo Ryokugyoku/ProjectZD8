@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境の地図レイヤー上に配置する風向矢印 1 点分のモデルです。
 nonisolated struct RouteAnalysisWindArrow: Identifiable, Equatable, Sendable {

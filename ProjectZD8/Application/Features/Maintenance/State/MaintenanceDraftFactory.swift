@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 入口の種類から、整備入力と明細の初期値を作ります。
 nonisolated enum MaintenanceDraftFactory: Sendable {

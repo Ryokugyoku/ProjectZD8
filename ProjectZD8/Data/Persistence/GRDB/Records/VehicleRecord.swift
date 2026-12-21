@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// `vehicles` テーブルの行と Domain 車両プロフィールを相互変換します。
 nonisolated struct VehicleRecord: Codable, FetchableRecord, PersistableRecord {

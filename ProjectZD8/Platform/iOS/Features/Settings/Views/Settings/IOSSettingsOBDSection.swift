@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iOS設定画面の「OBD 接続と記録」セクションを描画します。
 struct IOSSettingsOBDSection: View {

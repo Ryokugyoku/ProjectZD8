@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 部品1つの前回の作業と次回の目安です。
 nonisolated struct MaintenanceDueStatus: Equatable, Sendable {

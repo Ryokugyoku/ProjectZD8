@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityMaximumTracker` の項目別最大値の集計を確認します。
 final class RecordingSessionActivityMaximumTrackerTests: XCTestCase {

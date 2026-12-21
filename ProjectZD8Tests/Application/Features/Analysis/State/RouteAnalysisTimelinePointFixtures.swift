@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 時間の軸(`RouteAnalysisTimeline`)のテストで、指定の時刻の点を作る補助です。
 enum RouteAnalysisTimelinePointFixtures {

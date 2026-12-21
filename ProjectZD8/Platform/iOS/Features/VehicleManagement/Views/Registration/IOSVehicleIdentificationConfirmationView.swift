@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone で OBD 識別結果の全観測項目を確認し、車両登録または未登録接続・取消を選択します。
 struct IOSVehicleIdentificationConfirmationView: View {

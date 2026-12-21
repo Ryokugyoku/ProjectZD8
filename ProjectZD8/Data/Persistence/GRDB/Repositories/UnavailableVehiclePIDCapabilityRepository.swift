@@ -1,3 +1,4 @@
+import ZD8Domain
 /// PID設定DBを準備できない場合に明示的失敗を返します。
 struct UnavailableVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, AccountVehiclePIDCapabilityErasureRepository {
     /// 利用不能境界を生成します。

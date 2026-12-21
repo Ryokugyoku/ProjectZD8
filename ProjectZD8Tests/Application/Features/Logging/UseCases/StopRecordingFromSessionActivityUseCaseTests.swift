@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 記録中の[切断]操作が、手動切断と同じ取得停止の要求になり、記録中でなければ何も変えないことを検証します。

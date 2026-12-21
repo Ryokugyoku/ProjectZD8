@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得開始の保存に、指定した失敗(`duplicate`・`conflict` など)を返せる取得証跡の保存先です。
 ///

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 取得チャンクの保存先DBを準備できない場合に明示的失敗を返します。
 nonisolated struct UnavailableConnectionSessionAcquisitionChunkRepository: ConnectionSessionAcquisitionChunkRepository {
     /// 利用不能境界を生成します。

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// manifest作成時点の取得runtime evidenceです。
 nonisolated struct ConnectionSessionAcquisitionRuntimeEvidence: Equatable, Sendable {
     /// 取得を生成するアプリとbuildのversionです。

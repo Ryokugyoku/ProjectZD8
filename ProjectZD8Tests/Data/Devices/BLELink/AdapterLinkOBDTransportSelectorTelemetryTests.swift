@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkOBDTransportSelector.telemetryTransport(for:fallback:)` が、常駐リンクで始めた記録の取得では常駐リンクだけを使い、
 /// 使えなければ自前の接続を開かずに失敗することを検証します(U2 受け入れ条件 6)。

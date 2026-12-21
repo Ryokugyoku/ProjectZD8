@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 向けに選択セッションの走行ルート・実在 LogHistory 指標・学習準備状態を描画します。
 struct MacOSConnectionSessionDetailView: View {

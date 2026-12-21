@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UserDefaultsAccountDeletionVehicleIDStore` の往復・アカウント分離・削除・不正値の扱いを検証します。
 ///

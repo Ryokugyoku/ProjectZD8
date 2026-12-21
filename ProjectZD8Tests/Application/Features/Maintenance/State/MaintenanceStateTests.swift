@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceState` の絞り込み・履歴・最近の作業の計算プロパティを検証します。
 ///

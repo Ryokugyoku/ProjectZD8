@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkRecordingLinkAvailabilityPolicy` が、記録中の常駐リンクの `ready` への出入りだけを可用性の変化として返すことを検証します。

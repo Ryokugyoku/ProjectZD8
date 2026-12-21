@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 読み込んだ軌跡から、描くルート・出す理由・注記のキーを決める規則を検証します。
 ///

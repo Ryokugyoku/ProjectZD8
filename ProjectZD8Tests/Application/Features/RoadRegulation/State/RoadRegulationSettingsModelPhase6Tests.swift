@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationSettingsModel` のキャンセル後直列待機・`purgeGeneration` 保護・`datasetsDidChange` 発火条件を検証します。
 @MainActor

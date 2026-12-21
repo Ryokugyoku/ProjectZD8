@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleConditionSummaryModel` の状態遷移・キャッシュ制御・三重世代競合・AI 要約 PII 遮断を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS の解析画面の「ルート」表示です。色分けした走行ルート地図と、上下 2 段の指標・標高連動チャートを描画します。
 ///

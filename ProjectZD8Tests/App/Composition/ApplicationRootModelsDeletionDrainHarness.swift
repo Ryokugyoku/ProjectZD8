@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 削除ドレイン結合テスト用のモデル束と観測対象をまとめるハーネスです。
 @MainActor

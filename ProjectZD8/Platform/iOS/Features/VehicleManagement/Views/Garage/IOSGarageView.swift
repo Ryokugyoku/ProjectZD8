@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone で登録車両の一覧・サマリー・新規追加・編集・PID 設定導線を表示します。
 struct IOSGarageView: View {

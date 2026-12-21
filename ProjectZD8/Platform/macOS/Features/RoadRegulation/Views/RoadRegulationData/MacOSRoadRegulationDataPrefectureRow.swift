@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS の交通規制データの管理画面で、都道府県 1 行の状態・版の詳細・進み具合・失敗・操作を描画します。
 ///

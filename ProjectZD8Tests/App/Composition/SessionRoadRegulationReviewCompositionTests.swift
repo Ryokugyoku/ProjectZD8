@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合のモデルの組み立てを検証します(設計書 §3.6「Composition」・§7 TC4・§9-11)。
 ///

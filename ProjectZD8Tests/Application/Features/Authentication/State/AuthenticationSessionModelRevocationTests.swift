@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 遠隔失効ログアウト時の「`.revokingSession` 遷移・取得停止待機 → DB 消去・識別子削除」の順序と失敗時フォールバックを検証します。

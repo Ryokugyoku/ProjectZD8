@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ImportRoadRegulationDatasetUseCase` の通知の列を消費側が取り消すと、作り手の処理も止まり、有効な版を変えず、
 /// 取り込み途中の版とダウンロードしたファイルを残さないことを、段階ごとに偽物を止めて検証します。

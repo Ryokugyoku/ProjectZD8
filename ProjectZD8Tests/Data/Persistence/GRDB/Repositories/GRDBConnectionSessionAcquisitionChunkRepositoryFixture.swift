@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得チャンクRepositoryのテストが共有する、同一インメモリQueue上の親集約と値生成の部品です。
+@MainActor
 struct GRDBConnectionSessionAcquisitionChunkRepositoryFixture {
     /// 全Repositoryが共有するインメモリDB Queueです。
     let queue: DatabaseQueue

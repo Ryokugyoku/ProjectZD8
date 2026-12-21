@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceDraftFactory` の新規入力の初期値を検証します。
 final class MaintenanceDraftFactoryTests: XCTestCase {

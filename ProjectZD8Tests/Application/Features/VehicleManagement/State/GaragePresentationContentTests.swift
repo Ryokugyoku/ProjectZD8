@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GaragePresentationContent` の全表示ロジック・境界値・分岐を検証します。
 @MainActor

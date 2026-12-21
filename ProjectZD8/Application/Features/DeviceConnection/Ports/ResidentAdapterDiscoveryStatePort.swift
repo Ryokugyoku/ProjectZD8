@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 常駐リンクが接続・探索・接続試行中として扱っているBluetoothアダプター候補を探索結果へ統合するための境界です。
 @MainActor
 protocol ResidentAdapterDiscoveryStatePort {

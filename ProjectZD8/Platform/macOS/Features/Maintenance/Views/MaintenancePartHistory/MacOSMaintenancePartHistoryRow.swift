@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品別履歴の 1 行です。日付、走行距離、作業の型、入力した値を出します。
 struct MacOSMaintenancePartHistoryRow: View {

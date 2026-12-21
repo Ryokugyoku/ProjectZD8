@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 選択済みELM/STN互換バイトストリームへ型付きコマンドだけを送り車両識別子を取得します。
 struct SerialELMVehicleIdentificationAdapter: VehicleIdentificationPort {

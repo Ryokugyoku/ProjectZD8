@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceFastenerChecklist.status(of:)` の各フラグと境界を検証します。
 final class MaintenanceFastenerStatusTests: XCTestCase {

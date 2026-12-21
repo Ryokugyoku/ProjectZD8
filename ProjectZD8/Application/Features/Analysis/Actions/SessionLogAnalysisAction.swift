@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// セッションRawログ解析の読込範囲をAnalysisへ通知します。
 enum SessionLogAnalysisAction: Equatable {

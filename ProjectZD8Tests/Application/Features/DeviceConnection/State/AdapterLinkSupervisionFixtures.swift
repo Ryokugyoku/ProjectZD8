@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 常駐リンク監視のテストで共通に使う既定アダプター設定・判定結果・状態・条件の組です。
 @MainActor

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 接続履歴の終了理由を固定ローカライズキーへ変換します。
 extension ConnectionSessionEndReason {
     /// String Catalogへ登録済みの終了理由キーです。

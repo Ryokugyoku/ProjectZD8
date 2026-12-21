@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// 交通規制データの版・拒否件数・規制・升目の索引の表を定義します。
 nonisolated enum RoadRegulationSchema {

@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `EvaluateSessionRoadRegulationsUseCase` のテストで、位置・Raw ログ・規制・版の偽物を用意し、ユースケースを作って動かす補助です。
 ///

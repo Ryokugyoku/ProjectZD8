@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両プロフィールの新規登録・編集の入力開始と終了を車両管理状態へ反映します。
 struct VehicleProfileEditingFlow {

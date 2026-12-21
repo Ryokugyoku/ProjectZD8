@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryPauseWindow.suspectVehicleOff()` が期限と判定に反映されることを検証します。
 final class LiveTelemetryPauseWindowVehicleOffTests: XCTestCase {

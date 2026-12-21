@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLogVisualizationBuilder` の観察ガイド分類・系列集計・走行サマリー・部品観察・相関構築を検証します。
 @MainActor

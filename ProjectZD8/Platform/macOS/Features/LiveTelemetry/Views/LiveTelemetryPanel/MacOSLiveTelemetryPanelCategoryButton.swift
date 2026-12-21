@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// PID 分類を代表値付きで示し、押すとその分類の一覧へ切り替えるフィルタチップです。
 struct MacOSLiveTelemetryPanelCategoryButton: View {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// PID定義DBから読取対象の定義を選ぶ処理(全件・車両別)と、PID通信セッションの終了通知を検証します。
 ///

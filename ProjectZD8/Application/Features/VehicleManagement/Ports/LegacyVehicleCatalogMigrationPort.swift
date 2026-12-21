@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 旧バージョンの `UserDefaults` 車両カタログキャッシュを読み取り、移行後に削除する能力です。
 @MainActor
 protocol LegacyVehicleCatalogMigrationPort {

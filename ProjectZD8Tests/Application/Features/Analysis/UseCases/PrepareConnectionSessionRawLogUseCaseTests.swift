@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析開始時のRawログオンデマンド復元を検証します。
 @MainActor

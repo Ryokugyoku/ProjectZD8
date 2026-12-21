@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOSとmacOSで共通の、ルートのモデル一式とモデル間の配線を組み立てる手順です。
 ///

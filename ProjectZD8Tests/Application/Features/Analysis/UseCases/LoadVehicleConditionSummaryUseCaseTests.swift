@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LoadVehicleConditionSummaryUseCase` の車両検証・墓石除外・ページング取得・値域除外・指紋キャッシュを検証します。
 @MainActor
@@ -322,7 +323,7 @@ final class LoadVehicleConditionSummaryUseCaseTests: XCTestCase {
 
     private func makeUseCase(
         vehicleRepo: ConditionVehicleRepositoryStub,
-        sessionRepo: MutableConnectionSessionRepositoryFake = MutableConnectionSessionRepositoryFake(),
+        sessionRepo: MutableConnectionSessionRepositoryFake? = nil,
         rawRepo: ScriptedSessionLogRawRepository? = nil,
         definitions: [OBDPIDDefinition] = [
             OBDPIDDefinition(
@@ -338,7 +339,7 @@ final class LoadVehicleConditionSummaryUseCaseTests: XCTestCase {
     ) -> LoadVehicleConditionSummaryUseCase {
         LoadVehicleConditionSummaryUseCase(
             vehicleRepository: vehicleRepo,
-            sessionRepository: sessionRepo,
+            sessionRepository: sessionRepo ?? MutableConnectionSessionRepositoryFake(),
             rawLogRepository: rawRepo ?? ScriptedSessionLogRawRepository(),
             definitionRepository: StaticSessionLogDefinitionRepository(definitionsList: definitions),
             environmentRepository: envRepo,

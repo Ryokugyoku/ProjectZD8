@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone で整備記録を入力する画面です。保存・取り消し・削除の確認もここで受けます。
 struct IOSMaintenanceEditorView: View {

@@ -1,6 +1,7 @@
 #if os(iOS)
 import CoreLocation
 import Foundation
+import ZD8Domain
 
 /// 位置情報の利用許可を読み取り・要求する iOS 用のアダプターです。取得用とは別の `CLLocationManager` を持ちます。
 ///

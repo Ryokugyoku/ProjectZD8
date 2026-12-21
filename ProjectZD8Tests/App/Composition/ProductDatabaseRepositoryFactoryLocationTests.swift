@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 製品DBを開けない時に位置Repositoryが利用不能な実装になり、開ける時はGRDB実装で追記と読出しができることを検証します。
 @MainActor

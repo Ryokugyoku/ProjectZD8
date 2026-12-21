@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の CSV の1行から、対象1〜5と除外1〜5の条件(期間・時間・曜日・車両の各コード)を読む型です。
 ///

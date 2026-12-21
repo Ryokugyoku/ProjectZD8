@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS の解析の「ルート」表示で、大画面地図・Liquid Glass オーバーレイピル・色分け指標チップ・凡例・注記を描画します。
 struct MacOSSessionLogAnalysisRouteMapCard: View {

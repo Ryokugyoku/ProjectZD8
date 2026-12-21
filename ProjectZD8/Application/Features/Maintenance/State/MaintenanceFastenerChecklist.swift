@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 締結グループのチェックリスト(本数・✓・写真)の純粋な更新規則です。
 nonisolated enum MaintenanceFastenerChecklist {

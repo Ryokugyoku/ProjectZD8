@@ -1,4 +1,5 @@
 import Observation
+import ZD8Domain
 
 /// アカウント単位の接続セッション照会を履歴表示状態へ変換します。
 @MainActor

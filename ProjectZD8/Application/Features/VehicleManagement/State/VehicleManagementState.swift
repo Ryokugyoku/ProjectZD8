@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両識別、登録、一覧編集の現在状態です。
 struct VehicleManagementState: Equatable {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceWorkItemFieldLayout` のグループの並び・省略・other の作り方を検証します。
 final class MaintenanceWorkItemFieldLayoutTests: XCTestCase {

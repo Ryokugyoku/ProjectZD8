@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録車両の接続でセッションを車両なしで始め、途中で登録した車両を同じセッションへ結び付け、プロセス復帰の続行を判定することを検証します。
 @MainActor

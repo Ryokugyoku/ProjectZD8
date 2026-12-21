@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import AuthenticationServices
+import ZD8Domain
 
 /// macOSアプリケーションで使用する実装依存関係を組み立てます。
 @MainActor

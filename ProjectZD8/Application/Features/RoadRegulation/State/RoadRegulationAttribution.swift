@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの出典の表示です(データ名・提供元・ページ・利用日・「加工して作成」・注意書き)。
 nonisolated struct RoadRegulationAttribution: Equatable, Sendable {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOS / macOS 共通で Maintenance 画面の表示判定・集計・検索を担う SwiftUI 非依存の純粋ロジックです。
 enum MaintenancePresentationContent {

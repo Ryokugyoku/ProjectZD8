@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel が Logging へ通知した終了原因と累積距離を記録します。
 @MainActor

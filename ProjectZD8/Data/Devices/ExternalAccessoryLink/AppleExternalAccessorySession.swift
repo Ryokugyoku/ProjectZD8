@@ -1,6 +1,7 @@
 #if os(iOS)
 @preconcurrency import ExternalAccessory
 import Foundation
+import ZD8Domain
 
 /// 1件の `EASession` を `ExternalAccessorySessionPort` として包む薄いiOSアダプターです。
 ///

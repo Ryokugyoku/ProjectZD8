@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境（WeatherKit 気象取得・空間格子キャッシュ・GRDB/CloudKit 永続化）の依存関係を組み立てます。
 ///

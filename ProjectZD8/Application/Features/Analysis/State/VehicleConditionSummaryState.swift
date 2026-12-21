@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション・性能総括画面へ公開する状態です。
 nonisolated struct VehicleConditionSummaryState: Equatable, Sendable {

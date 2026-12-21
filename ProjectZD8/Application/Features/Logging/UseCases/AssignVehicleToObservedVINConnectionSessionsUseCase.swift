@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 登録済み車両のVINと一致する観測VINを持つ未紐付け接続セッションへ、その車両を設定します。
 struct AssignVehicleToObservedVINConnectionSessionsUseCase {
     /// 観測VIN付きセッションの更新境界です。

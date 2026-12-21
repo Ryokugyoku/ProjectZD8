@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 整備記録の同期で、写真の削除・削除済みの記録・ポートの失敗・写真なしの分岐を仕様(§9.2)から検証します。
 @MainActor

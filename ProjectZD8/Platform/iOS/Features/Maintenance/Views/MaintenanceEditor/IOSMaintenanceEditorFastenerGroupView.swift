@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// ネジの部位1件(名前・場所・本数・段階締め・締め付け順・チェックリスト)の入力です。
 struct IOSMaintenanceEditorFastenerGroupView: View {

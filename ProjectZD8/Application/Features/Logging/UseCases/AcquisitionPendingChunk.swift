@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存待ちバッファから組み立てた、commit前のチャンクと失われた場合の区間情報です。
 nonisolated struct AcquisitionPendingChunk: Equatable, Sendable {

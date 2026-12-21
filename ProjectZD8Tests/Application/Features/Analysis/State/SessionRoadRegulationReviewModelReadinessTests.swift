@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合のモデルが、readiness(ルートと Raw の段階)に応じて評価を始める・待つ・捨てることを検証します(設計書 §6.1・§6.2・§7 TC3)。
 @MainActor

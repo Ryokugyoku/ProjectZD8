@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleOffDetectionSettingsSection` の選択肢・選択状態・文言キーを検証します。
 final class VehicleOffDetectionSettingsSectionTests: XCTestCase {

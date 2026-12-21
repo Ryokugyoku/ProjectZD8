@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MacOSSidebarVehicleSelectorState` の 5 フェーズ判定、選択優先順位、表示名整形、Maintenance 同期ガードを検証します。
 @MainActor

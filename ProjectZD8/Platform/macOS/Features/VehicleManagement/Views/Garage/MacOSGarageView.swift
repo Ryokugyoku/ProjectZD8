@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS で登録車両の 2 ペイン一覧詳細、OBD 識別確認、編集導線を描画します。
 struct MacOSGarageView: View {

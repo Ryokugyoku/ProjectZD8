@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 常駐リンク監視の状態機械へ入力する出来事です。
 nonisolated enum AdapterLinkSupervisionEvent: Equatable, Sendable {
     /// 監視の開始・停止、認証状態、既定アダプター設定のいずれかが変わりました。

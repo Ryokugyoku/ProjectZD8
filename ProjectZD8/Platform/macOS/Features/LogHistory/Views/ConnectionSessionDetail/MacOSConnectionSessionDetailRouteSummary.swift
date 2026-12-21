@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS のセッション詳細で、走行ルートの要約（長さ・記録できた時間・記録できた割合）を並べます。
 struct MacOSConnectionSessionDetailRouteSummary: View {

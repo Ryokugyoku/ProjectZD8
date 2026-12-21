@@ -1,6 +1,6 @@
 #if os(iOS) || os(macOS)
 import CoreBluetooth
-import Foundation
+import Foundation; import ZD8Domain
 import OSLog
 
 /// 選択済みBLE Peripheralを既知UART構成へ接続してELM/STNバイトストリームを提供します。

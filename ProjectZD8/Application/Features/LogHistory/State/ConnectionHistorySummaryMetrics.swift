@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴画面上部のサマリー集計値と検索クエリ絞り込みを提供します。
 struct ConnectionHistorySummaryMetrics: Equatable, Sendable {

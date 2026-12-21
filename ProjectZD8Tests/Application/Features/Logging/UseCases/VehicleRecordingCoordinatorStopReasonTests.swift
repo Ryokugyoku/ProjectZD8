@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator` が、監視からの理由付きの停止要求を保存すべき終了理由でテレメトリへ渡し、
 /// 記録中のリンク可用性の変化を常駐リンクで始めた記録の間だけテレメトリへ伝えることを検証します。

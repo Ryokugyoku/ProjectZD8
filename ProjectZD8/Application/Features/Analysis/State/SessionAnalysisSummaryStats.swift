@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析対象セッションの取得済み PID 系列から代表統計（最大値・平均値）を抽出する純粋型です。
 ///

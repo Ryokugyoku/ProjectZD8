@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Phase 6 の `GRDBConnectionSessionRepository`（ダイヤモンドFK削除、Raw整理、車両同期・競合解決、CAS、Unavailable）を検証します。
+@MainActor
 final class GRDBConnectionSessionRepositoryPhase6Tests: XCTestCase {
     /// 車両A（辞書順小）の固定インスタンスです。
     private static let vehicleA = ConnectionSessionVehicle(

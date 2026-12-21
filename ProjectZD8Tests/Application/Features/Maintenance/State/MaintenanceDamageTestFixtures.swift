@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 損傷の記録のテストで共有する、記録の組み立て補助です。
 extension MaintenanceTestFixtures {

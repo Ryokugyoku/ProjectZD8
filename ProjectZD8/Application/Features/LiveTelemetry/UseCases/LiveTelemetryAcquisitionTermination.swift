@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 応答駆動の取得ループが終わった理由です。
 nonisolated enum LiveTelemetryAcquisitionTermination: Equatable, Sendable {

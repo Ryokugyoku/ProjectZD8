@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション詳細で、iPhone と CloudKit の Raw ログ保管状態を順に表示します。
 struct IOSConnectionSessionDetailStorageJourney: View {

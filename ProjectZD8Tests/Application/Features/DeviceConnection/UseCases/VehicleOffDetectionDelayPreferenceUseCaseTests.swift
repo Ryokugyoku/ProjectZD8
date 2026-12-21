@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleOffDetectionDelayPreferenceUseCase` が保存ポートへ読み書きを委ねることを検証します。
 @MainActor

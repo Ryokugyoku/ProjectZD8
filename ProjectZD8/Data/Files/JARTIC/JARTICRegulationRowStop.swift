@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の CSV の1行の解釈を、途中で「読み飛ばし」か「捨てる」に決めて止める時に投げる値です。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存待ちバッファ内の、連番を割り当てる前の未デコード応答です。
 nonisolated struct AcquisitionBufferedRaw: Equatable, Sendable {

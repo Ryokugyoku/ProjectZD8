@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// manifest保存と開始境界保存が完了したRaw取得許可です。
 nonisolated struct ConnectionSessionRawAcquisitionPermission: Equatable, Sendable {

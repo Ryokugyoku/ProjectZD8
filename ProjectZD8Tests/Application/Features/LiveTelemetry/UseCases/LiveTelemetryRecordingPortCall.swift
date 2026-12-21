@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 記録ポートのスパイが受けた呼び出しです。
 enum LiveTelemetryRecordingPortCall: Equatable {

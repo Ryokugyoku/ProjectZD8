@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// セッション詳細画面の走行KPI表示状態を保持します。
 ///

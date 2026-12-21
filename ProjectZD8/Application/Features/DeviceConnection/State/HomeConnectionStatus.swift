@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ホーム画面全体の統一接続ステータスを表す表示モデルです。
 ///

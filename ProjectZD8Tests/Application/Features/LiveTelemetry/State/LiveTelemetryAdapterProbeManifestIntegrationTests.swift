@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryAction.startRequested` のアダプター判定結果が、表示モデル → 取得ループ → 実際の取得記録 → メモリ上のGRDBの
 /// manifest まで届くことを、未登録車両の取得(常駐リンクで未登録車両を記録する経路)で検証します。

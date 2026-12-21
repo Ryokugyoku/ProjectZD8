@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 以前の取り込みで残った版(取り込み中・引退済み)と一時 ZIP を消すユースケースです。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 遠隔失効でも使用する端末内アカウントデータ消去を検証します。
 @MainActor

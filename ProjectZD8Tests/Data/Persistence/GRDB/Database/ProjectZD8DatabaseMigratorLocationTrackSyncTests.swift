@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `release_v1_add_connection_session_location_track_sync_states` の表の構造・制約と、直前の Migration からの移行を検証します。
 ///

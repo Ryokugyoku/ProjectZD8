@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウントが変わった(サインアウトした)時点で開いていた接続セッションが、後から届く取得の終了通知の理由・時刻で閉じられ、
 /// 終了通知が来ないまま次にアカウントが変わった時は最初に変わった時刻の `accountSignedOut` で閉じられることを検証します。

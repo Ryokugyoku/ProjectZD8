@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 保存済みデフォルトアダプターの現在の接続可否を表します。
 nonisolated enum DefaultAdapterAvailability: Equatable, Sendable {
     /// デフォルトアダプターが設定されていません。

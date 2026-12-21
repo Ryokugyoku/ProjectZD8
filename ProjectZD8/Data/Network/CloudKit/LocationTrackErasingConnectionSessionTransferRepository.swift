@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 既存の転送 Repository の削除に、走行ルート(位置の軌跡)と運転環境の iCloud 削除を足すデコレーターです。
 ///

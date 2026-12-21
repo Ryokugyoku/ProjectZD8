@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// DB 準備不可時の交通規制の版 Repository が、すべての操作を明示的な利用不能として失敗させることを検証します。
 @MainActor

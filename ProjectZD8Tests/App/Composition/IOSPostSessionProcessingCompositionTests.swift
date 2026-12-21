@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `IOSPostSessionProcessingComposition` のアカウント削除ドレイン遮断、失敗復帰再開、非再予約、共有コーディネータ直列化を検証します。
 @MainActor

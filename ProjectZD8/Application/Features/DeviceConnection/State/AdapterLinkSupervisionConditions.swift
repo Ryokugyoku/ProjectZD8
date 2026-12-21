@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 監視の遷移を決めるときに参照する、状態以外の現在の条件です。
 nonisolated struct AdapterLinkSupervisionConditions: Equatable, Sendable {

@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選択されたmacOS遷移先に対応する画面を描画します。
 struct MacOSDestinationView: View {

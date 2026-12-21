@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両の同期・保存・削除・途中登録判定を担う永続化ワークフロー補助です。
 @MainActor

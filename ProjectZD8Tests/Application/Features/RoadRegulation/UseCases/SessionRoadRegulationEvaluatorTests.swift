@@ -1,5 +1,7 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `SessionRoadRegulationEvaluator` が、合成した軌跡・車速・規制から1セッションの判定の結果を出すことを検証します
 /// (設計書 §2.7・§3.5・§3.6、TB9)。場面は `RoadRegulationEvaluationScenario` を参照してください。

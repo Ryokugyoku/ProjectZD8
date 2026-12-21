@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 製品用セッションDBを準備できない場合に明示的失敗を返します。
 struct UnavailableConnectionSessionRepository:

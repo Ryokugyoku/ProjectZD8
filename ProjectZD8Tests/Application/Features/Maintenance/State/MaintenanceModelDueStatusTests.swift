@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` が `state.dueStatuses` を、注入した時刻で計算し直すことを検証します。
 ///

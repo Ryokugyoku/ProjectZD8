@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続開始から終了までをLoggingへ通知する操作です。
 enum ConnectionSessionLifecycleAction: Equatable {

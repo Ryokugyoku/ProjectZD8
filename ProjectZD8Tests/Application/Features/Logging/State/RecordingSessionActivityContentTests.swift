@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 記録中表示の内容が、取得状態・車両・受信件数・開始時刻をそのまま載せることを検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続履歴サマリー集計と検索クエリ絞り込みロジックを検証します。
 @MainActor

@@ -2,6 +2,7 @@ import CoreLocation
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CoreLocationFixMapper` の無効値の除去と単調時刻の補正を検証します。
 final class CoreLocationFixMapperTests: XCTestCase {

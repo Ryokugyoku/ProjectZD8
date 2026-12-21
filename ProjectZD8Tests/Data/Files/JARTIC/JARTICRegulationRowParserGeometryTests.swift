@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRegulationRowParser` の §3.1 の規則6〜9(座標・形状の検査・進入方向・除外の座標)を検証します。
 @MainActor

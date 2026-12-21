@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// CloudKit へ転送する走行環境スナップショットの JSON ペイロード表現および `CKRecord` 変換定義です。
 ///

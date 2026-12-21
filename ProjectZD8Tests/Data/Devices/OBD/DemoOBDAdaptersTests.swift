@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// デモOBD識別とPID応答が通常境界と同じ型で返ることを検証します。
 @MainActor

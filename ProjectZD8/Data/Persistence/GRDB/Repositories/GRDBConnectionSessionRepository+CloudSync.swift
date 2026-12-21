@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 extension GRDBConnectionSessionRepository {
     /// 検証済みRaw転送Payloadを既存ローカル接続履歴へ取り込みます。

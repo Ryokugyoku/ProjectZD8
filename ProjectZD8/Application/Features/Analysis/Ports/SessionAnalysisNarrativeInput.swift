@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 単一セッション AI サマリー生成へ渡す、個人識別情報・生 GPS 座標・自由記述を遮断した安全な入力 DTO です。
 nonisolated struct SessionAnalysisNarrativeInput: Equatable, Sendable {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// セッション行に表示するRawログ保管状態バッジの内容です。
 struct ConnectionHistoryRawStatusBadge: Equatable, Sendable {
     /// バッジ文言のローカライズキーです。View 側で `LocalizedStringKey` に包みます。

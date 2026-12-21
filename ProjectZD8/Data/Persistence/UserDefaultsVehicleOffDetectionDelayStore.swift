@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `UserDefaults` を使って「エンジン停止とみなす時間」を端末ローカルに保持します(iCloudへは同期しません)。
 nonisolated final class UserDefaultsVehicleOffDetectionDelayStore: VehicleOffDetectionDelayPreferencePort {

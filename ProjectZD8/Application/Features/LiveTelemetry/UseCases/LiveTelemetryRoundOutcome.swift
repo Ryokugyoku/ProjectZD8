@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1周回の要求結果を集計します。
 nonisolated struct LiveTelemetryRoundOutcome: Equatable, Sendable {
     /// 正応答を返した要求です。周回内の要求順に並びます。

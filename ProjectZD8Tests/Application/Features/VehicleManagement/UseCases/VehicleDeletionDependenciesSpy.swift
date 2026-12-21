@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両一括削除テストで観測する副作用です。
 enum VehicleDeletionEvent: Equatable {

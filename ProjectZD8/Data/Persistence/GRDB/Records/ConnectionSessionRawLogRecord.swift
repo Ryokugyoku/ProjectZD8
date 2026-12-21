@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する未デコードOBD応答の永続化表現です。
 struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecord {

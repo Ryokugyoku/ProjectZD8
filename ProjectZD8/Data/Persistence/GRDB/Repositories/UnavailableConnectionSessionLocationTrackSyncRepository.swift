@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行ルートの同期記録の保存先DBを準備できない場合に明示的失敗を返します。
 nonisolated struct UnavailableConnectionSessionLocationTrackSyncRepository: ConnectionSessionLocationTrackSyncRepository {

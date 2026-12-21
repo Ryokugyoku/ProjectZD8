@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceFieldValueSummary` が値のある項目だけを並び順どおりに返すことを検証します。
 final class MaintenanceFieldValueSummaryTests: XCTestCase {

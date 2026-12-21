@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除ユースケースの副作用順序を記録し、指定した段階を失敗させます。
 @MainActor

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LocationUpdateDistributor` が1か所の位置の流れを購読者へ配り、購読者の有無で取得を始め・止めることを検証します。
 @MainActor

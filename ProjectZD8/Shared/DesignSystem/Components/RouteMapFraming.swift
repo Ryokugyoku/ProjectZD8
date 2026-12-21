@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import MapKit
+import ZD8Domain
 
 /// 外接矩形 `GeoBoundingBox` から、地図に表示する範囲 `MKMapRect` を求める純粋な計算です。
 ///

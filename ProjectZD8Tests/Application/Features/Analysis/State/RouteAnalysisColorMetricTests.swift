@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteAnalysisColorMetric` の PID・文言キー・単位・区分の境界を設計書 §2.4 で検証します。
 @MainActor

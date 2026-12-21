@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続セッションの開始、車両関連付け、終了を検証します。
 @MainActor

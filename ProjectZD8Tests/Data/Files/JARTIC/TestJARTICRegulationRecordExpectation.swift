@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 行の解釈の結果(`RoadRegulationArchiveRecord`)を、期待どおりの形かどうか検証する補助です。
 nonisolated enum TestJARTICRegulationRecordExpectation {

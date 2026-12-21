@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `FetchSessionDrivingEnvironmentUseCase` の単一取得・保存済み読込・キャンセル境界を検証します。
 @MainActor

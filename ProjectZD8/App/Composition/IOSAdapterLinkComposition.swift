@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import ZD8Domain
 
 /// iOSの常駐リンク監視と記録の調停役を組み立てます。
 @MainActor

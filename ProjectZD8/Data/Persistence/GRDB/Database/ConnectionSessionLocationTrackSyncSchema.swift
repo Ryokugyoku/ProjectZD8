@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// 走行ルートの同期記録の表を定義します。
 nonisolated enum ConnectionSessionLocationTrackSyncSchema {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 照合の結果から、出典に添える「使用したデータ」と利用日の文字列を作ります。
 ///

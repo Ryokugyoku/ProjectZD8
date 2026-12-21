@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModel` の識別通知と車両確定を、App(`IOSApplicationRoot`)と同じ形で `VehicleRecordingCoordinator` へ結び付けた時、
 /// 1回の手動使用につき「使い始めた」「使い終えた」が1回ずつ常駐リンク監視へ伝わることを検証します。

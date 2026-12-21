@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 製品 DB を開けない時に交通規制の Repository が利用不能な実装になり、開ける時は GRDB 実装で動くことを検証します。
 @MainActor

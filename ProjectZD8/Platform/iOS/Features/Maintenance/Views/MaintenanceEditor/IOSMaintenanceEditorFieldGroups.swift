@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細の項目を、部品・作業の型・共通・その他の区分ごとに並べます。
 struct IOSMaintenanceEditorFieldGroups: View {

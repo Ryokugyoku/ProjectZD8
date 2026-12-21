@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 extension GRDBConnectionSessionRepository {
     /// 指定アカウントの接続履歴が参照している登録車両IDを重複なく返します。

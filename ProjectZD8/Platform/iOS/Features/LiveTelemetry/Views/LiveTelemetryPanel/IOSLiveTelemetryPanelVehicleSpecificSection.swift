@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車種専用 PID を標準 PID から区別してグループ化セクションで並べる区画です。
 struct IOSLiveTelemetryPanelVehicleSpecificSection: View {

@@ -1,6 +1,7 @@
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// PID専用テーブルのMigration、改訂、制約、復元を検証します。
 @MainActor

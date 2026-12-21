@@ -2,6 +2,7 @@ import CoreLocation
 import MapKit
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteMapFraming.mapRect(for:)` が余白込みの範囲を覆い、中心が元の外接矩形の中心になることを検証します。
 @MainActor

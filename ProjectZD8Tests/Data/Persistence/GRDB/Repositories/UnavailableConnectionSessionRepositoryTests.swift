@@ -1,8 +1,10 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// DB準備不可時のセッションRepositoryが、観測VIN操作とプロセス復帰の操作を空結果へ潰さず、明示的な利用不能として失敗させることを検証します。
+@MainActor
 final class UnavailableConnectionSessionRepositoryTests: XCTestCase {
     /// 中断batchの確定と中断セッションの終了は、どちらも利用不能で失敗します。
     ///

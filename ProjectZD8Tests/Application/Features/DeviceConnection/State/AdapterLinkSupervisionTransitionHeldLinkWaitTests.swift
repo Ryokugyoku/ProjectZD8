@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkSupervisionTransition` が、リンク待ちの保持(`.heldAfterUserStop(.awaitingLink(userStoppedAt:))`)で、

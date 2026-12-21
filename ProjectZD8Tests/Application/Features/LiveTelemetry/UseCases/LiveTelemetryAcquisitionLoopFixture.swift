@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループと、要求を待たせるフェイク・記録ポートのスパイ・回復ポートのフェイク・期限待ちのフェイク・手動時計をまとめたテスト部品です。
 @MainActor

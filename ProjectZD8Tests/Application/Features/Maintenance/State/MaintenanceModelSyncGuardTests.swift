@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` / `MaintenanceSyncCoordinator` / `MaintenancePersistenceFlow` の編集中同期保護・エラー分離・即時反映を検証します。
 @MainActor

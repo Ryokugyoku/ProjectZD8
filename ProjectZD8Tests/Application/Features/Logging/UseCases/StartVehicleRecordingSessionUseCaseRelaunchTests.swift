@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// プロセス復帰後に続行可能なセッションがある時、`StartVehicleRecordingSessionUseCase` が
 /// 「開始 → 車両確定または未登録の確定 → 進行中かを確認 → 観測VIN」の順で送り、続行したセッションを開始成功として扱うことを検証します。

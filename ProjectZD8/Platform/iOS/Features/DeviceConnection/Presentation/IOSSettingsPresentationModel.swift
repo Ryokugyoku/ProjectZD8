@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import Observation
+import ZD8Domain
 
 /// iOS設定画面の操作をBluetooth探索ユースケースと表示状態へ変換します。
 @MainActor

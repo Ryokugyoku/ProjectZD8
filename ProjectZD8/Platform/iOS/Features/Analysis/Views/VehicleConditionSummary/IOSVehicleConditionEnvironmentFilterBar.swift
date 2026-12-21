@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両コンディション・性能総括画面に配置する環境条件フィルタ（Liquid Glass）＋ 1〜2 行環境要約カードです。
 struct IOSVehicleConditionEnvironmentFilterBar: View {

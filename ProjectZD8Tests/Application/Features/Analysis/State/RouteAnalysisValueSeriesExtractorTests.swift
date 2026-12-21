@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の PID の時系列から、時刻の印と、1つの PID の値の列を取り出す規則を検証します(設計書 §3.4)。
 @MainActor

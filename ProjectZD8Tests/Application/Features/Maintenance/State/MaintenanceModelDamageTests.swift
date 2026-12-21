@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` の損傷の記録の作成と入力チェック付き保存を検証します。
 @MainActor

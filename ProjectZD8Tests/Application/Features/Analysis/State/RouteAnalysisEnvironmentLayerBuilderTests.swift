@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
+import ZD8DomainTestSupport
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 環境レイヤー分類・風向矢印・凡例・色分けカタログの規則を検証します。
 @MainActor

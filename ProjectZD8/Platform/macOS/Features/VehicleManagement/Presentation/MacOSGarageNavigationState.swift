@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS Garage 内で表示できる階層遷移先です。
 enum MacOSGarageRoute: Hashable {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 写真の同期のテストで使う、ユースケースと各Fakeの組です。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension SynchronizeConnectionSessionsUseCase {
     /// CloudKit上にRaw Payloadが実在するローカルセッション概要を公開・再公開します。

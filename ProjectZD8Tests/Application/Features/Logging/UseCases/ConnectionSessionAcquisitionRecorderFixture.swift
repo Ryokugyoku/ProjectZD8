@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録の検証対象と、メモリ上のGRDB・フェイクの保存先・手動時計をまとめたテスト部品です。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 次回以降に優先するアダプターの永続化可能な識別情報です。
 struct DefaultAdapterPreference: Equatable, Sendable {

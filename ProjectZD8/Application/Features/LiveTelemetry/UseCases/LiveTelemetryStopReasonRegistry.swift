@@ -1,4 +1,5 @@
 import Synchronization
+import ZD8Domain
 
 /// 取得ループの世代ごとに、停止を指示した理由を覚えておく入れ物です。
 ///

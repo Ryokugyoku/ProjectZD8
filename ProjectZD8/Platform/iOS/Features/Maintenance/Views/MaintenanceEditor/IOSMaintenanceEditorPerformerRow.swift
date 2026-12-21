@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 実施者(自分/店)の選択と、店名の入力です。
 struct IOSMaintenanceEditorPerformerRow: View {

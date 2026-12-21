@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 旧バージョンの `UserDefaults` 車両カタログキャッシュを読み出し、移行後に削除します。
 @MainActor

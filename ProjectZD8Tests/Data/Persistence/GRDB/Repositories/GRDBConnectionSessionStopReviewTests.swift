@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` の停止確認原子的保存と 3 引数 CAS クリアを検証します。
+@MainActor
 final class GRDBConnectionSessionStopReviewTests: XCTestCase {
     private static let vehicleA = ConnectionSessionVehicle(
         id: VehicleID(rawValue: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!),

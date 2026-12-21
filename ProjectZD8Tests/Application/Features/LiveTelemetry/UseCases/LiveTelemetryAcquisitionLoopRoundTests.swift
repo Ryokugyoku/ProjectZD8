@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの周回ごとの要求列、初回周回での対象確定、収集トグルの反映を検証します。
 @MainActor

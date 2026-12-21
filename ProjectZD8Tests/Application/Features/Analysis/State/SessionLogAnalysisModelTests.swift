@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLogAnalysisModel` のアカウントスコープ管理・読込/取得確認/失敗遷移・世代不一致破棄を検証します。
 @MainActor

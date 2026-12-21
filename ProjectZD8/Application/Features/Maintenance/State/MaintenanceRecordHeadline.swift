@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 一覧の見出しに使う要素です。View が文言を組み立てます。
 nonisolated struct MaintenanceRecordHeadline: Equatable, Sendable {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録車両で始めた取得の準備が失敗した時(対応PIDが0件、カタログ読込の失敗)、`LiveTelemetryModel` が
 /// 取得要求も記録も始めず、失敗状態と取得失敗の終了通知で終わることを検証します。

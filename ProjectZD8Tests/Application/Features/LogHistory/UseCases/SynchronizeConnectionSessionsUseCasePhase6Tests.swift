@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SynchronizeConnectionSessionsUseCase` の墓石除外・手動アップロード先行削除チェック・車両再公開 CAS を検証します。
 @MainActor

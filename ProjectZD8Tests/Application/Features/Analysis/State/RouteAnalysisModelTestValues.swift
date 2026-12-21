@@ -1,5 +1,7 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 解析の走行ルートのモデルのテストが共有する、ルート・PID の時系列・重ね合わせの値です。
 ///

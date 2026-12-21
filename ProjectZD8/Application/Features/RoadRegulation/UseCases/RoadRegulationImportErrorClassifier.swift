@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 取り込み・一覧・削除の途中で起きた失敗を、画面へ伝える `RoadRegulationImportError` に分類する型です。
 ///

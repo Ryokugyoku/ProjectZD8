@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細(部品と作業)のカードを並べ、追加の操作を持つ区画です。
 struct MacOSMaintenanceEditorWorkItemsSection: View {

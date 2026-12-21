@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの終了理由を接続セッションの終了原因・終了時刻へ変換することを検証します。
 final class LiveTelemetryAcquisitionTerminationTests: XCTestCase {

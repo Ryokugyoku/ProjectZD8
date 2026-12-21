@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionCANFrameRepository` の保存・読込・一括保存の原子性を仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionCANFrameRepositoryTests: XCTestCase {
     /// 一括保存を失敗させる欠陥の種類です。
     private enum Defect: CaseIterable {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 応答駆動の取得ループが購読者へ流す出来事です。
 nonisolated enum LiveTelemetryAcquisitionEvent: Equatable, Sendable {
     /// 正応答のあった最初の周回が終わり、以後の取得対象が確定しました。polling policyの基準周回の順に並びます。

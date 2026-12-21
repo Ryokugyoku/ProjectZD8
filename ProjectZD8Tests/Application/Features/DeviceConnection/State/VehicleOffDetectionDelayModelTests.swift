@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleOffDetectionDelayModel` の初期表示と、選択による保存・表示の更新を検証します。
 @MainActor

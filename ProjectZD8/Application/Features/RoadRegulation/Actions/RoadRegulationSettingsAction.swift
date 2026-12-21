@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの管理画面から送る操作です。
 enum RoadRegulationSettingsAction: Equatable {

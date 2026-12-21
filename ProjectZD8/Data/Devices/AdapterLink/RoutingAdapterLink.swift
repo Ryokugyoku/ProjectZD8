@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import Foundation
+import ZD8Domain
 
 /// BLEとBluetooth Classicの常駐リンクを切り替え、単一の `AdapterLinkPort` として提供するルーターです。
 ///

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未修理の傷の印・修理の記録の候補・場所の入り切りを検証します。
 final class MaintenanceDamageOverviewTests: XCTestCase {

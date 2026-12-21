@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 設定画面のアダプター行の説明が、選択済みなら名前をそのまま、未選択なら文言キーを返すことを検証します。
 @MainActor

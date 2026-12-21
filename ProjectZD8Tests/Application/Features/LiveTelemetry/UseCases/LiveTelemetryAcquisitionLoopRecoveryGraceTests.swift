@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 一時停止に入る前の回復段階でも、猶予(最後の正応答の受信から3分)を超えたら続行しないことを検証します。
 ///

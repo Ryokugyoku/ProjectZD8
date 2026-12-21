@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import Foundation
+import ZD8Domain
 
 /// 常駐Bluetoothリンク（BLE / Bluetooth Classic）の現在状態から探索統合用の接続中アダプター候補を提供するアダプターです。
 @MainActor

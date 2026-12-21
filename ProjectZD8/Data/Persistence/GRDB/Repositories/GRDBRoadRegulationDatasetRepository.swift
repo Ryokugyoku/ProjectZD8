@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ交通規制データの版を保存し、取り込み・有効化・削除を扱います。
 ///

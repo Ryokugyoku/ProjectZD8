@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkExternalAdapterUseTransition` の「手動使用が始まった/終わった」の遷移を、全状態について検証します。
 @MainActor

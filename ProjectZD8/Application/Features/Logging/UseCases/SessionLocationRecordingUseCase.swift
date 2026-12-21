@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続セッション中の位置記録の開始・停止と、位置記録の状態変化(事象行)の唯一の書き手です。
 ///

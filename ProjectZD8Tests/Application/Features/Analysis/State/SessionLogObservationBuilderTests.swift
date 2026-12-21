@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLogObservationBuilder` の値域検証・セッション文脈統合・PII 完全遮断入力構築を検証します。
 @MainActor

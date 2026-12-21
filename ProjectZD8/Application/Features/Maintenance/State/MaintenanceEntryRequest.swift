@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備入力を始めるための入口の種類です。
 nonisolated enum MaintenanceEntryRequest: Equatable, Sendable {

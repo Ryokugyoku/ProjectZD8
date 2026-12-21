@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 保存済みプライマリー設定がある時の設定画面アダプター行の説明を検証します。

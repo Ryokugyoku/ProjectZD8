@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車両不明ログの紐付け画面で、紐付け先の候補の車両1台と選択状態を描画する行です。
 struct IOSVehicleUnknownSessionAssignmentVehicleRow: View {

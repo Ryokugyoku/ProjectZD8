@@ -1,4 +1,5 @@
 import Observation
+import ZD8Domain
 
 /// 接続セッションの開始・続行の採用・車両の確定・終了を、車両管理(Garageの「接続中」表示)へ伝える配線です。
 ///

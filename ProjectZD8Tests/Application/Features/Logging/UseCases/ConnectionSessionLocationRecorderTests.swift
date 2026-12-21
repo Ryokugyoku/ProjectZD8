@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLocationRecorder` が位置を保存し、取得可否の変化を報告し、終わり方に応じて戻ることを検証します。
 @MainActor

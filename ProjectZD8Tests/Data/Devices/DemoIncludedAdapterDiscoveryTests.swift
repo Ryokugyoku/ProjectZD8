@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 実探索結果へ接続方式別にデモ候補が追加されることを検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationPrefectureRow` の識別子・名前のキー・進捗の割合(§3.7)・押せるボタンを検証します。
 @MainActor

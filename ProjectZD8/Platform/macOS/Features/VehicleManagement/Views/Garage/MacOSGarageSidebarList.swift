@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Garage の左ペイン（270pt）で検索フィールドと登録車両一覧を表示します。
 struct MacOSGarageSidebarList: View {

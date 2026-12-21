@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 接続履歴 2 ペインの右詳細ペインです。
 struct MacOSConnectionHistoryDetailPane: View {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UnavailableLocationUpdateSource` が事象を流さずに終わる流れを返すことを検証します。
 @MainActor

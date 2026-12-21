@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `ExternalAccessoryAdapterLink` の前面再照合・一時休止/再開・停止処理を検証します。

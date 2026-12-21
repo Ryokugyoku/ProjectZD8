@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 強調する時刻の範囲を、地図の上に重ねる強調の線へ変換します。
 ///

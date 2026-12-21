@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS Garage の 2 ペイン一覧詳細における検索と選択車両解決を担う純粋ロジックです。
 enum MacOSGarageSelectionState {

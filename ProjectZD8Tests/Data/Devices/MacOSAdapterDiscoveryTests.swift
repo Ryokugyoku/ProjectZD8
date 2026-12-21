@@ -1,6 +1,7 @@
 #if os(macOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS探索が既存USBとBluetooth Classicを維持しながら共通BLEを統合することを検証します。
 @MainActor

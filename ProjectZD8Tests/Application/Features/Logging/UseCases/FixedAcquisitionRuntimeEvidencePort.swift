@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 固定のapp・build・schema・platformを返す取得runtime証拠の境界です。
 struct FixedAcquisitionRuntimeEvidencePort: ConnectionSessionAcquisitionEvidencePort {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone 向けに保存済み PID ログを概要・推移・相関・ルート（地図＋交通規制照合）へ整理して表示します。
 struct IOSSessionLogAnalysisView: View {

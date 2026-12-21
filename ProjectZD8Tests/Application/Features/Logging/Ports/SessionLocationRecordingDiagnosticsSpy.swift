@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置記録の診断境界の spy です。どのスレッドから呼ばれても、ロックで保護して受け取った順に記録します。
 nonisolated final class SessionLocationRecordingDiagnosticsSpy: SessionLocationRecordingDiagnosticsPort, @unchecked Sendable {

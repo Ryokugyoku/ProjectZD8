@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationRootModels.connectAccountDeletionDrain()` と `activateCommonAccountScope(_:)` のドレイン・再開結合配線を検証します。
 @MainActor

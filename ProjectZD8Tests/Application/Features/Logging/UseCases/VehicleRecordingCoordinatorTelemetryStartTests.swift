@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator.telemetryDidStart()` が、常駐リンク監視から依頼された記録の取得が始まった時だけ、
 /// 開始の確定を監視へ伝えることを検証します。

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車の上面図の1つの領域です。
 nonisolated struct MaintenanceDamageDiagramRegion: Equatable, Sendable {

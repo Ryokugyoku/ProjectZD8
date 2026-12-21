@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOSのアダプター接続詳細モーダルに表示する項目・ローカライズキー・案内文言を解決する純粋型です。
 ///

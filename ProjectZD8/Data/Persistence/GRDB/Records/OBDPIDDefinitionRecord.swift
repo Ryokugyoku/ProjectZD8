@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// `obd_pid_definitions` テーブルとDomain定義を相互変換するレコードです。
 struct OBDPIDDefinitionRecord: Codable, FetchableRecord, PersistableRecord {

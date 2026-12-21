@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UnavailableVehicleRepository` が全操作で `VehicleRepositoryError.unavailable` を送出することを検証します。
 @MainActor

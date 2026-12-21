@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 軌跡を表示に使えるかの結果です。
 nonisolated enum ConnectionSessionLocationTrackAvailability: Equatable, Sendable {
     /// 軌跡を使える。

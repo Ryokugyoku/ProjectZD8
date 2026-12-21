@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 正応答payloadを取得時PID定義で評価し、証跡用の分類と表示用の観測へ変換します。
 nonisolated struct OBDPIDPayloadDecoder: Sendable {

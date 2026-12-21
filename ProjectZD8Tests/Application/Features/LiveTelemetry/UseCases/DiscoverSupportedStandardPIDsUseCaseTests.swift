@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 対応PIDビットマップの問い合わせから、ECUが対応を返した標準PIDを求めることを検証します。
 @MainActor

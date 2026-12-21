@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存先を準備できないときの取得チャンクRepositoryが失敗を成功に潰さないことを検証します。
 final class UnavailableConnectionSessionAcquisitionChunkRepositoryTests: XCTestCase {

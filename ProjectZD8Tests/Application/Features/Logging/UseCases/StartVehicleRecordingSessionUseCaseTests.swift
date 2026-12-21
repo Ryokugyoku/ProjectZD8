@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `StartVehicleRecordingSessionUseCase` が「セッション開始 → 車両確定または未登録の確定 → 進行中かを確認 → 観測VIN」の順で
 /// 接続セッションを準備することを、続行可能なセッションの無い通常の開始で検証します。

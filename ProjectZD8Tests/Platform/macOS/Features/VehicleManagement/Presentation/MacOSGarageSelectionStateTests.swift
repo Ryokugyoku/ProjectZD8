@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MacOSGarageSelectionState` の検索絞込・選択維持・フォールバックを検証します。
 @MainActor

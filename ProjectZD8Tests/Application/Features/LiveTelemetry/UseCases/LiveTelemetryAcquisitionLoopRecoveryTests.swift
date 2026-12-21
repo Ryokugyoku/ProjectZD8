@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの途絶の検知と、プロンプト再同期→ATZ再初期化→再接続の段階的回復を検証します。
 @MainActor

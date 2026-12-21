@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 製品DBの準備に失敗した時に元のエラーを診断へ1件残して利用不能な保存先を返し、成功時は何も残さないことを検証します。
 @MainActor

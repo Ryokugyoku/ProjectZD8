@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 次回目安(距離と月数)の入力行です。
 struct IOSMaintenanceEditorNextDueRow: View {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車両を特定できなかったログを選び、登録済みの車両へ紐付ける iOS の画面です。
 struct IOSVehicleUnknownSessionAssignmentView: View {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品別履歴の1件分の行です。日付・走行距離・作業の型・入力した項目の値を出します。
 struct IOSMaintenancePartHistoryEntryRow: View {

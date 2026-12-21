@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 手動接続がアダプターを使い始めた/使い終えたことを、`VehicleRecordingCoordinator` が
 /// 常駐リンク監視へ1回ずつ伝えることを検証します。

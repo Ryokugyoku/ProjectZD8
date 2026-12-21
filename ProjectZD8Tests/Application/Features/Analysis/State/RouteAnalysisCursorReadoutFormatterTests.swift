@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// グラフで選んだ時刻の読み出しの整形を検証します。
 @MainActor

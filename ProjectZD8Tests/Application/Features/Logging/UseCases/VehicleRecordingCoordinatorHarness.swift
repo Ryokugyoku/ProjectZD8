@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator` を実際の接続セッションモデルと車両照合に結び付け、出力を記録するテスト用の組み立てです。
 ///

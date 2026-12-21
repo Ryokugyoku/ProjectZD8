@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// デフォルトアダプターの共通接続可否判定を検証します。
 final class DefaultAdapterAvailabilityTests: XCTestCase {

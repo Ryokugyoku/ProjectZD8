@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 現在端末内のセッションRawログだけを除去します。
 struct ReleaseConnectionSessionRawCacheUseCase {
     /// ローカル除去前の安全判断方針です。

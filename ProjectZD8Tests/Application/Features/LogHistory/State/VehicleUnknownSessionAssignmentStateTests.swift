@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleUnknownSessionAssignmentState` の紐付けの可否・選択の判定・車両が無い時の案内を、分岐と境界で検証します。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 連続取得区間と欠損の保存先DBを準備できない場合に明示的失敗を返します。
 nonisolated struct UnavailableConnectionSessionSegmentationRepository: ConnectionSessionSegmentRepository,

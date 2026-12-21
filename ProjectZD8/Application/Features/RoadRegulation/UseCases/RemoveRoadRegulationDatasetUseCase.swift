@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1県の交通規制データを削除するユースケースです。
 ///

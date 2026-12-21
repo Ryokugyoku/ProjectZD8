@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録が途絶で区間を閉じ、復帰で欠損と次の区間を記録し、モード切替で区間を切り替えることをフェイクの保存先で検証します。
 @MainActor

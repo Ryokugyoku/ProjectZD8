@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SynchronizeConnectionSessionsUseCase` における走行KPIの再公開・救済・4引数CAS競合保護（V-1 / M-1）を検証します。
 @MainActor

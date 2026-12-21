@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS ホームへ差し込むリアルタイム表示パネルです。状態バナー、再試行、主要値、車種専用値、詳細モニタの順に並べます。
 struct MacOSLiveTelemetryPanel: View {

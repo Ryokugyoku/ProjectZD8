@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 次回目安の入力値を `MaintenanceInterval` へ変換します。
 nonisolated enum MaintenanceIntervalEditing {

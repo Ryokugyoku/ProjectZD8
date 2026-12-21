@@ -1,3 +1,4 @@
+import ZD8Domain
 /// ユーザーが意図した停止を元の終了理由を保ったまま正式データとして保存します。
 struct ReviewInterruptedConnectionSessionUseCase {
     /// 確認結果を保存する接続セッション境界です。

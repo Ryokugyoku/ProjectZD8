@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceRecordHeadline` の見出し部品の選び方を検証します。
 final class MaintenanceRecordHeadlineTests: XCTestCase {

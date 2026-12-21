@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
+import ZD8DomainTestSupport
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 地図の座標から、最も近い位置の時刻を求める規則(200 m 以内)を検証します(設計書 §2.3「地図 → グラフ」)。
 ///

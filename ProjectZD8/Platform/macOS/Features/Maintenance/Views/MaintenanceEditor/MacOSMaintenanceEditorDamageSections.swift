@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の記録の入力欄(写真・車の図・種類・状態・詳細)を順に並べます。
 struct MacOSMaintenanceEditorDamageSections: View {

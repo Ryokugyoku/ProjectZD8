@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 1周回の要求結果から、正応答を返した要求を集計することを検証します。
 final class LiveTelemetryRoundOutcomeTests: XCTestCase {

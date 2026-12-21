@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteから、升目の key の集合に掛かる有効な版の交通規制を引きます。
 nonisolated final class GRDBRoadRegulationQueryRepository: RoadRegulationQueryRepository {

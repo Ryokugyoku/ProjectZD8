@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// CloudKit 等の遠隔整備カタログ取得結果と楽観ロック用変更タグです。
 nonisolated struct MaintenanceRemoteCatalogSnapshot: Equatable, Sendable {

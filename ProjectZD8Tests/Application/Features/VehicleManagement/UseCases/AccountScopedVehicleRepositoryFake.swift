@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウントごとに車両一覧を持ち、読込の呼び出しを記録し、指定時だけ読込を失敗させる車両 Repository の fake です。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SynchronizeConnectionSessionsUseCase` の停止確認同期・旧版救済・先祖返り防止・3引数CAS・部分継続を検証します。
 @MainActor

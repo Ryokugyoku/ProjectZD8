@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 解析のために走行ルートを読み込んだ結果です。失敗も値で表します。
 nonisolated enum RouteAnalysisTrackLoadResult: Equatable, Sendable {
     /// 区切った走行ルートと、添える注記のローカライズキーです。

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録のcommit失敗・欠損記録失敗・世代違い・不正入力・開始失敗の扱いを検証します。
 @MainActor

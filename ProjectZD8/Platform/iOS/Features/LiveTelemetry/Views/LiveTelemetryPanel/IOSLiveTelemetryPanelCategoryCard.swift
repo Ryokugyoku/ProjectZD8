@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// テレメトリ詳細グループ内で 1 分類の収録数と代表値を示す遷移行です。
 struct IOSLiveTelemetryPanelCategoryCard: View {

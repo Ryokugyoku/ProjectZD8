@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 補助 PID の名称と単位付き現在値を示す小型カードです。押すと PID 説明を開きます。
 struct IOSLiveTelemetryPanelCompactCard: View {

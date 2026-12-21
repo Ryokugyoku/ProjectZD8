@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴画面の車両名、取得端末、識別子などの文字列表示を返します。
 ///

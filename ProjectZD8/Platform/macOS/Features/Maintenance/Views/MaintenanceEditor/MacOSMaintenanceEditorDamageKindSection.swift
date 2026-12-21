@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の種類をチップで選ぶ区画です。
 struct MacOSMaintenanceEditorDamageKindSection: View {

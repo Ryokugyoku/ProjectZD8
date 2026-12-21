@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 記録中表示のテストが共有する取得状態・観測の生成部品です。
 enum RecordingSessionActivityTestSupport {

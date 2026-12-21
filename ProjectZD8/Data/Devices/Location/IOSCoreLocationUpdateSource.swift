@@ -1,6 +1,7 @@
 #if os(iOS)
 import CoreLocation
 import Foundation
+import ZD8Domain
 
 /// 1つの `CLLocationManager` を位置の取得元として包む iOS 用のアダプターです。
 ///

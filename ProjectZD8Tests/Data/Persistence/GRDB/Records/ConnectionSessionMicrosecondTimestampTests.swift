@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionMicrosecondTimestamp` の最近傍丸め・範囲検査・復元を分岐と境界値で検証します。
 final class ConnectionSessionMicrosecondTimestampTests: XCTestCase {

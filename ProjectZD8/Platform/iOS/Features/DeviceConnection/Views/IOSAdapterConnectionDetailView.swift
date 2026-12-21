@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhoneで検出したBluetooth候補の接続情報を表示します。
 struct IOSAdapterConnectionDetailView: View {

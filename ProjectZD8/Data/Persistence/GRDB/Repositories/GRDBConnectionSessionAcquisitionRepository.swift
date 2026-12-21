@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import OSLog
+import ZD8Domain
 
 /// GRDBへsession取得manifestとappend-only Raw境界を原子的に保存します。
 final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisitionRepository, ConnectionSessionAcquisitionBatchRepository, ConnectionSessionAcquisitionTerminationRepository {

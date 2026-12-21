@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(macOS)
 /// macOSのUSB、Bluetooth Classic、Bluetooth Low Energy候補を1つの探索境界へ統合します。
 @MainActor

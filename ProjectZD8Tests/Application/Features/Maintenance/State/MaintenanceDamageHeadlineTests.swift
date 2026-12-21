@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 損傷の記録の見出し(`MaintenanceRecordHeadline` の損傷の2項目)を検証します。
 final class MaintenanceDamageHeadlineTests: XCTestCase {

@@ -2,6 +2,7 @@
 import Observation
 import SwiftUI
 import UIKit
+import ZD8Domain
 
 /// 接続セッション正本・PID継続取得・車両一覧の変化と前面復帰を、記録中の常時表示(Live Activity)のユースケースへ伝えます。
 ///

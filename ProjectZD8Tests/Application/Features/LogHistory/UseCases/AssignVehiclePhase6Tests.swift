@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 後付け車両紐付けユースケースの CloudKit メタデータ再同期通知（`metadataNeedsSync`）を検証します。
 @MainActor

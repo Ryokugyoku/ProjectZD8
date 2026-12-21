@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備記録のローカル読込・保存・削除・CloudKit 同期の非同期実行結果を表現して仲介します。
 @MainActor

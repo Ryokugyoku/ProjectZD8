@@ -2,6 +2,7 @@ import CloudKit
 import CryptoKit
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitMaintenancePhotoRemoteStore` のレコード名・フィールド・有無・取得・削除・全削除を仕様(§9.3)から検証します。
 @MainActor

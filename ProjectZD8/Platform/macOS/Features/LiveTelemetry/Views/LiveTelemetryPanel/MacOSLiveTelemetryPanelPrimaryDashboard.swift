@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 優先 6 PID を含む主要テレメトリ KPI カードを adaptive 2〜3 列グリッドで並べる区画です。
 struct MacOSLiveTelemetryPanelPrimaryDashboard: View {

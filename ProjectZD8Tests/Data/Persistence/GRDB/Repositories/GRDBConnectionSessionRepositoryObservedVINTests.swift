@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` の観測VIN保存、未紐付け照会、VINによる車両紐付けを検証します。
 @MainActor

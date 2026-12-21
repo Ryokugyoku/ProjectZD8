@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// `vehicle_pid_capabilities` と車両別対応PID設定を相互変換します。
 struct VehiclePIDCapabilityRecord: Codable, FetchableRecord, PersistableRecord {

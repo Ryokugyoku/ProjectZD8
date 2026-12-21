@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 共有製品DB接続から製品DBを使う保存先を組み立て、準備に失敗したら元のエラーを診断へ残して利用不能な保存先へ差し替えます。
 ///

@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS 接続履歴一覧行の純粋プレゼンテーション算出を検証します。
 @MainActor

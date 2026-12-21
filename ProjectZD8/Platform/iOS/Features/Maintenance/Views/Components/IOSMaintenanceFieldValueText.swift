@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品別履歴などで、項目の値を読み取り専用のテキストで表示します。
 struct IOSMaintenanceFieldValueText: View {

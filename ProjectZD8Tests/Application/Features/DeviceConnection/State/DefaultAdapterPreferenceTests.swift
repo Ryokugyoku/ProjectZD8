@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DefaultAdapterPreference` のデモ判定と接続終端照合を検証します。
 final class DefaultAdapterPreferenceTests: XCTestCase {

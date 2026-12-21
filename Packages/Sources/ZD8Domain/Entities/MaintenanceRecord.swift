@@ -1,0 +1,227 @@
+import Foundation
+
+/// 1本の締結部品に対する組立時エビデンスです。
+nonisolated public struct FastenerInstallationEvidence: Identifiable, Equatable, Codable, Sendable {
+    /// 締結証跡の安定IDです。
+    public let id: UUID
+    /// 図面、写真、現物と照合できる取付位置です。
+    public var position: String
+    /// 実際に締め付けたトルク値です。
+    public var torqueNewtonMeters: Double?
+    /// 使用した工具またはトルクレンチです。
+    public var tool: String
+    /// 締結を実施した担当者です。
+    public var tightenedBy: String
+    /// 締結を実施した日時です。
+    public var tightenedAt: Date?
+    /// 締結状態を示す写真IDです。
+    public var photoIDs: [UUID]
+    /// 個別締結に関する補足です。
+    public var notes: String
+
+    /// 位置を起点に個別締結証跡を生成します。
+    ///
+    /// 責務: 1本の締結位置へトルクと実施情報を関連付けます。
+    public init(
+        id: UUID = UUID(),
+        position: String,
+        torqueNewtonMeters: Double? = nil,
+        tool: String = "",
+        tightenedBy: String = "",
+        tightenedAt: Date? = nil,
+        photoIDs: [UUID] = [],
+        notes: String = ""
+    ) {
+        self.id = id
+        self.position = position
+        self.torqueNewtonMeters = torqueNewtonMeters
+        self.tool = tool
+        self.tightenedBy = tightenedBy
+        self.tightenedAt = tightenedAt
+        self.photoIDs = photoIDs
+        self.notes = notes
+    }
+}
+
+/// 1台の登録車両へ必ず関連付く整備記録です。重さ(`kind`)は明細から導出します。
+nonisolated public struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable {
+    /// 現在の保存形式の版番号です。
+    public static let currentSchemaVersion = 2
+
+    /// 整備記録の安定IDです。
+    public let id: MaintenanceRecordID
+    /// 記録対象となる登録車両の安定IDです。
+    public let vehicleID: VehicleID
+    /// 一覧で作業を識別する表題です。
+    public var title: String
+    /// 表題を手で変えたかを示します。
+    public var isTitleCustomized: Bool
+    /// 整備を実施した日時です。
+    public var performedAt: Date
+    /// 整備時点の走行距離です。
+    public var odometerKilometers: Double?
+    /// 実施者です。
+    public var performer: MaintenancePerformer
+    /// 費用の合計です。
+    public var totalCost: Decimal?
+    /// 作業全体の詳しい記録です。
+    public var notes: String
+    /// 記録の進行状態です。
+    public var status: MaintenanceRecordStatus
+    /// 作業明細です。
+    public var workItems: [MaintenanceWorkItem]
+    /// 作業前後や部品状態を残す写真です。
+    public var photos: [MaintenancePhoto]
+    /// オーバーホール時の分解・締結追跡です。
+    public var fastenerGroups: [MaintenanceFastenerGroup]
+    /// 記録を作成した日時です。
+    public let createdAt: Date
+    /// 最後に記録内容を更新した日時です。
+    public var updatedAt: Date
+    /// 全端末へ削除を伝播する墓石日時です。
+    public var deletedAt: Date?
+    /// 外装の傷・損傷の内容です。nil でない記録を「損傷の記録」とします。
+    public var damage: MaintenanceDamageReport?
+    /// オーバーホールの段階ごとの完了の記録です。`MaintenanceOverhaulStage.allCases` の順に並びます。
+    public var overhaulStageChecks: [MaintenanceOverhaulStageCheck]
+
+    /// 損傷の記録かを示します。
+    public var isDamageReport: Bool { damage != nil }
+
+    /// 記録の重さです。重い作業の明細か締結記録があれば重整備です。
+    public var kind: MaintenanceKind {
+        workItems.contains { $0.workType.isHeavy } || !fastenerGroups.isEmpty ? .heavy : .light
+    }
+
+    /// 車両IDを必須として整備記録を生成します。
+    ///
+    /// 責務: 1台の登録車両へ整備内容と証跡を関連付けます。
+    public init(
+        id: MaintenanceRecordID = MaintenanceRecordID(),
+        vehicleID: VehicleID,
+        title: String,
+        isTitleCustomized: Bool = false,
+        performedAt: Date = Date(),
+        odometerKilometers: Double? = nil,
+        performer: MaintenancePerformer = .selfService,
+        totalCost: Decimal? = nil,
+        notes: String = "",
+        status: MaintenanceRecordStatus = .completed,
+        workItems: [MaintenanceWorkItem] = [],
+        photos: [MaintenancePhoto] = [],
+        fastenerGroups: [MaintenanceFastenerGroup] = [],
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        deletedAt: Date? = nil,
+        damage: MaintenanceDamageReport? = nil,
+        overhaulStageChecks: [MaintenanceOverhaulStageCheck] = []
+    ) {
+        self.id = id
+        self.vehicleID = vehicleID
+        self.title = title
+        self.isTitleCustomized = isTitleCustomized
+        self.performedAt = performedAt
+        self.odometerKilometers = odometerKilometers
+        self.performer = performer
+        self.totalCost = totalCost
+        self.notes = notes
+        self.status = status
+        self.workItems = workItems
+        self.photos = photos
+        self.fastenerGroups = fastenerGroups
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.damage = damage
+        self.overhaulStageChecks = overhaulStageChecks
+    }
+}
+
+/// 版番号つきの保存形式を扱います。版番号のない旧形式は読み込み時に新形式へ変換します。
+nonisolated extension MaintenanceRecord {
+    /// 保存形式のキーです。`kind` は書きません。
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, vehicleID, title, isTitleCustomized, performedAt, odometerKilometers
+        case performer, totalCost, notes, status, workItems, photos, fastenerGroups
+        case createdAt, updatedAt, deletedAt, damage, overhaulStageChecks
+    }
+
+    /// 版番号に応じて新形式または旧形式として復号します。
+    ///
+    /// 責務: 版番号なしは旧形式として変換し、2は通常復号し、それ以外は破損として拒否します。
+    /// - Parameter decoder: 復号元。
+    /// - Throws: 未対応の版番号またはJSONが不正な場合の復号エラー。
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decodeIfPresent(Int.self, forKey: .schemaVersion) {
+        case nil:
+            self = MaintenanceLegacyRecordConverter.convert(try MaintenanceLegacyRecordV1(from: decoder))
+        case Self.currentSchemaVersion:
+            try self.init(currentFormat: container)
+        case let version?:
+            throw DecodingError.dataCorruptedError(
+                forKey: .schemaVersion,
+                in: container,
+                debugDescription: "Unsupported maintenance record schemaVersion \(version)."
+            )
+        }
+    }
+
+    /// 現在の保存形式から復号します。
+    ///
+    /// 責務: 版番号2のコンテナから全項目を読み出します。
+    /// - Parameter container: 復号中のコンテナ。
+    /// - Throws: 必須項目が欠けている場合の復号エラー。
+    private init(currentFormat container: KeyedDecodingContainer<CodingKeys>) throws {
+        self.init(
+            id: try container.decode(MaintenanceRecordID.self, forKey: .id),
+            vehicleID: try container.decode(VehicleID.self, forKey: .vehicleID),
+            title: try container.decode(String.self, forKey: .title),
+            isTitleCustomized: try container.decode(Bool.self, forKey: .isTitleCustomized),
+            performedAt: try container.decode(Date.self, forKey: .performedAt),
+            odometerKilometers: try container.decodeIfPresent(Double.self, forKey: .odometerKilometers),
+            performer: try container.decode(MaintenancePerformer.self, forKey: .performer),
+            totalCost: try container.decodeIfPresent(Decimal.self, forKey: .totalCost),
+            notes: try container.decode(String.self, forKey: .notes),
+            status: try container.decode(MaintenanceRecordStatus.self, forKey: .status),
+            workItems: try container.decode([MaintenanceWorkItem].self, forKey: .workItems),
+            photos: try container.decode([MaintenancePhoto].self, forKey: .photos),
+            fastenerGroups: try container.decode([MaintenanceFastenerGroup].self, forKey: .fastenerGroups),
+            createdAt: try container.decode(Date.self, forKey: .createdAt),
+            updatedAt: try container.decode(Date.self, forKey: .updatedAt),
+            deletedAt: try container.decodeIfPresent(Date.self, forKey: .deletedAt),
+            damage: try container.decodeIfPresent(MaintenanceDamageReport.self, forKey: .damage),
+            overhaulStageChecks: try container.decodeIfPresent([MaintenanceOverhaulStageCheck].self, forKey: .overhaulStageChecks) ?? []
+        )
+    }
+
+    /// 版番号2で符号化します。
+    ///
+    /// 責務: 全項目と版番号を書き出し、導出値の `kind` は書きません。
+    /// - Parameter encoder: 符号化先。
+    /// - Throws: 符号化に失敗した場合のエラー。
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Self.currentSchemaVersion, forKey: .schemaVersion)
+        try container.encode(id, forKey: .id)
+        try container.encode(vehicleID, forKey: .vehicleID)
+        try container.encode(title, forKey: .title)
+        try container.encode(isTitleCustomized, forKey: .isTitleCustomized)
+        try container.encode(performedAt, forKey: .performedAt)
+        try container.encodeIfPresent(odometerKilometers, forKey: .odometerKilometers)
+        try container.encode(performer, forKey: .performer)
+        try container.encodeIfPresent(totalCost, forKey: .totalCost)
+        try container.encode(notes, forKey: .notes)
+        try container.encode(status, forKey: .status)
+        try container.encode(workItems, forKey: .workItems)
+        try container.encode(photos, forKey: .photos)
+        try container.encode(fastenerGroups, forKey: .fastenerGroups)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
+        try container.encodeIfPresent(damage, forKey: .damage)
+        if !overhaulStageChecks.isEmpty {
+            try container.encode(overhaulStageChecks, forKey: .overhaulStageChecks)
+        }
+    }
+}

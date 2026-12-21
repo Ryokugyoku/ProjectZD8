@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両一覧、登録確認、編集から Application へ通知する操作です。
 enum VehicleManagementAction {

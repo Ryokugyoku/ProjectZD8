@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 記録の始め方(最近の作業・定番の作業・領域から選ぶ・自由に記録)を選ぶシートです。
 struct IOSMaintenanceEntryView: View {

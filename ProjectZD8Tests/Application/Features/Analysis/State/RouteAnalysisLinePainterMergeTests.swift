@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 線をまとめる時の、短い色の区間の併合(30 m 未満)と点数の上限の規則を検証します(設計書 §2.2、§3.4 `lines`)。
 ///

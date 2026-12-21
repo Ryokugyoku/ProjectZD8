@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション・性能総括のモデルを、iOS と macOS で共有して組み立てます。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1つの位置の流れを、購読者ごとの流れへ配る役です。
 ///

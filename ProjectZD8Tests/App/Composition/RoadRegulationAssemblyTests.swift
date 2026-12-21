@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の組み立てが、DB を開けない時に利用不能な代替へ差し替えて診断を1件だけ残し、失敗を潰さないことを検証します。
 @MainActor

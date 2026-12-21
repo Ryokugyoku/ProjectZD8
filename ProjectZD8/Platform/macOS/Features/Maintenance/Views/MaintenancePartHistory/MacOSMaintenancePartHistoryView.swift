@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1 つの部品について、過去の作業を新しい順に並べるシートです。
 struct MacOSMaintenancePartHistoryView: View {

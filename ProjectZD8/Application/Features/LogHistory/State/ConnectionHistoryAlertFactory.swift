@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 接続履歴状態から各 alert の表示内容を導出します。
 ///
 /// 表示条件は従来の View の `isPresented` と同じで、対応する state が `nil` の場合は alert を返しません。

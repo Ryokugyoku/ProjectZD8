@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ接続セッション内の連続取得区間を保存します。
 nonisolated final class GRDBConnectionSessionSegmentRepository: ConnectionSessionSegmentRepository {

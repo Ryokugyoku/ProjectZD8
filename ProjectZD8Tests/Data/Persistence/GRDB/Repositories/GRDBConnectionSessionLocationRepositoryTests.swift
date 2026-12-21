@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionLocationRepository` の位置・事象の追記と読出しを仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionLocationRepositoryTests: XCTestCase {
     // MARK: - appendSample / samples(for:)
 

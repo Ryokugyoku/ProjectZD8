@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続セッションの開始・終了が、実物の接続ライフサイクルから実物の車両管理モデル(Garage の「接続中」表示)へ伝わることを検証します。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteAnalysisWindArrow` の風速整形・方位角丸め・風向成分分類・VoiceOver 補助文字列を検証します。
 @MainActor

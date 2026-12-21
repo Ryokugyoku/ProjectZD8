@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 升目から規制を引く Repository の偽物です。決めた規制を返し、受け取った升目の集合を記録し、失敗を注入できます。
 nonisolated final class RoadRegulationQueryRepositoryFake: RoadRegulationQueryRepository, @unchecked Sendable {

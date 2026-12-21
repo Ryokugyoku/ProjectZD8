@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOS HOMEのアダプター導線から通知する表示操作です。
 enum IOSHomeAction: Equatable {

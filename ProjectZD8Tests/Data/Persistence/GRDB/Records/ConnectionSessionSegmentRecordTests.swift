@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionSegmentRecord` のDomainとの往復と、不正な保存値の復元拒否を検証します。
 final class ConnectionSessionSegmentRecordTests: XCTestCase {

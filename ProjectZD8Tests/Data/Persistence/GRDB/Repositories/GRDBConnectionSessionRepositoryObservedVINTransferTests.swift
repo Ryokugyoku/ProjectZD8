@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository.importCloudMetadata` における観測VINの補完と整合判定を検証します。
 @MainActor

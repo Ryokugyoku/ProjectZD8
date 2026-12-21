@@ -4,6 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AppGroupSessionActivityVehiclePhotoStore` の保存・保存先・上書き・削除・失敗を、注入した一時ディレクトリで検証します。
 ///

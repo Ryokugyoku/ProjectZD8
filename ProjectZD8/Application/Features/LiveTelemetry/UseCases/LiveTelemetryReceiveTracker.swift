@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 最後に正応答を受信した時刻を保持し、取得が途切れたかを判定します。
 ///

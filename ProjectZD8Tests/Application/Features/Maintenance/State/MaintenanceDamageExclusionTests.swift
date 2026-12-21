@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 損傷の記録が、メンテナンス状況・部品別履歴・最近の作業・「前回と同じ」・一覧の絞り込みでどう扱われるかを検証します。
 ///

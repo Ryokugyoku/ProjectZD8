@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOS設定プレゼンテーションモデルのBluetooth選択状態遷移を検証します。
 @MainActor

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// デモ終端と実終端を対応する車両識別境界へ振り分けます。
 struct DemoAwareVehicleIdentificationAdapter: VehicleIdentificationPort {
     /// 実OBD通信を行う識別境界です。

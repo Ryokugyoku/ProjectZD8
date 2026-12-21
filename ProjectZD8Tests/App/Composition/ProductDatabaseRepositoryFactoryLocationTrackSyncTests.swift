@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 製品DBを開けない時に軌跡同期Repositoryが利用不能な実装になり、開ける時はGRDB実装で動くことを検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 実時間とUnix epoch基準の整数microsecond列を相互変換します。
 ///

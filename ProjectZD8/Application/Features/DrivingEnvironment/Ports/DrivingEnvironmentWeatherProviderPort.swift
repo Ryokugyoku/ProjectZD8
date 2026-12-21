@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// サンプリング地点列に対して気象データを取得し、環境サンプルを構築するポートです。
 nonisolated protocol DrivingEnvironmentWeatherProviderPort: Sendable {

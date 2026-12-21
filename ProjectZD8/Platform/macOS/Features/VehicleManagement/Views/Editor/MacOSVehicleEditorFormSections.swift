@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 車両エディタの右側入力セクション群（基本情報・動力・諸元）を描画します。
 struct MacOSVehicleEditorFormSections: View {

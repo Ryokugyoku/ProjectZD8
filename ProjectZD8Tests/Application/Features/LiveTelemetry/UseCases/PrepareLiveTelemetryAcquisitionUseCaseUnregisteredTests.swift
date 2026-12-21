@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録車両の取得準備が、ECUが対応を返した標準PIDだけを収集対象にすることを検証します。
 @MainActor

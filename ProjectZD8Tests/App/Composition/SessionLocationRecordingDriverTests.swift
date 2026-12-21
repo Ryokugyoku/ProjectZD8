@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingDriver` が、現在のセッション・許可・前面状態を `SessionLocationRecordingUseCase` と設定モデルへ伝えることを検証します。
 ///

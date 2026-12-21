@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// 整備写真の画像を、1枚ずつ別の CloudKit レコード(Asset)として private database へ保存します。
 @MainActor

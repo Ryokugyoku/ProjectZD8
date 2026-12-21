@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する取得batchの永続化表現です。
 struct ConnectionSessionAcquisitionBatchRecord: Codable, FetchableRecord, PersistableRecord {

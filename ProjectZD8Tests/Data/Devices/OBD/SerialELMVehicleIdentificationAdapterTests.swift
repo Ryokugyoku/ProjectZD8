@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 選択済みELM/STN互換Adapterのコマンド順序、観測保持、失敗終端を検証します。
 @MainActor

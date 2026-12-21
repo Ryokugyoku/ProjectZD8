@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 記録の写真を、説明つきで並べて追加・削除するセクションです。
 struct IOSMaintenanceEditorPhotoSection: View {

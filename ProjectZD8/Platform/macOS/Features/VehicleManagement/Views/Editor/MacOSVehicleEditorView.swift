@@ -1,6 +1,7 @@
 #if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
+import ZD8Domain
 
 /// macOS で車両プロフィールと写真を編集し、ドラフト保護と保存時インラインエラー再試行を提供します。
 struct MacOSVehicleEditorView: View {

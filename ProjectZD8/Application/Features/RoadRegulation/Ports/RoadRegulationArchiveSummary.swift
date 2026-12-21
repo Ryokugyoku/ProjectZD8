@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ZIP を最後まで読んだ時に分かる情報です。
 nonisolated struct RoadRegulationArchiveSummary: Equatable, Sendable {

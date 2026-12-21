@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel の開始・失敗表示・終了理由ごとの状態・累積距離通知を検証します。
 @MainActor

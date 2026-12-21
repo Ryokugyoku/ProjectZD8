@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// キャンセル可能な一時停止ゲートを汎用管理するテスト用ヘルパーです。
 @MainActor

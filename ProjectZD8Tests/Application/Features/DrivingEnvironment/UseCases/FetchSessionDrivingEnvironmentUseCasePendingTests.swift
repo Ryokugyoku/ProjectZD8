@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `FetchSessionDrivingEnvironmentUseCase.executePending` のバッチ同期・削除除外・エラー集約を検証します。
 @MainActor

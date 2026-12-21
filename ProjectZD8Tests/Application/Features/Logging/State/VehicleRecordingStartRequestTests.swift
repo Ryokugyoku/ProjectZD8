@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingStartRequest` の生成(手動接続・常駐リンク)と型式コードの判定を検証します。
 @MainActor

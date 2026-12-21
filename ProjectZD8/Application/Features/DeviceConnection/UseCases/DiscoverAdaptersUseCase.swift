@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 選択された接続方式で利用可能なアダプター候補を読み込むユースケースです。
 @MainActor

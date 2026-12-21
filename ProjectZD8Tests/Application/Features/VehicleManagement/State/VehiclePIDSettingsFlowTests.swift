@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両別PID収集設定の読込・選択変更・終了の状態遷移を検証します。
 @MainActor

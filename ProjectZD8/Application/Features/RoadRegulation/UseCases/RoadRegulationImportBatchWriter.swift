@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// アーカイブから読んだ記録を受け取り、升目を付けて、一定件数ごとに取り込み中の版へ書き込む型です。
 ///

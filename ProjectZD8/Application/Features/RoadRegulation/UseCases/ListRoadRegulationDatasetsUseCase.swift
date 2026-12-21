@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 有効な交通規制データの版を、都道府県の昇順で読むユースケースです。
 nonisolated struct ListRoadRegulationDatasetsUseCase: Sendable {

@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import Foundation
+import ZD8Domain
 
 /// AppleプラットフォームのBluetooth Low Energy検出値をDomain候補へ変換します。
 struct AppleBluetoothAdvertisementMapper {

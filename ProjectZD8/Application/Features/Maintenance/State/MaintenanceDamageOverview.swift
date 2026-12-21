@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車の図に出す、未修理の傷の印を集めます。
 nonisolated enum MaintenanceDamageOverview: Sendable {

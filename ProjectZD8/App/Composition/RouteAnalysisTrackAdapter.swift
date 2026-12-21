@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析の走行ルートの読み込み(`RouteAnalysisTrackPort`)を、LogHistory の軌跡の読み込みと状態の決定で実装します。
 ///

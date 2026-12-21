@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// Layer 2 入力 DTO から `FoundationModels` 用の安全制約指示文と PII 非包含プロンプトを組み立てるビルダーです。
 nonisolated enum FoundationModelsNarrativePromptBuilder {

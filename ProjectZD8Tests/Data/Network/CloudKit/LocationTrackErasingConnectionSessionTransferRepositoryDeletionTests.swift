@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 軌跡の削除を足すデコレーターが、`deleteSession` と `deleteAll` を「base → 軌跡」の順に実行し、
 /// どちらの失敗もエラーを包まずに伝えることを検証します。

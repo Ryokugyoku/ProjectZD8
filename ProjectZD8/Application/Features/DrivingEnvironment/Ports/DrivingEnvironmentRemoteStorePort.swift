@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境の観測スナップショットを CloudKit 等の遠隔ストアへ保存・取得・削除する境界です。
 @MainActor

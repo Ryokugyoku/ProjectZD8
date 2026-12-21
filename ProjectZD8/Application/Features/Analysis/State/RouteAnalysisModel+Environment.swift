@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境データの読み込み状態と世代を保持する内部ランタイム状態です。
 nonisolated struct RouteAnalysisEnvironmentRuntime: Sendable {

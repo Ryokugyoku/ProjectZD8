@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension FetchSessionDrivingEnvironmentUseCase {
     /// 並列ダウンロード 1 件の終了区分です。

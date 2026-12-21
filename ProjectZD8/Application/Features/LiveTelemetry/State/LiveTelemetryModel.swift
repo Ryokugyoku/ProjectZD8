@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 応答駆動の取得ループの開始・停止を指示し、その出来事を購読して表示状態へ反映します。
 @MainActor

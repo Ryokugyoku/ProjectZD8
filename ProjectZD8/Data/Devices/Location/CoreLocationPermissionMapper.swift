@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import ZD8Domain
 
 /// CoreLocation の許可状態と精度許可を Domain の `LocationPermission` へ変換します。
 nonisolated struct CoreLocationPermissionMapper: Sendable {

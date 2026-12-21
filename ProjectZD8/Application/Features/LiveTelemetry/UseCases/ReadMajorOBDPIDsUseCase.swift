@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// PID定義DBから取得ループの読取対象を選び、PID通信セッションの終了を取得境界へ伝えます。
 ///

@@ -2,6 +2,7 @@ import CoreLocation
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CoreLocationPermissionMapper` の許可段階と精度の対応を検証します。
 final class CoreLocationPermissionMapperTests: XCTestCase {

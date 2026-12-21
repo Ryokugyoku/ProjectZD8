@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ImportRoadRegulationDatasetUseCase` の正常な流れ(段階の順序・通知の順・版の値・要約・進捗の間引き)を検証します。
 ///

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Phase 2A Step 2（Demo 除外・`.terminal` 復帰・`0100` 再初期化・手動切断時直接見張り・非 VIN `obdIdentifier` 伝播）を検証します。
 @MainActor

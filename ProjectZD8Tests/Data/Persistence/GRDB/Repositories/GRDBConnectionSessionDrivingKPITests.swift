@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// マイグレーション #14、CHECK制約、原子的 `saveDrivingKPI`、CAS、`entries(matching:)`、`Unavailable` を検証します。
+@MainActor
 final class GRDBConnectionSessionDrivingKPITests: XCTestCase {
     /// マイグレーション #14 適用後の既存セッション行が `drivingKPI == nil` で読み出せ、後続のKPI保存ができることを検証します。
     ///

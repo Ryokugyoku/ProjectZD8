@@ -2,8 +2,10 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionSegmentRepository` の保存・終了・読込・エラー分類を仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionSegmentRepositoryTests: XCTestCase {
     /// 検証対象の組立てです。
     private func makeFixtures() throws -> GRDBSegmentationRepositoryFixtures {

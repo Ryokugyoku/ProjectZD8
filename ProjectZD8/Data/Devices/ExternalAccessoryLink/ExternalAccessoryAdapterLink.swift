@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import Foundation
 import OSLog
+import ZD8Domain
 
 /// 登録済みBluetooth Classicアダプターの接続監視・セッション維持・送受信を担う常駐リンクです。
 ///

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// GRDBを開けない場合に失敗を明示する整備記録境界です。
 struct UnavailableMaintenanceRecordRepository: MaintenanceRecordRepository {
     /// 読込不能を返します。

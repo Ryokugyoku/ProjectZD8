@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 2 ペインの左一覧に並べる 1 件分の終了済みセッション行です。
 struct MacOSConnectionHistorySessionRow: View {

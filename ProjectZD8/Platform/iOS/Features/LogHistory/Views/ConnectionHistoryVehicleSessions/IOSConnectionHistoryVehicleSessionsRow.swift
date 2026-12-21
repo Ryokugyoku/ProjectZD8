@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1件の終了済みセッションを日時、時間、走行距離、終了理由で示す、詳細へ遷移する一覧行です。
 struct IOSConnectionHistoryVehicleSessionsRow: View {

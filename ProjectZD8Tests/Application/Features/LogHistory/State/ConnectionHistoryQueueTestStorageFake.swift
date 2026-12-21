@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// セッション保存・Raw 状態更新・ローカル削除をメモリ上で整合させるテスト保存先です。
 final class ConnectionHistoryQueueTestStorageFake:

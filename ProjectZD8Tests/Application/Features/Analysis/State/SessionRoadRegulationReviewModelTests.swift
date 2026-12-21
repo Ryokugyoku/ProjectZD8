@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionRoadRegulationReviewModel` の交通規制データ変更通知（`.regulationDatasetsChanged`）対応を検証します。
 @MainActor

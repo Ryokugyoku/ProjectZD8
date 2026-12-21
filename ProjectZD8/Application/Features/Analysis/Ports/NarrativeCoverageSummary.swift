@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 5 系統別および全体の PID 取得カバレッジを表す、AI 要約入力用の安全サマリーです。
 nonisolated struct NarrativeCoverageSummary: Equatable, Sendable {

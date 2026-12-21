@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// commitされたチャンクを記録し、指定した回のcommitだけ失敗させる取得チャンクRepositoryです。
 ///

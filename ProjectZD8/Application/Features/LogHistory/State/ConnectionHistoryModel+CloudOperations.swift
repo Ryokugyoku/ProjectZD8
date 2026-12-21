@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension ConnectionHistoryModel {
     /// 全端末削除・単一アップロードの結果区分です。

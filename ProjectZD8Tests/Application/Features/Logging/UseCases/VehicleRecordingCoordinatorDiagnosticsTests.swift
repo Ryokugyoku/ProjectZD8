@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleRecordingCoordinator` が、車両照合の失敗・別セッション進行中の開始辞退・想定外の状態での開始要求を
 /// 診断ポートへ伝えることを検証します。

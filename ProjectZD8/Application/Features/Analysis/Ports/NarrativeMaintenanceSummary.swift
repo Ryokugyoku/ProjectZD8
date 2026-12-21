@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 自由記述・実施者・店舗名等を完全に除外した、直近整備イベントの構造化要約です。
 nonisolated struct NarrativeMaintenanceSummary: Equatable, Sendable {

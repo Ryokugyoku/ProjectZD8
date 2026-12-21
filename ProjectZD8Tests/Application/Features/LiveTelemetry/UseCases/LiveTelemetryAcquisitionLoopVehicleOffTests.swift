@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// エンジン停止(車両応答なし)を、3分の猶予を待たずに30秒で切断扱いにすることを検証します。
 ///

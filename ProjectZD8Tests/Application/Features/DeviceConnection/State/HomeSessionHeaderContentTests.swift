@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続中のセッション見出しの車両名・記録状態・切断操作の可否を決める規則を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AssignVehicleToVehicleUnknownConnectionSessionsUseCase` の紐付けの引数・件数・履歴の再読込の通知・失敗の伝播を検証します。
 ///

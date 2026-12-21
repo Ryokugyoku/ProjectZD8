@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続履歴の車両名、取得端末、識別子の文字列表示を検証します。
 @MainActor

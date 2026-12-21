@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 1世代の記録状態が、manifest位置・単調時刻・commit経過・欠損番号を仕様どおりに扱うことを検証します。
 final class AcquisitionRecordingSessionTests: XCTestCase {

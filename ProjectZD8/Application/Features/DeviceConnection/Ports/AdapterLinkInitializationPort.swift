@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 常駐リンク上のアダプターを初期化し、チップ種別とATMA対応可否を判定する能力です。
 @MainActor
 protocol AdapterLinkInitializationPort: AnyObject {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 3日以上閲覧されていないCloudKit保存済みRawログを端末から退避します。
 struct EvictStaleConnectionSessionRawLogsUseCase {
