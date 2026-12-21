@@ -88,7 +88,7 @@ python3 Tools/CodeMetrics/check_swift_metrics.py --hook < hook.json
 - ルート: §4.1 のとおり本ツールの置き場所から決める(`--root` オプションはない)。テストでは環境変数 `CODE_METRICS_ROOT` を使う。
 - 対象ファイル: 拡張子 `.swift` のみ。存在しないファイルと `.swift` 以外は黙って飛ばす。対象が0件なら終了コード 0。
 - `--changed-since REF`: `git diff --name-only --diff-filter=ACMR REF...HEAD` と、作業ツリーの未コミット変更(`git diff --name-only HEAD`)を合わせたファイルを対象にする。
-- `--update-baseline`: `ProjectZD8/`、`ProjectZD8Tests/`、`ProjectZD8UITests/`、`RecordingSessionLiveActivity/` 配下の全 `.swift` を計測し、超過だけを `Tools/CodeMetrics/baseline.json` に書き出す。終了コード 0。
+- `--update-baseline`: `ProjectZD8/`、`ProjectZD8Tests/`、`ProjectZD8UITests/`、`RecordingSessionLiveActivity/`、`Packages/` 配下の全 `.swift`(ただし `.build/` および `.swiftpm/` 配下は除外)を計測し、超過だけを `Tools/CodeMetrics/baseline.json` に書き出す。終了コード 0。
 - `--hook`: Claude Code の PostToolUse フック用。標準入力の JSON から `tool_input.file_path`(なければ `tool_response.filePath`)を読み、そのファイルだけを確かめる。エラーがあれば内容を**標準エラー**に出して終了コード **2**(Claude にフィードバックされる)。エラーがなければ何も出さず 0。JSON が読めない・パスがない場合は 0。
 
 ## 6. 出力と終了コード

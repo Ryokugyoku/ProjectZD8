@@ -6,7 +6,7 @@ import re
 import subprocess
 from typing import Iterable, List, Optional
 
-from .limits import BASELINE_SCAN_DIRS, SWIFT_SUFFIX
+from .limits import BASELINE_SCAN_DIRS, EXCLUDED_SCAN_DIRS, SWIFT_SUFFIX
 from .safe_paths import resolve_inside
 
 _GIT_TIMEOUT_SECONDS = 30
@@ -84,10 +84,11 @@ def changed_paths(root: str, ref: str) -> List[str]:
 
 
 def scan_all(root: str) -> List[str]:
-    """責務: ベースライン対象ディレクトリ配下の全 .swift を集める。"""
+    """責務: ベースライン対象ディレクトリ配下の全 .swift を集める(.build・.swiftpm 配下は除外)。"""
     found = []
     for name in BASELINE_SCAN_DIRS:
-        for folder, _dirs, files in os.walk(os.path.join(root, name)):
+        for folder, dirs, files in os.walk(os.path.join(root, name)):
+            dirs[:] = [d for d in dirs if d not in EXCLUDED_SCAN_DIRS]
             found.extend(
                 os.path.join(folder, f)
                 for f in files

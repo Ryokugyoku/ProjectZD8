@@ -16,10 +16,10 @@ class UpdateBaselineScopeTests(MetricsTestCase):
         """責務: 書き出された baseline.json の文字列を返す。"""
         return (self.root / BASELINE_REL).read_text(encoding="utf-8")
 
-    def test_対象4ディレクトリの超過だけを記録する(self):
-        """4 ディレクトリ配下の超過は記録し、範囲外ディレクトリの超過は記録しない。"""
+    def test_対象5ディレクトリの超過だけを記録する(self):
+        """5 ディレクトリ配下の超過は記録し、範囲外ディレクトリの超過は記録しない。"""
         for d in ("ProjectZD8", "ProjectZD8Tests", "ProjectZD8UITests",
-                  "RecordingSessionLiveActivity"):
+                  "RecordingSessionLiveActivity", "Packages"):
             write(self.root, d + "/Deep.swift", DEEP)
         write(self.root, "Other/Outside.swift", DEEP)
         r = run_tool(self.root, "--update-baseline")
@@ -27,9 +27,23 @@ class UpdateBaselineScopeTests(MetricsTestCase):
         text = self.baseline_text()
         for d in ("ProjectZD8/Deep.swift", "ProjectZD8Tests/Deep.swift",
                   "ProjectZD8UITests/Deep.swift",
-                  "RecordingSessionLiveActivity/Deep.swift"):
+                  "RecordingSessionLiveActivity/Deep.swift",
+                  "Packages/Deep.swift"):
             self.assertIn(d, text)
         self.assertNotIn("Outside.swift", text)
+
+    def test_ビルド成果物やSwiftPM管理配下の超過は記録しない(self):
+        """Packages 配下でも .build と .swiftpm 配下の超過は記録しない。"""
+        write(self.root, "Packages/ModuleA/Sources/Keep.swift", DEEP)
+        write(self.root, "Packages/.build/checkouts/Dep/Deep.swift", DEEP)
+        write(self.root, "Packages/ModuleA/.build/debug/Generated.swift", DEEP)
+        write(self.root, "Packages/.swiftpm/xcode/Cached.swift", DEEP)
+        r = run_tool(self.root, "--update-baseline")
+        self.assertEqual(r.code, 0)
+        text = self.baseline_text()
+        self.assertIn("Packages/ModuleA/Sources/Keep.swift", text)
+        self.assertNotIn(".build", text)
+        self.assertNotIn(".swiftpm", text)
 
     def test_超過のないファイルは記録しない(self):
         """上限内のファイルはパスもベースラインに現れない。"""
