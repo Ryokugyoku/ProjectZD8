@@ -4,18 +4,18 @@ import Foundation
 ///
 /// 対象は標準OBD Service 01 の 4 PID（回転数・車速・油温・水温）に限定し、
 /// 未取得や変換不能・非有限値のエントリは 0 埋めせず安全にスキップします。
-nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
+nonisolated public struct ConnectionSessionDrivingKPIExtractor: Sendable {
     /// 最高エンジン回転数（`0x01 / 0x0C`）のPID識別子です。
-    static let rpmRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
+    public static let rpmRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
     /// 最高車速（`0x01 / 0x0D`）のPID識別子です。
-    static let speedRequest = OBDPIDRequest(service: 0x01, pid: 0x0D)
+    public static let speedRequest = OBDPIDRequest(service: 0x01, pid: 0x0D)
     /// 最高エンジン油温（`0x01 / 0x5C`）のPID識別子です。
-    static let oilTemperatureRequest = OBDPIDRequest(service: 0x01, pid: 0x5C)
+    public static let oilTemperatureRequest = OBDPIDRequest(service: 0x01, pid: 0x5C)
     /// 最高冷却水温（`0x01 / 0x05`）のPID識別子です。
-    static let coolantTemperatureRequest = OBDPIDRequest(service: 0x01, pid: 0x05)
+    public static let coolantTemperatureRequest = OBDPIDRequest(service: 0x01, pid: 0x05)
 
     /// 走行KPI集計対象となる4 PIDの集合です。
-    static let targetRequests: Set<OBDPIDRequest> = [
+    public static let targetRequests: Set<OBDPIDRequest> = [
         rpmRequest,
         speedRequest,
         oilTemperatureRequest,
@@ -23,25 +23,25 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ]
 
     /// 冷却水温の視覚ピーク強調を行う参考高温閾値（°C）です。
-    static let coolantPeakThresholdCelsius: Double = 100
+    public static let coolantPeakThresholdCelsius: Double = 100
     /// エンジン油温の視覚ピーク強調を行う参考高温閾値（°C）です。
-    static let oilPeakThresholdCelsius: Double = 120
+    public static let oilPeakThresholdCelsius: Double = 120
 
     /// ページング読取で走行KPI 4指標を段階集計する蓄積状態です。
-    struct Accumulator: Equatable, Sendable {
+    public struct Accumulator: Equatable, Sendable {
         /// これまで観測した最高エンジン回転数（rpm）です。
-        private(set) var maxRPM: Double?
+        public private(set) var maxRPM: Double?
         /// これまで観測した最高車速（km/h）です。
-        private(set) var maxSpeedKilometersPerHour: Double?
+        public private(set) var maxSpeedKilometersPerHour: Double?
         /// これまで観測した最高エンジン油温（°C）です。
-        private(set) var maxOilTemperatureCelsius: Double?
+        public private(set) var maxOilTemperatureCelsius: Double?
         /// これまで観測した最高冷却水温（°C）です。
-        private(set) var maxCoolantTemperatureCelsius: Double?
+        public private(set) var maxCoolantTemperatureCelsius: Double?
 
         /// 空の蓄積状態を生成します。
         ///
         /// 責務: 全4指標が未取得（`nil`）の初期蓄積状態を生成します。
-        init() {}
+        public init() {}
 
         /// 1件のデコード済み有限値を該当指標の最大値へ反映します。
         ///
@@ -49,7 +49,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
         /// - Parameters:
         ///   - request: 観測したOBD Service/PID。
         ///   - value: 制限付き数式で変換済みの数値。
-        mutating func record(request: OBDPIDRequest, value: Double) {
+        public mutating func record(request: OBDPIDRequest, value: Double) {
             guard value.isFinite else { return }
             switch request {
             case ConnectionSessionDrivingKPIExtractor.rpmRequest:
@@ -70,7 +70,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
         /// 責務: 蓄積した4指標（未取得は `nil`）と算出確定日時を不変の `ConnectionSessionDrivingKPI` へ変換します。
         /// - Parameter computedAt: KPIを集計確定した日時。
         /// - Returns: 集計済みの走行KPI値型。
-        func finalize(computedAt: Date = Date()) -> ConnectionSessionDrivingKPI {
+        public func finalize(computedAt: Date = Date()) -> ConnectionSessionDrivingKPI {
             ConnectionSessionDrivingKPI(
                 maxRPM: maxRPM,
                 maxSpeedKilometersPerHour: maxSpeedKilometersPerHour,
@@ -100,7 +100,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///
     /// 責務: 制限付きPID数式の評価器を固定します。
     /// - Parameter evaluator: 応答バイトを数値化する評価器。
-    init(evaluator: OBDPIDFormulaEvaluator = .init()) {
+    public init(evaluator: OBDPIDFormulaEvaluator = .init()) {
         self.evaluator = evaluator
     }
 
@@ -108,7 +108,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///
     /// 責務: ページング集計の開始時に使用する空の `Accumulator` を返します。
     /// - Returns: 初期状態の `Accumulator`。
-    func makeAccumulator() -> Accumulator {
+    public func makeAccumulator() -> Accumulator {
         Accumulator()
     }
 
@@ -120,7 +120,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///   - definitions: Service/PIDで索引化したPID定義マップ。
     ///   - computedAt: 集計確定日時。
     /// - Returns: 集計済みの走行KPI値型。
-    func extract(
+    public func extract(
         from entries: [ConnectionSessionRawLogEntry],
         definitions: [OBDPIDRequest: OBDPIDDefinition],
         computedAt: Date = Date()
@@ -137,7 +137,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///   - entries: 取り込むRawログ配列。
     ///   - definitions: Service/PIDで索引化したPID定義マップ。
     ///   - accumulator: 更新対象の蓄積状態。
-    func ingest(
+    public func ingest(
         _ entries: [ConnectionSessionRawLogEntry],
         definitions: [OBDPIDRequest: OBDPIDDefinition],
         into accumulator: inout Accumulator
@@ -157,7 +157,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     /// 責務: 対象4 PIDに該当する定義だけを先頭優先で索引化し、抽出処理の参照コストを最小化します。
     /// - Parameter definitions: 取得したPID定義配列。
     /// - Returns: 対象4 PIDに限定した定義マップ。
-    static func definitionLookup(from definitions: [OBDPIDDefinition]) -> [OBDPIDRequest: OBDPIDDefinition] {
+    public static func definitionLookup(from definitions: [OBDPIDDefinition]) -> [OBDPIDRequest: OBDPIDDefinition] {
         let pairs = definitions.compactMap { definition -> (OBDPIDRequest, OBDPIDDefinition)? in
             let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
             guard targetRequests.contains(request) else { return nil }
@@ -171,7 +171,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     /// 責務: 走行KPI 4指標のうち高温強調対象（水温・油温）の閾値定数を一元提供します。
     /// - Parameter request: 判定対象のOBD Service/PID。
     /// - Returns: 閾値（°C）。強調対象外のPIDでは `nil`。
-    static func peakThresholdCelsius(for request: OBDPIDRequest) -> Double? {
+    public static func peakThresholdCelsius(for request: OBDPIDRequest) -> Double? {
         switch request {
         case coolantTemperatureRequest:
             coolantPeakThresholdCelsius
@@ -190,7 +190,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///   - unit: 指標の単位文字列。
     ///   - threshold: 参考高温閾値（°C）。強調対象外では `nil`。
     /// - Returns: 摂氏単位かつ有限値で閾値以上のとき `true`。
-    static func isPeakExceeded(value: Double, unit: String, threshold: Double?) -> Bool {
+    public static func isPeakExceeded(value: Double, unit: String, threshold: Double?) -> Bool {
         guard value.isFinite, let threshold else { return false }
         let isCelsius = unit.contains("C") || unit.contains("℃")
         return isCelsius && value >= threshold
@@ -203,7 +203,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///   - celsius: 冷却水温。
     ///   - unit: 単位文字列（既定 `"°C"`）。
     /// - Returns: 強調対象であれば `true`。
-    static func isCoolantPeakExceeded(_ celsius: Double, unit: String = "°C") -> Bool {
+    public static func isCoolantPeakExceeded(_ celsius: Double, unit: String = "°C") -> Bool {
         isPeakExceeded(value: celsius, unit: unit, threshold: coolantPeakThresholdCelsius)
     }
 
@@ -214,7 +214,7 @@ nonisolated struct ConnectionSessionDrivingKPIExtractor: Sendable {
     ///   - celsius: エンジン油温。
     ///   - unit: 単位文字列（既定 `"°C"`）。
     /// - Returns: 強調対象であれば `true`。
-    static func isOilPeakExceeded(_ celsius: Double, unit: String = "°C") -> Bool {
+    public static func isOilPeakExceeded(_ celsius: Double, unit: String = "°C") -> Bool {
         isPeakExceeded(value: celsius, unit: unit, threshold: oilPeakThresholdCelsius)
     }
 

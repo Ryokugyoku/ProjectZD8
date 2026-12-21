@@ -4,19 +4,19 @@ import Foundation
 ///
 /// 不変条件として、空でないアカウント識別子・1〜10 件の `sequence` 厳密昇順サンプル・
 /// 有限かつ 0 以上の総移動距離を保証します。
-nonisolated struct DrivingEnvironmentSnapshot: Equatable, Sendable, Codable {
+nonisolated public struct DrivingEnvironmentSnapshot: Equatable, Sendable, Codable {
     /// 対象の接続セッション識別子。
-    let sessionID: ConnectionSessionID
+    public let sessionID: ConnectionSessionID
     /// データを所有するアカウント識別子。
-    let accountIdentifier: String
+    public let accountIdentifier: String
     /// 気象データを取得・構築した実時刻。
-    let fetchedAt: Date
+    public let fetchedAt: Date
     /// 適用したサンプリング戦略。
-    let samplingStrategy: DrivingEnvironmentSamplingStrategy
+    public let samplingStrategy: DrivingEnvironmentSamplingStrategy
     /// 有効位置サンプルから算出したセッション総移動距離（m）。
-    let totalDistanceMeters: Double
+    public let totalDistanceMeters: Double
     /// `sequence` 昇順の環境サンプル列（1〜10 件）。
-    let samples: [DrivingEnvironmentSample]
+    public let samples: [DrivingEnvironmentSample]
 
     /// 符号化・復号に使うキーです。
     private enum CodingKeys: String, CodingKey {
@@ -38,7 +38,7 @@ nonisolated struct DrivingEnvironmentSnapshot: Equatable, Sendable, Codable {
     ///   - samplingStrategy: 適用したサンプリング戦略。
     ///   - totalDistanceMeters: 総移動距離（m）。
     ///   - samples: サンプリング地点ごとの観測サンプル配列（最大 10 件、sequence 昇順）。
-    init?(
+    public init?(
         sessionID: ConnectionSessionID,
         accountIdentifier: String,
         fetchedAt: Date,
@@ -63,7 +63,7 @@ nonisolated struct DrivingEnvironmentSnapshot: Equatable, Sendable, Codable {
     ///
     /// 責務: 復号後に不変条件を検証し、不正データの場合はデコード失敗とします。
     /// - Parameter decoder: デコーダ。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let sessionID = try container.decode(ConnectionSessionID.self, forKey: .sessionID)
         let accountIdentifier = try container.decode(String.self, forKey: .accountIdentifier)

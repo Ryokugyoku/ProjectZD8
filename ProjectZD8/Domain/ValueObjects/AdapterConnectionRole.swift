@@ -1,5 +1,5 @@
 /// OBDアダプターへ割り当てる製品上の接続役割です。
-enum AdapterConnectionRole: String, CaseIterable, Hashable, Identifiable, Sendable {
+public enum AdapterConnectionRole: String, CaseIterable, Hashable, Identifiable, Sendable {
     /// 通常のOBD診断通信に必須のプライマリー役割を表します。
     case primary
 
@@ -7,5 +7,5 @@ enum AdapterConnectionRole: String, CaseIterable, Hashable, Identifiable, Sendab
     case secondary
 
     /// 接続役割を一意に識別する安定識別子です。
-    var id: String { rawValue }
+    public var id: String { rawValue }
 }

@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `replaceWithRestoredTrack` の往復・置き換え・衝突・全体性と、セッション削除時の CASCADE を仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionLocationTrackSyncRepositoryRestoreTests: XCTestCase {
     /// 値生成の別名です。
     private typealias Values = ConnectionSessionLocationTrackValueFixtures

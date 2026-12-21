@@ -1,13 +1,28 @@
 import Foundation
 
 /// カタログが定義する入力項目1つです。
-nonisolated struct MaintenanceFieldDefinition: Equatable, Sendable {
+nonisolated public struct MaintenanceFieldDefinition: Equatable, Sendable {
     /// 項目IDです。
-    let id: MaintenanceFieldID
+    public let id: MaintenanceFieldID
     /// 表示名のローカライズキーです。
-    let localizationKey: String
+    public let localizationKey: String
     /// 入力形式です。
-    let kind: MaintenanceFieldKind
+    public let kind: MaintenanceFieldKind
     /// 必須項目かを示します。
-    let isRequired: Bool
+    public let isRequired: Bool
+
+    /// 各項目を指定して `MaintenanceFieldDefinition` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(
+        id: MaintenanceFieldID,
+        localizationKey: String,
+        kind: MaintenanceFieldKind,
+        isRequired: Bool
+    ) {
+        self.id = id
+        self.localizationKey = localizationKey
+        self.kind = kind
+        self.isRequired = isRequired
+    }
 }

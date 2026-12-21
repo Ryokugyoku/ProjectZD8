@@ -1,7 +1,7 @@
 import Foundation
 
 /// policy evaluation完了後に導出できるPID選択状態です。
-nonisolated enum AcquisitionPIDSelection: Equatable, Sendable {
+nonisolated public enum AcquisitionPIDSelection: Equatable, Sendable {
     /// batchの送信対象として選択されました。
     case requested
     /// 完了済みpolicy evaluationにより意図的に選択されませんでした。
@@ -9,7 +9,7 @@ nonisolated enum AcquisitionPIDSelection: Equatable, Sendable {
 }
 
 /// batchが永続的に確定した終端状態です。
-nonisolated enum AcquisitionBatchCompletionState: String, Equatable, Sendable {
+nonisolated public enum AcquisitionBatchCompletionState: String, Equatable, Sendable {
     /// 全選択要求のterminal結果を保存して完了しました。
     case completed
     /// 観測可能な失敗により一部または全部の要求を完了できませんでした。
@@ -19,7 +19,7 @@ nonisolated enum AcquisitionBatchCompletionState: String, Equatable, Sendable {
 }
 
 /// batch全体を完了できなかったApplication上の分類です。
-nonisolated enum AcquisitionBatchFailure: String, Equatable, Sendable {
+nonisolated public enum AcquisitionBatchFailure: String, Equatable, Sendable {
     /// 通信境界をbatch途中で利用できなくなりました。
     case transportUnavailable
     /// 明示取消しによりbatchを停止しました。
@@ -35,25 +35,25 @@ nonisolated enum AcquisitionBatchFailure: String, Equatable, Sendable {
 }
 
 /// 1回のpolling policy evaluationとPID要求列の永続証拠です。
-nonisolated struct AcquisitionBatchEvidence: Equatable, Sendable {
+nonisolated public struct AcquisitionBatchEvidence: Equatable, Sendable {
     /// session内のbatch identityです。
-    let identity: AcquisitionBatchIdentity
+    public let identity: AcquisitionBatchIdentity
     /// stale callback拒否に使用した取得世代です。
-    let generation: UInt
+    public let generation: UInt
     /// policyが評価した単調tickです。
-    let policyTick: UInt
+    public let policyTick: UInt
     /// policy evaluationが完了して選択集合を確定できたかを示します。
-    let isSelectionEvaluationComplete: Bool
+    public let isSelectionEvaluationComplete: Bool
     /// batch開始を観測した実時間です。永続化と同じmicrosecond精度へ正規化済みです。
-    let startedAt: Date
+    public let startedAt: Date
     /// batchのterminal状態です。`nil` は未確定batchを表します。
-    let completionState: AcquisitionBatchCompletionState?
+    public let completionState: AcquisitionBatchCompletionState?
     /// terminal状態を確定した実時間です。永続化と同じmicrosecond精度へ正規化済みです。
-    let completedAt: Date?
+    public let completedAt: Date?
     /// batch全体の失敗分類です。
-    let failure: AcquisitionBatchFailure?
+    public let failure: AcquisitionBatchFailure?
     /// policyで選択された要求の順序付き証拠です。
-    let requests: [PIDRequestEvidence]
+    public let requests: [PIDRequestEvidence]
 
     /// batch metadataと要求列の整合を検証して固定します。
     ///
@@ -69,7 +69,7 @@ nonisolated struct AcquisitionBatchEvidence: Equatable, Sendable {
     ///   - failure: batch-level failure。
     ///   - requests: policy選択順の要求証拠。
     /// - Throws: terminal、時系列、ordinal、不変条件が不正な場合は `AcquisitionBatchEvidenceError`。
-    init(
+    public init(
         identity: AcquisitionBatchIdentity,
         generation: UInt,
         policyTick: UInt,
@@ -134,7 +134,7 @@ nonisolated struct AcquisitionBatchEvidence: Equatable, Sendable {
     /// 責務: 完了済みpolicy evaluationと選択要求集合を要求または意図的省略へ変換します。
     /// - Parameter manifestPIDOrdinal: 判定するmanifest ordered PID位置。
     /// - Returns: policy評価完了時の選択状態。未完了または負数では `nil`。
-    func selection(for manifestPIDOrdinal: Int) -> AcquisitionPIDSelection? {
+    public func selection(for manifestPIDOrdinal: Int) -> AcquisitionPIDSelection? {
         guard isSelectionEvaluationComplete, manifestPIDOrdinal >= 0 else { return nil }
         return requests.contains(where: { $0.manifestPIDOrdinal == manifestPIDOrdinal })
             ? .requested
@@ -143,7 +143,7 @@ nonisolated struct AcquisitionBatchEvidence: Equatable, Sendable {
 }
 
 /// batchまたは要求証拠の不変条件違反です。
-nonisolated enum AcquisitionBatchEvidenceError: Error, Equatable, Sendable {
+nonisolated public enum AcquisitionBatchEvidenceError: Error, Equatable, Sendable {
     /// batch ordinalが負数です。
     case invalidBatchOrdinal
     /// requestまたはmanifest PID ordinalが負数、重複、非連続です。

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 観察系統および全体におけるテレメトリPID取得の充足状態を表します。
-nonisolated enum CoverageStatus: String, Codable, Equatable, Hashable, Sendable {
+nonisolated public enum CoverageStatus: String, Codable, Equatable, Hashable, Sendable {
     /// 期待する基準PIDがすべて取得でき、有効サンプルが存在する状態です。
     case sufficient
     /// 一部のPIDまたは有効サンプルは取得できたが、基準PIDに未取得が残る状態です。
@@ -10,7 +10,7 @@ nonisolated enum CoverageStatus: String, Codable, Equatable, Hashable, Sendable 
     case insufficientData
 
     /// 表示用のローカライズキーです。
-    var localizationKey: String {
+    public var localizationKey: String {
         "analysis.coverage.\(rawValue)"
     }
 }

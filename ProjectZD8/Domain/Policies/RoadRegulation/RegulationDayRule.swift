@@ -4,9 +4,9 @@ import Foundation
 ///
 /// 暦は西暦(gregorian)・`Asia/Tokyo` に固定し、端末のタイムゾーンには依存しません。
 /// 祝日の表は持たないため、祝日に依存して決まる日は `unknown` にします。
-nonisolated struct RegulationDayRule: Sendable {
+nonisolated public struct RegulationDayRule: Sendable {
     /// 条件の判定に使う暦(西暦・日本時間)です。時間帯と期間の判定でも共有します。
-    static let calendar: Calendar = {
+    public static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? TimeZone(secondsFromGMT: japanStandardOffsetSeconds) ?? .gmt
         return calendar
@@ -35,7 +35,7 @@ nonisolated struct RegulationDayRule: Sendable {
     /// 判定の規則を作ります。
     ///
     /// 責務: 状態を持たない規則を用意します。
-    init() {}
+    public init() {}
 
     /// 曜日コードが指定の日に当てはまるかを返します。
     ///
@@ -44,7 +44,7 @@ nonisolated struct RegulationDayRule: Sendable {
     ///   - dayCode: 規制曜日コード。`nil` なら曜日の制約なし。
     ///   - date: 判定する時刻(その時刻が属する日本時間の日で判定します)。
     /// - Returns: コードが無ければ `applies`。表に無いコード(99 を含む)や数字でない値は `unknown`。
-    func evaluate(dayCode: String?, on date: Date) -> RegulationApplicability {
+    public func evaluate(dayCode: String?, on date: Date) -> RegulationApplicability {
         guard let dayCode else { return .applies }
         guard let code = Int(dayCode), let row = Self.applicabilityByCode[code] else { return .unknown }
         return row.applicability(weekday: Self.calendar.component(.weekday, from: date))

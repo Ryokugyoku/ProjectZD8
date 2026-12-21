@@ -7,7 +7,7 @@ import Foundation
 /// - 精度で除いた点は、それ自体では線を切りません。残った前後の点で判定をやり直します。
 /// - 隣り合う2点は、精度の段階が同じ、時間差が正でしきい値以下、推定の速さが上限以下、
 ///   `前の点の時刻 < 事象の時刻 ≤ 次の点の時刻` に記録中以外の事象が無い、をすべて満たす時だけつなぎます。
-nonisolated struct DrivingRouteSegmenter: Sendable {
+nonisolated public struct DrivingRouteSegmenter: Sendable {
     /// 精度の段階が切り替わった時刻と、切り替え後の段階です。
     private struct PrecisionChange: Sendable {
         /// 事象の時刻。
@@ -27,7 +27,7 @@ nonisolated struct DrivingRouteSegmenter: Sendable {
     /// - Parameters:
     ///   - thresholds: 区切りのしきい値。既定は `.standard`。
     ///   - distance: 点間の距離の計算器。
-    init(thresholds: DrivingRouteSegmentationThresholds = .standard, distance: GeoDistanceCalculator = .init()) {
+    public init(thresholds: DrivingRouteSegmentationThresholds = .standard, distance: GeoDistanceCalculator = .init()) {
         self.thresholds = thresholds
         self.distance = distance
     }
@@ -37,7 +37,7 @@ nonisolated struct DrivingRouteSegmenter: Sendable {
     /// 責務: 精度で点を除き、時間差・事象・精度段階の切替・位置の飛びで区間に分けます。
     /// - Parameter track: 位置のサンプル(sequence 昇順)と事象(ordinal 昇順)。
     /// - Returns: 区間の列と、全サンプル数・除いたサンプル数。
-    func route(from track: ConnectionSessionLocationTrack) -> DrivingRoute {
+    public func route(from track: ConnectionSessionLocationTrack) -> DrivingRoute {
         let changes = Self.precisionChanges(in: track.events)
         let interruptions = Self.interruptionDates(in: track.events)
         var segments: [DrivingRouteSegment] = []

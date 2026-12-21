@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 同じ起動中の記録なら単調時計が正しく、実時間の段差(時刻の補正や手動の変更)に強いので、単調時計を選びます。
 /// 再起動を挟むと「実時間 − 単調秒」のばらつきが大きくなるので、実時間に倒します。
-nonisolated struct TelemetryTimeAlignmentPolicy: Sendable {
+nonisolated public struct TelemetryTimeAlignmentPolicy: Sendable {
     /// 単調時計を選べる「実時間 − 単調秒」のばらつき(最大 − 最小)の上限(秒、ちょうどを含む)です。
     private let maximumOffsetSpreadSeconds: TimeInterval
 
@@ -12,7 +12,7 @@ nonisolated struct TelemetryTimeAlignmentPolicy: Sendable {
     ///
     /// 責務: 単調時計を選ぶ条件の上限を保持します。
     /// - Parameter maximumOffsetSpreadSeconds: 単調時計を選べるばらつきの上限(秒)。既定は 600。
-    init(maximumOffsetSpreadSeconds: TimeInterval = 600) {
+    public init(maximumOffsetSpreadSeconds: TimeInterval = 600) {
         self.maximumOffsetSpreadSeconds = maximumOffsetSpreadSeconds
     }
 
@@ -24,7 +24,7 @@ nonisolated struct TelemetryTimeAlignmentPolicy: Sendable {
     ///   - locations: 位置の時刻の組。
     ///   - values: PID の値の時刻の組。
     /// - Returns: 時計の選び方。
-    func alignment(locations: [TelemetryClockStamp], values: [TelemetryClockStamp]) -> TelemetryTimeAlignment {
+    public func alignment(locations: [TelemetryClockStamp], values: [TelemetryClockStamp]) -> TelemetryTimeAlignment {
         guard !locations.isEmpty,
               let valueOffsets = Self.offsets(of: values),
               let locationOffsets = Self.offsets(of: locations),

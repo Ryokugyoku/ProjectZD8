@@ -1,11 +1,11 @@
 /// PID数値の取得時有効範囲を表します。
-nonisolated struct AcquisitionPIDValidityRange: Equatable, Sendable {
+nonisolated public struct AcquisitionPIDValidityRange: Equatable, Sendable {
     /// 有効範囲の下限です。`nil` は定義上の範囲なしを表します。
-    let minimum: Double?
+    public let minimum: Double?
     /// 有効範囲の上限です。`nil` は定義上の範囲なしを表します。
-    let maximum: Double?
+    public let maximum: Double?
     /// 定義上の有効範囲が明示されていないことを示す値です。
-    static let notDeclared = AcquisitionPIDValidityRange(minimum: nil, maximum: nil)
+    public static let notDeclared = AcquisitionPIDValidityRange(minimum: nil, maximum: nil)
 
     /// 有限かつ非減少の両端から有効範囲を生成します。
     ///
@@ -15,7 +15,7 @@ nonisolated struct AcquisitionPIDValidityRange: Equatable, Sendable {
     ///   - maximum: 有効範囲に含める有限な上限。
     /// - Returns: 両端を含む有効範囲。
     /// - Throws: 非有限値または下限が上限を超える場合は `AcquisitionPIDValidityRangeError.invalidBounds`。
-    static func inclusive(minimum: Double, maximum: Double) throws -> Self {
+    public static func inclusive(minimum: Double, maximum: Double) throws -> Self {
         guard minimum.isFinite, maximum.isFinite, minimum <= maximum else {
             throw AcquisitionPIDValidityRangeError.invalidBounds
         }
@@ -35,7 +35,7 @@ nonisolated struct AcquisitionPIDValidityRange: Equatable, Sendable {
 }
 
 /// PID有効範囲を確定できない理由です。
-nonisolated enum AcquisitionPIDValidityRangeError: Error, Equatable, Sendable {
+nonisolated public enum AcquisitionPIDValidityRangeError: Error, Equatable, Sendable {
     /// 有効範囲の両端が有限な非減少区間ではありません。
     case invalidBounds
 }

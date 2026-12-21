@@ -1,7 +1,7 @@
 import Foundation
 
 /// 接続セッション内の連続取得区間を永続化する能力です。
-nonisolated protocol ConnectionSessionSegmentRepository: Sendable {
+nonisolated public protocol ConnectionSessionSegmentRepository: Sendable {
     /// 未終了の連続取得区間を新規保存します。
     ///
     /// 責務: 1件の未終了区間を指定セッションへ追加します。

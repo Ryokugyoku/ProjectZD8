@@ -1,14 +1,14 @@
 import Foundation
 
 /// 車両の進行方位と気象風向・風速から、向かい風／追い風および横風成分を算出するポリシーです。
-nonisolated struct DrivingEnvironmentWindProjectionPolicy: Sendable {
+nonisolated public struct DrivingEnvironmentWindProjectionPolicy: Sendable {
     /// 角度比較に使用する距離・方位計算器。
     private let distanceCalculator = GeoDistanceCalculator()
 
     /// 風向投影ポリシーを生成します。
     ///
     /// 責務: 状態を持たない純粋計算ポリシーを構築します。
-    init() {}
+    public init() {}
 
     /// 進行方位・風速・風向から風向投影結果を算出します。
     ///
@@ -19,7 +19,7 @@ nonisolated struct DrivingEnvironmentWindProjectionPolicy: Sendable {
     ///   - windSpeedMetersPerSecond: 風速（m/s、0 以上）。
     ///   - windDirectionDegrees: 風向（風が吹いてくる方位・度、0..<360）。
     /// - Returns: 算出した風向投影結果。入力不足・不正時は `nil`。
-    func project(
+    public func project(
         headingDegrees: Double?,
         windSpeedMetersPerSecond: Double?,
         windDirectionDegrees: Double?

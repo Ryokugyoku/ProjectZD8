@@ -1,7 +1,7 @@
 import Foundation
 
 /// 版番号のない旧形式の整備記録を現在の形式へ変換します。
-nonisolated enum MaintenanceLegacyRecordConverter {
+nonisolated public enum MaintenanceLegacyRecordConverter {
     /// 旧部品から部品IDへの変換表です。表にない部品(`other`)は自由記録になります。
     private static let partIDTable: [MaintenanceLegacyComponent: String] = [
         .engineOil: "engine.lubrication.engine_oil",
@@ -53,7 +53,7 @@ nonisolated enum MaintenanceLegacyRecordConverter {
     /// 責務: 旧記録の表題・写真・日時を保ったまま、明細を新しい形式へ写します。
     /// - Parameter legacy: 旧形式の記録。
     /// - Returns: 変換後の記録。
-    static func convert(_ legacy: MaintenanceLegacyRecordV1) -> MaintenanceRecord {
+    public static func convert(_ legacy: MaintenanceLegacyRecordV1) -> MaintenanceRecord {
         MaintenanceRecord(
             id: legacy.id,
             vehicleID: legacy.vehicleID,

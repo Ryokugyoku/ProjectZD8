@@ -11,7 +11,7 @@ import Foundation
 ///   角度差 > `stopAbandonHeadingDegrees`(向きが分かる時だけ)、または候補から一時停止が消えた。
 /// - 再検出の待ちは、停止点から `stopRearmDistanceMeters` を超えて離れたら解除します。
 /// 1つの一時停止の到達は1歩で1回だけ数え、同じ一時停止のほかの進入方向の接近は打ち切ります。
-nonisolated struct StopApproachTracker: Sendable {
+nonisolated public struct StopApproachTracker: Sendable {
     /// 進行中の接近の1歩の結果です。
     private enum ApproachProgress {
         /// 接近を続ける。
@@ -55,7 +55,7 @@ nonisolated struct StopApproachTracker: Sendable {
     ///
     /// 責務: 接近・到達・打ち切り・再検出の基準を保持します。
     /// - Parameter thresholds: しきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -69,7 +69,7 @@ nonisolated struct StopApproachTracker: Sendable {
     ///   - candidates: 周辺の規制。一時停止でないものは無視します。
     ///   - applicability: 規制の条件がその時刻に当てはまるかを返す関数。
     /// - Returns: 新しい状態と、出した変化(到達・打ち切り、開始の順。それぞれ行 ID・進入方向の添字の昇順)。
-    func step(
+    public func step(
         _ state: StopApproachTrackerState,
         point: RoadRegulationTrackPoint,
         heading: Double?,
@@ -97,7 +97,7 @@ nonisolated struct StopApproachTracker: Sendable {
     ///   - state: 直前の状態。
     ///   - lastUsable: 最後に使えた点の印。
     /// - Returns: 新しい状態(進行中の接近なし)と、出した変化。
-    func interruptAll(
+    public func interruptAll(
         _ state: StopApproachTrackerState,
         lastUsable: RoadRegulationTransitionMark
     ) -> (StopApproachTrackerState, [RoadRegulationChange]) {

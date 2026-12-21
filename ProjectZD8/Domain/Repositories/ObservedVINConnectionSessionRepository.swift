@@ -1,5 +1,6 @@
 /// 車両未確定のまま観測VIN付きで記録した接続セッションを照会し、登録車両へ紐付けます。
-protocol ObservedVINConnectionSessionRepository {
+@MainActor
+public protocol ObservedVINConnectionSessionRepository {
     /// 指定アカウントで車両未設定かつ観測VINを持つセッションを新しい順で取得します。
     ///
     /// 責務: 1件のアカウントに属する未紐付けの観測VIN付きセッションを開始日時の降順で返します。

@@ -1,19 +1,19 @@
 import Foundation
 
 /// 連続取得区間の間でデータを取得できなかった1件の空白です。
-nonisolated struct ConnectionSessionGap: Equatable, Sendable {
+nonisolated public struct ConnectionSessionGap: Equatable, Sendable {
     /// セッション内で0から始まる欠損番号です。
-    let gapOrdinal: Int
+    public let gapOrdinal: Int
     /// 空白の直前に終わった区間の番号です。
-    let precedingSegmentOrdinal: Int
+    public let precedingSegmentOrdinal: Int
     /// 空白の直後に始まった区間の番号です。取得を再開していない場合は `nil`。
-    let followingSegmentOrdinal: Int?
+    public let followingSegmentOrdinal: Int?
     /// 空白が始まった実時間です。永続化ではmicrosecond精度へ丸めます。
-    let startedAt: Date
+    public let startedAt: Date
     /// 空白が終わった実時間です。未終了の場合は `nil`。
-    let endedAt: Date?
+    public let endedAt: Date?
     /// 空白が生じた直接原因です。
-    let cause: ConnectionSessionGapCause
+    public let cause: ConnectionSessionGapCause
 
     /// 取得の空白を生成します。
     ///
@@ -25,7 +25,7 @@ nonisolated struct ConnectionSessionGap: Equatable, Sendable {
     ///   - startedAt: 空白が始まった実時間。
     ///   - endedAt: 空白が終わった実時間。未終了の場合は `nil`。
     ///   - cause: 空白が生じた直接原因。
-    init(
+    public init(
         gapOrdinal: Int,
         precedingSegmentOrdinal: Int,
         followingSegmentOrdinal: Int? = nil,

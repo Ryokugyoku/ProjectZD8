@@ -1,7 +1,7 @@
 import Foundation
 
 /// CloudKit概要とローカル接続セッションの互換性検証および項目マージを行います。
-nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
+nonisolated public enum ConnectionSessionMetadataReconciliationPolicy {
     /// 2件のセッションが同じ保存済み運転を表現できるかを確認します。
     ///
     /// 責務: セッション識別情報と不変メタデータ（車両を除く）が同内容転送として互換かを判定します。
@@ -9,7 +9,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - existing: 現在端末に保存済みのセッション。
     ///   - transferred: CloudKitから復元したセッション。
     /// - Returns: 必須情報が一致し、任意情報に矛盾がない場合は `true`。
-    static func areCompatibleArchivedMetadata(
+    public static func areCompatibleArchivedMetadata(
         _ existing: ConnectionSession,
         _ transferred: ConnectionSession
     ) -> Bool {
@@ -24,7 +24,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - existing: 端末固有の保管状態と現在車両を保持する既存セッション。
     ///   - transferred: CloudKit概要から復元したセッション。
     /// - Returns: 統合後の接続セッション。
-    static func reconcile(
+    public static func reconcile(
         existing: ConnectionSession,
         transferred: ConnectionSession
     ) -> ConnectionSession {
@@ -62,7 +62,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - existing: ローカルに保持している走行KPI。
     ///   - transferred: CloudKit概要から取得した走行KPI。
     /// - Returns: 統合後の走行KPI。両方未集計の場合は `nil`。
-    static func reconcileDrivingKPI(
+    public static func reconcileDrivingKPI(
         existing: ConnectionSessionDrivingKPI?,
         transferred: ConnectionSessionDrivingKPI?
     ) -> ConnectionSessionDrivingKPI? {
@@ -91,7 +91,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - local: ローカルセッション。
     ///   - remote: CloudKit上の既存セッション概要。
     /// - Returns: CloudKitへ再公開すべき場合は `true`。
-    static func shouldPublishUpdatedVehicle(
+    public static func shouldPublishUpdatedVehicle(
         local: ConnectionSession,
         remote: ConnectionSession
     ) -> Bool {
@@ -114,7 +114,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - existing: ローカルに保存済みの接続セッション。
     ///   - transferred: CloudKitから取得した接続セッション。
     /// - Returns: 採用する車両情報と車両更新日時の組。
-    static func reconcileVehicle(
+    public static func reconcileVehicle(
         existing: ConnectionSession,
         transferred: ConnectionSession
     ) -> (vehicle: ConnectionSessionVehicle?, vehicleUpdatedAt: Date?) {
@@ -148,7 +148,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - lhs: 比較対象の日時。
     ///   - rhs: 比較対象の日時。
     /// - Returns: ミリ秒丸めの浮動小数点誤差を含めて差が1ミリ秒以内の場合は `true`。
-    static func datesMatchTransferPrecision(_ lhs: Date, _ rhs: Date) -> Bool {
+    public static func datesMatchTransferPrecision(_ lhs: Date, _ rhs: Date) -> Bool {
         abs(lhs.timeIntervalSince(rhs)) <= 0.001_001
     }
 
@@ -159,7 +159,7 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
     ///   - lhs: 比較対象の任意日時。
     ///   - rhs: 比較対象の任意日時。
     /// - Returns: 両方欠落するか、両方の日時差がミリ秒精度の許容範囲内の場合は `true`。
-    static func optionalDatesMatchTransferPrecision(_ lhs: Date?, _ rhs: Date?) -> Bool {
+    public static func optionalDatesMatchTransferPrecision(_ lhs: Date?, _ rhs: Date?) -> Bool {
         switch (lhs, rhs) {
         case let (.some(lhs), .some(rhs)):
             datesMatchTransferPrecision(lhs, rhs)

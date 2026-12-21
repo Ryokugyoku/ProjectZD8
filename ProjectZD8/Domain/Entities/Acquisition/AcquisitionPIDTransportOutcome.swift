@@ -1,5 +1,5 @@
 /// 1件のPID要求について通信境界で直接確認できた結果です。
-nonisolated enum AcquisitionPIDTransportOutcome: Equatable, Sendable {
+nonisolated public enum AcquisitionPIDTransportOutcome: Equatable, Sendable {
     /// 要求と一致する正応答payloadを受信しました。
     case responded([UInt8])
     /// protocol上の明示証拠により要求PID非対応を確認しました。

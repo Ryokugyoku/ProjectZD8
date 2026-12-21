@@ -3,9 +3,9 @@ import Foundation
 /// 位置サンプルと車速の観測値を、選んだ時刻の軸に載せて、突き合わせに使う軌跡と車速の時系列を作ります。
 ///
 /// 軌跡では、水平精度が上限を超える点と、直前に残した点より時刻が戻る点を捨てて数えます。残す点は渡された順を保ちます。
-nonisolated struct RoadRegulationTrackBuilder: Sendable {
+nonisolated public struct RoadRegulationTrackBuilder: Sendable {
     /// OBD の車速(PID 0x0D、1バイト)が取り得る範囲(km/h)。
-    static let validSpeedRangeKph: ClosedRange<Double> = 0...255
+    public static let validSpeedRangeKph: ClosedRange<Double> = 0...255
     /// 1秒のナノ秒数。
     private static let nanosecondsPerSecond = 1_000_000_000.0
 
@@ -16,7 +16,7 @@ nonisolated struct RoadRegulationTrackBuilder: Sendable {
     ///
     /// 責務: 点を捨てる基準に使うしきい値を保持します。
     /// - Parameter thresholds: しきい値。既定は設計どおりの初期値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -27,7 +27,7 @@ nonisolated struct RoadRegulationTrackBuilder: Sendable {
     ///   - samples: 位置サンプル(連番の昇順を想定)。
     ///   - axis: 時刻の軸。
     /// - Returns: 残した点(渡された順)と、捨てた点の数。
-    func build(_ samples: [ConnectionSessionLocationSample], axis: RoadRegulationTimeAxis) -> (points: [RoadRegulationTrackPoint], droppedCount: Int) {
+    public func build(_ samples: [ConnectionSessionLocationSample], axis: RoadRegulationTimeAxis) -> (points: [RoadRegulationTrackPoint], droppedCount: Int) {
         var points: [RoadRegulationTrackPoint] = []
         points.reserveCapacity(samples.count)
         for sample in samples {
@@ -44,7 +44,7 @@ nonisolated struct RoadRegulationTrackBuilder: Sendable {
     ///   - observations: 車速の観測値。
     ///   - axis: 時刻の軸。
     /// - Returns: 時刻の昇順の時系列(同じ時刻は後の値)。
-    func speedTimeline(_ observations: [VehicleSpeedRawObservation], axis: RoadRegulationTimeAxis) -> VehicleSpeedTimeline {
+    public func speedTimeline(_ observations: [VehicleSpeedRawObservation], axis: RoadRegulationTimeAxis) -> VehicleSpeedTimeline {
         let samples = observations.compactMap { observation -> VehicleSpeedSample? in
             guard Self.validSpeedRangeKph.contains(observation.kph) else { return nil }
             let monotonic = observation.monotonicNanoseconds

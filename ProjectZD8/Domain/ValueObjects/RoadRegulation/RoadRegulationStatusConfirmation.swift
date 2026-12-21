@@ -1,9 +1,9 @@
 import Foundation
 
 /// 観測した状態の揺らぎを抑え、同じ値が続いた時だけ状態を切り替えます(3つの経路で共有)。
-nonisolated struct RoadRegulationStatusConfirmation<Status: Equatable & Sendable>: Equatable, Sendable {
+nonisolated public struct RoadRegulationStatusConfirmation<Status: Equatable & Sendable>: Equatable, Sendable {
     /// 確定している状態。
-    private(set) var current: Status
+    public private(set) var current: Status
     /// 切り替え待ちの状態。
     private var candidate: Status?
     /// 切り替え待ちの連続の最初の点。
@@ -15,7 +15,7 @@ nonisolated struct RoadRegulationStatusConfirmation<Status: Equatable & Sendable
     ///
     /// 責務: 切り替え待ちの無い状態を作ります。
     /// - Parameter initial: 最初の確定状態。
-    init(initial: Status) {
+    public init(initial: Status) {
         self.current = initial
     }
 
@@ -28,7 +28,7 @@ nonisolated struct RoadRegulationStatusConfirmation<Status: Equatable & Sendable
     ///   - mark: この点の印。
     ///   - requiredCount: 切り替えに必要な連続の点数(1以下ならすぐ切り替える)。
     /// - Returns: 切り替えた時は前後の状態と切り替えの時刻。切り替えなければ `nil`。
-    mutating func observe(
+    public mutating func observe(
         _ status: Status,
         at mark: RoadRegulationTransitionMark,
         requiredCount: Int
@@ -49,7 +49,7 @@ nonisolated struct RoadRegulationStatusConfirmation<Status: Equatable & Sendable
     ///
     /// 責務: 空白の後などに、切り替え待ちを捨てて状態を戻します。
     /// - Parameter status: 新しい確定状態。
-    mutating func reset(to status: Status) {
+    public mutating func reset(to status: Status) {
         current = status
         clearCandidate()
     }

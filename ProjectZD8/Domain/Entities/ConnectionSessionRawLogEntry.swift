@@ -1,23 +1,23 @@
 import Foundation
 
 /// 1件のOBD要求に対応する未デコード応答ログです。
-nonisolated struct ConnectionSessionRawLogEntry: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionRawLogEntry: Codable, Equatable, Sendable {
     /// セッション内で単調増加する記録順序です。
-    let sequence: Int64
+    public let sequence: Int64
     /// 応答を観測した実時間です。
-    let observedAt: Date
+    public let observedAt: Date
     /// 要求バッチ開始から応答群を受け取るまでの単調時間です。
-    let batchElapsedNanoseconds: UInt64
+    public let batchElapsedNanoseconds: UInt64
     /// OBD Service番号です。
-    let service: UInt8
+    public let service: UInt8
     /// Service内PID番号です。
-    let pid: UInt8
+    public let pid: UInt8
     /// 数値化や単位変換を適用していない応答データバイトです。
-    let payload: [UInt8]
+    public let payload: [UInt8]
     /// 応答を観測した時点の単調時計のナノ秒値です。記録していない既存行では `nil` です。
-    let monotonicNanoseconds: UInt64?
+    public let monotonicNanoseconds: UInt64?
     /// 応答が属する連続取得区間の番号です。記録していない既存行では `nil` です。
-    let segmentOrdinal: Int?
+    public let segmentOrdinal: Int?
 
     /// 未デコード応答をセッション内の記録順序へ固定して生成します。
     ///
@@ -31,7 +31,7 @@ nonisolated struct ConnectionSessionRawLogEntry: Codable, Equatable, Sendable {
     ///   - payload: 未デコード応答データバイト。
     ///   - monotonicNanoseconds: 観測時点の単調時計ナノ秒値。記録しない場合は `nil`。
     ///   - segmentOrdinal: 所属する連続取得区間の番号。記録しない場合は `nil`。
-    init(
+    public init(
         sequence: Int64,
         observedAt: Date,
         batchElapsedNanoseconds: UInt64,

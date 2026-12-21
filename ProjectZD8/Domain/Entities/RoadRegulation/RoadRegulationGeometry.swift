@@ -1,27 +1,34 @@
 import Foundation
 
 /// 交通規制の形状(規制場所・一時停止の進入方向・除外の区間の集まり)です。
-nonisolated struct RoadRegulationGeometry: Equatable, Sendable {
+nonisolated public struct RoadRegulationGeometry: Equatable, Sendable {
     /// 形状を構成する区間(取り込んだ順)。
-    let parts: [RoadRegulationGeometryPart]
+    public let parts: [RoadRegulationGeometryPart]
+
+    /// 各項目を指定して `RoadRegulationGeometry` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(parts: [RoadRegulationGeometryPart]) {
+        self.parts = parts
+    }
 
     /// 規制場所の区間ごとの点の列です。
-    var mainParts: [[GeoCoordinate]] {
+    public var mainParts: [[GeoCoordinate]] {
         coordinates(of: .main)
     }
 
     /// 一時停止の進入方向の点(区間をまたいで順に並べたもの)です。
-    var approachPoints: [GeoCoordinate] {
+    public var approachPoints: [GeoCoordinate] {
         coordinates(of: .approach).flatMap { $0 }
     }
 
     /// 除外区間・区域の区間ごとの点の列です。
-    var exclusionParts: [[GeoCoordinate]] {
+    public var exclusionParts: [[GeoCoordinate]] {
         coordinates(of: .exclusion)
     }
 
     /// 規制場所と進入方向の点をすべて含む外接矩形です(除外は含めません)。点が無ければ `nil`。
-    var boundingBox: GeoBoundingBox? {
+    public var boundingBox: GeoBoundingBox? {
         GeoBoundingBox(enclosing: mainParts.flatMap { $0 } + approachPoints)
     }
 

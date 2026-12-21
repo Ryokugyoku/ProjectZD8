@@ -3,7 +3,8 @@ import Foundation
 /// 未デコードOBD応答を接続セッション単位で永続化します(読み出し・転送状態・転送からの復元・端末内の削除)。
 ///
 /// 記録中のRawの追記は取得チャンク(`ConnectionSessionAcquisitionChunkRepository`)が担います。
-protocol ConnectionSessionRawLogRepository {
+@MainActor
+public protocol ConnectionSessionRawLogRepository {
     /// セッション内のRaw応答を記録順で返します。
     ///
     /// 責務: 1件のセッションIDに属する未デコード応答を順序付きで復元します。
@@ -154,19 +155,20 @@ protocol ConnectionSessionRawLogRepository {
 }
 
 /// 既存のRawログRepository実装へ新しいキャッシュ操作の互換動作を提供します。
+@MainActor
 extension ConnectionSessionRawLogRepository {
     /// 互換実装では概要取込を変更なしで受け付けます。
     ///
     /// 責務: 既存テスト実装の概要取込要求を副作用なしで満たします。
     /// - Parameter metadata: 使用しないセッション概要。
-    func importCloudMetadata(_ metadata: ConnectionSessionCloudMetadata) throws {}
+    public func importCloudMetadata(_ metadata: ConnectionSessionCloudMetadata) throws {}
 
     /// 互換実装では従来の検証済み転送取込を使用します。
     ///
     /// 責務: オンデマンドRaw復元要求を既存の転送取込能力へ委譲します。
     /// - Parameter transfer: 復元する検証済み転送Payload。
     /// - Throws: 既存転送取込に失敗した場合のエラー。
-    func restoreVerifiedTransfer(_ transfer: VerifiedConnectionSessionTransfer) throws {
+    public func restoreVerifiedTransfer(_ transfer: VerifiedConnectionSessionTransfer) throws {
         try importVerifiedTransfer(transfer)
     }
 
@@ -176,14 +178,14 @@ extension ConnectionSessionRawLogRepository {
     /// - Parameters:
     ///   - date: 使用しない閲覧日時。
     ///   - sessionID: 使用しないセッションID。
-    func markRawLogAccessed(at date: Date, sessionID: ConnectionSessionID) throws {}
+    public func markRawLogAccessed(at date: Date, sessionID: ConnectionSessionID) throws {}
 
     /// 互換実装ではメタデータ再公開待ちセッションを空集合として返します。
     ///
     /// 責務: 既存テスト実装の再公開待ち照会要求を副作用なしで満たします。
     /// - Parameter accountIdentifier: 使用しないAppleアカウント識別子。
     /// - Returns: 常に空集合。
-    func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID> {
+    public func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID> {
         []
     }
 
@@ -195,7 +197,7 @@ extension ConnectionSessionRawLogRepository {
     ///   - expectedVehicleUpdatedAt: 使用しない車両更新日時。
     ///   - expectedStopReviewDecision: 使用しない停止確認結果。
     ///   - expectedDrivingKPIComputedAt: 使用しない走行KPI算出日時。
-    func clearMetadataPendingPublish(
+    public func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
         expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
@@ -210,7 +212,7 @@ extension ConnectionSessionRawLogRepository {
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
     ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
     /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
-    func clearMetadataPendingPublish(
+    public func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
         expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
@@ -230,7 +232,7 @@ extension ConnectionSessionRawLogRepository {
     ///   - sessionID: 解除対象の接続セッションID。
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
     /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
-    func clearMetadataPendingPublish(
+    public func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?
     ) throws {
@@ -244,6 +246,7 @@ extension ConnectionSessionRawLogRepository {
 
 
 /// ページ読取を専用実装しないリポジトリへ互換動作を提供します。
+@MainActor
 extension ConnectionSessionRawLogRepository {
     /// 全件読取結果からRawログ件数を返します。
     ///
@@ -251,7 +254,7 @@ extension ConnectionSessionRawLogRepository {
     /// - Parameter sessionID: 件数を取得する接続セッションID。
     /// - Returns: 保存済みRawログ件数。
     /// - Throws: 全件読取に失敗した場合の保存先エラー。
-    func entryCount(for sessionID: ConnectionSessionID) throws -> Int {
+    public func entryCount(for sessionID: ConnectionSessionID) throws -> Int {
         try entries(for: sessionID).count
     }
 
@@ -264,7 +267,7 @@ extension ConnectionSessionRawLogRepository {
     ///   - limit: 1回で返す最大件数。
     /// - Returns: `sequence`昇順で指定上限以下のRawログ。
     /// - Throws: 全件読取に失敗した場合の保存先エラー。
-    func entries(
+    public func entries(
         for sessionID: ConnectionSessionID,
         after sequence: Int64?,
         limit: Int
@@ -289,7 +292,7 @@ extension ConnectionSessionRawLogRepository {
     ///   - limit: 1回で返す最大件数。
     /// - Returns: `sequence`昇順で指定PIDに一致する上限以下のRawログ。
     /// - Throws: ページング読取に失敗した場合の保存先エラー。
-    func entries(
+    public func entries(
         for sessionID: ConnectionSessionID,
         matching requests: Set<OBDPIDRequest>,
         after sequence: Int64?,

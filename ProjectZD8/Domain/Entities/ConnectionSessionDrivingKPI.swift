@@ -4,20 +4,20 @@ import Foundation
 ///
 /// 未取得の指標は `nil`（0 埋め禁止）とし、非有限値（`NaN` / `±Infinity`）も `nil` へ正規化します。
 /// 一方、氷点下の油温・水温などの負の有限値は有効値としてそのまま保持します。
-nonisolated struct ConnectionSessionDrivingKPI: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionDrivingKPI: Codable, Equatable, Sendable {
     /// セッション中の最高エンジン回転数（rpm）です。未取得時は `nil` です。
-    var maxRPM: Double?
+    public var maxRPM: Double?
     /// セッション中の最高車速（km/h）です。未取得時は `nil` です。
-    var maxSpeedKilometersPerHour: Double?
+    public var maxSpeedKilometersPerHour: Double?
     /// セッション中の最高エンジン油温（°C）です。未取得時は `nil` です。
-    var maxOilTemperatureCelsius: Double?
+    public var maxOilTemperatureCelsius: Double?
     /// セッション中の最高冷却水温（°C）です。未取得時は `nil` です。
-    var maxCoolantTemperatureCelsius: Double?
+    public var maxCoolantTemperatureCelsius: Double?
     /// 走行KPIを集計確定した日時です。
-    var computedAt: Date
+    public var computedAt: Date
 
     /// 4指標のうち少なくとも1件以上の有効な最大値を保持している場合に `true` です。
-    var hasAnyMetric: Bool {
+    public var hasAnyMetric: Bool {
         maxRPM != nil
             || maxSpeedKilometersPerHour != nil
             || maxOilTemperatureCelsius != nil
@@ -33,7 +33,7 @@ nonisolated struct ConnectionSessionDrivingKPI: Codable, Equatable, Sendable {
     ///   - maxOilTemperatureCelsius: 最高エンジン油温（°C）。
     ///   - maxCoolantTemperatureCelsius: 最高冷却水温（°C）。
     ///   - computedAt: 集計確定日時。
-    init(
+    public init(
         maxRPM: Double? = nil,
         maxSpeedKilometersPerHour: Double? = nil,
         maxOilTemperatureCelsius: Double? = nil,
@@ -66,7 +66,7 @@ nonisolated struct ConnectionSessionDrivingKPI: Codable, Equatable, Sendable {
     /// 責務: JSON復号経路でも非有限値が混入しないよう各指標を正規化して復元します。
     /// - Parameter decoder: 復号元のdecoder。
     /// - Throws: `computedAt` 欠落または値の型不一致時の `DecodingError`。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let rawRPM = try container.decodeIfPresent(Double.self, forKey: .maxRPM)
         let rawSpeed = try container.decodeIfPresent(Double.self, forKey: .maxSpeedKilometersPerHour)
@@ -87,7 +87,7 @@ nonisolated struct ConnectionSessionDrivingKPI: Codable, Equatable, Sendable {
     /// 責務: CloudKit JSON符号化・永続化で破損原因となる `NaN` や無限大を `nil` へ変換します。
     /// - Parameter value: 正規化対象の指標値。
     /// - Returns: 有限値であればそのままの値、非有限または `nil` であれば `nil`。
-    static func normalizedMetricValue(_ value: Double?) -> Double? {
+    public static func normalizedMetricValue(_ value: Double?) -> Double? {
         guard let value, value.isFinite else { return nil }
         return value
     }

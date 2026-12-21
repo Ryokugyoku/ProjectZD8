@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// セグメント・欠損・CANフレームRepositoryのテストが共有する、同一Queue上のRepository群と値生成の部品です。
+@MainActor
 struct GRDBSegmentationRepositoryFixtures {
     /// 3つのRepositoryが共有するインメモリDB Queueです。
     let queue: DatabaseQueue

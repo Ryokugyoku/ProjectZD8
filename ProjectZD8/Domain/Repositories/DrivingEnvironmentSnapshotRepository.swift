@@ -1,7 +1,7 @@
 import Foundation
 
 /// 走行セッションの環境スナップショットを永続化する契約です。
-nonisolated protocol DrivingEnvironmentSnapshotRepository: Sendable {
+nonisolated public protocol DrivingEnvironmentSnapshotRepository: Sendable {
     /// 指定したセッション・アカウントの環境スナップショットを返します。
     ///
     /// 責務: 永続化済みのスナップショットと配下のサンプルを復元します。未保存の場合は `nil` を返します。

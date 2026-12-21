@@ -2,11 +2,11 @@
 ///
 /// 判定は上から順に適用します: 同期記録が restored → `restoredFromCloud` / ローカルが空 → `nothingToSync` /
 /// 同期記録なし → `notUploaded` / 水位が等しい → `uploaded` / それ以外 → `changedSinceUpload`。
-nonisolated struct ConnectionSessionLocationTrackSyncStatusPolicy: Sendable {
+nonisolated public struct ConnectionSessionLocationTrackSyncStatusPolicy: Sendable {
     /// 状態を持たない判定を作ります。
     ///
     /// 責務: 判定に必要な設定を持たない値を構築します。
-    init() {}
+    public init() {}
 
     /// 軌跡の同期状態を返します。
     ///
@@ -15,7 +15,7 @@ nonisolated struct ConnectionSessionLocationTrackSyncStatusPolicy: Sendable {
     ///   - localWatermark: ローカルの軌跡の現在の水位。
     ///   - record: 保存済みの同期記録。無ければ nil。
     /// - Returns: 同期状態。
-    func status(
+    public func status(
         localWatermark: ConnectionSessionLocationTrackWatermark,
         record: ConnectionSessionLocationTrackSyncRecord?
     ) -> ConnectionSessionLocationTrackSyncStatus {

@@ -1,39 +1,39 @@
 import Foundation
 
 /// 明細の入力項目を識別するIDです。辞書のキーにするとJSONオブジェクトとして符号化されます。
-nonisolated struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable, Sendable {
+nonisolated public struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable, Sendable {
     /// 部品名の項目です。
-    static let partName = MaintenanceFieldID(rawValue: "part_name")
+    public static let partName = MaintenanceFieldID(rawValue: "part_name")
     /// 製品名の項目です。
-    static let productName = MaintenanceFieldID(rawValue: "product_name")
+    public static let productName = MaintenanceFieldID(rawValue: "product_name")
     /// メーカーの項目です。
-    static let manufacturer = MaintenanceFieldID(rawValue: "manufacturer")
+    public static let manufacturer = MaintenanceFieldID(rawValue: "manufacturer")
     /// 品番の項目です。
-    static let partNumber = MaintenanceFieldID(rawValue: "part_number")
+    public static let partNumber = MaintenanceFieldID(rawValue: "part_number")
     /// 粘度、規格、型式などの仕様の項目です。
-    static let specification = MaintenanceFieldID(rawValue: "specification")
+    public static let specification = MaintenanceFieldID(rawValue: "specification")
     /// 数量の項目です。
-    static let quantity = MaintenanceFieldID(rawValue: "quantity")
+    public static let quantity = MaintenanceFieldID(rawValue: "quantity")
     /// 数量の単位の項目です。
-    static let quantityUnit = MaintenanceFieldID(rawValue: "quantity_unit")
+    public static let quantityUnit = MaintenanceFieldID(rawValue: "quantity_unit")
     /// 旧形式の部品の raw value を保持する項目です。
-    static let legacyComponent = MaintenanceFieldID(rawValue: "legacy_component")
+    public static let legacyComponent = MaintenanceFieldID(rawValue: "legacy_component")
     /// 旧形式の作業種別の raw value を保持する項目です。
-    static let legacyOperation = MaintenanceFieldID(rawValue: "legacy_operation")
+    public static let legacyOperation = MaintenanceFieldID(rawValue: "legacy_operation")
 
     /// 永続化と同期に使用する文字列です。
-    let rawValue: String
+    public let rawValue: String
 
     /// 文字列から項目IDを生成します。
     ///
     /// 責務: 1件の項目ID文字列を専用の型へ包みます。
     /// - Parameter rawValue: snake_case の項目ID。
-    init(rawValue: String) {
+    public init(rawValue: String) {
         self.rawValue = rawValue
     }
 
     /// 辞書キーの符号化に使うキーです。
-    var codingKey: any CodingKey {
+    public var codingKey: any CodingKey {
         DictionaryKey(stringValue: rawValue)
     }
 
@@ -41,7 +41,7 @@ nonisolated struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable
     ///
     /// 責務: JSONオブジェクトのキー1件を項目IDへ戻します。
     /// - Parameter codingKey: 復号中のキー。
-    init?<T: CodingKey>(codingKey: T) {
+    public init?<T: CodingKey>(codingKey: T) {
         self.init(rawValue: codingKey.stringValue)
     }
 
@@ -50,7 +50,7 @@ nonisolated struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable
     /// 責務: JSON上の文字列1件を項目IDへ復元します。
     /// - Parameter decoder: 復号元。
     /// - Throws: 文字列として読めない場合の復号エラー。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         rawValue = try decoder.singleValueContainer().decode(String.self)
     }
 
@@ -59,7 +59,7 @@ nonisolated struct MaintenanceFieldID: Hashable, Codable, CodingKeyRepresentable
     /// 責務: 項目IDをJSON上の文字列1件へ書き出します。
     /// - Parameter encoder: 符号化先。
     /// - Throws: 符号化に失敗した場合のエラー。
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(rawValue)
     }

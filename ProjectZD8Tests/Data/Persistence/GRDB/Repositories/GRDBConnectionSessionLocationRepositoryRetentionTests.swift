@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// セッション削除で位置・事象の行が消えること、Rawログの端末退避と転送の復元では残ることを検証します。
+@MainActor
 final class GRDBConnectionSessionLocationRepositoryRetentionTests: XCTestCase {
     /// 位置2点と事象1件を追記します。
     ///

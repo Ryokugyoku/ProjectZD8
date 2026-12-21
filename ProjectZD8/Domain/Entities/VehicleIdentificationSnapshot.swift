@@ -1,28 +1,28 @@
 import Foundation
 
 /// OBD識別処理から得た1回分の改変しない車両観測結果です。
-struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
+public struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
     /// VINとして取得された未加工文字列です。
-    let vin: String?
+    public let vin: String?
     /// VINと確認できないOBD応答から取得した識別子です。
-    let obdIdentifier: String?
+    public let obdIdentifier: String?
     /// ECUなどから取得できた全表示可能フィールドです。
-    let fields: [Field]
+    public let fields: [Field]
     /// 後続の未加工保存へ渡せるコマンド単位の原文応答です。
-    let rawResponses: [RawResponse]
+    public let rawResponses: [RawResponse]
     /// 観測が完了した日時です。
-    let observedAt: Date
+    public let observedAt: Date
 
     /// OBD識別結果に含まれる1件の名称付き観測値です。
-    struct Field: Equatable, Codable, Identifiable, Sendable {
+    public struct Field: Equatable, Codable, Identifiable, Sendable {
         /// 同一観測内で安定するフィールド識別子です。
-        let id: String
+        public let id: String
         /// ユーザーへ表示できる項目名です。
-        let label: String
+        public let label: String
         /// ECUから取得した未加工の表示値です。
-        let value: String
+        public let value: String
         /// 値を返したECUまたは識別サービスです。
-        let source: String
+        public let source: String
 
         /// 名称、値、取得元を持つ観測フィールドを生成します。
         ///
@@ -32,7 +32,7 @@ struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
         ///   - label: 表示項目名。
         ///   - value: 未加工の表示値。
         ///   - source: 取得元。
-        init(id: String, label: String, value: String, source: String) {
+        public init(id: String, label: String, value: String, source: String) {
             self.id = id
             self.label = label
             self.value = value
@@ -41,11 +41,11 @@ struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
     }
 
     /// 1件のOBD要求に対してアダプターから返された加工前文字列です。
-    struct RawResponse: Equatable, Codable, Sendable {
+    public struct RawResponse: Equatable, Codable, Sendable {
         /// 実行した型付き要求の安定識別子です。
-        let requestID: String
+        public let requestID: String
         /// アダプターが返したプロンプト終端前の原文です。
-        let payload: String
+        public let payload: String
 
         /// 要求識別子と原文応答を固定します。
         ///
@@ -53,7 +53,7 @@ struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
         /// - Parameters:
         ///   - requestID: 型付き要求の安定識別子。
         ///   - payload: 改行や空白を保持した原文応答。
-        init(requestID: String, payload: String) {
+        public init(requestID: String, payload: String) {
             self.requestID = requestID
             self.payload = payload
         }
@@ -68,7 +68,7 @@ struct VehicleIdentificationSnapshot: Equatable, Codable, Sendable {
     ///   - fields: 取得できた全表示可能フィールド。
     ///   - rawResponses: 要求単位の加工前応答。
     ///   - observedAt: 観測完了日時。
-    init(
+    public init(
         vin: String?,
         obdIdentifier: String? = nil,
         fields: [Field],

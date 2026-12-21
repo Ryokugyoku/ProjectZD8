@@ -1,5 +1,5 @@
 /// 取得開始時点で確認されたPID対応状態です。
-nonisolated enum AcquisitionPIDCapabilitySupport: String, Equatable, Sendable {
+nonisolated public enum AcquisitionPIDCapabilitySupport: String, Equatable, Sendable {
     /// 応答などの証拠により対応が確認されています。
     case supported
     /// protocol上の明示的証拠により非対応が確認されています。
@@ -9,23 +9,23 @@ nonisolated enum AcquisitionPIDCapabilitySupport: String, Equatable, Sendable {
 }
 
 /// 1件のPIDについて取得時点の変換意味と能力選択を固定します。
-nonisolated struct AcquisitionPIDDefinitionSnapshot: Equatable, Sendable {
+nonisolated public struct AcquisitionPIDDefinitionSnapshot: Equatable, Sendable {
     /// 定義を結び付けるService/PIDです。
-    let request: OBDPIDRequest
+    public let request: OBDPIDRequest
     /// 取得時に確認された対応状態です。`nil` はlegacy欠落を表します。
-    let capabilitySupport: AcquisitionPIDCapabilitySupport?
+    public let capabilitySupport: AcquisitionPIDCapabilitySupport?
     /// 今回の継続収集対象かどうかです。`nil` はlegacy欠落を表します。
-    let isCollectionEnabled: Bool?
+    public let isCollectionEnabled: Bool?
     /// 取得時PID定義のrevisionです。`nil` は推測禁止のlegacy欠落を表します。
-    let definitionRevision: Int?
+    public let definitionRevision: Int?
     /// 式評価に必要なbyte数です。`nil` は取得時証拠の欠落を表します。
-    let requiredByteCount: Int?
+    public let requiredByteCount: Int?
     /// 再構築可能な取得時式identityです。`nil` は取得時証拠の欠落を表します。
-    let definitionIdentity: AcquisitionPIDDefinitionIdentity?
+    public let definitionIdentity: AcquisitionPIDDefinitionIdentity?
     /// 取得時の単位です。`nil` は取得時証拠の欠落を表します。
-    let unit: String?
+    public let unit: String?
     /// 取得時の有効範囲です。`nil` は範囲metadata自体の欠落を表します。
-    let validityRange: AcquisitionPIDValidityRange?
+    public let validityRange: AcquisitionPIDValidityRange?
 
     /// 取得時PID定義snapshotを生成します。
     ///
@@ -40,7 +40,7 @@ nonisolated struct AcquisitionPIDDefinitionSnapshot: Equatable, Sendable {
     ///   - unit: 取得時の単位、または取得時証拠欠落を示す `nil`。
     ///   - validityRange: 取得時の明示範囲、範囲なし、またはmetadata欠落を示す `nil`。
     /// - Throws: revisionまたは必要byte数が正でない場合は `AcquisitionPIDDefinitionSnapshotError.invalidNumericContract`。
-    init(
+    public init(
         request: OBDPIDRequest,
         capabilitySupport: AcquisitionPIDCapabilitySupport?,
         isCollectionEnabled: Bool?,
@@ -66,7 +66,7 @@ nonisolated struct AcquisitionPIDDefinitionSnapshot: Equatable, Sendable {
 }
 
 /// PID定義snapshotを確定できない理由です。
-nonisolated enum AcquisitionPIDDefinitionSnapshotError: Error, Equatable, Sendable {
+nonisolated public enum AcquisitionPIDDefinitionSnapshotError: Error, Equatable, Sendable {
     /// revisionまたは必要byte数が正ではありません。
     case invalidNumericContract
 }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 傷・損傷の修理状態です。
-nonisolated enum MaintenanceDamageStatus: String, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceDamageStatus: String, Codable, CaseIterable, Sendable {
     /// 未修理です。
     case unrepaired = "unrepaired"
     /// 修理予定です。

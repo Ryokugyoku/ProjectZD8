@@ -1,7 +1,7 @@
 import Foundation
 
 /// matcher の1歩で起きた変化です。
-nonisolated enum RoadRegulationChange: Equatable, Sendable {
+nonisolated public enum RoadRegulationChange: Equatable, Sendable {
     /// 最高速度の経路の状態が切り替わった。
     case speedLimitChanged(from: SpeedLimitStatus, to: SpeedLimitStatus, since: RoadRegulationTransitionMark)
     /// 一方通行の経路の状態が切り替わった。

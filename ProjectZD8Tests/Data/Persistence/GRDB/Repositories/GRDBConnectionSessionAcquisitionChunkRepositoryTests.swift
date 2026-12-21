@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// 取得チャンクの成功時の保存内容、連続チャンク、空チャンクを検証します。
+@MainActor
 final class GRDBConnectionSessionAcquisitionChunkRepositoryTests: XCTestCase {
     /// 型名を短く参照するための別名です。
     private typealias Fixture = GRDBConnectionSessionAcquisitionChunkRepositoryFixture

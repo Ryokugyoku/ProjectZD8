@@ -1,7 +1,7 @@
 import Foundation
 
 /// 同一車両の過去セッション群へロバスト統計を適用し、傾向比較を構築する決定論的ポリシーです。
-nonisolated struct VehicleTelemetryTrendComparisonPolicy: Sendable {
+nonisolated public struct VehicleTelemetryTrendComparisonPolicy: Sendable {
     /// セッション資格選別の集計中間結果です。
     private struct PartitionedSessions {
         var eligible: [VehicleTelemetrySessionEntry] = []
@@ -13,15 +13,15 @@ nonisolated struct VehicleTelemetryTrendComparisonPolicy: Sendable {
     }
 
     /// 比較に必要な最小参照セッション数です。
-    let minimumReferenceSessionCount: Int
+    public let minimumReferenceSessionCount: Int
     /// 指標単位で比較を許可する最小参照セッション数です。
-    let minimumMetricReferenceSessionCount: Int
+    public let minimumMetricReferenceSessionCount: Int
     /// 参照中央値に対する相対尺度フロア比率です。
-    let relativeScaleFloorRatio: Double
+    public let relativeScaleFloorRatio: Double
     /// ゼロ除算防止用の最小絶対尺度フロアです。
-    let minimumScaleFloor: Double
+    public let minimumScaleFloor: Double
     /// 有意な乖離および継続判定に使用するロバスト乖離閾値です。
-    let persistentDeviationThreshold: Double
+    public let persistentDeviationThreshold: Double
 
     /// 閾値と尺度フロアを指定してポリシーを初期化します。
     ///
@@ -32,7 +32,7 @@ nonisolated struct VehicleTelemetryTrendComparisonPolicy: Sendable {
     ///   - relativeScaleFloorRatio: 中央値に対する尺度フロア比率（既定は0.01）。
     ///   - minimumScaleFloor: 最小絶対尺度フロア（既定は0.1）。
     ///   - persistentDeviationThreshold: 継続判定の乖離閾値（既定は1.5）。
-    init(
+    public init(
         minimumReferenceSessionCount: Int = 3,
         minimumMetricReferenceSessionCount: Int = 3,
         relativeScaleFloorRatio: Double = 0.01,
@@ -54,7 +54,7 @@ nonisolated struct VehicleTelemetryTrendComparisonPolicy: Sendable {
     ///   - entries: セッションと観察結果の組一覧。
     ///   - environmentFilter: 適用する走行環境フィルタ。
     /// - Returns: 傾向比較結果。参照不足時は `.insufficientData` かつ `overallChangeScore == nil`。
-    func compare(
+    public func compare(
         vehicleID: VehicleID,
         entries: [VehicleTelemetrySessionEntry],
         environmentFilter: EnvironmentConditionFilter = .all

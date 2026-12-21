@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// 軌跡の同期Repositoryのテストが共有する、同一Queue上のRepository群と前準備の部品です。
+@MainActor
 struct GRDBConnectionSessionLocationTrackSyncFixtures {
     /// 位置・事象Repositoryと親セッションRepositoryを持つ共有部品です。
     let location: GRDBConnectionSessionLocationFixtures

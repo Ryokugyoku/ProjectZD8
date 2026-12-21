@@ -1,9 +1,20 @@
 import Foundation
 
 /// 一時停止の通過1回の判定結果です。
-nonisolated struct StopJudgement: Equatable, Sendable {
+nonisolated public struct StopJudgement: Equatable, Sendable {
     /// 判定した通過。
-    let passage: StopPassage
+    public let passage: StopPassage
     /// 判定。
-    let verdict: StopVerdict
+    public let verdict: StopVerdict
+
+    /// 各項目を指定して `StopJudgement` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(
+        passage: StopPassage,
+        verdict: StopVerdict
+    ) {
+        self.passage = passage
+        self.verdict = verdict
+    }
 }

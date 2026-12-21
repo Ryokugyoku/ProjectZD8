@@ -1,7 +1,7 @@
 import Foundation
 
 /// 車両プロフィール・セッション観察群・環境要約・整備記録を統合して総括プロファイルを構築するポリシーです。
-nonisolated struct VehiclePerformanceProfilePolicy: Sendable {
+nonisolated public struct VehiclePerformanceProfilePolicy: Sendable {
     /// 蓄積対象1指標分の中間データです。
     private struct MetricAccumulator {
         var nameKey: String
@@ -22,7 +22,7 @@ nonisolated struct VehiclePerformanceProfilePolicy: Sendable {
     ///
     /// 責務: 車両総括の構築に使用する比較ポリシーを設定します。
     /// - Parameter trendPolicy: 使用する過去傾向比較ポリシー。
-    init(trendPolicy: VehicleTelemetryTrendComparisonPolicy = VehicleTelemetryTrendComparisonPolicy()) {
+    public init(trendPolicy: VehicleTelemetryTrendComparisonPolicy = VehicleTelemetryTrendComparisonPolicy()) {
         self.trendPolicy = trendPolicy
     }
 
@@ -36,7 +36,7 @@ nonisolated struct VehiclePerformanceProfilePolicy: Sendable {
     ///   - environmentFilter: 適用する走行環境フィルタ。
     ///   - referenceDate: 経過日数算出の基準日時。
     /// - Returns: 統合された車両総括プロファイル。
-    func build(
+    public func build(
         vehicle: VehicleProfile,
         entries: [VehicleTelemetrySessionEntry],
         maintenanceRecords: [MaintenanceRecord] = [],

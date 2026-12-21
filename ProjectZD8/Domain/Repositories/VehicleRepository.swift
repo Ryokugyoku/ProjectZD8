@@ -1,6 +1,6 @@
 /// 登録車両をアカウントスコープ内で読み書きする能力です。
 @MainActor
-protocol VehicleRepository {
+public protocol VehicleRepository {
     /// 指定アカウントの有効な登録車両（削除墓石を除く）を読み込みます。
     ///
     /// 責務: 1件のアカウントに属する現在の有効車両一覧を更新日時の新しい順で返します。

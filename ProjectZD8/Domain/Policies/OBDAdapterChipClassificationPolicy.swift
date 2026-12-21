@@ -4,7 +4,7 @@ import Foundation
 ///
 /// `ELM327 v1.5`以外のバージョンを名乗るELM327は純正とクローンを応答だけで区別できないため、追加プローブの結果で判定します。
 /// 追加プローブには仮に`ATPPS`を使う想定で、純正とクローンで応答が分かれることは実機では未確認です。
-nonisolated struct OBDAdapterChipClassificationPolicy: Sendable {
+nonisolated public struct OBDAdapterChipClassificationPolicy: Sendable {
     /// エコーとして捨てる送信コマンドです(大文字で比較)。
     private static let echoCommands: Set<String> = ["STI", "ATI"]
     /// ELM327識別文字列の接頭辞です(大文字で比較)。
@@ -20,7 +20,7 @@ nonisolated struct OBDAdapterChipClassificationPolicy: Sendable {
     ///   - identityResponse: `ATI`の生応答。
     ///   - extendedProbeAccepted: 追加プローブを受け付けたかどうか。未実施ならnil。
     /// - Returns: 判定したチップ系統。
-    func classify(stnIdentityResponse: String, identityResponse: String, extendedProbeAccepted: Bool?) -> OBDAdapterChipFamily {
+    public func classify(stnIdentityResponse: String, identityResponse: String, extendedProbeAccepted: Bool?) -> OBDAdapterChipFamily {
         guard let stnLine = Self.firstMeaningfulLine(of: stnIdentityResponse) else { return .unknown }
         if stnLine.hasPrefix("STN") { return .stn }
         guard stnLine == "?", let version = Self.elm327Version(in: identityResponse) else { return .unknown }
@@ -39,7 +39,7 @@ nonisolated struct OBDAdapterChipClassificationPolicy: Sendable {
     ///   - stnIdentityResponse: `STI`の生応答。
     ///   - identityResponse: `ATI`の生応答。
     /// - Returns: 追加プローブが必要ならtrue。
-    func requiresExtendedProbe(stnIdentityResponse: String, identityResponse: String) -> Bool {
+    public func requiresExtendedProbe(stnIdentityResponse: String, identityResponse: String) -> Bool {
         guard Self.firstMeaningfulLine(of: stnIdentityResponse) == "?",
               let version = Self.elm327Version(in: identityResponse) else { return false }
         return version != Self.cloneVersion
@@ -78,4 +78,9 @@ nonisolated struct OBDAdapterChipClassificationPolicy: Sendable {
         let version = line.dropFirst(elm327VersionPrefix.count).trimmingCharacters(in: .whitespaces)
         return version.isEmpty ? nil : version
     }
+
+    /// `OBDAdapterChipClassificationPolicy` を生成します。
+    ///
+    /// 責務: 既定状態の `OBDAdapterChipClassificationPolicy` インスタンスを生成します。
+    public init() {}
 }

@@ -1,5 +1,5 @@
 /// 回復段階の試行が失敗した後に取る次の動作です。
-nonisolated enum AcquisitionRecoveryAction: Equatable, Sendable {
+nonisolated public enum AcquisitionRecoveryAction: Equatable, Sendable {
     /// 同じ回復段階をもう一度試行します。
     case retryCurrentStage
     /// 指定した次の回復段階へ進みます。

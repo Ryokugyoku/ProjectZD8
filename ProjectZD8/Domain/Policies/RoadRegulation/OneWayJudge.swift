@@ -1,7 +1,7 @@
 import Foundation
 
 /// 一方通行の区間の通過を、逆向きに走った距離で判定します。距離がしきい値以上の時だけ逆走の可能性とします。
-nonisolated struct OneWayJudge: Sendable {
+nonisolated public struct OneWayJudge: Sendable {
     /// 判定に使うしきい値。
     private let thresholds: RoadRegulationMatchingThresholds
     /// 2点間の距離の計算。
@@ -11,7 +11,7 @@ nonisolated struct OneWayJudge: Sendable {
     ///
     /// 責務: 判定に使うしきい値を保持します。
     /// - Parameter thresholds: 逆走に必要な距離と、距離に数える点の精度のしきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -23,7 +23,7 @@ nonisolated struct OneWayJudge: Sendable {
     ///   - track: 軌跡の点(区間を含む範囲。区間の連番の外の点は使わない)。
     ///   - regulationLengthMeters: 一方通行の規制区間の長さ(m)。
     /// - Returns: 判定結果。
-    func judge(
+    public func judge(
         _ traversal: RoadRegulationTraversal,
         track: ArraySlice<RoadRegulationTrackPoint>,
         regulationLengthMeters: Double

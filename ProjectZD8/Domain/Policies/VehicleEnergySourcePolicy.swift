@@ -1,11 +1,11 @@
 /// 動力区分と車両が保持するエネルギー源の整合規則です。
-enum VehicleEnergySourcePolicy {
+public enum VehicleEnergySourcePolicy {
     /// 指定した動力区分で利用可能なエネルギー源を返します。
     ///
     /// 責務: 1件の動力区分を対応するエネルギー源候補へ変換します。
     /// - Parameter powertrain: 候補を求める動力区分。
     /// - Returns: 指定した動力区分で利用可能なエネルギー源。
-    static func availableSources(for powertrain: VehiclePowertrainKind) -> [VehicleEnergySource] {
+    public static func availableSources(for powertrain: VehiclePowertrainKind) -> [VehicleEnergySource] {
         switch powertrain {
         case .combustion:
             return [.gasolinePremium, .gasolineRegular, .diesel]
@@ -27,7 +27,7 @@ enum VehicleEnergySourcePolicy {
     ///   - sources: 現在保持しているエネルギー源。
     ///   - powertrain: 適合先の動力区分。
     /// - Returns: 既存順を保った利用可能値、または動力区分の既定値1件。
-    static func normalizedSources(
+    public static func normalizedSources(
         _ sources: [VehicleEnergySource],
         for powertrain: VehiclePowertrainKind
     ) -> [VehicleEnergySource] {
@@ -47,7 +47,7 @@ enum VehicleEnergySourcePolicy {
     ///   - sources: 保存済みのエネルギー源。
     ///   - powertrain: 空の入力を補完する動力区分。
     /// - Returns: 保存済み値、または動力区分の既定値1件。
-    static func sourcesForEditing(
+    public static func sourcesForEditing(
         _ sources: [VehicleEnergySource],
         powertrain: VehiclePowertrainKind
     ) -> [VehicleEnergySource] {

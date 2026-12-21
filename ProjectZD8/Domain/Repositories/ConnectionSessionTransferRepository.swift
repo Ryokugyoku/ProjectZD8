@@ -1,6 +1,6 @@
 /// 接続セッションPayloadとMac受領証をCloudKit経由で交換します。
 @MainActor
-protocol ConnectionSessionTransferRepository {
+public protocol ConnectionSessionTransferRepository {
     /// Raw Payloadを含まないセッション概要をCloudKitへ保存します。
     ///
     /// 責務: 1件のセッション概要をRaw Assetから独立したCloudKitレコードへ変換します。
@@ -159,7 +159,7 @@ extension ConnectionSessionTransferRepository {
     ///   - progress: 開始時と完了時に通知する保存進捗。
     /// - Returns: 保存したAssetバイトのSHA-256。
     /// - Throws: 既存の単一セッション保存に失敗した場合のエラー。
-    func upload(
+    public func upload(
         _ package: ConnectionSessionTransferPackage,
         for accountIdentifier: String,
         progress: @escaping @MainActor (Double) -> Void
@@ -179,7 +179,7 @@ extension ConnectionSessionTransferRepository {
     ///   - progress: 開始時と完了時に通知する取得進捗。
     /// - Returns: Asset整合性を検証したセッション転送Payload。
     /// - Throws: 既存の単一セッション取得に失敗した場合のエラー。
-    func downloadTransfer(
+    public func downloadTransfer(
         sessionID: ConnectionSessionID,
         for accountIdentifier: String,
         progress: @escaping @MainActor (Double) -> Void
@@ -196,7 +196,7 @@ extension ConnectionSessionTransferRepository {
     /// - Parameters:
     ///   - metadata: 使用しない概要。
     ///   - accountIdentifier: 使用しないアカウント識別子。
-    func publishMetadata(
+    public func publishMetadata(
         _ metadata: ConnectionSessionCloudMetadata,
         for accountIdentifier: String
     ) async throws {}
@@ -206,7 +206,7 @@ extension ConnectionSessionTransferRepository {
     /// 責務: Raw専用Payloadと概要同期を混在させない空結果を提供します。
     /// - Parameter accountIdentifier: 同期対象のAppleアカウント識別子。
     /// - Returns: 空のセッション概要。
-    func downloadMetadata(for accountIdentifier: String) async throws -> [ConnectionSessionCloudMetadata] {
+    public func downloadMetadata(for accountIdentifier: String) async throws -> [ConnectionSessionCloudMetadata] {
         []
     }
 
@@ -216,7 +216,7 @@ extension ConnectionSessionTransferRepository {
     /// - Parameter accountIdentifier: 同期対象のAppleアカウント識別子。
     /// - Returns: セッションIDをキーとするManifest。
     /// - Throws: 既存転送取得または重複Manifest検証に失敗した場合のエラー。
-    func downloadTransferManifests(
+    public func downloadTransferManifests(
         for accountIdentifier: String
     ) async throws -> [ConnectionSessionID: String] {
         var manifests: [ConnectionSessionID: String] = [:]
@@ -238,7 +238,7 @@ extension ConnectionSessionTransferRepository {
     ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
     /// - Returns: 指定セッションの検証済み転送Payload。
     /// - Throws: 転送不在または既存転送取得に失敗した場合のエラー。
-    func downloadTransfer(
+    public func downloadTransfer(
         sessionID: ConnectionSessionID,
         for accountIdentifier: String
     ) async throws -> VerifiedConnectionSessionTransfer {

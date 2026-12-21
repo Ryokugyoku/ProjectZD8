@@ -1,13 +1,13 @@
 import Foundation
 
 /// 領域、部位、部品と作業の型ごとの入力項目を持つ整備カタログです。
-nonisolated struct MaintenanceCatalog: Equatable, Sendable {
+nonisolated public struct MaintenanceCatalog: Equatable, Sendable {
     /// 領域のツリーです。
-    let areas: [MaintenanceCatalogArea]
+    public let areas: [MaintenanceCatalogArea]
     /// ツリー順に並べた全部品です。
-    let allParts: [MaintenanceCatalogPart]
+    public let allParts: [MaintenanceCatalogPart]
     /// 全部品に共通の入力項目です。
-    let commonFields: [MaintenanceFieldDefinition]
+    public let commonFields: [MaintenanceFieldDefinition]
     /// 作業の型ごとの共通入力項目です。
     private let workTypeFieldTable: [MaintenanceWorkType: [MaintenanceFieldDefinition]]
     /// 部品IDから部品を引く索引です。
@@ -20,7 +20,7 @@ nonisolated struct MaintenanceCatalog: Equatable, Sendable {
     ///   - areas: 領域のツリー。
     ///   - commonFields: 全部品に共通の入力項目。
     ///   - workTypeFields: 作業の型ごとの共通入力項目。
-    init(
+    public init(
         areas: [MaintenanceCatalogArea],
         commonFields: [MaintenanceFieldDefinition] = [],
         workTypeFields: [MaintenanceWorkType: [MaintenanceFieldDefinition]] = [:]
@@ -38,7 +38,7 @@ nonisolated struct MaintenanceCatalog: Equatable, Sendable {
     /// 責務: 部品IDからカタログ上の部品を1件引きます。
     /// - Parameter id: 探す部品ID。
     /// - Returns: 見つかった部品。なければ nil。
-    func part(for id: MaintenanceCatalogPartID) -> MaintenanceCatalogPart? {
+    public func part(for id: MaintenanceCatalogPartID) -> MaintenanceCatalogPart? {
         partsByID[id]
     }
 
@@ -47,7 +47,7 @@ nonisolated struct MaintenanceCatalog: Equatable, Sendable {
     /// 責務: 作業の型1件に対応する共通入力項目を引きます。
     /// - Parameter type: 作業の型。
     /// - Returns: 入力項目。定義がなければ空配列。
-    func workTypeFields(for type: MaintenanceWorkType) -> [MaintenanceFieldDefinition] {
+    public func workTypeFields(for type: MaintenanceWorkType) -> [MaintenanceFieldDefinition] {
         workTypeFieldTable[type] ?? []
     }
 }

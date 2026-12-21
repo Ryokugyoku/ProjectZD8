@@ -1,5 +1,6 @@
 /// 車両単位の対応PIDと収集選択を永続化する能力です。
-protocol VehiclePIDCapabilityRepository: Sendable {
+@MainActor
+public protocol VehiclePIDCapabilityRepository: Sendable {
     /// 指定車両で確認済みの対応PIDを取得します。
     ///
     /// 責務: 1件の車両IDに属する対応PID設定をService/PID順で返します。

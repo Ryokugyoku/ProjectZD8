@@ -3,6 +3,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// 期限切れRawキャッシュのアカウント単位退避を検証します。
+@MainActor
 final class EvictStaleConnectionSessionRawLogsUseCaseTests: XCTestCase {
     /// 3日以上未閲覧のCloudKit保存済みRawだけを端末から除去します。
     ///

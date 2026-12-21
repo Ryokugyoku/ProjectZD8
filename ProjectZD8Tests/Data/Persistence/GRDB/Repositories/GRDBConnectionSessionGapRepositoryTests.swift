@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `GRDBConnectionSessionGapRepository` の保存・終了・読込・エラー分類を仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionGapRepositoryTests: XCTestCase {
     /// セグメント0・1を持つ検証用の組立てを返します。
     ///

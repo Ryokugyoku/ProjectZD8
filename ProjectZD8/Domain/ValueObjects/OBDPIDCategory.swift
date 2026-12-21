@@ -1,5 +1,5 @@
 /// リアルタイム表示で標準PIDを意味の近いまとまりへ分類します。
-enum OBDPIDCategory: String, CaseIterable, Equatable, Hashable, Sendable {
+public enum OBDPIDCategory: String, CaseIterable, Equatable, Hashable, Sendable {
     /// エンジンの負荷、回転、点火に関する項目です。
     case engine
     /// 温度に関する項目です。
@@ -12,12 +12,12 @@ enum OBDPIDCategory: String, CaseIterable, Equatable, Hashable, Sendable {
     case diagnostics
 
     /// 画面表示に使用するローカライズキーです。
-    var nameKey: String {
+    public var nameKey: String {
         "telemetry.category.\(rawValue)"
     }
 
     /// 分類一覧で代表値として優先するPID要求です。
-    var representativeRequest: OBDPIDRequest {
+    public var representativeRequest: OBDPIDRequest {
         switch self {
         case .engine: OBDPIDRequest(service: 0x01, pid: 0x0C)
         case .temperature: OBDPIDRequest(service: 0x01, pid: 0x05)
@@ -32,7 +32,7 @@ enum OBDPIDCategory: String, CaseIterable, Equatable, Hashable, Sendable {
     /// 責務: 1件の標準PID要求をリアルタイム表示用の単一分類へ変換します。
     /// - Parameter request: 分類するService/PID要求。
     /// - Returns: 要求に対応する表示分類。
-    static func category(for request: OBDPIDRequest) -> OBDPIDCategory {
+    public static func category(for request: OBDPIDRequest) -> OBDPIDCategory {
         switch request.pid {
         case 0x04, 0x0C, 0x0E, 0x43:
             .engine

@@ -1,21 +1,21 @@
 import Foundation
 
 /// 手動接続および常駐リンク自動接続で共通使用する車両識別子照合と型式コード判定の規則です。
-nonisolated struct VehicleConnectionMatchingPolicy: Sendable {
+nonisolated public struct VehicleConnectionMatchingPolicy: Sendable {
     /// 型式コード判定に使用するZD8判定規則です。
     private let zd8Policy = ZD8VehicleModelPolicy()
 
     /// 共通照合ポリシーを生成します。
     ///
     /// 責務: ステートレスな照合および型式判定規則を構築します。
-    init() {}
+    public init() {}
 
     /// 比較用に識別子（VINまたはOBD由来識別子）を正規化します。
     ///
     /// 責務: 前後の空白と改行を除去し、空文字なら `nil`、非空なら大文字へ揃えた比較用文字列を返します。
     /// - Parameter identifier: 正規化する車両識別文字列。
     /// - Returns: 正規化された比較用文字列。`nil` または空白だけの場合は `nil`。
-    func normalizedIdentifier(_ identifier: String?) -> String? {
+    public func normalizedIdentifier(_ identifier: String?) -> String? {
         guard let trimmed = identifier?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
             return nil
@@ -31,7 +31,7 @@ nonisolated struct VehicleConnectionMatchingPolicy: Sendable {
     ///   - obdIdentifier: 観測した非VINのOBD由来識別子。
     ///   - vehicles: 照合対象の登録済み車両一覧。
     /// - Returns: 一致した最初の車両（並び順優先）。照合対象が空または一致しない場合は `nil`。
-    func matchVehicle(
+    public func matchVehicle(
         vin: String?,
         obdIdentifier: String?,
         in vehicles: [VehicleProfile]
@@ -52,7 +52,7 @@ nonisolated struct VehicleConnectionMatchingPolicy: Sendable {
     ///   - snapshot: OBD識別で取得した観測スナップショット。
     ///   - vehicles: 照合対象の登録済み車両一覧。
     /// - Returns: 一致した最初の車両。一致しない場合は `nil`。
-    func matchVehicle(
+    public func matchVehicle(
         for snapshot: VehicleIdentificationSnapshot,
         in vehicles: [VehicleProfile]
     ) -> VehicleProfile? {
@@ -66,7 +66,7 @@ nonisolated struct VehicleConnectionMatchingPolicy: Sendable {
     ///   - vehicle: 登録済み車両。未登録の場合は `nil`。
     ///   - identification: 接続時の識別スナップショット。未取得の場合は `nil`。
     /// - Returns: ZD8に該当する場合は `ZD8VehicleModelPolicy.modelCode`、該当しない場合は `nil`。
-    func vehicleModelCode(
+    public func vehicleModelCode(
         vehicle: VehicleProfile?,
         identification: VehicleIdentificationSnapshot? = nil
     ) -> String? {
@@ -83,7 +83,7 @@ nonisolated struct VehicleConnectionMatchingPolicy: Sendable {
     /// 責務: 1件でも `ZD8VehicleModelPolicy` に一致する識別子があれば `ZD8VehicleModelPolicy.modelCode` を返します。
     /// - Parameter identifiers: VINやOBD由来識別子の列。
     /// - Returns: いずれかがZD8に一致すれば `ZD8VehicleModelPolicy.modelCode`、不一致なら `nil`。
-    func vehicleModelCode(identifiers: [String?]) -> String? {
+    public func vehicleModelCode(identifiers: [String?]) -> String? {
         identifiers.contains { zd8Policy.matches($0) } ? ZD8VehicleModelPolicy.modelCode : nil
     }
 }

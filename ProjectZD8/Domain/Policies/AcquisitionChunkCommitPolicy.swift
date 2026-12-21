@@ -1,14 +1,14 @@
 /// 取得中の保存待ちバッファをチャンクとしてcommitする時機を判定します。
-nonisolated struct AcquisitionChunkCommitPolicy: Sendable {
+nonisolated public struct AcquisitionChunkCommitPolicy: Sendable {
     /// この件数以上たまったらcommitするバッファ件数の上限です。
-    static let bufferedCountLimit = 100
+    public static let bufferedCountLimit = 100
     /// 前回commitからこのナノ秒以上経過したらcommitする経過の上限です(1秒)。
-    static let elapsedLimitNanoseconds: UInt64 = 1_000_000_000
+    public static let elapsedLimitNanoseconds: UInt64 = 1_000_000_000
 
     /// 状態を持たないチャンクcommit判定を生成します。
     ///
     /// 責務: 定数だけで判定するチャンクcommit Policyを構築します。
-    init() {}
+    public init() {}
 
     /// バッファ件数と前回commitからの経過でcommitすべきかを返します。
     ///
@@ -17,7 +17,7 @@ nonisolated struct AcquisitionChunkCommitPolicy: Sendable {
     ///   - bufferedCount: 保存待ちバッファの件数。
     ///   - elapsedSinceLastCommitNanoseconds: 前回commitからの単調時計上の経過ナノ秒。
     /// - Returns: commitすべきなら `true`。バッファが0件以下なら経過にかかわらず `false`。
-    func shouldCommit(bufferedCount: Int, elapsedSinceLastCommitNanoseconds: UInt64) -> Bool {
+    public func shouldCommit(bufferedCount: Int, elapsedSinceLastCommitNanoseconds: UInt64) -> Bool {
         guard bufferedCount > 0 else { return false }
         return bufferedCount >= Self.bufferedCountLimit
             || elapsedSinceLastCommitNanoseconds >= Self.elapsedLimitNanoseconds

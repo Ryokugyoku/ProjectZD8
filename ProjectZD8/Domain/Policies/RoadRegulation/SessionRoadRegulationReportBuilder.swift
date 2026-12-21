@@ -1,7 +1,7 @@
 import Foundation
 
 /// 規制の種類ごとの判定を集計し、1回の走行の判定結果にまとめます。文言は持たず、判定の case 名と件数だけを数えます。
-nonisolated struct SessionRoadRegulationReportBuilder: Sendable {
+nonisolated public struct SessionRoadRegulationReportBuilder: Sendable {
     /// 判定1件を集計するための要約です。
     private struct TallyEntry {
         /// 判定の case 名。
@@ -13,7 +13,7 @@ nonisolated struct SessionRoadRegulationReportBuilder: Sendable {
     /// 集計器を作ります。
     ///
     /// 責務: 状態を持たない集計器を用意します。
-    init() {}
+    public init() {}
 
     /// 判定を集計して走行の判定結果を作ります。
     ///
@@ -25,7 +25,7 @@ nonisolated struct SessionRoadRegulationReportBuilder: Sendable {
     ///   - slowDown: 徐行の判定。
     ///   - coverage: 入力の範囲と質。
     /// - Returns: 走行の判定結果。
-    func build(
+    public func build(
         speedLimit: [SpeedLimitJudgement],
         stops: [StopJudgement],
         oneWay: [OneWayJudgement],

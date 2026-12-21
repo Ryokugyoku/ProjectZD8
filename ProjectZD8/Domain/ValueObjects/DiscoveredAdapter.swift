@@ -1,51 +1,51 @@
 import Foundation
 
 /// システムのデバイス情報から検出したアダプター候補を表します。
-struct DiscoveredAdapter: Equatable, Identifiable, Sendable {
+public struct DiscoveredAdapter: Equatable, Identifiable, Sendable {
     /// 同一候補を探索結果間で識別する安定識別子です。
-    let id: String
+    public let id: String
 
     /// 候補を検出した物理接続方式です。
-    let transportMode: AdapterTransportMode
+    public let transportMode: AdapterTransportMode
 
     /// OBDコマンド通信で使用する物理終端の種類です。
-    let connectionTransport: OBDConnectionEndpoint.Transport
+    public let connectionTransport: OBDConnectionEndpoint.Transport
 
     /// 一覧で優先表示する名称または代替識別子です。
-    let displayName: String
+    public let displayName: String
 
     /// システムから取得できたメーカー名称です。
-    let manufacturerName: String?
+    public let manufacturerName: String?
 
     /// システムから取得できた製品名称です。
-    let productName: String?
+    public let productName: String?
 
     /// Bluetoothアドバタイズメントから取得できたローカル名称です。
-    let advertisementLocalName: String?
+    public let advertisementLocalName: String?
 
     /// BluetoothアドバタイズメントにManufacturer Dataが含まれていたかどうかです。
-    let hasManufacturerData: Bool?
+    public let hasManufacturerData: Bool?
 
     /// Bluetoothアドバタイズメントから取得できたService UUID一覧です。
-    let bluetoothServiceIdentifiers: [String]
+    public let bluetoothServiceIdentifiers: [String]
 
     /// システムが候補へ割り当てた識別子です。
-    let systemIdentifier: String
+    public let systemIdentifier: String
 
     /// システムから取得できたシリアル番号です。
-    let serialNumber: String?
+    public let serialNumber: String?
 
     /// システムから取得できたベンダー識別値です。
-    let vendorIdentifier: String?
+    public let vendorIdentifier: String?
 
     /// システムから取得できた製品識別値です。
-    let productIdentifier: String?
+    public let productIdentifier: String?
 
     /// 検出時点で接続済みと確認できたかどうかです。
-    let isConnected: Bool
+    public let isConnected: Bool
 
     /// 検出時点でシステムから取得できた接続状態です。
-    let connectionState: DiscoveredAdapterConnectionState
+    public let connectionState: DiscoveredAdapterConnectionState
 
     /// システム由来の各項目を保持するアダプター候補を生成します。
     ///
@@ -66,7 +66,7 @@ struct DiscoveredAdapter: Equatable, Identifiable, Sendable {
     ///   - productIdentifier: システムから取得できた製品識別値。
     ///   - isConnected: 検出時点で接続済みと確認できたかどうか。
     ///   - connectionState: 検出時点でシステムから取得できた接続状態。省略時は `isConnected` から解決します。
-    nonisolated init(
+    nonisolated public init(
         id: String,
         transportMode: AdapterTransportMode,
         connectionTransport: OBDConnectionEndpoint.Transport? = nil,

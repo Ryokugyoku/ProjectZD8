@@ -1,5 +1,5 @@
 /// 取得チャンク保存の排他的な失敗理由です。
-nonisolated enum ConnectionSessionAcquisitionChunkRepositoryError: Error, Equatable, Sendable {
+nonisolated public enum ConnectionSessionAcquisitionChunkRepositoryError: Error, Equatable, Sendable {
     /// チャンクを所有する接続セッションが保存されていません。
     case sessionNotFound
     /// チャンクを所有する接続セッションは終了済みです。

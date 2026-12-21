@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 全体の式は「いずれかの対象 i が当てはまり、かつ対応する除外 i が当てはまらない」で、クリーネの3値論理で組み合わせます。
 /// 空の対象 i は使いません。対象がすべて空なら常に対象とし、空でない除外だけを当てます。
-nonisolated struct RoadRegulationApplicabilityEvaluator: Sendable {
+nonisolated public struct RoadRegulationApplicabilityEvaluator: Sendable {
     /// 期間の規則。
     private let periodRule = RegulationPeriodRule()
     /// 時間帯の規則。
@@ -18,7 +18,7 @@ nonisolated struct RoadRegulationApplicabilityEvaluator: Sendable {
     ///
     /// 責務: 車両コードの規則を車の種類に合わせて用意します。
     /// - Parameter vehicleClass: 本人の車の種類。既定は普通乗用車。
-    init(vehicleClass: RegulationVehicleClass = .standardPassenger) {
+    public init(vehicleClass: RegulationVehicleClass = .standardPassenger) {
         vehicleRule = RegulationVehicleCodeRule(vehicleClass: vehicleClass)
     }
 
@@ -29,7 +29,7 @@ nonisolated struct RoadRegulationApplicabilityEvaluator: Sendable {
     ///   - conditions: 規制の条件。
     ///   - date: 走行の時刻(実時間)。
     /// - Returns: 3値の判定。
-    func evaluate(_ conditions: RoadRegulationConditions, at date: Date) -> RegulationApplicability {
+    public func evaluate(_ conditions: RoadRegulationConditions, at date: Date) -> RegulationApplicability {
         let pairs = zip(conditions.targets, conditions.exclusions)
         let usedPairs = pairs.filter { !$0.0.isEmpty }
         guard !usedPairs.isEmpty else {

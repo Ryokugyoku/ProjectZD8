@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// 取得チャンクのRaw連番・セッション・セグメント・時刻情報の検証失敗を、行を書かないことと併せて検証します。
+@MainActor
 final class GRDBConnectionSessionAcquisitionChunkRepositoryRawValidationTests: XCTestCase {
     /// 型名を短く参照するための別名です。
     private typealias Fixture = GRDBConnectionSessionAcquisitionChunkRepositoryFixture

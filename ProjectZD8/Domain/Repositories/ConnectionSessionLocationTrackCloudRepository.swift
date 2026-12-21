@@ -1,5 +1,5 @@
 /// 軌跡を iCloud(CloudKit)へ保存・取得・削除する能力です。
-@MainActor protocol ConnectionSessionLocationTrackCloudRepository {
+@MainActor public protocol ConnectionSessionLocationTrackCloudRepository {
     /// 軌跡を保存します。
     ///
     /// 責務: 同じ recordName へ上書き保存し、Asset バイト列の SHA-256 を返します。

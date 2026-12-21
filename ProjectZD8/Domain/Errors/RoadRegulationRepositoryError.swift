@@ -1,7 +1,7 @@
 import Foundation
 
 /// 交通規制データのリポジトリが投げる失敗です。
-nonisolated enum RoadRegulationRepositoryError: Error, Equatable, Sendable {
+nonisolated public enum RoadRegulationRepositoryError: Error, Equatable, Sendable {
     /// 保存先が使えない、またはその他の保存・読取の失敗。
     case unavailable
     /// 保存値を復元できない、または制約に違反した。

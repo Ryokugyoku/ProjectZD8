@@ -3,6 +3,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `ReviewInterruptedConnectionSessionUseCase` の入力検証と停止確認保存委譲を検証します。
+@MainActor
 final class ReviewInterruptedConnectionSessionUseCaseTests: XCTestCase {
     /// 確認可能な中断セッションで `saveUserInitiatedStopReview` を呼び出して `.userInitiated` を返します。
     ///

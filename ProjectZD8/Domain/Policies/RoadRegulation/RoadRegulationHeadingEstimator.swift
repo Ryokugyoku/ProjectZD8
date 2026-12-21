@@ -6,7 +6,7 @@ import Foundation
 /// 1. 点の進行方向があり、GPS の速さが `minimumCourseSpeedMetersPerSecond` 以上 → 進行方向。基準点をいまの点にします。
 /// 2. 基準点から `minimumHeadingDisplacementMeters` 以上動いた → 基準点からの方位。基準点をいまの点にします。
 /// 3. どちらでもない → 前の向きをそのまま使います(初めは `nil`)。基準点が無ければいまの点を基準点にします。
-nonisolated struct RoadRegulationHeadingEstimator: Sendable {
+nonisolated public struct RoadRegulationHeadingEstimator: Sendable {
     /// しきい値です。
     private let thresholds: RoadRegulationMatchingThresholds
     /// 方位と距離の計算器です。
@@ -16,7 +16,7 @@ nonisolated struct RoadRegulationHeadingEstimator: Sendable {
     ///
     /// 責務: 進行方向を信じる速さと、移動から向きを求める距離の基準を保持します。
     /// - Parameter thresholds: しきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -27,7 +27,7 @@ nonisolated struct RoadRegulationHeadingEstimator: Sendable {
     ///   - state: 直前の状態。
     ///   - point: いまの点。
     /// - Returns: 新しい状態。
-    func next(_ state: RoadRegulationHeadingState, point: RoadRegulationTrackPoint) -> RoadRegulationHeadingState {
+    public func next(_ state: RoadRegulationHeadingState, point: RoadRegulationTrackPoint) -> RoadRegulationHeadingState {
         if let course = reliableCourse(of: point) {
             return RoadRegulationHeadingState(headingDegrees: course, anchor: point.coordinate)
         }

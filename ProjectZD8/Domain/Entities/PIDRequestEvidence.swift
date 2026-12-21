@@ -1,5 +1,5 @@
 /// policy選択後の1要求が物理通信境界をどこまで進んだかを表します。
-nonisolated enum PIDRequestDispatchState: String, Equatable, Sendable {
+nonisolated public enum PIDRequestDispatchState: String, Equatable, Sendable {
     /// policyで選択されたが送信処理は開始されていません。
     case selectedOnly
     /// 送信処理へ進むことを永続的に許可しました。
@@ -9,7 +9,7 @@ nonisolated enum PIDRequestDispatchState: String, Equatable, Sendable {
 }
 
 /// 1件のPID要求について通信境界が確定できた排他結果です。
-nonisolated enum PIDRequestTransportOutcome: String, Equatable, Sendable {
+nonisolated public enum PIDRequestTransportOutcome: String, Equatable, Sendable {
     /// 要求と一致する正応答payloadを取得しました。
     case responded
     /// protocol上の明示証拠により非対応を確認しました。
@@ -27,7 +27,7 @@ nonisolated enum PIDRequestTransportOutcome: String, Equatable, Sendable {
 }
 
 /// 取得時PID definition snapshotによる値評価結果です。
-nonisolated enum PIDRequestValueOutcome: String, Equatable, Sendable {
+nonisolated public enum PIDRequestValueOutcome: String, Equatable, Sendable {
     /// payloadを値として評価していません。
     case notEvaluated
     /// finite値へdecodeでき取得時の宣言済み範囲を満たしました。
@@ -39,23 +39,23 @@ nonisolated enum PIDRequestValueOutcome: String, Equatable, Sendable {
 }
 
 /// 1件の選択済みPID要求に対する永続的な進行証拠です。
-nonisolated struct PIDRequestEvidence: Equatable, Sendable {
+nonisolated public struct PIDRequestEvidence: Equatable, Sendable {
     /// batch内で0から連続する要求順です。
-    let requestOrdinal: Int
+    public let requestOrdinal: Int
     /// session manifestのordered PID集合を参照する位置です。
-    let manifestPIDOrdinal: Int
+    public let manifestPIDOrdinal: Int
     /// 要求が物理通信境界をどこまで進んだかを示します。
-    let dispatchState: PIDRequestDispatchState
+    public let dispatchState: PIDRequestDispatchState
     /// terminal時の通信結果です。
-    let transportOutcome: PIDRequestTransportOutcome?
+    public let transportOutcome: PIDRequestTransportOutcome?
     /// 取得時definitionによる値評価結果です。
-    let valueOutcome: PIDRequestValueOutcome
+    public let valueOutcome: PIDRequestValueOutcome
     /// `responded`時だけ参照する既存Raw sequenceです。
-    let rawSequence: Int64?
+    public let rawSequence: Int64?
     /// 要求開始からterminal観測までの単調経過時間です。
-    let elapsedNanoseconds: UInt64?
+    public let elapsedNanoseconds: UInt64?
     /// transcript原文を保存せず承認済み分類理由を識別するcodeです。
-    let reasonCode: String?
+    public let reasonCode: String?
 
     /// 要求進行と排他結果を整合する不変証拠へ固定します。
     ///
@@ -70,7 +70,7 @@ nonisolated struct PIDRequestEvidence: Equatable, Sendable {
     ///   - elapsedNanoseconds: terminal観測までの任意の単調経過時間。
     ///   - reasonCode: 承認済み分類理由code。
     /// - Throws: ordinalまたは結果の組が不正な場合は `AcquisitionBatchEvidenceError`。
-    init(
+    public init(
         requestOrdinal: Int,
         manifestPIDOrdinal: Int,
         dispatchState: PIDRequestDispatchState,

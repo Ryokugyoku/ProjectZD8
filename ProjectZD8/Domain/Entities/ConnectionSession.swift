@@ -1,9 +1,9 @@
 import Foundation
 
 /// HOME接続開始から通信終了までの1回の接続履歴です。
-nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable {
+nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, Sendable {
     /// 履歴画面が表示するセッション状態です。
-    enum Status: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
         /// 現在も接続と取得が継続しています。
         case connected
         /// ユーザー操作によって正常に終了しました。
@@ -13,26 +13,26 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     }
 
     /// セッションの安定識別子です。
-    let id: ConnectionSessionID
+    public let id: ConnectionSessionID
     /// セッションを所有するAppleアカウント識別子です。
-    let accountIdentifier: String
+    public let accountIdentifier: String
     /// HOMEで接続開始を押した日時です。
-    let startedAt: Date
+    public let startedAt: Date
     /// 終了が確定した日時です。
-    var endedAt: Date?
+    public var endedAt: Date?
     /// 終了が確定した直接原因です。
-    var endReason: ConnectionSessionEndReason?
+    public var endReason: ConnectionSessionEndReason?
     /// 自動判別できない終了に対するユーザー確認結果です。
-    var stopReviewDecision: ConnectionSessionStopReviewDecision?
+    public var stopReviewDecision: ConnectionSessionStopReviewDecision?
     /// 接続時点の登録車両表示情報です。
-    var vehicle: ConnectionSessionVehicle?
+    public var vehicle: ConnectionSessionVehicle?
     /// 接続車両情報が最後に更新された日時です。後付け車両紐付け時の端末間競合解決に用います。
-    var vehicleUpdatedAt: Date?
+    public var vehicleUpdatedAt: Date?
     /// 車両未確定のまま記録したセッションが観測したVINです。
     ///
     /// 前後の空白を除いた非空文字列か `nil` だけを保持します。代入値は同じ規則で正規化します。
     /// このキーを持たない旧CloudKitメタデータは `nil` として復号します。
-    var observedVIN: String? {
+    public var observedVIN: String? {
         didSet {
             let normalized = Self.normalizedObservedVIN(observedVIN)
             if normalized != observedVIN {
@@ -41,20 +41,20 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         }
     }
     /// ログ取得を開始した端末の表示情報です。
-    var acquisitionDevice: ConnectionSessionAcquisitionDevice?
+    public var acquisitionDevice: ConnectionSessionAcquisitionDevice?
     /// セッション内で最初に取得できた累積走行距離です。
-    var startingOdometerKilometers: Double?
+    public var startingOdometerKilometers: Double?
     /// セッション内で最後に取得できた累積走行距離です。
-    var endingOdometerKilometers: Double?
+    public var endingOdometerKilometers: Double?
     /// 累積走行距離を車種専用PIDから取得した場合の型式です。
-    var distanceSourceModelCode: String?
+    public var distanceSourceModelCode: String?
     /// 未デコードRawログの件数と端末間保管状態です。
-    var rawLogSummary: ConnectionSessionRawLogSummary
+    public var rawLogSummary: ConnectionSessionRawLogSummary
     /// セッションの走行KPI（最高回転数・最高速度・最高油温・最高水温）と算出日時です。未集計時は `nil` です。
-    var drivingKPI: ConnectionSessionDrivingKPI?
+    public var drivingKPI: ConnectionSessionDrivingKPI?
 
     /// 終了情報から履歴表示用の現在状態を返します。
-    var status: Status {
+    public var status: Status {
         guard let endReason else { return .connected }
         return endReason == .userDisconnected || stopReviewDecision == .userInitiated
             ? .completed
@@ -62,13 +62,13 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     }
 
     /// ユーザー操作の可能性があるため確認を提示できる終了かを示します。
-    var needsStopReview: Bool {
+    public var needsStopReview: Bool {
         guard stopReviewDecision == nil else { return false }
         return endReason == .vehicleNoResponse || endReason == .connectionLost
     }
 
     /// セッション中の累積走行距離差分です。
-    var recordedDistanceKilometers: Double? {
+    public var recordedDistanceKilometers: Double? {
         guard let startingOdometerKilometers, let endingOdometerKilometers,
               startingOdometerKilometers.isFinite, endingOdometerKilometers.isFinite,
               startingOdometerKilometers >= 0, endingOdometerKilometers >= startingOdometerKilometers else {
@@ -89,7 +89,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     ///   - observedVIN: 車両未確定のまま観測したVIN。前後の空白を除き、空なら `nil` として保持します。
     ///   - vehicleUpdatedAt: 接続車両情報の最終更新日時。後付け紐付け時以外は `nil`。
     ///   - drivingKPI: 集計済みの走行KPI。未集計時は `nil`。
-    init(
+    public init(
         id: ConnectionSessionID = ConnectionSessionID(),
         accountIdentifier: String,
         startedAt: Date = Date(),
@@ -155,7 +155,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     /// 責務: 合成Codableと同じキーで復号し、観測VINだけを初期化子と同じ規則で正規化します。
     /// - Parameter decoder: 復号元のdecoder。`observedVIN` キーが無い旧データは `nil` として扱います。
     /// - Throws: 必須キー欠落または値の型不一致の場合の `DecodingError`。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(ConnectionSessionID.self, forKey: .id)
         accountIdentifier = try container.decode(String.self, forKey: .accountIdentifier)
@@ -182,7 +182,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     /// 半角スペース、タブ、LF、CR、垂直タブ、改ページだけで、NBSP・NEL・U+2028・全角スペース等はこの正規化だけで除きます。
     /// - Parameter vin: 正規化する観測VIN。
     /// - Returns: 前後の空白と改行を除いた非空文字列。入力が `nil` または空白だけの場合は `nil`。
-    static func normalizedObservedVIN(_ vin: String?) -> String? {
+    public static func normalizedObservedVIN(_ vin: String?) -> String? {
         guard let trimmed = vin?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
             return nil
         }

@@ -1,32 +1,32 @@
 import Foundation
 
 /// 分解時のネジ本数と組立時の個別締結証跡をまとめます。
-nonisolated struct MaintenanceFastenerGroup: Identifiable, Equatable, Codable, Sendable {
+nonisolated public struct MaintenanceFastenerGroup: Identifiable, Equatable, Codable, Sendable {
     /// 締結グループの安定IDです。
-    let id: UUID
+    public let id: UUID
     /// エンジン部位やカバー名などのグループ名称です。
-    var name: String
+    public var name: String
     /// 車両上の分解位置です。
-    var location: String
+    public var location: String
     /// 部位のネジの本数です。分解前に想定した本数として使います。
-    var expectedCount: Int?
+    public var expectedCount: Int?
     /// 分解時に実際に回収した本数です。
-    var removedCount: Int
+    public var removedCount: Int
     /// 分解順序、保管場所、異常などの記録です。
-    var removalNotes: String
+    public var removalNotes: String
     /// 分解状態を示す写真IDです。
-    var removalPhotoIDs: [UUID]
+    public var removalPhotoIDs: [UUID]
     /// 組立時に1本ずつ残す締結証跡です。
-    var installations: [FastenerInstallationEvidence]
+    public var installations: [FastenerInstallationEvidence]
     /// 規定の段階締めです。例: 30N·m の次に 90°。空なら指定なしです。
-    var specifiedSteps: [MaintenanceTighteningStep]
+    public var specifiedSteps: [MaintenanceTighteningStep]
     /// 締め付け順です。自由入力です。
-    var tighteningOrder: String
+    public var tighteningOrder: String
 
     /// 任意のエンジン構成に対応する可変締結グループを生成します。
     ///
     /// 責務: 1か所の分解本数と個別組立証跡を追跡可能にします。
-    init(
+    public init(
         id: UUID = UUID(),
         name: String,
         location: String = "",
@@ -64,7 +64,7 @@ nonisolated extension MaintenanceFastenerGroup {
     /// 責務: 段階締めと締め付け順のキーがなければ既定値(空)で読みます。
     /// - Parameter decoder: 復号元。
     /// - Throws: 必須項目が欠けている場合の復号エラー。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             id: try container.decode(UUID.self, forKey: .id),
@@ -85,7 +85,7 @@ nonisolated extension MaintenanceFastenerGroup {
     /// 責務: 全項目を書き出します。段階締めと締め付け順は空の時は書きません。
     /// - Parameter encoder: 符号化先。
     /// - Throws: 符号化に失敗した場合のエラー。
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(id, forKey: .id)
         try container.encode(name, forKey: .name)

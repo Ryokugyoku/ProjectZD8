@@ -1,7 +1,7 @@
 import Foundation
 
 /// 一方通行の経路でいま乗っている規制の状態です。
-nonisolated enum OneWayChannelStatus: Equatable, Sendable {
+nonisolated public enum OneWayChannelStatus: Equatable, Sendable {
     /// まだ確定していない。
     case pending
     /// 一方通行の区間に乗っていない。

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 連続取得区間の間の空白を永続化する能力です。
-nonisolated protocol ConnectionSessionGapRepository: Sendable {
+nonisolated public protocol ConnectionSessionGapRepository: Sendable {
     /// 取得の空白を新規保存します。
     ///
     /// 責務: 1件の空白を指定セッションへ追加します。終了情報を持つ空白もそのまま保存します。

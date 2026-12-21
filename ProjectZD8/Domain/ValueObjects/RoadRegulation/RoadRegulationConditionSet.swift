@@ -3,28 +3,28 @@ import Foundation
 /// 規制の対象または除外の1組を、JARTIC の生のコード文字列のまま表します。
 ///
 /// 各項目は前後の空白を除いた値で、空なら `nil` です。解釈は判定の時に行います。
-nonisolated struct RoadRegulationConditionSet: Codable, Equatable, Sendable {
+nonisolated public struct RoadRegulationConditionSet: Codable, Equatable, Sendable {
     /// 項目がすべて空の組です。
-    static let empty = RoadRegulationConditionSet()
+    public static let empty = RoadRegulationConditionSet()
 
     /// 期間の開始(MMDD)。
-    let periodStart: String?
+    public let periodStart: String?
     /// 期間の終了(MMDD)。
-    let periodEnd: String?
+    public let periodEnd: String?
     /// 時間の開始(hhmm、先頭0なし)。
-    let timeStart: String?
+    public let timeStart: String?
     /// 時間の終了(hhmm、先頭0なし)。
-    let timeEnd: String?
+    public let timeEnd: String?
     /// 曜日コード。
-    let dayCode: String?
+    public let dayCode: String?
     /// 対象車両コード(カテゴリ A)。
-    let vehicleCodeA: String?
+    public let vehicleCodeA: String?
     /// 対象車両コード(カテゴリ B)。
-    let vehicleCodeB: String?
+    public let vehicleCodeB: String?
     /// 対象車両コード(カテゴリ C)。
-    let vehicleCodeC: String?
+    public let vehicleCodeC: String?
     /// 対象車両コード(カテゴリ D)。
-    let vehicleCodeD: String?
+    public let vehicleCodeD: String?
 
     /// 生のコード文字列から1組を作ります。
     ///
@@ -39,7 +39,7 @@ nonisolated struct RoadRegulationConditionSet: Codable, Equatable, Sendable {
     ///   - vehicleCodeB: 車両コード B。
     ///   - vehicleCodeC: 車両コード C。
     ///   - vehicleCodeD: 車両コード D。
-    init(
+    public init(
         periodStart: String? = nil,
         periodEnd: String? = nil,
         timeStart: String? = nil,
@@ -62,7 +62,7 @@ nonisolated struct RoadRegulationConditionSet: Codable, Equatable, Sendable {
     }
 
     /// すべての項目が空かどうかです。
-    var isEmpty: Bool {
+    public var isEmpty: Bool {
         allFields.allSatisfy { $0 == nil }
     }
 

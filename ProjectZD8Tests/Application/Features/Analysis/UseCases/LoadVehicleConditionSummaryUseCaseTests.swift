@@ -322,7 +322,7 @@ final class LoadVehicleConditionSummaryUseCaseTests: XCTestCase {
 
     private func makeUseCase(
         vehicleRepo: ConditionVehicleRepositoryStub,
-        sessionRepo: MutableConnectionSessionRepositoryFake = MutableConnectionSessionRepositoryFake(),
+        sessionRepo: MutableConnectionSessionRepositoryFake? = nil,
         rawRepo: ScriptedSessionLogRawRepository? = nil,
         definitions: [OBDPIDDefinition] = [
             OBDPIDDefinition(
@@ -338,7 +338,7 @@ final class LoadVehicleConditionSummaryUseCaseTests: XCTestCase {
     ) -> LoadVehicleConditionSummaryUseCase {
         LoadVehicleConditionSummaryUseCase(
             vehicleRepository: vehicleRepo,
-            sessionRepository: sessionRepo,
+            sessionRepository: sessionRepo ?? MutableConnectionSessionRepositoryFake(),
             rawLogRepository: rawRepo ?? ScriptedSessionLogRawRepository(),
             definitionRepository: StaticSessionLogDefinitionRepository(definitionsList: definitions),
             environmentRepository: envRepo,

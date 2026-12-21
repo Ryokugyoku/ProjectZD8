@@ -1,5 +1,6 @@
 /// アカウント削除時に接続履歴とRawログをまとめて消去します。
-protocol AccountConnectionSessionErasureRepository {
+@MainActor
+public protocol AccountConnectionSessionErasureRepository {
     /// 指定アカウントの接続履歴が参照している登録車両IDを重複なく返します。
     ///
     /// 責務: 車両キャッシュが既に消去済みでも、`vehicle_pid_capabilities` を漏れなく削除するために

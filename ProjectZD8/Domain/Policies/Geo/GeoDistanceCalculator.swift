@@ -3,11 +3,11 @@ import Foundation
 /// 正距円筒の近似で2点間の距離と方位を求めます(10 km 以内で誤差0.1%未満)。
 ///
 /// 1度あたりの距離 k は `GeoBoundingBox.metersPerDegree`(6,371,008.8 m × π / 180 = 111,195.08 m)です。
-nonisolated struct GeoDistanceCalculator: Sendable {
+nonisolated public struct GeoDistanceCalculator: Sendable {
     /// 状態を持たない計算器を作ります。
     ///
     /// 責務: 定数だけで計算する距離計算器を構築します。
-    init() {}
+    public init() {}
 
     /// 2点間の距離(m)を返します。
     ///
@@ -16,7 +16,7 @@ nonisolated struct GeoDistanceCalculator: Sendable {
     ///   - a: 1点目。
     ///   - b: 2点目。
     /// - Returns: 距離(m)。
-    func distanceMeters(_ a: GeoCoordinate, _ b: GeoCoordinate) -> Double {
+    public func distanceMeters(_ a: GeoCoordinate, _ b: GeoCoordinate) -> Double {
         let offset = planarOffset(from: a, to: b)
         return (offset.x * offset.x + offset.y * offset.y).squareRoot()
     }
@@ -28,7 +28,7 @@ nonisolated struct GeoDistanceCalculator: Sendable {
     ///   - a: 出発点。
     ///   - b: 到着点。
     /// - Returns: 0..<360 の方位。2点が同じなら `nil`。
-    func bearingDegrees(from a: GeoCoordinate, to b: GeoCoordinate) -> Double? {
+    public func bearingDegrees(from a: GeoCoordinate, to b: GeoCoordinate) -> Double? {
         let offset = planarOffset(from: a, to: b)
         guard offset.x != 0 || offset.y != 0 else { return nil }
         return Self.normalizedDegrees(atan2(offset.x, offset.y) * 180 / Double.pi)
@@ -41,7 +41,7 @@ nonisolated struct GeoDistanceCalculator: Sendable {
     ///   - a: 1つ目の方位(度)。
     ///   - b: 2つ目の方位(度)。
     /// - Returns: 0...180 の差。
-    func angularDifference(_ a: Double, _ b: Double) -> Double {
+    public func angularDifference(_ a: Double, _ b: Double) -> Double {
         let remainder = abs(a - b).truncatingRemainder(dividingBy: 360)
         return min(remainder, 360 - remainder)
     }

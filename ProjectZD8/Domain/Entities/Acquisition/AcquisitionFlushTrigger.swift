@@ -1,5 +1,5 @@
 /// 件数や経過時間にかかわらず保存待ちの取得記録を保存させる契機です。
-nonisolated enum AcquisitionFlushTrigger: String, Equatable, Sendable {
+nonisolated public enum AcquisitionFlushTrigger: String, Equatable, Sendable {
     /// 連続取得区間を閉じます。
     case segmentEnded
     /// 接続セッションの取得を終えます。

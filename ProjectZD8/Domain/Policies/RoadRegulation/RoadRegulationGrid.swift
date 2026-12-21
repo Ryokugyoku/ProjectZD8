@@ -4,15 +4,15 @@ import Foundation
 ///
 /// 升目は緯度方向 1/240 度(15″)、経度方向 1/160 度(22.5″)です。
 /// row = floor((緯度 + 90) × 240)、column = floor((経度 + 180) × 160)。
-nonisolated struct RoadRegulationGrid: Sendable {
+nonisolated public struct RoadRegulationGrid: Sendable {
     /// 緯度1度あたりの升目の数です。
-    static let rowsPerDegree = 240
+    public static let rowsPerDegree = 240
     /// 経度1度あたりの升目の数です。
-    static let columnsPerDegree = 160
+    public static let columnsPerDegree = 160
     /// 1つの形状に割り当てられる升目の上限です。超える形状は割り当てずに `nil` を返します。
-    static let maximumCellsPerGeometry = 10_000
+    public static let maximumCellsPerGeometry = 10_000
     /// 線分を升目へ割り当てる時に分ける小片の最大の長さ(m)です。
-    static let segmentPieceMeters = 200.0
+    public static let segmentPieceMeters = 200.0
     /// 升目の境目ちょうどとみなす升目単位の許容差です(約0.5 mm)。10進の緯度経度を2進で表した時の誤差を吸収します。
     private static let boundarySnapTolerance = 1e-9
 
@@ -22,14 +22,14 @@ nonisolated struct RoadRegulationGrid: Sendable {
     /// 状態を持たない升目の計算器を作ります。
     ///
     /// 責務: 定数だけで計算する升目の計算器を構築します。
-    init() {}
+    public init() {}
 
     /// 座標を含む升目を返します。
     ///
     /// 責務: 緯度・経度を升目番号へ直します。境目ちょうどの点は北側・東側の升目にします。
     /// - Parameter coordinate: 調べる座標。
     /// - Returns: 升目の鍵。
-    func cell(containing coordinate: GeoCoordinate) -> RoadRegulationCellKey {
+    public func cell(containing coordinate: GeoCoordinate) -> RoadRegulationCellKey {
         RoadRegulationCellKey(row: Self.row(ofLatitude: coordinate.latitude), column: Self.column(ofLongitude: coordinate.longitude))
     }
 
@@ -40,7 +40,7 @@ nonisolated struct RoadRegulationGrid: Sendable {
     ///   - coordinate: 中心の座標。
     ///   - radiusMeters: 半径(m)。負の値と有限でない値は 0 とみなします。
     /// - Returns: 外接矩形と重なる升目の集合。
-    func cells(around coordinate: GeoCoordinate, radiusMeters: Double) -> Set<RoadRegulationCellKey> {
+    public func cells(around coordinate: GeoCoordinate, radiusMeters: Double) -> Set<RoadRegulationCellKey> {
         guard let point = GeoBoundingBox(enclosing: [coordinate]) else { return [cell(containing: coordinate)] }
         return Set(cellsOverlapping(point.expanded(byMeters: radiusMeters), limit: nil) ?? [])
     }
@@ -53,7 +53,7 @@ nonisolated struct RoadRegulationGrid: Sendable {
     ///   - geometry: 規制の形状。
     ///   - shape: 形状の種類。
     /// - Returns: 升目の配列。升目の数が `maximumCellsPerGeometry` を超えたら `nil`。
-    func cells(covering geometry: RoadRegulationGeometry, shape: RoadRegulationShape) -> [RoadRegulationCellKey]? {
+    public func cells(covering geometry: RoadRegulationGeometry, shape: RoadRegulationShape) -> [RoadRegulationCellKey]? {
         let mainCells: Set<RoadRegulationCellKey>?
         switch shape {
         case .point: mainCells = Set(geometry.mainParts.joined().map(cell(containing:)))

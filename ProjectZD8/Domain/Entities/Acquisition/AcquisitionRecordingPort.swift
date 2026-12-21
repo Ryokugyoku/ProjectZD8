@@ -6,7 +6,7 @@ import Foundation
 /// `flush` はその間の任意の時点で呼べます。取得が途切れた場合は周回の途中でも `endSegment` を呼び、
 /// 復帰したら `beginSegment` を呼んでから周回の記録を再開します(区間が閉じている間は周回を記録しません)。
 /// `endSegment` 後に復帰せず終わる場合も `finish` を呼びます。
-nonisolated protocol AcquisitionRecordingPort: Sendable {
+nonisolated public protocol AcquisitionRecordingPort: Sendable {
     /// manifestを確定し、セッションの連続取得区間を開始します。
     ///
     /// 責務: 1世代の確定済み取得入力を記録受付可能な状態へ変換します。

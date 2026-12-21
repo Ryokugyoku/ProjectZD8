@@ -1,7 +1,7 @@
 import Foundation
 
 /// 傷・損傷の種類です。
-nonisolated enum MaintenanceDamageKind: String, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceDamageKind: String, Codable, CaseIterable, Sendable {
     /// ドアパンチです。
     case doorDing = "door_ding"
     /// 飛び石です。

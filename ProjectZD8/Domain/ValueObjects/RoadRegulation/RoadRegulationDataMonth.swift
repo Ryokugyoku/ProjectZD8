@@ -1,16 +1,16 @@
 import Foundation
 
 /// 交通規制データの基準月(年と月)です。年は 2000...2999、月は 1...12 です。
-nonisolated struct RoadRegulationDataMonth: Hashable, Comparable, Sendable {
+nonisolated public struct RoadRegulationDataMonth: Hashable, Comparable, Sendable {
     /// 有効な年の範囲です。
-    static let validYears = 2000...2999
+    public static let validYears = 2000...2999
     /// 有効な月の範囲です。
-    static let validMonths = 1...12
+    public static let validMonths = 1...12
 
     /// 西暦年。
-    let year: Int
+    public let year: Int
     /// 月(1...12)。
-    let month: Int
+    public let month: Int
 
     /// 年と月を検査して基準月を作ります。
     ///
@@ -19,7 +19,7 @@ nonisolated struct RoadRegulationDataMonth: Hashable, Comparable, Sendable {
     ///   - year: 西暦年。
     ///   - month: 月。
     /// - Returns: 範囲外なら `nil`。
-    init?(year: Int, month: Int) {
+    public init?(year: Int, month: Int) {
         guard Self.validYears.contains(year), Self.validMonths.contains(month) else { return nil }
         self.year = year
         self.month = month
@@ -30,7 +30,7 @@ nonisolated struct RoadRegulationDataMonth: Hashable, Comparable, Sendable {
     /// 責務: ちょうど6桁の ASCII 数字を年4桁・月2桁として読み、範囲を検査します。
     /// - Parameter yyyymm: 例 "202609"。
     /// - Returns: 形式または範囲が不正なら `nil`。
-    init?(yyyymm: String) {
+    public init?(yyyymm: String) {
         guard let digits = Self.asciiDigits(yyyymm), digits.count == 6 else { return nil }
         let year = digits[0..<4].reduce(0) { $0 * 10 + $1 }
         let month = digits[4..<6].reduce(0) { $0 * 10 + $1 }
@@ -44,7 +44,7 @@ nonisolated struct RoadRegulationDataMonth: Hashable, Comparable, Sendable {
     ///   - lhs: 左辺。
     ///   - rhs: 右辺。
     /// - Returns: 左辺が古ければ `true`。
-    static func < (lhs: RoadRegulationDataMonth, rhs: RoadRegulationDataMonth) -> Bool {
+    public static func < (lhs: RoadRegulationDataMonth, rhs: RoadRegulationDataMonth) -> Bool {
         (lhs.year, lhs.month) < (rhs.year, rhs.month)
     }
 

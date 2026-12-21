@@ -2,7 +2,8 @@
 ///
 /// 対象は終了済み(記録中でない)・車両未設定・観測VINなしのセッションだけです。観測VIN付きの未紐付けセッションは
 /// `ObservedVINConnectionSessionRepository` が扱い、この契約には含めません。
-protocol VehicleUnknownConnectionSessionRepository {
+@MainActor
+public protocol VehicleUnknownConnectionSessionRepository {
     /// 指定アカウントの車両不明ログを新しい順で返します。
     ///
     /// 責務: 終了済み・車両未設定・観測VINなしのセッションだけを照会します。

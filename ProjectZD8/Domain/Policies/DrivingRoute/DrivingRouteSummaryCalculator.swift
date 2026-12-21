@@ -1,7 +1,7 @@
 import Foundation
 
 /// 走行ルートの長さ・記録できた時間・記録できた割合を求めます。
-nonisolated struct DrivingRouteSummaryCalculator: Sendable {
+nonisolated public struct DrivingRouteSummaryCalculator: Sendable {
     /// 点間の距離の計算器。
     private let distance: GeoDistanceCalculator
 
@@ -9,7 +9,7 @@ nonisolated struct DrivingRouteSummaryCalculator: Sendable {
     ///
     /// 責務: 長さの計算に使う距離の計算器を保持します。
     /// - Parameter distance: 点間の距離の計算器。
-    init(distance: GeoDistanceCalculator = .init()) {
+    public init(distance: GeoDistanceCalculator = .init()) {
         self.distance = distance
     }
 
@@ -22,7 +22,7 @@ nonisolated struct DrivingRouteSummaryCalculator: Sendable {
     ///   - sessionStartedAt: セッションの開始時刻。
     ///   - sessionEndedAt: セッションの終了時刻。進行中なら `nil`。
     /// - Returns: 要約。
-    func summary(of route: DrivingRoute, sessionStartedAt: Date, sessionEndedAt: Date?) -> DrivingRouteSummary {
+    public func summary(of route: DrivingRoute, sessionStartedAt: Date, sessionEndedAt: Date?) -> DrivingRouteSummary {
         let recordedDuration = route.segments.reduce(0) { $0 + Self.duration(of: $1) }
         let sessionEnd = sessionEndedAt ?? route.lastPoint?.observedAt ?? sessionStartedAt
         let sessionDuration = sessionEnd.timeIntervalSince(sessionStartedAt)

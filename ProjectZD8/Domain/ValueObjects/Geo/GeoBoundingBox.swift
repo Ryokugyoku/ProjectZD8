@@ -1,18 +1,18 @@
 import Foundation
 
 /// 緯度・経度の範囲で表した外接矩形です。常に min <= max で、各値は座標として有効な範囲に収まります。
-nonisolated struct GeoBoundingBox: Equatable, Sendable {
+nonisolated public struct GeoBoundingBox: Equatable, Sendable {
     /// 緯度1度あたりのメートル数(平均地球半径 6,371,008.8 m × π / 180)です。
-    static let metersPerDegree = 111_195.08
+    public static let metersPerDegree = 111_195.08
 
     /// 南端の緯度(度)。
-    let minLatitude: Double
+    public let minLatitude: Double
     /// 北端の緯度(度)。
-    let maxLatitude: Double
+    public let maxLatitude: Double
     /// 西端の経度(度)。
-    let minLongitude: Double
+    public let minLongitude: Double
     /// 東端の経度(度)。
-    let maxLongitude: Double
+    public let maxLongitude: Double
 
     /// 4辺を検査して外接矩形を作ります。
     ///
@@ -23,7 +23,7 @@ nonisolated struct GeoBoundingBox: Equatable, Sendable {
     ///   - minLongitude: 西端の経度。
     ///   - maxLongitude: 東端の経度。
     /// - Returns: 値が無効、または min > max なら `nil`。
-    init?(minLatitude: Double, maxLatitude: Double, minLongitude: Double, maxLongitude: Double) {
+    public init?(minLatitude: Double, maxLatitude: Double, minLongitude: Double, maxLongitude: Double) {
         guard Self.isValidRange(min: minLatitude, max: maxLatitude, isValid: GeoCoordinate.isValidLatitude),
               Self.isValidRange(min: minLongitude, max: maxLongitude, isValid: GeoCoordinate.isValidLongitude)
         else { return nil }
@@ -35,7 +35,7 @@ nonisolated struct GeoBoundingBox: Equatable, Sendable {
     /// 責務: 座標の緯度・経度の最小値と最大値から範囲を決めます。
     /// - Parameter coordinates: 含める座標。
     /// - Returns: 座標が空なら `nil`。
-    init?(enclosing coordinates: [GeoCoordinate]) {
+    public init?(enclosing coordinates: [GeoCoordinate]) {
         guard let first = coordinates.first else { return nil }
         var box = GeoBoundingBox(point: first)
         for coordinate in coordinates.dropFirst() {
@@ -77,7 +77,7 @@ nonisolated struct GeoBoundingBox: Equatable, Sendable {
     /// 責務: 境界上の点を含めて内外を判定します。
     /// - Parameter coordinate: 調べる座標。
     /// - Returns: 境界を含めて範囲内なら `true`。
-    func contains(_ coordinate: GeoCoordinate) -> Bool {
+    public func contains(_ coordinate: GeoCoordinate) -> Bool {
         (minLatitude...maxLatitude).contains(coordinate.latitude)
             && (minLongitude...maxLongitude).contains(coordinate.longitude)
     }
@@ -87,7 +87,7 @@ nonisolated struct GeoBoundingBox: Equatable, Sendable {
     /// 責務: 4辺それぞれの外側の値を選びます。
     /// - Parameter other: 合わせる範囲。
     /// - Returns: 両方を含む外接矩形。
-    func union(_ other: GeoBoundingBox) -> GeoBoundingBox {
+    public func union(_ other: GeoBoundingBox) -> GeoBoundingBox {
         GeoBoundingBox(
             checkedMinLatitude: Swift.min(minLatitude, other.minLatitude),
             maxLatitude: Swift.max(maxLatitude, other.maxLatitude),
@@ -101,7 +101,7 @@ nonisolated struct GeoBoundingBox: Equatable, Sendable {
     /// 責務: 緯度は meters / k、経度は meters / (k·cos(max|緯度|)) だけ広げ、有効な範囲で切り詰めます。
     /// - Parameter meters: 広げる距離(m)。負の値と有限でない値は 0 とみなします。
     /// - Returns: 広げた外接矩形。極付近で経度の幅が決まらない時は経度を全範囲にします。
-    func expanded(byMeters meters: Double) -> GeoBoundingBox {
+    public func expanded(byMeters meters: Double) -> GeoBoundingBox {
         let distance = meters.isFinite ? Swift.max(0, meters) : 0
         let latitudeDelta = distance / Self.metersPerDegree
         let longitudeDelta = Self.longitudeDelta(

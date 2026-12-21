@@ -1,35 +1,35 @@
 import Foundation
 
 /// 1 サンプリング地点における気象・走行環境観測エンティティです。
-nonisolated struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
+nonisolated public struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
     /// 0 始まりのサンプリング連番。
-    let sequence: Int
+    public let sequence: Int
     /// 観測地点の地理座標。
-    let coordinate: GeoCoordinate
+    public let coordinate: GeoCoordinate
     /// 対応する走行観測時刻。
-    let observedAt: Date
+    public let observedAt: Date
     /// 走行開始地点からの累積移動距離（m）。
-    let distanceFromStartMeters: Double
+    public let distanceFromStartMeters: Double
     /// 進行方位（度、0..<360）。算出不可の場合は `nil`。
-    let headingDegrees: Double?
+    public let headingDegrees: Double?
     /// WeatherKit による外気温（°C）。未取得時は `nil`。
-    let temperatureCelsius: Double?
+    public let temperatureCelsius: Double?
     /// 相対湿度（0...1）。未取得時は `nil`。
-    let humidityRatio: Double?
+    public let humidityRatio: Double?
     /// 気圧（hPa）。未取得時は `nil`。
-    let pressureHectopascals: Double?
+    public let pressureHectopascals: Double?
     /// 降水強度（mm/h）。未取得時は `nil`。
-    let precipitationIntensityMillimetersPerHour: Double?
+    public let precipitationIntensityMillimetersPerHour: Double?
     /// 風速（m/s）。未取得時は `nil`。
-    let windSpeedMetersPerSecond: Double?
+    public let windSpeedMetersPerSecond: Double?
     /// 風向（風が吹いてくる方位・度、0..<360）。未取得時は `nil`。
-    let windDirectionDegrees: Double?
+    public let windDirectionDegrees: Double?
     /// 天気状態識別子（`WeatherCondition.rawValue` 等）。未取得時は `nil`。
-    let conditionCode: String?
+    public let conditionCode: String?
     /// SF Symbols 名。未取得時は `nil`。
-    let symbolName: String?
+    public let symbolName: String?
     /// 進行方位に対する風向投影結果。算出不可時は `nil`。
-    let windProjection: DrivingEnvironmentWindProjection?
+    public let windProjection: DrivingEnvironmentWindProjection?
 
     /// 符号化・復号に使う最上位キーです。
     private enum CodingKeys: String, CodingKey {
@@ -73,7 +73,7 @@ nonisolated struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
     ///   - conditionCode: 天気状態コード。
     ///   - symbolName: SF Symbols 名。
     ///   - windProjection: 風向投影結果。
-    init(
+    public init(
         sequence: Int,
         coordinate: GeoCoordinate,
         observedAt: Date,
@@ -109,7 +109,7 @@ nonisolated struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
     ///
     /// 責務: 座標の有効性を検証しつつ保存済み気象サンプルを復元します。
     /// - Parameter decoder: デコーダ。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sequence = try container.decode(Int.self, forKey: .sequence)
         let coordContainer = try container.nestedContainer(keyedBy: CoordinateCodingKeys.self, forKey: .coordinate)
@@ -144,7 +144,7 @@ nonisolated struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
     ///
     /// 責務: 座標と気象・風向投影の各属性を符号化します。
     /// - Parameter encoder: エンコーダ。
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(sequence, forKey: .sequence)
         var coordContainer = container.nestedContainer(keyedBy: CoordinateCodingKeys.self, forKey: .coordinate)
@@ -172,7 +172,7 @@ nonisolated struct DrivingEnvironmentSample: Equatable, Sendable, Codable {
     /// 責務: 有限な OBD-II 実測外気温が存在する場合は `.obdAmbient` を優先し、無ければ WeatherKit 外気温または `.unavailable` を返します。
     /// - Parameter obdAmbientCelsius: セッションから取得した OBD-II PID 0x46 外気温（°C）。
     /// - Returns: 有効外気温（°C）と採用ソースの組。
-    func effectiveTemperature(obdAmbientCelsius: Double?) -> (celsius: Double?, source: DrivingEnvironmentTemperatureSource) {
+    public func effectiveTemperature(obdAmbientCelsius: Double?) -> (celsius: Double?, source: DrivingEnvironmentTemperatureSource) {
         if let obdAmbientCelsius, obdAmbientCelsius.isFinite {
             return (obdAmbientCelsius, .obdAmbient)
         }

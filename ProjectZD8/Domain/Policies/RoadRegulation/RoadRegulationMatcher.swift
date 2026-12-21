@@ -10,7 +10,7 @@ import Foundation
 /// 3. 向きを推定し、3つの経路の観測した状態を `RoadRegulationStatusConfirmation` で確定させ、切り替わった経路の変化を出します。
 /// 4. 一時停止の追跡を進めます。
 /// 変化の並びは、空白 → 空白での到達・打ち切り → 最高速度 → 一方通行 → 徐行 → 一時停止(到達・打ち切り、開始)です。
-nonisolated struct RoadRegulationMatcher: Sendable {
+nonisolated public struct RoadRegulationMatcher: Sendable {
     /// しきい値です。
     private let thresholds: RoadRegulationMatchingThresholds
     /// 条件の判定器です。
@@ -32,7 +32,7 @@ nonisolated struct RoadRegulationMatcher: Sendable {
     /// - Parameters:
     ///   - thresholds: しきい値。
     ///   - applicability: 条件の判定器。
-    init(
+    public init(
         thresholds: RoadRegulationMatchingThresholds = .standard,
         applicability: RoadRegulationApplicabilityEvaluator = .init()
     ) {
@@ -53,7 +53,7 @@ nonisolated struct RoadRegulationMatcher: Sendable {
     ///   - point: いまの点(時刻の昇順に渡す)。
     ///   - context: この点の周辺の規制と、範囲内かどうか。
     /// - Returns: 新しい状態・いま乗っている規制・この点で起きた変化。
-    func step(
+    public func step(
         from state: RoadRegulationMatchState,
         point: RoadRegulationTrackPoint,
         context: RoadRegulationCandidateContext

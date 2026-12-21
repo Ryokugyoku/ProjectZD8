@@ -8,7 +8,7 @@ import Foundation
 /// - 空白(`trackGap`)では開いている区間を最後に使えた点で `trackGap` として閉じます。
 /// - `finish()` で開いている区間を最後の点で `trackEnded` として閉じます。
 /// 区間は閉じた順に返します(1つの経路の中では時刻の順)。
-nonisolated struct RoadRegulationTraversalRecorder: Sendable {
+nonisolated public struct RoadRegulationTraversalRecorder: Sendable {
     /// 経路の種類です。
     private enum Channel: CaseIterable {
         /// 最高速度。
@@ -39,7 +39,7 @@ nonisolated struct RoadRegulationTraversalRecorder: Sendable {
     /// 空の記録器を作ります。
     ///
     /// 責務: 開いている区間も記録も無い状態から始めます。
-    init() {}
+    public init() {}
 
     /// matcher の1歩を記録します。
     ///
@@ -47,7 +47,7 @@ nonisolated struct RoadRegulationTraversalRecorder: Sendable {
     /// - Parameters:
     ///   - step: matcher の1歩の結果。
     ///   - point: その1歩に渡した点。
-    mutating func record(_ step: RoadRegulationMatchStep, point: RoadRegulationTrackPoint) {
+    public mutating func record(_ step: RoadRegulationMatchStep, point: RoadRegulationTrackPoint) {
         let mark = RoadRegulationTransitionMark(time: point.time, sequence: point.sequence, observedAt: point.observedAt)
         guard step.state.lastUsableMark == mark else { return }
         marks.append(mark)
@@ -60,7 +60,7 @@ nonisolated struct RoadRegulationTraversalRecorder: Sendable {
     ///
     /// 責務: 開いている区間を最後の点で `trackEnded` として閉じ、記録器を空に戻します。
     /// - Returns: 区間(閉じた順)と一時停止の通過(到達した順)。
-    mutating func finish() -> (traversals: [RoadRegulationTraversal], stopPassages: [StopPassage]) {
+    public mutating func finish() -> (traversals: [RoadRegulationTraversal], stopPassages: [StopPassage]) {
         if let last = marks.last {
             closeAll(at: last, reason: .trackEnded)
         }

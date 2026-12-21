@@ -1,7 +1,7 @@
 import Foundation
 
 /// 接続sessionと取得証拠を部分成功なしで終了・回復する能力です。
-nonisolated protocol ConnectionSessionAcquisitionTerminationRepository {
+nonisolated public protocol ConnectionSessionAcquisitionTerminationRepository {
     /// 現在session、open batch、取得終了境界を1回の永続操作で確定します。
     ///
     /// 責務: 1件の接続sessionを未確定取得証拠の回復を含む原子的な終了状態へ変換します。

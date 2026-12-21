@@ -1,25 +1,25 @@
 import Foundation
 
 /// 1点の位置観測です。接続セッションに依存せず、記録と将来の案内で共有します。
-nonisolated struct LocationFix: Equatable, Sendable {
+nonisolated public struct LocationFix: Equatable, Sendable {
     /// 緯度(度)。-90...90。
-    let latitude: Double
+    public let latitude: Double
     /// 経度(度)。-180...180。
-    let longitude: Double
+    public let longitude: Double
     /// 標高(メートル)。取得できない場合は `nil`。垂直精度と同時に値を持ちます。
-    let altitudeMeters: Double?
+    public let altitudeMeters: Double?
     /// 水平精度(メートル)。有限かつ 0 以上。
-    let horizontalAccuracyMeters: Double
+    public let horizontalAccuracyMeters: Double
     /// 垂直精度(メートル)。標高と同時に値を持ち、0 以上。
-    let verticalAccuracyMeters: Double?
+    public let verticalAccuracyMeters: Double?
     /// 対地速度(メートル毎秒)。0 以上。取得できない場合は `nil`。
-    let speedMetersPerSecond: Double?
+    public let speedMetersPerSecond: Double?
     /// 進行方向(度)。0 以上 360 未満。取得できない場合は `nil`。
-    let courseDegrees: Double?
+    public let courseDegrees: Double?
     /// 位置が観測された実時間。
-    let observedAt: Date
+    public let observedAt: Date
     /// 位置が観測された時点の単調時計(ナノ秒)。
-    let monotonicNanoseconds: UInt64
+    public let monotonicNanoseconds: UInt64
 
     /// 不変条件を満たす場合だけ位置を作ります。
     ///
@@ -35,7 +35,7 @@ nonisolated struct LocationFix: Equatable, Sendable {
     ///   - courseDegrees: 進行方向(度)。
     ///   - observedAt: 観測された実時間。
     ///   - monotonicNanoseconds: 観測時点の単調時計(ナノ秒)。
-    init?(
+    public init?(
         latitude: Double,
         longitude: Double,
         altitudeMeters: Double?,

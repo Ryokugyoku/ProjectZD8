@@ -1,11 +1,24 @@
 import Foundation
 
 /// matcher の1歩の結果です。
-nonisolated struct RoadRegulationMatchStep: Equatable, Sendable {
+nonisolated public struct RoadRegulationMatchStep: Equatable, Sendable {
     /// 次の点へ持ち越す状態。
-    let state: RoadRegulationMatchState
+    public let state: RoadRegulationMatchState
     /// いま乗っている規制。
-    let position: RoadRegulationPosition
+    public let position: RoadRegulationPosition
     /// この点で起きた変化(起きた順)。
-    let changes: [RoadRegulationChange]
+    public let changes: [RoadRegulationChange]
+
+    /// 各項目を指定して `RoadRegulationMatchStep` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(
+        state: RoadRegulationMatchState,
+        position: RoadRegulationPosition,
+        changes: [RoadRegulationChange]
+    ) {
+        self.state = state
+        self.position = position
+        self.changes = changes
+    }
 }

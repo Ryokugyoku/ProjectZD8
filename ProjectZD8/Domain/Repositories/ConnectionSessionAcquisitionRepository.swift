@@ -1,7 +1,7 @@
 import Foundation
 
 /// sessionのimmutable manifestとappend-only Raw境界を整合して保存する能力です。
-nonisolated protocol ConnectionSessionAcquisitionRepository: Sendable {
+nonisolated public protocol ConnectionSessionAcquisitionRepository: Sendable {
     /// 未登録sessionへmanifestとRaw開始境界を1回の原子操作で保存します。
     ///
     /// 責務: immutable manifestと最初のRaw要求前の開始境界を部分成功なしで新規関連付けします。

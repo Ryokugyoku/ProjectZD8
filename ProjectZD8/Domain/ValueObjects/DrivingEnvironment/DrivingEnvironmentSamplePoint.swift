@@ -1,17 +1,17 @@
 import Foundation
 
 /// 気象取得のために走行軌跡から抽出された 1 地点の入力サンプル点です。
-nonisolated struct DrivingEnvironmentSamplePoint: Equatable, Sendable, Codable {
+nonisolated public struct DrivingEnvironmentSamplePoint: Equatable, Sendable, Codable {
     /// 0 始まりのサンプリング連番。
-    let sequence: Int
+    public let sequence: Int
     /// サンプリング地点の地理座標。
-    let coordinate: GeoCoordinate
+    public let coordinate: GeoCoordinate
     /// サンプリング地点に対応する推定観測時刻。
-    let observedAt: Date
+    public let observedAt: Date
     /// 走行開始地点からの累積移動距離（m）。
-    let distanceFromStartMeters: Double
+    public let distanceFromStartMeters: Double
     /// 進行方位（度、0..<360）。静止時や 1 点のみ等で算出不可の場合は `nil`。
-    let headingDegrees: Double?
+    public let headingDegrees: Double?
 
     /// 符号化・復号に使う最上位キーです。
     private enum CodingKeys: String, CodingKey {
@@ -37,7 +37,7 @@ nonisolated struct DrivingEnvironmentSamplePoint: Equatable, Sendable, Codable {
     ///   - observedAt: 観測時刻。
     ///   - distanceFromStartMeters: 開始地点からの累積距離（m）。
     ///   - headingDegrees: 進行方位（度、0..<360）。算出不可なら `nil`。
-    init(
+    public init(
         sequence: Int,
         coordinate: GeoCoordinate,
         observedAt: Date,
@@ -55,7 +55,7 @@ nonisolated struct DrivingEnvironmentSamplePoint: Equatable, Sendable, Codable {
     ///
     /// 責務: 座標範囲を検証しながら保存済みデータから 1 地点を復元します。
     /// - Parameter decoder: デコーダ。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         sequence = try container.decode(Int.self, forKey: .sequence)
         let coordContainer = try container.nestedContainer(keyedBy: CoordinateCodingKeys.self, forKey: .coordinate)
@@ -78,7 +78,7 @@ nonisolated struct DrivingEnvironmentSamplePoint: Equatable, Sendable, Codable {
     ///
     /// 責務: 座標を含むサンプリング地点の全項目を符号化します。
     /// - Parameter encoder: エンコーダ。
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(sequence, forKey: .sequence)
         var coordContainer = container.nestedContainer(keyedBy: CoordinateCodingKeys.self, forKey: .coordinate)

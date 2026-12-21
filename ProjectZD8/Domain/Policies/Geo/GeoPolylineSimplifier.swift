@@ -9,7 +9,7 @@ import Foundation
 ///   上限が「端点の数」(2点以上の折れ線は2、1点は1)の合計に届かない時は端点だけを返します(上限を超えることがあります)。
 /// - 2点以上の折れ線は始点と終点を必ず残し、点の順序を保ちます。1点・0点の折れ線はそのままです。
 /// - 再帰を使わず、明示的なスタックで反復します。
-nonisolated struct GeoPolylineSimplifier: Sendable {
+nonisolated public struct GeoPolylineSimplifier: Sendable {
     /// 許容誤差を倍々にする回数の上限です(初期値が極端に小さい時でも止まるように)。
     private static let maximumToleranceSteps = 64
 
@@ -24,7 +24,7 @@ nonisolated struct GeoPolylineSimplifier: Sendable {
     /// - Parameters:
     ///   - initialToleranceMeters: 最初の許容誤差(m)。
     ///   - maximumToleranceMeters: 許容誤差の上限(m)。
-    init(initialToleranceMeters: Double = 1, maximumToleranceMeters: Double = 256) {
+    public init(initialToleranceMeters: Double = 1, maximumToleranceMeters: Double = 256) {
         self.initialToleranceMeters = initialToleranceMeters
         self.maximumToleranceMeters = maximumToleranceMeters
     }
@@ -36,7 +36,7 @@ nonisolated struct GeoPolylineSimplifier: Sendable {
     ///   - polylines: 折れ線の列。
     ///   - requestedBudget: 合計の点数の上限。0 未満は 0 として扱い、各折れ線の端点だけを返します。
     /// - Returns: 減らした折れ線の列(本数と順序は入力と同じ)。
-    func simplify(_ polylines: [[GeoCoordinate]], pointBudget requestedBudget: Int) -> [[GeoCoordinate]] {
+    public func simplify(_ polylines: [[GeoCoordinate]], pointBudget requestedBudget: Int) -> [[GeoCoordinate]] {
         let pointBudget = max(requestedBudget, 0)
         guard Self.pointCount(of: polylines) > pointBudget else { return polylines }
         let significances = polylines.map(Self.significances(of:))

@@ -6,7 +6,7 @@ import Foundation
 /// - 曖昧(点数の近い候補の条件の判定が違う)→ `ambiguousCandidates`。条件が不明 → `conditionUnknown`。
 ///   除外の近く → `nearExclusionArea`。粗い線分の近く → `coarseGeometry`。
 /// - 1つに絞れた → `on(id)`。どれにも当たらない(範囲の外を含む)→ `none`。
-nonisolated struct SlowDownChannelTracker: Sendable {
+nonisolated public struct SlowDownChannelTracker: Sendable {
     /// 線の候補の絞り込み器です。
     private let resolver: RoadRegulationLineChannelResolver
 
@@ -14,7 +14,7 @@ nonisolated struct SlowDownChannelTracker: Sendable {
     ///
     /// 責務: 線の候補の絞り込み器を用意します。
     /// - Parameter thresholds: しきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.resolver = RoadRegulationLineChannelResolver(thresholds: thresholds)
     }
 
@@ -28,7 +28,7 @@ nonisolated struct SlowDownChannelTracker: Sendable {
     ///   - current: いまの確定状態(いま乗っている候補を優先するのに使う)。
     ///   - applicability: 規制の条件がその時刻に当てはまるかを返す関数。
     /// - Returns: 観測した状態。
-    func observedStatus(
+    public func observedStatus(
         point: RoadRegulationTrackPoint,
         heading: Double?,
         context: RoadRegulationCandidateContext,

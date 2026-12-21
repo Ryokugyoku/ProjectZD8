@@ -1,11 +1,24 @@
 import Foundation
 
 /// カタログ上の領域1つです。
-nonisolated struct MaintenanceCatalogArea: Equatable, Sendable {
+nonisolated public struct MaintenanceCatalogArea: Equatable, Sendable {
     /// 領域IDです。
-    let id: String
+    public let id: String
     /// 表示名のローカライズキーです。
-    let localizationKey: String
+    public let localizationKey: String
     /// 領域に属する部位です。
-    let sections: [MaintenanceCatalogSection]
+    public let sections: [MaintenanceCatalogSection]
+
+    /// 各項目を指定して `MaintenanceCatalogArea` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(
+        id: String,
+        localizationKey: String,
+        sections: [MaintenanceCatalogSection]
+    ) {
+        self.id = id
+        self.localizationKey = localizationKey
+        self.sections = sections
+    }
 }

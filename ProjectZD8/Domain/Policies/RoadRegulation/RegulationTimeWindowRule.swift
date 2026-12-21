@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 開始 < 終了なら [開始, 終了)。開始 > 終了なら日付をまたぐ時間帯で、終了より前の時刻は前日の曜日で判定します
 /// (仕様書: 曜日コードは規制の開始時間における曜日)。開始 = 終了と「0〜2400」は終日です。
-nonisolated struct RegulationTimeWindowRule: Sendable {
+nonisolated public struct RegulationTimeWindowRule: Sendable {
     /// 1日の分数(24:00 を表す値)。
     private static let minutesPerDay = 1_440
     /// hhmm の時の部分の上限(24:00 の 24)。
@@ -19,7 +19,7 @@ nonisolated struct RegulationTimeWindowRule: Sendable {
     /// 判定の規則を作ります。
     ///
     /// 責務: 状態を持たない規則を用意します。
-    init() {}
+    public init() {}
 
     /// 時間帯と曜日の組が、指定の時刻に当てはまるかを返します。
     ///
@@ -31,7 +31,7 @@ nonisolated struct RegulationTimeWindowRule: Sendable {
     ///   - date: 判定する時刻。
     ///   - dayRule: 曜日の判定に使う規則。
     /// - Returns: 時間帯の外なら `doesNotApply`。開始・終了の片方だけがある、または解釈できない値なら `unknown`。
-    func evaluate(start: String?, end: String?, dayCode: String?, at date: Date, dayRule: RegulationDayRule) -> RegulationApplicability {
+    public func evaluate(start: String?, end: String?, dayCode: String?, at date: Date, dayRule: RegulationDayRule) -> RegulationApplicability {
         if start == nil, end == nil {
             return dayRule.evaluate(dayCode: dayCode, on: date)
         }

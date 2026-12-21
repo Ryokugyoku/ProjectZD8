@@ -1,21 +1,32 @@
 import Foundation
 
 /// 1台の車両で応答対応が確認されたService 01 PIDの収集設定です。
-struct VehiclePIDCapability: Equatable, Identifiable, Sendable {
+public struct VehiclePIDCapability: Equatable, Identifiable, Sendable {
     /// 対応PIDレコードの安定複合識別子です。
-    struct ID: Equatable, Hashable, Sendable {
+    public struct ID: Equatable, Hashable, Sendable {
         /// アプリ内の車両識別子です。
-        let vehicleID: VehicleID
+        public let vehicleID: VehicleID
         /// OBD要求のService/PID識別子です。
-        let request: OBDPIDRequest
+        public let request: OBDPIDRequest
+
+        /// 各項目を指定して `ID` を生成します。
+        ///
+        /// 責務: 全保持項目を指定値で初期化します。
+        public init(
+            vehicleID: VehicleID,
+            request: OBDPIDRequest
+        ) {
+            self.vehicleID = vehicleID
+            self.request = request
+        }
     }
 
     /// 対応PIDレコードの安定複合識別子です。
-    let id: ID
+    public let id: ID
     /// 継続収集対象としてユーザーが選択しているかを示します。
-    var isCollectionEnabled: Bool
+    public var isCollectionEnabled: Bool
     /// 対応ビットマップを最後に確認した日時です。
-    let discoveredAt: Date
+    public let discoveredAt: Date
 
     /// 車両別の対応PIDと収集選択を生成します。
     ///
@@ -25,7 +36,7 @@ struct VehiclePIDCapability: Equatable, Identifiable, Sendable {
     ///   - request: 対応が確認されたService/PID。
     ///   - isCollectionEnabled: 継続収集対象かどうか。
     ///   - discoveredAt: 対応確認日時。
-    init(vehicleID: VehicleID, request: OBDPIDRequest, isCollectionEnabled: Bool, discoveredAt: Date) {
+    public init(vehicleID: VehicleID, request: OBDPIDRequest, isCollectionEnabled: Bool, discoveredAt: Date) {
         id = ID(vehicleID: vehicleID, request: request)
         self.isCollectionEnabled = isCollectionEnabled
         self.discoveredAt = discoveredAt

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 単一セッションのテレメトリ入力から決定論的な5系統観察・カバレッジ・注目時刻を構築するポリシーです。
-nonisolated struct SessionTelemetryObservationPolicy: Sendable {
+nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     /// 検証を通過した1件の数値サンプル内部表現です。
     private struct ValidSample {
         let sequence: Int64
@@ -49,7 +49,7 @@ nonisolated struct SessionTelemetryObservationPolicy: Sendable {
     /// ポリシーを初期化します。
     ///
     /// 責務: 決定論的な単一セッション観察ポリシーを生成します。
-    init() {}
+    public init() {}
 
     /// 1セッション分の入力サンプルから決定論的観察結果を構築します。
     ///
@@ -64,7 +64,7 @@ nonisolated struct SessionTelemetryObservationPolicy: Sendable {
     ///   - environmentSnapshot: 任意の走行環境スナップショット。
     ///   - environmentSummary: 構築済みの安全環境要約（指定時は優先）。
     /// - Returns: 単一セッション観察結果。
-    func observe(
+    public func observe(
         samples: [SessionTelemetrySampleInput],
         sessionID: ConnectionSessionID? = nil,
         startedAt: Date,

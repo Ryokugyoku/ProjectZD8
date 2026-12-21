@@ -1,27 +1,27 @@
 import Foundation
 
 /// 単一セッションの決定論的観察へ投入する1件のPID観測入力です。
-nonisolated struct SessionTelemetrySampleInput: Equatable, Sendable {
+nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
     /// セッション内の記録順序です。
-    let sequence: Int64
+    public let sequence: Int64
     /// 応答を観測した実時刻です。
-    let observedAt: Date
+    public let observedAt: Date
     /// OBD ServiceとPIDの要求識別子です。
-    let request: OBDPIDRequest
+    public let request: OBDPIDRequest
     /// 表示名へ解決する安定キーです。
-    let nameKey: String?
+    public let nameKey: String?
     /// 数式変換後の数値です。未デコードまたは欠測時は `nil` です。
-    let value: Double?
+    public let value: Double?
     /// 数値の単位です。
-    let unit: String?
+    public let unit: String?
     /// 車種専用PIDの場合の適用型式コードです。
-    let vehicleModelCode: String?
+    public let vehicleModelCode: String?
     /// PID定義に基づく許容最小値です。制限なしの場合は `nil` です。
-    let minimumValue: Double?
+    public let minimumValue: Double?
     /// PID定義に基づく許容最大値です。制限なしの場合は `nil` です。
-    let maximumValue: Double?
+    public let maximumValue: Double?
     /// PID定義が数式変換可能な状態であったかを示します。
-    let isDecodable: Bool
+    public let isDecodable: Bool
 
     /// 1件のPID観測入力を生成します。
     ///
@@ -37,7 +37,7 @@ nonisolated struct SessionTelemetrySampleInput: Equatable, Sendable {
     ///   - minimumValue: 定義上の許容最小値。
     ///   - maximumValue: 定義上の許容最大値。
     ///   - isDecodable: 数式評価可能な定義か。
-    init(
+    public init(
         sequence: Int64,
         observedAt: Date,
         request: OBDPIDRequest,

@@ -1,5 +1,6 @@
 /// PID変換定義を永続化してService/PID単位で取得する能力です。
-protocol OBDPIDDefinitionRepository {
+@MainActor
+public protocol OBDPIDDefinitionRepository {
     /// 登録済みの現在PID定義を識別子順で取得します。
     ///
     /// 責務: 永続化されているPID定義一覧をService/PIDの昇順で返します。

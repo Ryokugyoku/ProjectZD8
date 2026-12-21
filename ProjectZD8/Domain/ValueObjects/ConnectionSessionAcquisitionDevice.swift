@@ -1,5 +1,5 @@
 /// 接続セッションを取得したAppleプラットフォームです。
-nonisolated enum ConnectionSessionAcquisitionPlatform: String, Codable, Equatable, Sendable {
+nonisolated public enum ConnectionSessionAcquisitionPlatform: String, Codable, Equatable, Sendable {
     /// iPhoneでログを取得しました。
     case iPhone
     /// iPadでログを取得しました。
@@ -9,11 +9,11 @@ nonisolated enum ConnectionSessionAcquisitionPlatform: String, Codable, Equatabl
 }
 
 /// 接続セッションの取得元端末を示す不変スナップショットです。
-nonisolated struct ConnectionSessionAcquisitionDevice: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionAcquisitionDevice: Codable, Equatable, Sendable {
     /// ログ取得時に動作していたAppleプラットフォームです。
-    let platform: ConnectionSessionAcquisitionPlatform
+    public let platform: ConnectionSessionAcquisitionPlatform
     /// ログ取得時に取得できたユーザー向け端末名です。
-    let name: String
+    public let name: String
 
     /// 取得プラットフォームと端末名を固定して生成します。
     ///
@@ -21,7 +21,7 @@ nonisolated struct ConnectionSessionAcquisitionDevice: Codable, Equatable, Senda
     /// - Parameters:
     ///   - platform: ログ取得時に動作していたAppleプラットフォーム。
     ///   - name: ログ取得時に取得できたユーザー向け端末名。
-    init(platform: ConnectionSessionAcquisitionPlatform, name: String) {
+    public init(platform: ConnectionSessionAcquisitionPlatform, name: String) {
         self.platform = platform
         self.name = name
     }

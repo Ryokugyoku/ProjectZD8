@@ -1,11 +1,11 @@
 import Foundation
 
 /// 車両横断比較へ投入する接続セッションメタ情報と単一セッション観察結果の組です。
-nonisolated struct VehicleTelemetrySessionEntry: Equatable, Sendable {
+nonisolated public struct VehicleTelemetrySessionEntry: Equatable, Sendable {
     /// 接続セッションのメタ情報です。
-    let session: ConnectionSession
+    public let session: ConnectionSession
     /// セッションに対して算出された単一セッション観察結果です。
-    let observation: SessionTelemetryObservation
+    public let observation: SessionTelemetryObservation
 
     /// セッションと観察結果を組にして生成します。
     ///
@@ -13,7 +13,7 @@ nonisolated struct VehicleTelemetrySessionEntry: Equatable, Sendable {
     /// - Parameters:
     ///   - session: 接続セッション。
     ///   - observation: 単一セッションの観察結果。
-    init(session: ConnectionSession, observation: SessionTelemetryObservation) {
+    public init(session: ConnectionSession, observation: SessionTelemetryObservation) {
         self.session = session
         self.observation = observation
     }

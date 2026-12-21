@@ -1,25 +1,25 @@
 import Foundation
 
 /// 接続セッション内で途切れずに取得できた1件の連続取得区間です。
-nonisolated struct ConnectionSessionSegment: Equatable, Sendable {
+nonisolated public struct ConnectionSessionSegment: Equatable, Sendable {
     /// セッション内で0から始まる区間番号です。
-    let segmentOrdinal: Int
+    public let segmentOrdinal: Int
     /// 区間が始まった直接原因です。
-    let startReason: ConnectionSessionSegmentStartReason
+    public let startReason: ConnectionSessionSegmentStartReason
     /// 区間がデータを取得した方式です。
-    let acquisitionMode: ConnectionSessionAcquisitionMode
+    public let acquisitionMode: ConnectionSessionAcquisitionMode
     /// 区間を開始した実時間です。永続化ではmicrosecond精度へ丸めます。
-    let startedAt: Date
+    public let startedAt: Date
     /// `startedAt` と同時に採取した単調時計のナノ秒値です。
-    let monotonicAnchorNanoseconds: UInt64
+    public let monotonicAnchorNanoseconds: UInt64
     /// 区間の最初の行へ割り当てる記録順序です。
-    let firstSequence: Int64
+    public let firstSequence: Int64
     /// 区間を終了した実時間です。未終了の場合は `nil`。
-    let endedAt: Date?
+    public let endedAt: Date?
     /// 区間が終わった直接原因です。未終了の場合は `nil`。
-    let endReason: ConnectionSessionSegmentEndReason?
+    public let endReason: ConnectionSessionSegmentEndReason?
     /// 区間の最後の行の記録順序です。未終了または行が1件もない場合は `nil`。
-    let lastSequence: Int64?
+    public let lastSequence: Int64?
 
     /// 連続取得区間を生成します。
     ///
@@ -34,7 +34,7 @@ nonisolated struct ConnectionSessionSegment: Equatable, Sendable {
     ///   - endedAt: 区間を終了した実時間。未終了の場合は `nil`。
     ///   - endReason: 区間が終わった直接原因。未終了の場合は `nil`。
     ///   - lastSequence: 区間の最後の行の記録順序。未終了または行がない場合は `nil`。
-    init(
+    public init(
         segmentOrdinal: Int,
         startReason: ConnectionSessionSegmentStartReason,
         acquisitionMode: ConnectionSessionAcquisitionMode,

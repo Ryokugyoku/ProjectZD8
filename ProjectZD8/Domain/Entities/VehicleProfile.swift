@@ -1,47 +1,47 @@
 import Foundation
 
 /// 登録済み車両の識別情報とユーザー編集可能なプロフィールです。
-nonisolated struct VehicleProfile: Identifiable, Equatable, Codable, Sendable {
+nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Sendable {
     /// アプリ内で車両を識別する安定IDです。
-    let id: VehicleID
+    public let id: VehicleID
     /// OBD観測で確認されたVINです。
-    let vin: String
+    public let vin: String
     /// VINと確認できないOBD由来の識別子です。
-    let obdIdentifier: String?
+    public let obdIdentifier: String?
     /// ユーザーが編集できる車両名称です。
-    var name: String
+    public var name: String
     /// 確認済みまたはユーザー入力のメーカー名です。
-    var manufacturer: String
+    public var manufacturer: String
     /// 確認済みまたはユーザー入力のエンジン型式です。
-    var engineModel: String
+    public var engineModel: String
     /// 車両の動力構成です。
-    var powertrain: VehiclePowertrainKind
+    public var powertrain: VehiclePowertrainKind
     /// 車両が使用する1件以上のエネルギー源です。
-    var energySources: [VehicleEnergySource]
+    public var energySources: [VehicleEnergySource]
     /// 液体または気体燃料タンクの容量です。
-    var tankCapacityLiters: Double?
+    public var tankCapacityLiters: Double?
     /// ユーザーが確認したモデル年です。
-    var modelYear: Int?
+    public var modelYear: Int?
     /// ユーザーの任意メモです。
-    var note: String
+    public var note: String
     /// カードへ表示する同期対象画像データです。
-    var photoData: Data?
+    public var photoData: Data?
     /// この車両が既定の接続対象かどうかです。
-    var isDefault: Bool
+    public var isDefault: Bool
     /// 最後にプロフィールを更新した日時です。
-    var updatedAt: Date
+    public var updatedAt: Date
     /// 端末間削除同期のための削除日時です。未削除なら `nil` です。
-    var deletedAt: Date?
+    public var deletedAt: Date?
 
     /// VINとOBD由来識別子を混同せず表示用の代表値を返します。
-    var displayIdentifier: String {
+    public var displayIdentifier: String {
         vin.isEmpty ? (obdIdentifier ?? "") : vin
     }
 
     /// 登録に必要な車両プロフィールを生成します。
     ///
     /// 責務: 1台分の識別値とユーザー編集値を登録可能なプロフィールへまとめます。
-    init(
+    public init(
         id: VehicleID = VehicleID(),
         vin: String,
         obdIdentifier: String? = nil,

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 一時停止の通過を、接近の前後の車速で判定します。取得間隔が粗く短い停止を見逃した可能性がある時は判定できないとします。
-nonisolated struct StopJudge: Sendable {
+nonisolated public struct StopJudge: Sendable {
     /// 判定に使うしきい値。
     private let thresholds: RoadRegulationMatchingThresholds
 
@@ -9,7 +9,7 @@ nonisolated struct StopJudge: Sendable {
     ///
     /// 責務: 判定に使うしきい値を保持します。
     /// - Parameter thresholds: 停止とみなす車速・証拠の窓の幅・前後のサンプルの上限・減速度などのしきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -20,7 +20,7 @@ nonisolated struct StopJudge: Sendable {
     ///   - passage: 一時停止の通過。
     ///   - speeds: 走行全体の車速の時系列。
     /// - Returns: 判定結果。
-    func judge(_ passage: StopPassage, speeds: VehicleSpeedTimeline) -> StopJudgement {
+    public func judge(_ passage: StopPassage, speeds: VehicleSpeedTimeline) -> StopJudgement {
         StopJudgement(passage: passage, verdict: verdict(for: passage, speeds: speeds))
     }
 

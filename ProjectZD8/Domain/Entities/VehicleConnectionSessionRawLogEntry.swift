@@ -1,15 +1,15 @@
 import Foundation
 
 /// 車両別学習抽出でセッション境界を保持する未デコードRawログです。
-struct VehicleConnectionSessionRawLogEntry: Equatable, Sendable {
+public struct VehicleConnectionSessionRawLogEntry: Equatable, Sendable {
     /// ログを所有する登録車両IDです。
-    let vehicleID: VehicleID
+    public let vehicleID: VehicleID
     /// ログを所有する接続セッションIDです。
-    let sessionID: ConnectionSessionID
+    public let sessionID: ConnectionSessionID
     /// セッションの開始日時です。
-    let sessionStartedAt: Date
+    public let sessionStartedAt: Date
     /// セッション内順序を保持する未デコード応答です。
-    let entry: ConnectionSessionRawLogEntry
+    public let entry: ConnectionSessionRawLogEntry
 
     /// 車両、セッション、Raw応答を1件の学習抽出値として生成します。
     ///
@@ -19,7 +19,7 @@ struct VehicleConnectionSessionRawLogEntry: Equatable, Sendable {
     ///   - sessionID: ログを所有する接続セッションID。
     ///   - sessionStartedAt: セッション開始日時。
     ///   - entry: セッション内順序を保持する未デコード応答。
-    init(
+    public init(
         vehicleID: VehicleID,
         sessionID: ConnectionSessionID,
         sessionStartedAt: Date,

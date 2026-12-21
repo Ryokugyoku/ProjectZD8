@@ -1,5 +1,5 @@
 /// 位置情報の利用許可の段階です。
-nonisolated enum LocationAuthorizationLevel: String, Equatable, Sendable, CaseIterable {
+nonisolated public enum LocationAuthorizationLevel: String, Equatable, Sendable, CaseIterable {
     /// まだ利用者に確認していません。
     case notDetermined
     /// 利用者が拒否しました。

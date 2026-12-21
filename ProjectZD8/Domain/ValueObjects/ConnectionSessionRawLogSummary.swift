@@ -1,7 +1,7 @@
 import Foundation
 
 /// 端末内Rawログの保管状態です。
-nonisolated enum ConnectionSessionLocalRawState: String, Codable, Equatable, Sendable {
+nonisolated public enum ConnectionSessionLocalRawState: String, Codable, Equatable, Sendable {
     /// Raw応答がまだ記録されていません。
     case empty
     /// Raw応答が現在端末に保存されています。
@@ -11,7 +11,7 @@ nonisolated enum ConnectionSessionLocalRawState: String, Codable, Equatable, Sen
 }
 
 /// セッション転送の現在状態です。
-nonisolated enum ConnectionSessionCloudSyncState: String, Codable, Equatable, Sendable {
+nonisolated public enum ConnectionSessionCloudSyncState: String, Codable, Equatable, Sendable {
     /// 転送対象のRaw応答がまだありません。
     case notUploaded
     /// CloudKitへの転送を待っています。
@@ -23,15 +23,15 @@ nonisolated enum ConnectionSessionCloudSyncState: String, Codable, Equatable, Se
 }
 
 /// Macがセッションを永続的に取り込んだことを示す受領証です。
-nonisolated struct ConnectionSessionMacImportReceipt: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionMacImportReceipt: Codable, Equatable, Sendable {
     /// 取り込んだMacの安定したインストール識別子です。
-    let deviceID: String
+    public let deviceID: String
     /// ユーザーが判別できるMac表示名です。
-    let deviceName: String
+    public let deviceName: String
     /// Macで読み戻し検証まで完了した日時です。
-    let importedAt: Date
+    public let importedAt: Date
     /// Macが検証した転送PayloadのSHA-256です。
-    let manifestDigest: String
+    public let manifestDigest: String
 
     /// 検証済みMac取込結果を受領証として生成します。
     ///
@@ -41,7 +41,7 @@ nonisolated struct ConnectionSessionMacImportReceipt: Codable, Equatable, Sendab
     ///   - deviceName: ユーザー向けMac表示名。
     ///   - importedAt: 読み戻し検証まで完了した日時。
     ///   - manifestDigest: 検証した転送PayloadのSHA-256。
-    init(deviceID: String, deviceName: String, importedAt: Date, manifestDigest: String) {
+    public init(deviceID: String, deviceName: String, importedAt: Date, manifestDigest: String) {
         self.deviceID = deviceID
         self.deviceName = deviceName
         self.importedAt = importedAt
@@ -50,24 +50,24 @@ nonisolated struct ConnectionSessionMacImportReceipt: Codable, Equatable, Sendab
 }
 
 /// 接続履歴へ表示するRawログ件数と端末間保管状態です。
-nonisolated struct ConnectionSessionRawLogSummary: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionRawLogSummary: Codable, Equatable, Sendable {
     /// セッションへ記録されたRaw応答件数です。
-    var recordCount: Int64
+    public var recordCount: Int64
     /// セッションへ記録されたRaw応答Payload合計バイト数です。
-    var byteCount: Int64
+    public var byteCount: Int64
     /// 現在端末におけるRawログ保管状態です。
-    var localState: ConnectionSessionLocalRawState
+    public var localState: ConnectionSessionLocalRawState
     /// CloudKit転送の現在状態です。
-    var cloudState: ConnectionSessionCloudSyncState
+    public var cloudState: ConnectionSessionCloudSyncState
     /// 転送Payloadを識別するSHA-256です。
-    var manifestDigest: String?
+    public var manifestDigest: String?
     /// Macによる永続取込を確認できた場合の受領証です。
-    var macImportReceipt: ConnectionSessionMacImportReceipt?
+    public var macImportReceipt: ConnectionSessionMacImportReceipt?
     /// 現在端末でRawログを最後に閲覧可能状態へした日時です。
-    var lastAccessedAt: Date?
+    public var lastAccessedAt: Date?
 
     /// Raw応答未記録の標準状態です。
-    static let empty = ConnectionSessionRawLogSummary(
+    public static let empty = ConnectionSessionRawLogSummary(
         recordCount: 0,
         byteCount: 0,
         localState: .empty,
@@ -88,7 +88,7 @@ nonisolated struct ConnectionSessionRawLogSummary: Codable, Equatable, Sendable 
     ///   - manifestDigest: 転送PayloadのSHA-256。
     ///   - macImportReceipt: Mac取込済みの場合の受領証。
     ///   - lastAccessedAt: 現在端末でRawログを最後に閲覧可能状態へした日時。
-    init(
+    public init(
         recordCount: Int64,
         byteCount: Int64,
         localState: ConnectionSessionLocalRawState,
@@ -107,7 +107,7 @@ nonisolated struct ConnectionSessionRawLogSummary: Codable, Equatable, Sendable 
     }
 
     /// 現在のManifestと一致するMac受領証があるかを返します。
-    var isDurablyImportedByMac: Bool {
+    public var isDurablyImportedByMac: Bool {
         guard let manifestDigest, let receipt = macImportReceipt else { return false }
         return receipt.manifestDigest == manifestDigest
     }

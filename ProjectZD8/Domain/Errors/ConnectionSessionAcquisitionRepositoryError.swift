@@ -1,5 +1,5 @@
 /// session取得evidence repositoryの排他的失敗理由です。
-nonisolated enum ConnectionSessionAcquisitionRepositoryError: Error, Equatable, Sendable {
+nonisolated public enum ConnectionSessionAcquisitionRepositoryError: Error, Equatable, Sendable {
     /// 同じsessionへ同じmanifestと境界eventの組が既に保存されています。
     case duplicate
     /// 同じsessionへ異なるmanifestまたは同種の境界eventが既に保存されています。

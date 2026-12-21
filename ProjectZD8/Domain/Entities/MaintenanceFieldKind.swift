@@ -1,7 +1,7 @@
 import Foundation
 
 /// 入力項目の入力形式です。
-nonisolated enum MaintenanceFieldKind: Equatable, Sendable {
+nonisolated public enum MaintenanceFieldKind: Equatable, Sendable {
     /// 自由入力の文字列です。
     case text
     /// 数値です。単位記号があれば添えます。

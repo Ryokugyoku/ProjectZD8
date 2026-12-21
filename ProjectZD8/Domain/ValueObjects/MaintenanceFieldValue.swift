@@ -1,7 +1,7 @@
 import Foundation
 
 /// 明細の入力項目1つに入れる値です。
-nonisolated enum MaintenanceFieldValue: Equatable, Codable, Sendable {
+nonisolated public enum MaintenanceFieldValue: Equatable, Codable, Sendable {
     /// 自由入力の文字列です。
     case text(String)
     /// 数値です。

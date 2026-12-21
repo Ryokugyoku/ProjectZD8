@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `GRDBConnectionSessionRepository` のテスト群が共有するDB準備と期待エラー検証の部品です。
+@MainActor
 struct GRDBConnectionSessionRepositoryFixtures {
     /// テストが直接SQLを流し込めるインメモリDB Queueです。
     let queue: DatabaseQueue

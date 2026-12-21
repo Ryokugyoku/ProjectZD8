@@ -3,6 +3,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// Domain Repository プロトコル拡張の走行KPI関連デフォルト実装を検証します。
+@MainActor
 final class ConnectionSessionRepositoryDefaultsDrivingKPITests: XCTestCase {
     /// `ConnectionSessionRawLogRepository.entries(for:matching:after:limit:)` のデフォルト実装が非対象PID混在ページを跨いで正確に収集することを検証します。
     ///

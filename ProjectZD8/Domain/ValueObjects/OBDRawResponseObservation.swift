@@ -1,15 +1,15 @@
 import Foundation
 
 /// セッション割当て前にApplicationが受け取る未デコードOBD応答です。
-nonisolated struct OBDRawResponseObservation: Equatable, Sendable {
+nonisolated public struct OBDRawResponseObservation: Equatable, Sendable {
     /// 応答を観測した実時間です。
-    let observedAt: Date
+    public let observedAt: Date
     /// 要求バッチ開始から応答群受信までの単調時間です。
-    let batchElapsedNanoseconds: UInt64
+    public let batchElapsedNanoseconds: UInt64
     /// 応答対象のOBD要求です。
-    let request: OBDPIDRequest
+    public let request: OBDPIDRequest
     /// 数値化前の応答データバイトです。
-    let payload: [UInt8]
+    public let payload: [UInt8]
 
     /// 取得境界のRaw応答をセッション未割当て観測として生成します。
     ///
@@ -19,7 +19,7 @@ nonisolated struct OBDRawResponseObservation: Equatable, Sendable {
     ///   - batchElapsedNanoseconds: 要求バッチ開始から応答群受信までの単調時間。
     ///   - request: 応答対象のService/PID要求。
     ///   - payload: 未デコード応答データバイト。
-    init(
+    public init(
         observedAt: Date,
         batchElapsedNanoseconds: UInt64,
         request: OBDPIDRequest,

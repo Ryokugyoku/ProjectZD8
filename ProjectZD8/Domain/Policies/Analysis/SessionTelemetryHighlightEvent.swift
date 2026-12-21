@@ -1,9 +1,9 @@
 import Foundation
 
 /// セッション内の注目時刻ジャンプに対応する根拠付き観察イベントです。
-nonisolated struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Sendable {
+nonisolated public struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Sendable {
     /// イベントの注意度区分です。
-    nonisolated enum Severity: String, Codable, Equatable, Sendable {
+    nonisolated public enum Severity: String, Codable, Equatable, Sendable {
         /// 通常の記録ピークまたは参考指標です。
         case info
         /// 高温・高負荷・低電圧など特に注目すべきピークです。
@@ -11,7 +11,7 @@ nonisolated struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Send
     }
 
     /// 抽出された注目イベントの種別です。
-    nonisolated enum EventKind: String, Codable, Equatable, Sendable {
+    nonisolated public enum EventKind: String, Codable, Equatable, Sendable {
         /// 冷却水温のピーク到達です。
         case coolantTemperaturePeak
         /// エンジン油温のピーク到達です。
@@ -34,27 +34,27 @@ nonisolated struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Send
         case milDistanceDetected
 
         /// イベント種別の表示用ローカライズキーです。
-        var localizationKey: String {
+        public var localizationKey: String {
             "analysis.highlight_event.\(rawValue)"
         }
     }
 
     /// セッション内で一意かつ決定論的なイベントIDです。
-    let id: String
+    public let id: String
     /// 所属する観察系統です。
-    let system: TelemetryObservationSystem
+    public let system: TelemetryObservationSystem
     /// イベントの種別です。
-    let eventKind: EventKind
+    public let eventKind: EventKind
     /// 実ログ上の発生時刻です（ワンタップジャンプ先）。
-    let observedAt: Date
+    public let observedAt: Date
     /// 根拠となるPID要求識別子です。
-    let evidenceRequest: OBDPIDRequest
+    public let evidenceRequest: OBDPIDRequest
     /// 根拠となる実測数値です。
-    let evidenceValue: Double
+    public let evidenceValue: Double
     /// 数値の単位です。
-    let unit: String
+    public let unit: String
     /// イベントの注意度です。
-    let severity: Severity
+    public let severity: Severity
 
     /// 注目イベントを生成します。
     ///
@@ -67,7 +67,7 @@ nonisolated struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Send
     ///   - evidenceValue: 根拠数値。
     ///   - unit: 単位。
     ///   - severity: 注意度。
-    init(
+    public init(
         system: TelemetryObservationSystem,
         eventKind: EventKind,
         observedAt: Date,

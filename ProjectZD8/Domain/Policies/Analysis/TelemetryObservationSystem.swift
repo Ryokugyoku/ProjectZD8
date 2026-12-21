@@ -1,7 +1,7 @@
 import Foundation
 
 /// 車両テレメトリを動的5系統へ分類し、優先指標と基準カバレッジ規則を提供するドメイン分類です。
-nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
     /// ① 熱マネジメント（冷却水・油温・AT油温・触媒/DPF温度）。
     case thermalManagement
     /// ② 吸気・燃焼・点火（MAF・吸気圧・点火時期・燃料トリム・O2・燃圧・EGR）。
@@ -14,10 +14,10 @@ nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hash
     case diagnosticsAndRuntime
 
     /// `Identifiable` が使用する安定識別子です。
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     /// 画面・帳票での固定表示順序（0始まり）です。
-    var displayOrder: Int {
+    public var displayOrder: Int {
         switch self {
         case .thermalManagement: 0
         case .intakeCombustionIgnition: 1
@@ -28,17 +28,17 @@ nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hash
     }
 
     /// 系統名のローカライズキーです。
-    var titleKey: String {
+    public var titleKey: String {
         "analysis.system.\(rawValue).title"
     }
 
     /// 系統概要のローカライズキーです。
-    var summaryKey: String {
+    public var summaryKey: String {
         "analysis.system.\(rawValue).summary"
     }
 
     /// カバレッジ判定の基準として期待する標準PID一覧です。
-    var baselineExpectedRequests: [OBDPIDRequest] {
+    public var baselineExpectedRequests: [OBDPIDRequest] {
         switch self {
         case .thermalManagement:
             [
@@ -74,7 +74,7 @@ nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hash
     }
 
     /// 系統内で主要指標（最大3件）を選出するための優先順PID一覧です。
-    var priorityRequests: [OBDPIDRequest] {
+    public var priorityRequests: [OBDPIDRequest] {
         switch self {
         case .thermalManagement:
             [
@@ -135,7 +135,7 @@ nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hash
     /// 責務: 既知の標準PID・ZD8専用PIDを明示マッピングし、未登録PIDも `OBDPIDCategory` 準拠規則で必ず5系統へ収容します。
     /// - Parameter request: 分類対象のOBD要求識別子。
     /// - Returns: 対応する観察系統。
-    static func system(for request: OBDPIDRequest) -> TelemetryObservationSystem {
+    public static func system(for request: OBDPIDRequest) -> TelemetryObservationSystem {
         if let mapped = explicitRequestMapping[request] {
             return mapped
         }
@@ -150,7 +150,7 @@ nonisolated enum TelemetryObservationSystem: String, CaseIterable, Codable, Hash
     ///   - maxPrimaryCount: 主要指標の最大件数（既定は3）。
     ///   - requestOf: 要素から `OBDPIDRequest` を取り出すクロージャ。
     /// - Returns: 主要指標列とその他指標列の組。
-    func partitionMetrics<Item>(
+    public func partitionMetrics<Item>(
         _ items: [Item],
         maxPrimaryCount: Int = 3,
         requestOf: (Item) -> OBDPIDRequest

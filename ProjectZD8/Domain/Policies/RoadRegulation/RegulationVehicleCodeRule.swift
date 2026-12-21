@@ -4,7 +4,7 @@ import Foundation
 ///
 /// コードは右から数えた十進の各桁が 0/1 で、1 の桁がその車両の種類を表します(仕様書の共通コード表「対象コード」)。
 /// カテゴリ内の桁とカテゴリ同士は「いずれかが当てはまれば当てはまる」(3値の論理和)で組み合わせます。
-nonisolated struct RegulationVehicleCodeRule: Sendable {
+nonisolated public struct RegulationVehicleCodeRule: Sendable {
     /// 1つのコードの最大の桁数。これを超えるコードは解釈できない。
     private static let maximumDigits = 15
     /// A の15桁目(タイヤチェーンを取り付けていない車両)。本人が当てはまるか分からない。
@@ -31,7 +31,7 @@ nonisolated struct RegulationVehicleCodeRule: Sendable {
     ///
     /// 責務: 車の種類に応じて、カテゴリごとの当てはまる桁と分からない桁の表を用意します。
     /// - Parameter vehicleClass: 本人の車の種類。
-    init(vehicleClass: RegulationVehicleClass) {
+    public init(vehicleClass: RegulationVehicleClass) {
         let passengerDigits = vehicleClass == .keiPassenger
             ? Self.standardPassengerDigits.union([Self.keiDigit])
             : Self.standardPassengerDigits
@@ -45,7 +45,7 @@ nonisolated struct RegulationVehicleCodeRule: Sendable {
     /// 責務: A〜D のうち値のあるコードを、対象の表で判定して論理和を取ります。
     /// - Parameter set: 対象の1組。
     /// - Returns: A〜D がすべて空なら `applies`(車両の制約なし)。
-    func evaluateTarget(_ set: RoadRegulationConditionSet) -> RegulationApplicability {
+    public func evaluateTarget(_ set: RoadRegulationConditionSet) -> RegulationApplicability {
         evaluate(set, uncertainDigits: targetUncertainDigits)
     }
 
@@ -54,7 +54,7 @@ nonisolated struct RegulationVehicleCodeRule: Sendable {
     /// 責務: A〜D のうち値のあるコードを、除外の表(D の「その他」は当てはまらない)で判定して論理和を取ります。
     /// - Parameter set: 除外の1組。
     /// - Returns: A〜D がすべて空なら `applies`(車両の制約なし)。
-    func evaluateExclusion(_ set: RoadRegulationConditionSet) -> RegulationApplicability {
+    public func evaluateExclusion(_ set: RoadRegulationConditionSet) -> RegulationApplicability {
         evaluate(set, uncertainDigits: exclusionUncertainDigits)
     }
 

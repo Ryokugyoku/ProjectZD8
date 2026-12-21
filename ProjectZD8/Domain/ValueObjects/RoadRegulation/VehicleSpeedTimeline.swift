@@ -1,15 +1,15 @@
 import Foundation
 
 /// 車速の時系列です。時刻の昇順に並び、同じ時刻のサンプルは後に渡された値だけを残します。
-nonisolated struct VehicleSpeedTimeline: Equatable, Sendable {
+nonisolated public struct VehicleSpeedTimeline: Equatable, Sendable {
     /// 時刻の昇順・時刻の重複なしのサンプル。
-    let samples: [VehicleSpeedSample]
+    public let samples: [VehicleSpeedSample]
 
     /// サンプルを並べ直して時系列を作ります。
     ///
     /// 責務: 時刻か車速が有限でないサンプルを除き、時刻の昇順に安定に並べ、同じ時刻は後の値だけを残します。
     /// - Parameter samples: 任意の順のサンプル。
-    init(samples: [VehicleSpeedSample]) {
+    public init(samples: [VehicleSpeedSample]) {
         let ordered = samples.enumerated()
             .filter { $0.element.time.isFinite && $0.element.kph.isFinite }
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
@@ -18,7 +18,7 @@ nonisolated struct VehicleSpeedTimeline: Equatable, Sendable {
     }
 
     /// サンプルが1つも無いかどうかです。
-    var isEmpty: Bool {
+    public var isEmpty: Bool {
         samples.isEmpty
     }
 
@@ -27,7 +27,7 @@ nonisolated struct VehicleSpeedTimeline: Equatable, Sendable {
     /// 責務: 二分探索で範囲の両端の位置を求め、その間を切り出します。
     /// - Parameter range: 時刻の範囲。
     /// - Returns: 範囲内のサンプル(時刻の昇順)。無ければ空。
-    func samples(in range: ClosedRange<TimeInterval>) -> ArraySlice<VehicleSpeedSample> {
+    public func samples(in range: ClosedRange<TimeInterval>) -> ArraySlice<VehicleSpeedSample> {
         let lower = partitionIndex { $0.time >= range.lowerBound }
         let upper = partitionIndex { $0.time > range.upperBound }
         return samples[lower..<Swift.max(lower, upper)]
@@ -38,7 +38,7 @@ nonisolated struct VehicleSpeedTimeline: Equatable, Sendable {
     /// 責務: 時刻がちょうど同じサンプルを含めて、直前のサンプルを探します。
     /// - Parameter time: 基準の時刻。
     /// - Returns: 無ければ `nil`。
-    func lastSample(atOrBefore time: TimeInterval) -> VehicleSpeedSample? {
+    public func lastSample(atOrBefore time: TimeInterval) -> VehicleSpeedSample? {
         let index = partitionIndex { $0.time > time }
         return index > 0 ? samples[index - 1] : nil
     }
@@ -48,7 +48,7 @@ nonisolated struct VehicleSpeedTimeline: Equatable, Sendable {
     /// 責務: 時刻がちょうど同じサンプルを含めて、直後のサンプルを探します。
     /// - Parameter time: 基準の時刻。
     /// - Returns: 無ければ `nil`。
-    func firstSample(atOrAfter time: TimeInterval) -> VehicleSpeedSample? {
+    public func firstSample(atOrAfter time: TimeInterval) -> VehicleSpeedSample? {
         let index = partitionIndex { $0.time >= time }
         return index < samples.count ? samples[index] : nil
     }

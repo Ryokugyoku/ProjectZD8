@@ -1,25 +1,25 @@
 import Foundation
 
 /// 生GPS座標や地名を含まない安全な走行環境要約値です。
-nonisolated struct SessionTelemetryEnvironmentSummary: Equatable, Sendable {
+nonisolated public struct SessionTelemetryEnvironmentSummary: Equatable, Sendable {
     /// 雨天・強風条件として扱う風速閾値（m/s）です。
-    static let strongWindThresholdMetersPerSecond: Double = 8.0
+    public static let strongWindThresholdMetersPerSecond: Double = 8.0
 
     /// 有効外気温（°C、OBD外気温またはWeatherKit平均）です。
-    let averageTemperatureCelsius: Double?
+    public let averageTemperatureCelsius: Double?
     /// 降雨が観測されたかを示します。
-    let hasRain: Bool
+    public let hasRain: Bool
     /// 最大降水強度（mm/h）です。
-    let maxPrecipitationMillimetersPerHour: Double?
+    public let maxPrecipitationMillimetersPerHour: Double?
     /// 最大風速（m/s）です。
-    let maxWindSpeedMetersPerSecond: Double?
+    public let maxWindSpeedMetersPerSecond: Double?
     /// 平均向かい風成分（m/s）です。
-    let averageHeadwindMetersPerSecond: Double?
+    public let averageHeadwindMetersPerSecond: Double?
     /// 最大横風成分の大きさ（m/s）です。
-    let maxCrosswindMetersPerSecond: Double?
+    public let maxCrosswindMetersPerSecond: Double?
 
     /// 環境条件が「雨天・強風含む」に該当するかを返します。
-    var isRainOrStrongWind: Bool {
+    public var isRainOrStrongWind: Bool {
         if hasRain {
             return true
         }
@@ -39,7 +39,7 @@ nonisolated struct SessionTelemetryEnvironmentSummary: Equatable, Sendable {
     /// 数値環境要約を生成します。
     ///
     /// 責務: 地理座標・地名を含まない安全な気象数値要約のみを保持します。
-    init(
+    public init(
         averageTemperatureCelsius: Double? = nil,
         hasRain: Bool = false,
         maxPrecipitationMillimetersPerHour: Double? = nil,
@@ -61,7 +61,7 @@ nonisolated struct SessionTelemetryEnvironmentSummary: Equatable, Sendable {
     /// - Parameters:
     ///   - snapshot: 取得済み走行環境スナップショット。
     ///   - obdAmbientCelsius: セッションのOBD外気温（°C）平均値。
-    init(snapshot: DrivingEnvironmentSnapshot, obdAmbientCelsius: Double? = nil) {
+    public init(snapshot: DrivingEnvironmentSnapshot, obdAmbientCelsius: Double? = nil) {
         let samples = snapshot.samples
         let resolvedTemps = samples.compactMap { $0.effectiveTemperature(obdAmbientCelsius: obdAmbientCelsius).celsius }
             .filter(\.isFinite)

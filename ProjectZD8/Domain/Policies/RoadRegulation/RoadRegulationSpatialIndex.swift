@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 規制の形状が重なる升目ごとに規制を登録し、位置の周辺の升目に登録された規制だけを返します。
 /// 升目を求められない(大きすぎる)形状の規制は、取りこぼさないようにどの位置でも候補として返します。
-nonisolated struct RoadRegulationSpatialIndex: Sendable {
+nonisolated public struct RoadRegulationSpatialIndex: Sendable {
     /// 升目の計算器です。
     private let grid: RoadRegulationGrid
     /// 行 ID の昇順・重複なしに並べた規制です。
@@ -20,7 +20,7 @@ nonisolated struct RoadRegulationSpatialIndex: Sendable {
     /// - Parameters:
     ///   - regulations: 索引にする規制(順不同。同じ行 ID が重なってもよい)。
     ///   - grid: 升目の計算器。
-    init(regulations: [RoadRegulation], grid: RoadRegulationGrid = .init()) {
+    public init(regulations: [RoadRegulation], grid: RoadRegulationGrid = .init()) {
         var seen = Set<RoadRegulationID>()
         let unique = regulations.filter { seen.insert($0.id).inserted }.sorted { $0.id < $1.id }
         var indicesByCell: [RoadRegulationCellKey: [Int]] = [:]
@@ -47,7 +47,7 @@ nonisolated struct RoadRegulationSpatialIndex: Sendable {
     ///   - coordinate: 中心の位置。
     ///   - radiusMeters: 探す半径(m)。負の値と有限でない値は 0 とみなします。
     /// - Returns: 周辺の規制(行 ID の昇順・重複なし)。升目の単位で絞るため、半径の少し外の規制も含み得ます。
-    func candidates(around coordinate: GeoCoordinate, radiusMeters: Double) -> [RoadRegulation] {
+    public func candidates(around coordinate: GeoCoordinate, radiusMeters: Double) -> [RoadRegulation] {
         var indices = Set(unindexedIndices)
         for cell in grid.cells(around: coordinate, radiusMeters: radiusMeters) {
             indices.formUnion(indicesByCell[cell] ?? [])

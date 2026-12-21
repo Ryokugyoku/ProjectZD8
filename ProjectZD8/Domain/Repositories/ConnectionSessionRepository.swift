@@ -1,5 +1,6 @@
 /// 接続セッションをアカウント単位で永続化し取得します。
-protocol ConnectionSessionRepository {
+@MainActor
+public protocol ConnectionSessionRepository {
     /// セッションの現在内容を新規保存または更新します。
     ///
     /// 責務: 1件の接続セッションを安定ID単位で永続化します。
@@ -40,6 +41,7 @@ protocol ConnectionSessionRepository {
 }
 
 /// 既存の接続セッションRepository実装へユーザー停止確認保存の互換動作を提供します。
+@MainActor
 extension ConnectionSessionRepository {
     /// 互換実装では `save(_:)` 経由で停止確認結果を保存します。
     ///
@@ -47,7 +49,7 @@ extension ConnectionSessionRepository {
     /// - Parameter session: 確認対象の接続セッション。
     /// - Returns: `.userInitiated` を反映した接続セッション。
     /// - Throws: 状態不正または保存失敗時のエラー。
-    func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession {
+    public func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession {
         guard session.endedAt != nil, session.needsStopReview else {
             throw ConnectionSessionRepositoryError.invalidState
         }
@@ -66,7 +68,7 @@ extension ConnectionSessionRepository {
     ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
     /// - Returns: 更新を保存できた場合は更新後セッション、条件を満たさない場合は `nil`。
     /// - Throws: 読込または保存に失敗した場合のエラー。
-    func saveDrivingKPI(
+    public func saveDrivingKPI(
         _ kpi: ConnectionSessionDrivingKPI,
         for sessionID: ConnectionSessionID,
         accountIdentifier: String

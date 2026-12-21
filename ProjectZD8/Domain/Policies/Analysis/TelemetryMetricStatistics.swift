@@ -1,25 +1,50 @@
 import Foundation
 
 /// 単一指標のロバスト統計値（中央値・p95・最小・最大・IQR・MAD・サンプル件数）を保持します。
-nonisolated struct TelemetryMetricStatistics: Equatable, Sendable {
+nonisolated public struct TelemetryMetricStatistics: Equatable, Sendable {
     /// 中央値（p50）です。
-    let median: Double
+    public let median: Double
     /// 95パーセンタイル値です。
-    let p95: Double
+    public let p95: Double
     /// 最小値です。
-    let minimum: Double
+    public let minimum: Double
     /// 最大値です。
-    let maximum: Double
+    public let maximum: Double
     /// 四分位範囲（Q3 - Q1）です。
-    let iqr: Double
+    public let iqr: Double
     /// 中央絶対偏差（MAD）です。
-    let mad: Double
+    public let mad: Double
     /// 統計計算に使用した有効サンプル件数です。
-    let sampleCount: Int
+    public let sampleCount: Int
     /// 非有限値または定義範囲外として除外した件数です。
-    let excludedOutOfRangeCount: Int
+    public let excludedOutOfRangeCount: Int
     /// 時系列で最後に観測された有効値です。
-    let latestValue: Double?
+    public let latestValue: Double?
+
+    /// 各項目を指定して `TelemetryMetricStatistics` を生成します。
+    ///
+    /// 責務: 全保持項目を指定値で初期化します。
+    public init(
+        median: Double,
+        p95: Double,
+        minimum: Double,
+        maximum: Double,
+        iqr: Double,
+        mad: Double,
+        sampleCount: Int,
+        excludedOutOfRangeCount: Int,
+        latestValue: Double?
+    ) {
+        self.median = median
+        self.p95 = p95
+        self.minimum = minimum
+        self.maximum = maximum
+        self.iqr = iqr
+        self.mad = mad
+        self.sampleCount = sampleCount
+        self.excludedOutOfRangeCount = excludedOutOfRangeCount
+        self.latestValue = latestValue
+    }
 
     /// 有限数値列からロバスト統計値を算出します。
     ///
@@ -28,7 +53,7 @@ nonisolated struct TelemetryMetricStatistics: Equatable, Sendable {
     ///   - values: 時系列順の有効数値配列。
     ///   - excludedOutOfRangeCount: 範囲外または非有限値として除外された件数。
     /// - Returns: 算出された統計値。有効値が0件の場合は `nil`。
-    static func compute(from values: [Double], excludedOutOfRangeCount: Int = 0) -> TelemetryMetricStatistics? {
+    public static func compute(from values: [Double], excludedOutOfRangeCount: Int = 0) -> TelemetryMetricStatistics? {
         let finiteValues = values.filter(\.isFinite)
         guard !finiteValues.isEmpty else {
             return nil
@@ -60,7 +85,7 @@ nonisolated struct TelemetryMetricStatistics: Equatable, Sendable {
     ///   - sorted: 昇順に整列済みの非空配列。
     ///   - ratio: 分位点比率（0.0〜1.0）。
     /// - Returns: 補間された分位値。
-    static func quantile(_ sorted: [Double], ratio: Double) -> Double {
+    public static func quantile(_ sorted: [Double], ratio: Double) -> Double {
         guard !sorted.isEmpty else { return 0 }
         if sorted.count == 1 { return sorted[0] }
         let clampedRatio = min(max(ratio, 0), 1)

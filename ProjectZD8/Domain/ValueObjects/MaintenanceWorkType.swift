@@ -1,7 +1,7 @@
 import Foundation
 
 /// 整備明細1行が表す作業の型です。
-nonisolated enum MaintenanceWorkType: String, Equatable, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceWorkType: String, Equatable, Codable, CaseIterable, Sendable {
     /// 消耗品を交換する定期交換です。
     case periodicReplacement
     /// 見て測って判定する点検・調整です。
@@ -18,7 +18,7 @@ nonisolated enum MaintenanceWorkType: String, Equatable, Codable, CaseIterable, 
     case troubleshooting
 
     /// 記録を重整備として扱う作業の型かを示します。
-    var isHeavy: Bool {
+    public var isHeavy: Bool {
         self == .unitSwap || self == .overhaul
     }
 }

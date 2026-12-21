@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 例外の約束: 保存値を復元できない・制約違反は `RoadRegulationRepositoryError.integrityConflict`、
 /// 保存領域の不足(SQLITE_FULL)は `.storageFull`、版の不在は `.notFound`、それ以外は `.unavailable`。
-nonisolated protocol RoadRegulationDatasetRepository: Sendable {
+nonisolated public protocol RoadRegulationDatasetRepository: Sendable {
     /// 有効な版を返します。
     ///
     /// 責務: `active` の版だけを都道府県コードの昇順で復元します。

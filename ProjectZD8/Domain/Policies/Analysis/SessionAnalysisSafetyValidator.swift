@@ -1,9 +1,9 @@
 import Foundation
 
 /// 車両変化検知要件に基づき、ヘルス割合・残存寿命・故障断定・修理処方・健全ベースライン等の禁止表現を検出するバリデータです。
-nonisolated struct SessionAnalysisSafetyValidator: Sendable {
+nonisolated public struct SessionAnalysisSafetyValidator: Sendable {
     /// 検出された禁止表現のカテゴリです。
-    nonisolated enum ViolationCategory: String, CaseIterable, Codable, Equatable, Sendable {
+    nonisolated public enum ViolationCategory: String, CaseIterable, Codable, Equatable, Sendable {
         /// ヘルススコアや健康度（%）を表す表現です。
         case healthPercentage
         /// 残存寿命や残り走行可能距離を断定する表現です。
@@ -17,22 +17,33 @@ nonisolated struct SessionAnalysisSafetyValidator: Sendable {
     }
 
     /// 検出された個別の違反情報です。
-    nonisolated struct Violation: Equatable, Sendable {
+    nonisolated public struct Violation: Equatable, Sendable {
         /// 違反カテゴリです。
-        let category: ViolationCategory
+        public let category: ViolationCategory
         /// 一致した表現またはパターンです。
-        let matchedTerm: String
+        public let matchedTerm: String
+
+        /// 各項目を指定して `Violation` を生成します。
+        ///
+        /// 責務: 全保持項目を指定値で初期化します。
+        public init(
+            category: ViolationCategory,
+            matchedTerm: String
+        ) {
+            self.category = category
+            self.matchedTerm = matchedTerm
+        }
     }
 
     /// 検証結果です。
-    nonisolated enum ValidationResult: Equatable, Sendable {
+    nonisolated public enum ValidationResult: Equatable, Sendable {
         /// 禁止表現は検出されませんでした。
         case valid
         /// 1件以上の禁止表現が検出されました。
         case rejected([Violation])
 
         /// 検証を通過したかを示します。
-        var isValid: Bool {
+        public var isValid: Bool {
             if case .valid = self { return true }
             return false
         }
@@ -48,14 +59,14 @@ nonisolated struct SessionAnalysisSafetyValidator: Sendable {
     /// バリデータを初期化します。
     ///
     /// 責務: 禁止表現検査ポリシーを生成します。
-    init() {}
+    public init() {}
 
     /// 単一テキストに禁止表現が含まれないかを検査します。
     ///
     /// 責務: 日英の禁止語句および数値割合パターンを検査し、違反があれば理由付きで拒否します。
     /// - Parameter text: 検査対象の文字列。
     /// - Returns: 検査結果（`.valid` または `.rejected`）。
-    func validate(_ text: String) -> ValidationResult {
+    public func validate(_ text: String) -> ValidationResult {
         let normalized = normalizeText(text)
         guard !normalized.isEmpty else {
             return .valid
@@ -73,7 +84,7 @@ nonisolated struct SessionAnalysisSafetyValidator: Sendable {
     /// 責務: 見出し・要約・箇条書き等の複数文字列をまとめて検査し、すべての違反を集約します。
     /// - Parameter texts: 検査対象の文字列配列。
     /// - Returns: すべて通過すれば `.valid`、1件でも違反があれば `.rejected`。
-    func validateAll(_ texts: [String]) -> ValidationResult {
+    public func validateAll(_ texts: [String]) -> ValidationResult {
         var allViolations: [Violation] = []
         for text in texts {
             if case let .rejected(violations) = validate(text) {
@@ -88,7 +99,7 @@ nonisolated struct SessionAnalysisSafetyValidator: Sendable {
     /// 責務: `validate(_:)` の結果から許可可否のみを簡潔に判定します。
     /// - Parameter text: 検査対象の文字列。
     /// - Returns: 禁止表現がなければ `true`。
-    func isSafe(_ text: String) -> Bool {
+    public func isSafe(_ text: String) -> Bool {
         validate(text).isValid
     }
 

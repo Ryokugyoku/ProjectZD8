@@ -1,16 +1,16 @@
 import Foundation
 
 /// 登録車両の識別値をZD8型式へ安全に照合します。
-nonisolated struct ZD8VehicleModelPolicy: Sendable {
+nonisolated public struct ZD8VehicleModelPolicy: Sendable {
     /// 専用PID表示に使用する型式文字列です。
-    static let modelCode = "ZD8"
+    public static let modelCode = "ZD8"
 
     /// 国内型式または確認済み海外VIN接頭辞をZD8へ照合します。
     ///
     /// 責務: 1件の車両識別文字列をZD8型式の適用可否へ変換します。
     /// - Parameter identifier: VINまたはOBD由来の車両識別文字列。
     /// - Returns: `ZD8` または `JF1ZD` で始まる場合は `true`。
-    func matches(_ identifier: String?) -> Bool {
+    public func matches(_ identifier: String?) -> Bool {
         guard let normalized = identifier?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased(),
@@ -23,7 +23,12 @@ nonisolated struct ZD8VehicleModelPolicy: Sendable {
     /// 責務: 1台の登録車両が持つVINとOBD識別子をZD8型式へ照合します。
     /// - Parameter vehicle: 判定する登録車両プロフィール。
     /// - Returns: いずれかの識別値がZD8を示す場合は `true`。
-    func matches(_ vehicle: VehicleProfile) -> Bool {
+    public func matches(_ vehicle: VehicleProfile) -> Bool {
         matches(vehicle.vin) || matches(vehicle.obdIdentifier)
     }
+
+    /// `ZD8VehicleModelPolicy` を生成します。
+    ///
+    /// 責務: 既定状態の `ZD8VehicleModelPolicy` インスタンスを生成します。
+    public init() {}
 }

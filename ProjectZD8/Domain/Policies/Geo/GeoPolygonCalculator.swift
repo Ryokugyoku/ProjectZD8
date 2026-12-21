@@ -1,14 +1,14 @@
 import Foundation
 
 /// 多角形(輪)の内外判定と、境界までの距離を求めます。
-nonisolated struct GeoPolygonCalculator: Sendable {
+nonisolated public struct GeoPolygonCalculator: Sendable {
     /// 境界までの距離に使う、点と線の近さの計算器です。
     private let proximityCalculator = GeoPolylineProximityCalculator()
 
     /// 状態を持たない計算器を作ります。
     ///
     /// 責務: 定数だけで計算する多角形の計算器を構築します。
-    init() {}
+    public init() {}
 
     /// 点が輪の内側にあるかを偶奇判定で返します。
     ///
@@ -17,7 +17,7 @@ nonisolated struct GeoPolygonCalculator: Sendable {
     ///   - point: 調べる点。
     ///   - ring: 輪の点の列(閉じていても閉じていなくてもよい)。
     /// - Returns: 横切る辺の数が奇数なら `true`。点が3つ未満なら `false`。
-    func contains(_ point: GeoCoordinate, ring: [GeoCoordinate]) -> Bool {
+    public func contains(_ point: GeoCoordinate, ring: [GeoCoordinate]) -> Bool {
         guard ring.count >= 3 else { return false }
         var isInside = false
         var previous = ring[ring.count - 1]
@@ -37,7 +37,7 @@ nonisolated struct GeoPolygonCalculator: Sendable {
     ///   - point: 調べる点。
     ///   - ring: 輪の点の列(閉じていても閉じていなくてもよい)。
     /// - Returns: 境界までの距離。長さのある辺が無ければ `nil`。
-    func distanceToBoundaryMeters(_ point: GeoCoordinate, ring: [GeoCoordinate]) -> Double? {
+    public func distanceToBoundaryMeters(_ point: GeoCoordinate, ring: [GeoCoordinate]) -> Double? {
         proximityCalculator.nearest(to: point, on: closed(ring))?.distanceMeters
     }
 

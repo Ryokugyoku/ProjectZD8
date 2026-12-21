@@ -5,15 +5,28 @@ import Foundation
 /// - 総距離 50,000 m 以下: 開始地点（0 m）および 5,000 m 移動ごとに最大 10 点（`.everyFiveKilometers`）。
 /// - 総距離 50,000 m 超: 出発地点（0 m）から到着地点（総距離）まで均等 10 分割（`.tenEqualDivisions`）。
 /// - 時間トリガーは一切使用せず、1 セッションあたり最大 10 点を厳守します。
-nonisolated struct DrivingEnvironmentSamplingPolicy: Sendable {
+nonisolated public struct DrivingEnvironmentSamplingPolicy: Sendable {
     /// サンプリング計画の出力結果です。
-    nonisolated struct Plan: Equatable, Sendable {
+    nonisolated public struct Plan: Equatable, Sendable {
         /// 適用されたサンプリング戦略。
-        let strategy: DrivingEnvironmentSamplingStrategy
+        public let strategy: DrivingEnvironmentSamplingStrategy
         /// 有効な位置サンプル列から計算した総移動距離（m）。
-        let totalDistanceMeters: Double
+        public let totalDistanceMeters: Double
         /// 生成されたサンプリング地点列（1〜10 点、sequence 昇順）。
-        let points: [DrivingEnvironmentSamplePoint]
+        public let points: [DrivingEnvironmentSamplePoint]
+
+        /// 各項目を指定して `Plan` を生成します。
+        ///
+        /// 責務: 全保持項目を指定値で初期化します。
+        public init(
+            strategy: DrivingEnvironmentSamplingStrategy,
+            totalDistanceMeters: Double,
+            points: [DrivingEnvironmentSamplePoint]
+        ) {
+            self.strategy = strategy
+            self.totalDistanceMeters = totalDistanceMeters
+            self.points = points
+        }
     }
 
     /// 内部計算用の軌跡ノードです。
@@ -29,15 +42,15 @@ nonisolated struct DrivingEnvironmentSamplingPolicy: Sendable {
     }
 
     /// 5 km 刻みと均等 10 分割を切り替える総距離しきい値（m）。
-    static let distanceThresholdMeters = 50_000.0
+    public static let distanceThresholdMeters = 50_000.0
     /// 50 km 以下時のサンプリング間隔（m）。
-    static let stepIntervalMeters = 5_000.0
+    public static let stepIntervalMeters = 5_000.0
     /// 1 セッションあたりの最大サンプリング地点数。
-    static let maximumSampleCount = 10
+    public static let maximumSampleCount = 10
     /// 有効な位置として採用する水平精度の既定上限（m）。
-    static let defaultMaximumHorizontalAccuracyMeters = 100.0
+    public static let defaultMaximumHorizontalAccuracyMeters = 100.0
     /// 座標差分から進行方位を算出するための既定の最小移動距離（m）。
-    static let defaultMinimumHeadingDisplacementMeters = 1.0
+    public static let defaultMinimumHeadingDisplacementMeters = 1.0
 
     /// 採用する水平精度の上限（m）。
     private let maximumHorizontalAccuracyMeters: Double
@@ -53,7 +66,7 @@ nonisolated struct DrivingEnvironmentSamplingPolicy: Sendable {
     ///   - maximumHorizontalAccuracyMeters: 有効点として採用する水平精度上限（m）。
     ///   - minimumHeadingDisplacementMeters: 座標差分から方位を算出するための最小距離（m）。
     ///   - distanceCalculator: 距離・方位計算器。
-    init(
+    public init(
         maximumHorizontalAccuracyMeters: Double = defaultMaximumHorizontalAccuracyMeters,
         minimumHeadingDisplacementMeters: Double = defaultMinimumHeadingDisplacementMeters,
         distanceCalculator: GeoDistanceCalculator = .init()
@@ -69,7 +82,7 @@ nonisolated struct DrivingEnvironmentSamplingPolicy: Sendable {
     /// 有効な位置が 1 点も無い場合はフォールバックせず `nil` を返します。
     /// - Parameter fixes: セッションの位置観測列。
     /// - Returns: 生成されたサンプリング計画。有効点 0 件時は `nil`。
-    func makePlan(from fixes: [LocationFix]) -> Plan? {
+    public func makePlan(from fixes: [LocationFix]) -> Plan? {
         let nodes = buildTrackNodes(from: fixes)
         guard let lastNode = nodes.last else { return nil }
 
@@ -90,7 +103,7 @@ nonisolated struct DrivingEnvironmentSamplingPolicy: Sendable {
     /// 責務: セッション保存サンプル列を単調時刻・連番順に整列してサンプリング計画を生成します。
     /// - Parameter samples: 接続セッションの位置サンプル列。
     /// - Returns: 生成されたサンプリング計画。有効点 0 件時は `nil`。
-    func makePlan(from samples: [ConnectionSessionLocationSample]) -> Plan? {
+    public func makePlan(from samples: [ConnectionSessionLocationSample]) -> Plan? {
         let orderedFixes = samples
             .sorted { lhs, rhs in
                 if lhs.fix.monotonicNanoseconds != rhs.fix.monotonicNanoseconds {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 規制の当てはめや判定を「判定できない」にした理由です。
-nonisolated enum RoadRegulationUndeterminedReason: String, CaseIterable, Sendable {
+nonisolated public enum RoadRegulationUndeterminedReason: String, CaseIterable, Sendable {
     /// 規制の線分が粗く、どの道か決められない。
     case coarseGeometry
     /// 結果の違う候補が僅差で並ぶ。

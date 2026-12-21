@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `GRDBDrivingEnvironmentSnapshotRepository` と永続化レコードの保存・検索・削除・整合性検証をテストします。
+@MainActor
 final class GRDBDrivingEnvironmentSnapshotRepositoryTests: XCTestCase {
     /// Snapshot と Samples（全フィールド・風向投影あり/なし）の原子的保存と復元、アカウント分離を検証します。
     ///

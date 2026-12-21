@@ -1,7 +1,7 @@
 import Foundation
 
 /// オーバーホールの作業の段階です。宣言の順が作業の順です。
-nonisolated enum MaintenanceOverhaulStage: String, Equatable, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceOverhaulStage: String, Equatable, Codable, CaseIterable, Sendable {
     /// 分解です。
     case disassembly
     /// 測定・点検です。

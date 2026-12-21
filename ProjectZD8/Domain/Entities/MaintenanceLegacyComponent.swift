@@ -1,7 +1,7 @@
 import Foundation
 
 /// 旧形式の整備記録が持っていた部品の区分です。旧データの復号と変換だけに使います。
-nonisolated enum MaintenanceLegacyComponent: String, Equatable, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceLegacyComponent: String, Equatable, Codable, CaseIterable, Sendable {
     /// エンジンオイルです。
     case engineOil
     /// オイルフィルターです。

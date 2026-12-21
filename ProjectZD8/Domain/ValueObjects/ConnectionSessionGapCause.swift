@@ -1,5 +1,5 @@
 /// 連続取得区間の間に空白が生じた直接原因です。
-nonisolated enum ConnectionSessionGapCause: String, Codable, Equatable, Sendable {
+nonisolated public enum ConnectionSessionGapCause: String, Codable, Equatable, Sendable {
     /// アダプターまたは車両との通信境界が失われました。
     case linkLost
     /// アプリプロセスが終了しました。

@@ -1,13 +1,13 @@
 /// 互換性判定でreaderが理解できる契約version集合です。
-nonisolated struct SupportedAcquisitionContractVersions: Equatable, Sendable {
+nonisolated public struct SupportedAcquisitionContractVersions: Equatable, Sendable {
     /// 対応するmanifest構造versionです。
-    let manifestVersions: Set<Int>
+    public let manifestVersions: Set<Int>
     /// 対応する保存schema契約versionです。
-    let schemaContractVersions: Set<Int>
+    public let schemaContractVersions: Set<Int>
     /// 対応するpolling方針versionです。
-    let pollingPolicyVersions: Set<Int>
+    public let pollingPolicyVersions: Set<Int>
     /// 対応するmodel入力契約versionです。
-    let modelInputManifestVersions: Set<Int>
+    public let modelInputManifestVersions: Set<Int>
 
     /// readerが明示対応するversion集合を生成します。
     ///
@@ -17,7 +17,7 @@ nonisolated struct SupportedAcquisitionContractVersions: Equatable, Sendable {
     ///   - schemaContractVersions: 対応する保存schema契約version。
     ///   - pollingPolicyVersions: 対応するpolling方針version。
     ///   - modelInputManifestVersions: 対応するmodel入力契約version。
-    init(
+    public init(
         manifestVersions: Set<Int>,
         schemaContractVersions: Set<Int>,
         pollingPolicyVersions: Set<Int>,
@@ -31,11 +31,11 @@ nonisolated struct SupportedAcquisitionContractVersions: Equatable, Sendable {
 }
 
 /// 人間が明示承認した取得時定義から別定義への再decode契約です。
-nonisolated struct ApprovedAcquisitionPIDRedecode: Equatable, Sendable {
+nonisolated public struct ApprovedAcquisitionPIDRedecode: Equatable, Sendable {
     /// 変更されない取得時PID snapshotです。
-    let acquiredDefinition: AcquisitionPIDDefinitionSnapshot
+    public let acquiredDefinition: AcquisitionPIDDefinitionSnapshot
     /// 再decodeで使用を承認されたPID snapshotです。
-    let approvedDefinition: AcquisitionPIDDefinitionSnapshot
+    public let approvedDefinition: AcquisitionPIDDefinitionSnapshot
 
     /// 取得時定義と承認済み再decode定義の対を生成します。
     ///
@@ -43,14 +43,14 @@ nonisolated struct ApprovedAcquisitionPIDRedecode: Equatable, Sendable {
     /// - Parameters:
     ///   - acquiredDefinition: 変更しない取得時PID snapshot。
     ///   - approvedDefinition: 再decodeで使用を承認されたPID snapshot。
-    init(acquiredDefinition: AcquisitionPIDDefinitionSnapshot, approvedDefinition: AcquisitionPIDDefinitionSnapshot) {
+    public init(acquiredDefinition: AcquisitionPIDDefinitionSnapshot, approvedDefinition: AcquisitionPIDDefinitionSnapshot) {
         self.acquiredDefinition = acquiredDefinition
         self.approvedDefinition = approvedDefinition
     }
 }
 
 /// manifestが互換ではない機械判定理由です。
-nonisolated enum AcquisitionManifestIncompatibilityReason: String, Equatable, Hashable, Sendable {
+nonisolated public enum AcquisitionManifestIncompatibilityReason: String, Equatable, Hashable, Sendable {
     /// manifest構造versionが異なります。
     case manifestVersionMismatch
     /// アプリまたはbuild versionが異なります。
@@ -80,7 +80,7 @@ nonisolated enum AcquisitionManifestIncompatibilityReason: String, Equatable, Ha
 }
 
 /// manifest互換性を証拠不足で決められない機械判定理由です。
-nonisolated enum AcquisitionManifestUnknownReason: String, Equatable, Hashable, Sendable {
+nonisolated public enum AcquisitionManifestUnknownReason: String, Equatable, Hashable, Sendable {
     /// 取得manifest自体がありません。
     case manifestMissing
     /// manifest構造versionが欠落しています。
@@ -112,7 +112,7 @@ nonisolated enum AcquisitionManifestUnknownReason: String, Equatable, Hashable, 
 }
 
 /// 2件の取得manifestに対する排他的互換性結果です。
-nonisolated enum AcquisitionManifestCompatibility: Equatable, Sendable {
+nonisolated public enum AcquisitionManifestCompatibility: Equatable, Sendable {
     /// 全ての比較対象契約が一致します。
     case exactlyCompatible
     /// 差のある全PID定義が明示承認済み再decode契約に一致します。
@@ -124,7 +124,7 @@ nonisolated enum AcquisitionManifestCompatibility: Equatable, Sendable {
 }
 
 /// 取得manifest同士を明示versionとsemantic evidenceで比較します。
-nonisolated struct AcquisitionManifestCompatibilityPolicy: Sendable {
+nonisolated public struct AcquisitionManifestCompatibilityPolicy: Sendable {
     /// readerが明示対応するversion集合です。
     private let supportedVersions: SupportedAcquisitionContractVersions
 
@@ -132,7 +132,7 @@ nonisolated struct AcquisitionManifestCompatibilityPolicy: Sendable {
     ///
     /// 責務: manifest互換性判定で既知とする契約versionのauthorityを固定します。
     /// - Parameter supportedVersions: readerが明示対応する4種類のversion集合。
-    init(supportedVersions: SupportedAcquisitionContractVersions) {
+    public init(supportedVersions: SupportedAcquisitionContractVersions) {
         self.supportedVersions = supportedVersions
     }
 
@@ -144,7 +144,7 @@ nonisolated struct AcquisitionManifestCompatibilityPolicy: Sendable {
     ///   - candidate: 比較するreaderまたは再decode側のmanifest。存在しない場合は `nil`。
     ///   - approvals: 方向付きの明示承認済みPID再decode契約。
     /// - Returns: 識別情報を含まないreasonを伴う排他的互換性結果。
-    func compatibility(
+    public func compatibility(
         acquired: ConnectionSessionAcquisitionManifest?,
         candidate: ConnectionSessionAcquisitionManifest?,
         approvals: [ApprovedAcquisitionPIDRedecode] = []

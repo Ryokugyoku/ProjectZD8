@@ -1,7 +1,7 @@
 import Foundation
 
 /// 傷・損傷の場所を示す、車の上面図の領域です。
-nonisolated enum MaintenanceDamageLocation: String, Codable, CaseIterable, Sendable {
+nonisolated public enum MaintenanceDamageLocation: String, Codable, CaseIterable, Sendable {
     /// フロントバンパーです。
     case frontBumper = "front_bumper"
     /// ボンネットです。

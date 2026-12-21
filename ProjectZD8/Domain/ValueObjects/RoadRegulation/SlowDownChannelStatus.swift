@@ -1,7 +1,7 @@
 import Foundation
 
 /// 徐行の経路でいま乗っている規制の状態です。
-nonisolated enum SlowDownChannelStatus: Equatable, Sendable {
+nonisolated public enum SlowDownChannelStatus: Equatable, Sendable {
     /// まだ確定していない。
     case pending
     /// 徐行の区間に乗っていない。

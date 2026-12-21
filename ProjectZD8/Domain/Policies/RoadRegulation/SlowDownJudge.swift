@@ -1,7 +1,7 @@
 import Foundation
 
 /// 徐行の区間の通過について、合否を付けずに区間内の最高車速を返します。
-nonisolated struct SlowDownJudge: Sendable {
+nonisolated public struct SlowDownJudge: Sendable {
     /// 判定に使うしきい値。
     private let thresholds: RoadRegulationMatchingThresholds
 
@@ -9,7 +9,7 @@ nonisolated struct SlowDownJudge: Sendable {
     ///
     /// 責務: 判定に使うしきい値を保持します。
     /// - Parameter thresholds: 徐行の参考の速さを含むしきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -20,7 +20,7 @@ nonisolated struct SlowDownJudge: Sendable {
     ///   - traversal: 徐行の経路の区間。
     ///   - speeds: 走行全体の車速の時系列。
     /// - Returns: 判定結果。
-    func judge(_ traversal: RoadRegulationTraversal, speeds: VehicleSpeedTimeline) -> SlowDownJudgement {
+    public func judge(_ traversal: RoadRegulationTraversal, speeds: VehicleSpeedTimeline) -> SlowDownJudgement {
         SlowDownJudgement(traversal: traversal, verdict: verdict(for: traversal, speeds: speeds))
     }
 

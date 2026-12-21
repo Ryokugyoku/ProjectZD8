@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 例外の約束: セッション不在・制約違反・保存値をDomainへ復元できない場合は
 /// `ConnectionSessionRepositoryError.integrityConflict`、それ以外の保存・読取失敗は `.unavailable`。
-nonisolated protocol ConnectionSessionLocationRepository: Sendable {
+nonisolated public protocol ConnectionSessionLocationRepository: Sendable {
     /// 位置を1点追記します。
     ///
     /// 責務: 同じ書込みの中で `sequence` を最大値+1で採番して位置を追加します(続行で復帰したセッションでも連番が続きます)。

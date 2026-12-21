@@ -1,7 +1,7 @@
 import Foundation
 
 /// 保存された制限付きPID数式を応答バイトへ適用します。
-nonisolated struct OBDPIDFormulaEvaluator {
+nonisolated public struct OBDPIDFormulaEvaluator {
     /// PID定義の数式を指定バイト列で評価します。
     ///
     /// 責務: 1件の検証対象PID式を副作用なく有限数値へ変換します。
@@ -10,7 +10,7 @@ nonisolated struct OBDPIDFormulaEvaluator {
     ///   - bytes: OBD応答からServiceとPIDを除いた未加工データバイト。
     /// - Returns: 定義式を適用した有限数値。
     /// - Throws: バイト不足、不正構文、未提供変数、ゼロ除算、非有限結果の場合は `OBDPIDFormulaError`。
-    func evaluate(_ definition: OBDPIDDefinition, bytes: [UInt8]) throws -> Double {
+    public func evaluate(_ definition: OBDPIDDefinition, bytes: [UInt8]) throws -> Double {
         guard let requiredByteCount = definition.requiredByteCount,
               let formula = definition.formula else { throw OBDPIDFormulaError.invalidExpression }
         guard bytes.count >= requiredByteCount else {
@@ -24,6 +24,11 @@ nonisolated struct OBDPIDFormulaEvaluator {
         guard value.isFinite else { throw OBDPIDFormulaError.nonFiniteResult }
         return value
     }
+
+    /// `OBDPIDFormulaEvaluator` を生成します。
+    ///
+    /// 責務: 既定状態の `OBDPIDFormulaEvaluator` インスタンスを生成します。
+    public init() {}
 }
 
 /// PID式の許可済みトークンだけを再帰下降で評価します。

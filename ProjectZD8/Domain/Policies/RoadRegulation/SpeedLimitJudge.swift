@@ -1,7 +1,7 @@
 import Foundation
 
 /// 最高速度の区間の通過を、区間の窓の中の車速と制限速度 + 許容幅で判定します。
-nonisolated struct SpeedLimitJudge: Sendable {
+nonisolated public struct SpeedLimitJudge: Sendable {
     /// 超過の連続1つの要約です。
     private struct ExceedRun {
         /// 連続の中の最高車速(km/h)。
@@ -17,7 +17,7 @@ nonisolated struct SpeedLimitJudge: Sendable {
     ///
     /// 責務: 判定に使うしきい値を保持します。
     /// - Parameter thresholds: 許容幅・超過の連続・取得間隔などのしきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.thresholds = thresholds
     }
 
@@ -28,7 +28,7 @@ nonisolated struct SpeedLimitJudge: Sendable {
     ///   - traversal: 最高速度の経路の区間。
     ///   - speeds: 走行全体の車速の時系列。
     /// - Returns: 判定結果。規制に乗っていない区間の `limitKph` は `nil`。
-    func judge(_ traversal: RoadRegulationTraversal, speeds: VehicleSpeedTimeline) -> SpeedLimitJudgement {
+    public func judge(_ traversal: RoadRegulationTraversal, speeds: VehicleSpeedTimeline) -> SpeedLimitJudgement {
         guard case .speedLimit(let status) = traversal.status else {
             return SpeedLimitJudgement(traversal: traversal, limitKph: nil, verdict: .undeterminable(.outsideRegulationData))
         }

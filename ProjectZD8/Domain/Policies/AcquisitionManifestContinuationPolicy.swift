@@ -5,11 +5,11 @@
 /// (常駐リンクは初期化時に判定し、手動接続は判定しません)、Rawの解釈(PID定義、要求順、各契約version)には関わらないためです。
 /// これを比較に含めると、常駐リンクで始めた記録を手動接続で続ける場合やその逆で、取得が保存失敗で終わります。
 /// 保存済みmanifestは書き換えないので、最初に保存した判定結果がそのまま残ります。
-nonisolated struct AcquisitionManifestContinuationPolicy: Sendable {
+nonisolated public struct AcquisitionManifestContinuationPolicy: Sendable {
     /// 状態を持たない判定を生成します。
     ///
     /// 責務: 続行可否の判定を構築します。
-    init() {}
+    public init() {}
 
     /// 保存済みmanifestのセッションへ、要求されたmanifestの取得を続けて記録できるかを返します。
     ///
@@ -18,7 +18,7 @@ nonisolated struct AcquisitionManifestContinuationPolicy: Sendable {
     ///   - stored: セッションに保存済みのmanifest。
     ///   - requested: 続きの取得が確定したmanifest。
     /// - Returns: 各契約version、アプリversion、要求順、PID定義、取得platformがすべて一致すれば `true`。
-    func canContinue(
+    public func canContinue(
         stored: ConnectionSessionAcquisitionManifest,
         requested: ConnectionSessionAcquisitionManifest
     ) -> Bool {

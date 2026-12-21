@@ -1,14 +1,14 @@
 import Foundation
 
 /// 点と線(点の列)の近さを、点を中心にした局所平面で求めます。
-nonisolated struct GeoPolylineProximityCalculator: Sendable {
+nonisolated public struct GeoPolylineProximityCalculator: Sendable {
     /// 線分の長さと方位を求める計算器です。
     private let distanceCalculator = GeoDistanceCalculator()
 
     /// 状態を持たない計算器を作ります。
     ///
     /// 責務: 定数だけで計算する近さの計算器を構築します。
-    init() {}
+    public init() {}
 
     /// 点に最も近い線分の近さを返します。
     ///
@@ -56,7 +56,7 @@ nonisolated struct GeoPolylineProximityCalculator: Sendable {
     /// 責務: 隣り合う点の距離を合計します。
     /// - Parameter polyline: 線の点の列。
     /// - Returns: 全長。点が2つ未満なら0。
-    func pathLengthMeters(_ polyline: [GeoCoordinate]) -> Double {
+    public func pathLengthMeters(_ polyline: [GeoCoordinate]) -> Double {
         zip(polyline, polyline.dropFirst()).reduce(0) { total, pair in
             total + distanceCalculator.distanceMeters(pair.0, pair.1)
         }

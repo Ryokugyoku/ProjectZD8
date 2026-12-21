@@ -1,28 +1,28 @@
 import Foundation
 
 /// 1本の締結部品に対する組立時エビデンスです。
-nonisolated struct FastenerInstallationEvidence: Identifiable, Equatable, Codable, Sendable {
+nonisolated public struct FastenerInstallationEvidence: Identifiable, Equatable, Codable, Sendable {
     /// 締結証跡の安定IDです。
-    let id: UUID
+    public let id: UUID
     /// 図面、写真、現物と照合できる取付位置です。
-    var position: String
+    public var position: String
     /// 実際に締め付けたトルク値です。
-    var torqueNewtonMeters: Double?
+    public var torqueNewtonMeters: Double?
     /// 使用した工具またはトルクレンチです。
-    var tool: String
+    public var tool: String
     /// 締結を実施した担当者です。
-    var tightenedBy: String
+    public var tightenedBy: String
     /// 締結を実施した日時です。
-    var tightenedAt: Date?
+    public var tightenedAt: Date?
     /// 締結状態を示す写真IDです。
-    var photoIDs: [UUID]
+    public var photoIDs: [UUID]
     /// 個別締結に関する補足です。
-    var notes: String
+    public var notes: String
 
     /// 位置を起点に個別締結証跡を生成します。
     ///
     /// 責務: 1本の締結位置へトルクと実施情報を関連付けます。
-    init(
+    public init(
         id: UUID = UUID(),
         position: String,
         torqueNewtonMeters: Double? = nil,
@@ -44,59 +44,59 @@ nonisolated struct FastenerInstallationEvidence: Identifiable, Equatable, Codabl
 }
 
 /// 1台の登録車両へ必ず関連付く整備記録です。重さ(`kind`)は明細から導出します。
-nonisolated struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable {
+nonisolated public struct MaintenanceRecord: Identifiable, Equatable, Codable, Sendable {
     /// 現在の保存形式の版番号です。
-    static let currentSchemaVersion = 2
+    public static let currentSchemaVersion = 2
 
     /// 整備記録の安定IDです。
-    let id: MaintenanceRecordID
+    public let id: MaintenanceRecordID
     /// 記録対象となる登録車両の安定IDです。
-    let vehicleID: VehicleID
+    public let vehicleID: VehicleID
     /// 一覧で作業を識別する表題です。
-    var title: String
+    public var title: String
     /// 表題を手で変えたかを示します。
-    var isTitleCustomized: Bool
+    public var isTitleCustomized: Bool
     /// 整備を実施した日時です。
-    var performedAt: Date
+    public var performedAt: Date
     /// 整備時点の走行距離です。
-    var odometerKilometers: Double?
+    public var odometerKilometers: Double?
     /// 実施者です。
-    var performer: MaintenancePerformer
+    public var performer: MaintenancePerformer
     /// 費用の合計です。
-    var totalCost: Decimal?
+    public var totalCost: Decimal?
     /// 作業全体の詳しい記録です。
-    var notes: String
+    public var notes: String
     /// 記録の進行状態です。
-    var status: MaintenanceRecordStatus
+    public var status: MaintenanceRecordStatus
     /// 作業明細です。
-    var workItems: [MaintenanceWorkItem]
+    public var workItems: [MaintenanceWorkItem]
     /// 作業前後や部品状態を残す写真です。
-    var photos: [MaintenancePhoto]
+    public var photos: [MaintenancePhoto]
     /// オーバーホール時の分解・締結追跡です。
-    var fastenerGroups: [MaintenanceFastenerGroup]
+    public var fastenerGroups: [MaintenanceFastenerGroup]
     /// 記録を作成した日時です。
-    let createdAt: Date
+    public let createdAt: Date
     /// 最後に記録内容を更新した日時です。
-    var updatedAt: Date
+    public var updatedAt: Date
     /// 全端末へ削除を伝播する墓石日時です。
-    var deletedAt: Date?
+    public var deletedAt: Date?
     /// 外装の傷・損傷の内容です。nil でない記録を「損傷の記録」とします。
-    var damage: MaintenanceDamageReport?
+    public var damage: MaintenanceDamageReport?
     /// オーバーホールの段階ごとの完了の記録です。`MaintenanceOverhaulStage.allCases` の順に並びます。
-    var overhaulStageChecks: [MaintenanceOverhaulStageCheck]
+    public var overhaulStageChecks: [MaintenanceOverhaulStageCheck]
 
     /// 損傷の記録かを示します。
-    var isDamageReport: Bool { damage != nil }
+    public var isDamageReport: Bool { damage != nil }
 
     /// 記録の重さです。重い作業の明細か締結記録があれば重整備です。
-    var kind: MaintenanceKind {
+    public var kind: MaintenanceKind {
         workItems.contains { $0.workType.isHeavy } || !fastenerGroups.isEmpty ? .heavy : .light
     }
 
     /// 車両IDを必須として整備記録を生成します。
     ///
     /// 責務: 1台の登録車両へ整備内容と証跡を関連付けます。
-    init(
+    public init(
         id: MaintenanceRecordID = MaintenanceRecordID(),
         vehicleID: VehicleID,
         title: String,
@@ -151,7 +151,7 @@ nonisolated extension MaintenanceRecord {
     /// 責務: 版番号なしは旧形式として変換し、2は通常復号し、それ以外は破損として拒否します。
     /// - Parameter decoder: 復号元。
     /// - Throws: 未対応の版番号またはJSONが不正な場合の復号エラー。
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         switch try container.decodeIfPresent(Int.self, forKey: .schemaVersion) {
         case nil:
@@ -200,7 +200,7 @@ nonisolated extension MaintenanceRecord {
     /// 責務: 全項目と版番号を書き出し、導出値の `kind` は書きません。
     /// - Parameter encoder: 符号化先。
     /// - Throws: 符号化に失敗した場合のエラー。
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(Self.currentSchemaVersion, forKey: .schemaVersion)
         try container.encode(id, forKey: .id)

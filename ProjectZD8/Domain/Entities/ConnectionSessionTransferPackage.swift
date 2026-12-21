@@ -1,11 +1,11 @@
 /// CloudKitを介してセッションID単位で移動する未デコードログです。
-nonisolated struct ConnectionSessionTransferPackage: Codable, Equatable, Sendable {
+nonisolated public struct ConnectionSessionTransferPackage: Codable, Equatable, Sendable {
     /// Rawログを所有する安定セッションIDです。
-    let sessionID: ConnectionSessionID
+    public let sessionID: ConnectionSessionID
     /// Rawログを所有するAppleアカウント識別子です。
-    let accountIdentifier: String
+    public let accountIdentifier: String
     /// セッション順序を保持する全Raw応答です。
-    let entries: [ConnectionSessionRawLogEntry]
+    public let entries: [ConnectionSessionRawLogEntry]
 
     /// セッション識別情報と全Raw応答を1件の転送単位として生成します。
     ///
@@ -14,7 +14,7 @@ nonisolated struct ConnectionSessionTransferPackage: Codable, Equatable, Sendabl
     ///   - sessionID: Rawログを所有する安定セッションID。
     ///   - accountIdentifier: Rawログを所有するAppleアカウント識別子。
     ///   - entries: セッション順に並ぶ未デコードRaw応答。
-    init(
+    public init(
         sessionID: ConnectionSessionID,
         accountIdentifier: String,
         entries: [ConnectionSessionRawLogEntry]
@@ -30,7 +30,7 @@ nonisolated struct ConnectionSessionTransferPackage: Codable, Equatable, Sendabl
     /// - Parameters:
     ///   - session: 安定IDと所有アカウントを提供する接続セッション。
     ///   - entries: セッション順に並ぶ未デコードRaw応答。
-    init(session: ConnectionSession, entries: [ConnectionSessionRawLogEntry]) {
+    public init(session: ConnectionSession, entries: [ConnectionSessionRawLogEntry]) {
         self.init(
             sessionID: session.id,
             accountIdentifier: session.accountIdentifier,
@@ -40,11 +40,11 @@ nonisolated struct ConnectionSessionTransferPackage: Codable, Equatable, Sendabl
 }
 
 /// CloudKitから検証済みで取得したセッションPayloadです。
-nonisolated struct VerifiedConnectionSessionTransfer: Equatable, Sendable {
+nonisolated public struct VerifiedConnectionSessionTransfer: Equatable, Sendable {
     /// 復元するセッションPayloadです。
-    let package: ConnectionSessionTransferPackage
+    public let package: ConnectionSessionTransferPackage
     /// CloudKit AssetバイトのSHA-256です。
-    let manifestDigest: String
+    public let manifestDigest: String
 
     /// 検証済みPayloadとDigestを生成します。
     ///
@@ -52,7 +52,7 @@ nonisolated struct VerifiedConnectionSessionTransfer: Equatable, Sendable {
     /// - Parameters:
     ///   - package: 復元するセッションPayload。
     ///   - manifestDigest: AssetバイトのSHA-256。
-    init(package: ConnectionSessionTransferPackage, manifestDigest: String) {
+    public init(package: ConnectionSessionTransferPackage, manifestDigest: String) {
         self.package = package
         self.manifestDigest = manifestDigest
     }

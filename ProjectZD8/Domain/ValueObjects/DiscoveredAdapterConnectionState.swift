@@ -1,7 +1,7 @@
 import Foundation
 
 /// アダプター候補を検出した時点のシステム接続状態を表します。
-enum DiscoveredAdapterConnectionState: String, Equatable, Sendable {
+public enum DiscoveredAdapterConnectionState: String, Equatable, Sendable {
     /// 周辺機器が切断されています。
     case disconnected
 

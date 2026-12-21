@@ -1,5 +1,5 @@
 /// 位置記録の状態の種類です。`rawValue` は永続化の CHECK 制約に固定されるため変更しません。
-nonisolated enum ConnectionSessionLocationEventKind: String, Codable, Equatable, Sendable, CaseIterable {
+nonisolated public enum ConnectionSessionLocationEventKind: String, Codable, Equatable, Sendable, CaseIterable {
     /// 正確な位置を記録しています。
     case recording
     /// 概略の位置だけを記録しています。

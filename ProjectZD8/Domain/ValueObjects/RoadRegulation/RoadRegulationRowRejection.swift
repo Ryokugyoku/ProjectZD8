@@ -1,7 +1,7 @@
 import Foundation
 
 /// 取り込みで CSV の行を捨てた理由です。`rawValue` は DB の CHECK 制約に固定されています。
-nonisolated enum RoadRegulationRowRejection: String, CaseIterable, Codable, Sendable {
+nonisolated public enum RoadRegulationRowRejection: String, CaseIterable, Codable, Sendable {
     /// 項目数が見出しと違う。
     case fieldCountMismatch
     /// 必須項目が欠けている。

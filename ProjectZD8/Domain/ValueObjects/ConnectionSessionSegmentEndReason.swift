@@ -1,5 +1,5 @@
 /// 接続セッション内で連続取得区間が終わった直接原因です。
-nonisolated enum ConnectionSessionSegmentEndReason: String, Codable, Equatable, Sendable {
+nonisolated public enum ConnectionSessionSegmentEndReason: String, Codable, Equatable, Sendable {
     /// アダプターまたは車両との通信境界が失われました。
     case linkLost
     /// アプリプロセスが終了しました。

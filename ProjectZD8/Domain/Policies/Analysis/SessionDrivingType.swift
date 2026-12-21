@@ -1,7 +1,7 @@
 import Foundation
 
 /// セッション全体の速度・回転数・負荷・稼働時間から判定した決定論的な走行タイプです。
-nonisolated enum SessionDrivingType: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
+nonisolated public enum SessionDrivingType: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
     /// 加減速や停止を含む市街地走行です。
     case cityStopAndGo
     /// 高速域での巡航が中心の走行です。
@@ -14,7 +14,7 @@ nonisolated enum SessionDrivingType: String, CaseIterable, Codable, Equatable, H
     case insufficientData
 
     /// 表示用のローカライズキーです。
-    var localizationKey: String {
+    public var localizationKey: String {
         "analysis.driving_type.\(rawValue)"
     }
 }

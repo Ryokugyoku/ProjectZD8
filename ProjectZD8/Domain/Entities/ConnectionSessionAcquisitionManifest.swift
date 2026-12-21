@@ -1,9 +1,9 @@
 /// 取得を生成したアプリのversionを表します。
-nonisolated struct AcquisitionApplicationVersion: Equatable, Sendable {
+nonisolated public struct AcquisitionApplicationVersion: Equatable, Sendable {
     /// ユーザー向けmarketing versionです。
-    let marketingVersion: String
+    public let marketingVersion: String
     /// 配布buildを識別するbuild versionです。
-    let buildVersion: String
+    public let buildVersion: String
 
     /// アプリとbuildのversionを生成します。
     ///
@@ -12,7 +12,7 @@ nonisolated struct AcquisitionApplicationVersion: Equatable, Sendable {
     ///   - marketingVersion: 空でないユーザー向けversion。
     ///   - buildVersion: 空でない配布build version。
     /// - Throws: いずれかが空の場合は `ConnectionSessionAcquisitionManifestError.invalidApplicationVersion`。
-    init(marketingVersion: String, buildVersion: String) throws {
+    public init(marketingVersion: String, buildVersion: String) throws {
         guard !marketingVersion.isEmpty, !buildVersion.isEmpty else {
             throw ConnectionSessionAcquisitionManifestError.invalidApplicationVersion
         }
@@ -22,25 +22,25 @@ nonisolated struct AcquisitionApplicationVersion: Equatable, Sendable {
 }
 
 /// 1件のsessionでRawを生成した取得条件の不変証拠です。
-nonisolated struct ConnectionSessionAcquisitionManifest: Equatable, Sendable {
+nonisolated public struct ConnectionSessionAcquisitionManifest: Equatable, Sendable {
     /// manifest構造のversionです。`nil` はlegacy欠落を表します。
-    let manifestVersion: Int?
+    public let manifestVersion: Int?
     /// 取得runtimeのアプリversionです。`nil` はlegacy欠落を表します。
-    let applicationVersion: AcquisitionApplicationVersion?
+    public let applicationVersion: AcquisitionApplicationVersion?
     /// 保存schema契約のversionです。`nil` はlegacy欠落を表します。
-    let schemaContractVersion: Int?
+    public let schemaContractVersion: Int?
     /// polling方針のversionです。`nil` はlegacy欠落を表します。
-    let pollingPolicyVersion: Int?
+    public let pollingPolicyVersion: Int?
     /// 順序付き要求PID集合です。`nil` はlegacy欠落を表します。
-    let orderedRequestedPIDs: OrderedAcquisitionPIDSet?
+    public let orderedRequestedPIDs: OrderedAcquisitionPIDSet?
     /// 取得時点のPID定義と能力選択snapshotです。
-    let pidDefinitions: [AcquisitionPIDDefinitionSnapshot]
+    public let pidDefinitions: [AcquisitionPIDDefinitionSnapshot]
     /// 端末名を含まない取得platformです。`nil` はlegacy欠落を表します。
-    let acquisitionPlatform: ConnectionSessionAcquisitionPlatform?
+    public let acquisitionPlatform: ConnectionSessionAcquisitionPlatform?
     /// model入力変換契約のversionです。`nil` はlegacy欠落を表します。
-    let modelInputManifestVersion: Int?
+    public let modelInputManifestVersion: Int?
     /// 初期化時に判定したチップ種別とATMA判定結果です。`nil` はlegacy欠落または未判定を表します。
-    let adapterProbeEvidence: AcquisitionAdapterProbeEvidence?
+    public let adapterProbeEvidence: AcquisitionAdapterProbeEvidence?
 
     /// session単位の取得manifestを生成します。
     ///
@@ -56,7 +56,7 @@ nonisolated struct ConnectionSessionAcquisitionManifest: Equatable, Sendable {
     ///   - modelInputManifestVersion: 正のmodel入力契約version、またはlegacy欠落を示す `nil`。
     ///   - adapterProbeEvidence: 初期化時のチップ種別とATMA判定結果、またはlegacy欠落・未判定を示す `nil`。
     /// - Throws: versionが正でない、PID snapshotが重複する、または要求PIDのsnapshotがない場合は対応する `ConnectionSessionAcquisitionManifestError`。
-    init(
+    public init(
         manifestVersion: Int?,
         applicationVersion: AcquisitionApplicationVersion?,
         schemaContractVersion: Int?,
@@ -93,7 +93,7 @@ nonisolated struct ConnectionSessionAcquisitionManifest: Equatable, Sendable {
 }
 
 /// session取得manifestを確定できない理由です。
-nonisolated enum ConnectionSessionAcquisitionManifestError: Error, Equatable, Sendable {
+nonisolated public enum ConnectionSessionAcquisitionManifestError: Error, Equatable, Sendable {
     /// アプリversionの一部が空です。
     case invalidApplicationVersion
     /// version契約値が正ではありません。

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 走行環境のサンプリング・気象取得・永続化で発生するドメインエラーです。
-nonisolated enum DrivingEnvironmentError: Error, Equatable, Sendable {
+nonisolated public enum DrivingEnvironmentError: Error, Equatable, Sendable {
     /// 対象セッションが存在しない、または操作対象アカウントと一致しない。
     case invalidSession
     /// 有効な位置サンプルが不足しており環境サンプリングを行えない。

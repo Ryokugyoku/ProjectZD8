@@ -1,24 +1,24 @@
 import Foundation
 
 /// 単一の観察系統におけるPID取得実績と未取得PIDを透明に保持します。
-nonisolated struct SystemTelemetryCoverage: Equatable, Identifiable, Sendable {
+nonisolated public struct SystemTelemetryCoverage: Equatable, Identifiable, Sendable {
     /// 対象の観察系統です。
-    let system: TelemetryObservationSystem
+    public let system: TelemetryObservationSystem
     /// 有効数値サンプルが1件以上観測されたPID種類数です。
-    let observedPIDCount: Int
+    public let observedPIDCount: Int
     /// 系統で基準として期待する主要PID種類数です。
-    let baselineExpectedPIDCount: Int
+    public let baselineExpectedPIDCount: Int
     /// 基準期待PIDのうち未取得または有効値ゼロのPID要求一覧です。
-    let missingBaselinePIDs: [OBDPIDRequest]
+    public let missingBaselinePIDs: [OBDPIDRequest]
     /// この系統に属する有効数値サンプルの合計件数です。
-    let totalSampleCount: Int
+    public let totalSampleCount: Int
     /// 非有限値または定義範囲外として除外したサンプル件数です。
-    let excludedOutOfRangeCount: Int
+    public let excludedOutOfRangeCount: Int
     /// 系統のカバレッジ充足状態です。
-    let status: CoverageStatus
+    public let status: CoverageStatus
 
     /// `Identifiable` が使用する系統識別子です。
-    var id: TelemetryObservationSystem { system }
+    public var id: TelemetryObservationSystem { system }
 
     /// 観測PID種類数・欠損PID・サンプル件数から系統カバレッジを生成します。
     ///
@@ -30,7 +30,7 @@ nonisolated struct SystemTelemetryCoverage: Equatable, Identifiable, Sendable {
     ///   - missingBaselinePIDs: 未取得の基準期待PID一覧。
     ///   - totalSampleCount: 有効サンプル合計件数。
     ///   - excludedOutOfRangeCount: 値域外・非有限として除外した件数。
-    init(
+    public init(
         system: TelemetryObservationSystem,
         observedPIDCount: Int,
         baselineExpectedPIDCount: Int,

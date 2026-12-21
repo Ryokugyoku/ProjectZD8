@@ -1,7 +1,7 @@
 import Foundation
 
 /// 車両横断比較および環境要約に適用する走行環境フィルタ条件です。
-nonisolated enum EnvironmentConditionFilter: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
+nonisolated public enum EnvironmentConditionFilter: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
     /// すべての条件のセッションを対象とします。
     case all
     /// 降雨なし・強風なしの穏やかな環境条件のみを対象とします。
@@ -10,7 +10,7 @@ nonisolated enum EnvironmentConditionFilter: String, CaseIterable, Codable, Equa
     case rainOrStrongWind
 
     /// 表示用のローカライズキーです。
-    var localizationKey: String {
+    public var localizationKey: String {
         "analysis.environment_filter.\(rawValue)"
     }
 }

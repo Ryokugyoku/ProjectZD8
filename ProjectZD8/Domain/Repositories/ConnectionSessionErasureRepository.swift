@@ -1,5 +1,6 @@
 /// 接続セッション本体と子Rawログをセッション単位で物理削除します。
-protocol ConnectionSessionErasureRepository {
+@MainActor
+public protocol ConnectionSessionErasureRepository {
     /// 指定アカウントが所有する1件の接続セッションを削除します。
     ///
     /// 責務: 1件のセッションIDに属する履歴本体と子Rawログを原子的に物理削除します。

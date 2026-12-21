@@ -1,5 +1,5 @@
 /// 受信CANフレームを接続セッション単位で永続化する能力です。
-nonisolated protocol ConnectionSessionCANFrameRepository: Sendable {
+nonisolated public protocol ConnectionSessionCANFrameRepository: Sendable {
     /// CANフレーム配列を1件のまとまりとして保存します。
     ///
     /// 責務: 採番済みフレーム配列を全件保存するか1件も保存しないかのどちらかで指定セッションへ追加します。

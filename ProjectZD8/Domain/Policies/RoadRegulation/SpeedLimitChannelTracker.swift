@@ -10,7 +10,7 @@ import Foundation
 /// 3. 粗い線分の近く → `undeterminable(.coarseGeometry, id)`。
 /// 4. 区域(114)を `SpeedLimitZoneClassifier` で決める。
 /// 5. どれにも当たらない → `unregulated`。
-nonisolated struct SpeedLimitChannelTracker: Sendable {
+nonisolated public struct SpeedLimitChannelTracker: Sendable {
     /// 線の候補の絞り込み器です。
     private let resolver: RoadRegulationLineChannelResolver
     /// 区域の分類器です。
@@ -20,7 +20,7 @@ nonisolated struct SpeedLimitChannelTracker: Sendable {
     ///
     /// 責務: 線の候補の絞り込み器と区域の分類器を、同じしきい値で用意します。
     /// - Parameter thresholds: しきい値。
-    init(thresholds: RoadRegulationMatchingThresholds = .standard) {
+    public init(thresholds: RoadRegulationMatchingThresholds = .standard) {
         self.resolver = RoadRegulationLineChannelResolver(thresholds: thresholds)
         self.zoneClassifier = SpeedLimitZoneClassifier(thresholds: thresholds)
     }
@@ -35,7 +35,7 @@ nonisolated struct SpeedLimitChannelTracker: Sendable {
     ///   - current: いまの確定状態(いま乗っている候補を優先するのに使う)。
     ///   - applicability: 規制の条件がその時刻に当てはまるかを返す関数。
     /// - Returns: 観測した状態。
-    func observedStatus(
+    public func observedStatus(
         point: RoadRegulationTrackPoint,
         heading: Double?,
         context: RoadRegulationCandidateContext,

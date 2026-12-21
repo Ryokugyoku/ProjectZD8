@@ -4,6 +4,7 @@ import XCTest
 @testable import ProjectZD8
 
 /// `GRDBConnectionSessionLocationTrackSyncRepository` の候補・軌跡の読出し・送信済みの記録を仕様から検証します。
+@MainActor
 final class GRDBConnectionSessionLocationTrackSyncRepositoryTests: XCTestCase {
     /// 値生成の別名です。
     private typealias Values = ConnectionSessionLocationTrackValueFixtures

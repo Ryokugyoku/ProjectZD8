@@ -4,18 +4,18 @@ import Foundation
 ///
 /// 単調時計を使うのは、車速が空の時(位置には単調時刻が必ずある)と、車速のすべてに単調時刻があり、
 /// 位置と車速の全サンプルで「実時間 − 単調時刻」のばらつき(最大 − 最小)が 2.0 秒以下の時(同じ起動中とみなせる)です。
-nonisolated struct RoadRegulationTimeAxisPolicy: Sendable {
+nonisolated public struct RoadRegulationTimeAxisPolicy: Sendable {
     /// 同じ起動中とみなす「実時間 − 単調時刻」のばらつきの上限(秒、この値を含む)。
-    static let maximumClockOffsetSpreadSeconds = 2.0
+    public static let maximumClockOffsetSpreadSeconds = 2.0
     /// 実時間の丸め誤差を吸収する余裕(秒)。`Date` の倍精度の丸めで、ちょうど上限の値が上限を超えて見えるのを防ぎます。
-    static let roundingToleranceSeconds = 1e-6
+    public static let roundingToleranceSeconds = 1e-6
     /// 1秒のナノ秒数。
     private static let nanosecondsPerSecond = 1_000_000_000.0
 
     /// 選び方の規則を作ります。
     ///
     /// 責務: 状態を持たない規則を用意します。
-    init() {}
+    public init() {}
 
     /// 時刻の軸を選びます。
     ///
@@ -24,7 +24,7 @@ nonisolated struct RoadRegulationTimeAxisPolicy: Sendable {
     ///   - locations: 位置サンプル。
     ///   - speedEntries: Raw ログから取り出した車速。
     /// - Returns: 選んだ時刻の軸。
-    func select(locations: [ConnectionSessionLocationSample], speedEntries: [VehicleSpeedRawObservation]) -> RoadRegulationTimeAxis {
+    public func select(locations: [ConnectionSessionLocationSample], speedEntries: [VehicleSpeedRawObservation]) -> RoadRegulationTimeAxis {
         guard !speedEntries.isEmpty else { return .monotonic }
         let speedClocks = speedEntries.compactMap { entry in
             entry.monotonicNanoseconds.map { ClockReading(observedAt: entry.observedAt, monotonicNanoseconds: $0) }

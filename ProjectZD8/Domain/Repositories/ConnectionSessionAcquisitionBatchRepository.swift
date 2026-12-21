@@ -1,5 +1,5 @@
 /// session内の取得batchとPID request evidenceを永続化する能力です。
-nonisolated protocol ConnectionSessionAcquisitionBatchRepository: Sendable {
+nonisolated public protocol ConnectionSessionAcquisitionBatchRepository: Sendable {
     /// batch開始とpolicy選択済み要求列を未確定状態で保存します。
     ///
     /// 責務: 物理要求前のbatch intentを同じidentityで再試行可能な未確定証拠として保存します。

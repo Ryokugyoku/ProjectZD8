@@ -1,17 +1,17 @@
 import Foundation
 
 /// 応答駆動の取得ループが1周回(1 batch)の開始を記録するための確定済み入力です。
-nonisolated struct AcquisitionRoundInput: Equatable, Sendable {
+nonisolated public struct AcquisitionRoundInput: Equatable, Sendable {
     /// 取得ループが所有する世代です。
-    let generation: UInt
+    public let generation: UInt
     /// セッション内で周回ごとに1ずつ増えるbatch番号です。
-    let batchOrdinal: Int64
+    public let batchOrdinal: Int64
     /// polling policyが評価した周回番号です。
-    let policyTick: UInt
+    public let policyTick: UInt
     /// 周回の最初の要求を送る直前の実時間です。
-    let startedAt: Date
+    public let startedAt: Date
     /// 今周回で送る順序付きService/PID要求です。
-    let requests: [OBDPIDRequest]
+    public let requests: [OBDPIDRequest]
 
     /// 1周回の識別子と要求列を固定します。
     ///
@@ -22,7 +22,7 @@ nonisolated struct AcquisitionRoundInput: Equatable, Sendable {
     ///   - policyTick: polling policyが評価した周回番号。
     ///   - startedAt: 周回の最初の要求を送る直前の実時間。
     ///   - requests: 今周回で送る順序付きService/PID要求。
-    init(
+    public init(
         generation: UInt,
         batchOrdinal: Int64,
         policyTick: UInt,
