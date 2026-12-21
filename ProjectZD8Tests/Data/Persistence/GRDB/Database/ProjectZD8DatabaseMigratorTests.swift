@@ -43,7 +43,8 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 "release_v1_add_vehicles",
                 "release_v1_cascade_acquisition_pid_requests_raw_fk",
                 "release_v1_add_connection_session_vehicle_sync_columns",
-                "release_v1_add_driving_environment_snapshots"
+                "release_v1_add_driving_environment_snapshots",
+                "release_v1_add_connection_session_driving_kpi"
             ]
         )
     }
@@ -66,33 +67,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     Date(timeIntervalSince1970: 101)
                 ]
             )
-            try database.drop(table: "driving_environment_samples")
-            try database.execute(sql: "DROP INDEX idx_driving_environment_snapshots_account")
-            try database.drop(table: "driving_environment_snapshots")
-            try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN metadataPendingPublish")
-            try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN vehicleUpdatedAt")
-            try database.drop(table: "vehicles")
-            try database.execute(sql: "DROP INDEX connection_sessions_account_observed_vin")
-            try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN observedVIN")
-            try database.drop(table: "road_regulation_cells")
-            try database.drop(table: "road_regulations")
-            try database.drop(table: "road_regulation_dataset_rejections")
-            try database.drop(table: "road_regulation_datasets")
-            try database.drop(table: "connection_session_location_track_sync_states")
-            try database.drop(table: "connection_session_location_events")
-            try database.drop(table: "connection_session_location_samples")
-            try database.drop(table: ConnectionSessionCANFrameRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionGapRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionSegmentRecord.databaseTableName)
-            try database.execute(sql: "ALTER TABLE connection_session_raw_logs DROP COLUMN segmentOrdinal")
-            try database.execute(sql: "ALTER TABLE connection_session_raw_logs DROP COLUMN monotonicNanoseconds")
-            try database.drop(table: MaintenanceRecordRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionPIDRequestRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionBatchRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionOrderedPIDRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionPIDDefinitionRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionRawBoundaryRecord.databaseTableName)
-            try database.drop(table: ConnectionSessionAcquisitionManifestRecord.databaseTableName)
+            try dropReleaseV1SchemaObjects(in: database)
             try database.execute(sql: "DELETE FROM grdb_migrations")
             try database.execute(
                 sql: "INSERT INTO grdb_migrations (identifier) VALUES (?)",
@@ -115,6 +90,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     "release_v1_add_connection_session_acquisition_adapter_probe",
                     "release_v1_add_connection_session_acquisition_batch_evidence",
                     "release_v1_add_connection_session_acquisition_evidence",
+                    "release_v1_add_connection_session_driving_kpi",
                     "release_v1_add_connection_session_location_samples_and_events",
                     "release_v1_add_connection_session_location_track_sync_states",
                     "release_v1_add_connection_session_observed_vin",
@@ -129,6 +105,46 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 ]
             )
         }
+    }
+
+    /// 現行スキーマから release_v1 で追加されたテーブル・索引・列を削除して旧v8相当へ戻します。
+    ///
+    /// 責務: 制約・外部キーの依存順に従って release_v1 追加オブジェクトを削除し、旧スキーマ移行テスト用DBを構築します。
+    /// - Parameter database: 変更対象の SQLite 接続。
+    /// - Throws: SQLite DDL失敗。
+    private func dropReleaseV1SchemaObjects(in database: Database) throws {
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN drivingKPIComputedAt")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN maxCoolantTemperatureCelsius")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN maxOilTemperatureCelsius")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN maxSpeedKilometersPerHour")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN maxRPM")
+        try database.drop(table: "driving_environment_samples")
+        try database.execute(sql: "DROP INDEX idx_driving_environment_snapshots_account")
+        try database.drop(table: "driving_environment_snapshots")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN metadataPendingPublish")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN vehicleUpdatedAt")
+        try database.drop(table: "vehicles")
+        try database.execute(sql: "DROP INDEX connection_sessions_account_observed_vin")
+        try database.execute(sql: "ALTER TABLE connection_sessions DROP COLUMN observedVIN")
+        try database.drop(table: "road_regulation_cells")
+        try database.drop(table: "road_regulations")
+        try database.drop(table: "road_regulation_dataset_rejections")
+        try database.drop(table: "road_regulation_datasets")
+        try database.drop(table: "connection_session_location_track_sync_states")
+        try database.drop(table: "connection_session_location_events")
+        try database.drop(table: "connection_session_location_samples")
+        try database.drop(table: ConnectionSessionCANFrameRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionGapRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionSegmentRecord.databaseTableName)
+        try database.execute(sql: "ALTER TABLE connection_session_raw_logs DROP COLUMN segmentOrdinal")
+        try database.execute(sql: "ALTER TABLE connection_session_raw_logs DROP COLUMN monotonicNanoseconds")
+        try database.drop(table: MaintenanceRecordRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionPIDRequestRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionBatchRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionOrderedPIDRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionPIDDefinitionRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionRawBoundaryRecord.databaseTableName)
+        try database.drop(table: ConnectionSessionAcquisitionManifestRecord.databaseTableName)
     }
 
     /// 同じ製品版初期Migrationを複数回適用しても既存データを保持します。

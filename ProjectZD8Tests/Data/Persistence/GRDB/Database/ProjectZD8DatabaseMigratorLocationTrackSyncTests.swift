@@ -166,22 +166,32 @@ final class ProjectZD8DatabaseMigratorLocationTrackSyncTests: XCTestCase {
         XCTAssertEqual(try repository.syncRecord(for: sessionID)?.watermark, mark)
     }
 
-    /// 移行前後のセッション行を比較し、旧列の不変保持と新設同期列の既定値を検証します。
+    /// 移行前後のセッション行を比較し、旧列の不変保持と新設列の既定値を検証します。
     ///
-    /// 責務: `release_v1_add_connection_session_vehicle_sync_columns` による列追加後も既存全列値が一致し、追加列が既定値であることを確認します。
+    /// 責務: 車両同期列および走行KPI列の追加後も既存全列値が一致し、追加列が既定値であることを確認します。
     private func assertPreservedSessionRows(before: [Row], after: [Row]) {
+        let nullDefaultColumns = [
+            "vehicleUpdatedAt",
+            "maxRPM",
+            "maxSpeedKilometersPerHour",
+            "maxOilTemperatureCelsius",
+            "maxCoolantTemperatureCelsius",
+            "drivingKPIComputedAt"
+        ]
         XCTAssertEqual(after.count, before.count)
         for (beforeRow, afterRow) in zip(before, after) {
             for column in beforeRow.columnNames {
                 XCTAssertEqual(afterRow[column] as DatabaseValue, beforeRow[column] as DatabaseValue, "column: \(column)")
             }
-            XCTAssertTrue(afterRow.hasColumn("vehicleUpdatedAt"))
-            XCTAssertEqual(afterRow["vehicleUpdatedAt"] as DatabaseValue, .null)
+            for column in nullDefaultColumns {
+                XCTAssertTrue(afterRow.hasColumn(column), "missing column: \(column)")
+                XCTAssertEqual(afterRow[column] as DatabaseValue, .null, "column: \(column)")
+            }
             XCTAssertTrue(afterRow.hasColumn("metadataPendingPublish"))
             XCTAssertEqual(afterRow["metadataPendingPublish"] as Int, 0)
             XCTAssertEqual(
                 Set(afterRow.columnNames),
-                Set(beforeRow.columnNames).union(["vehicleUpdatedAt", "metadataPendingPublish"])
+                Set(beforeRow.columnNames).union(nullDefaultColumns).union(["metadataPendingPublish"])
             )
         }
     }
