@@ -35,4 +35,24 @@ protocol DrivingEnvironmentRemoteStorePort: Sendable {
     /// - Parameter accountIdentifier: 削除対象の Apple アカウント識別子。
     /// - Throws: 遠隔検索または削除に失敗した場合のエラー。
     func deleteAll(for accountIdentifier: String) async throws
+
+    /// 指定アカウントで遠隔ストア上に存在する走行環境スナップショットのセッション識別子集合を返します。
+    ///
+    /// 責務: Asset を取得しない軽量クエリで互換形式版の環境レコードを持つセッション ID のみを列挙します。
+    /// - Parameter accountIdentifier: 照会対象の Apple アカウント識別子。
+    /// - Returns: 遠隔ストア上に保存されているセッション識別子集合。
+    /// - Throws: 遠隔検索またはレコード整合性検証に失敗した場合のエラー。
+    func remoteSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID>
+}
+
+/// 既存の遠隔ストアテストダブル向けに軽量一覧照会の互換デフォルトを提供します。
+extension DrivingEnvironmentRemoteStorePort {
+    /// 互換実装では遠隔セッション集合を空として返します。
+    ///
+    /// 責務: 削除専用テストダブル等の既存実装を壊さずに契約拡張を維持します。
+    /// - Parameter accountIdentifier: 使用しないアカウント識別子。
+    /// - Returns: 空のセッション識別子集合。
+    func remoteSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
+        []
+    }
 }

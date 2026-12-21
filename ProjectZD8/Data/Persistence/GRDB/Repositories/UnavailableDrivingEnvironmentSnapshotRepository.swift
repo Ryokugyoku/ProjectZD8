@@ -80,4 +80,14 @@ nonisolated struct UnavailableDrivingEnvironmentSnapshotRepository: DrivingEnvir
     func markRemoteUploaded(sessionID: ConnectionSessionID, accountIdentifier: String) throws {
         throw DrivingEnvironmentError.persistenceUnavailable
     }
+
+    /// 常に読取失敗を通知します。
+    ///
+    /// 責務: 未保持終了済みセッション列挙を利用不能エラーへ変換し、空配列として扱いません。
+    /// - Parameter accountIdentifier: 使用しないアカウント識別子。
+    /// - Returns: 正常終了しません。
+    /// - Throws: 常に `DrivingEnvironmentError.persistenceUnavailable`。
+    func endedSessionIDsWithoutSnapshot(for accountIdentifier: String) throws -> [ConnectionSessionID] {
+        throw DrivingEnvironmentError.persistenceUnavailable
+    }
 }

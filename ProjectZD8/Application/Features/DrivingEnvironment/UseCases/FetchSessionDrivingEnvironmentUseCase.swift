@@ -6,7 +6,7 @@ import Foundation
 /// 削除墓石除外、全必須地点成功時のみの原子的保存を厳守します。
 nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// 削除墓石の照会結果です。
-    private enum DeletedCheckStatus: Equatable {
+    enum DeletedCheckStatus: Equatable {
         /// 削除されていない。
         case notDeleted
         /// 削除済み墓石に含まれていた。
@@ -16,7 +16,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     }
 
     /// ローカル GRDB からの読込結果です。
-    private enum LocalLookupResult {
+    enum LocalLookupResult {
         /// 保存済みスナップショットが見つかった。
         case found(DrivingEnvironmentSnapshot)
         /// ローカルには保存されていない。
@@ -26,9 +26,9 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     }
 
     /// ローカル環境スナップショットの永続化契約です。
-    private let repository: any DrivingEnvironmentSnapshotRepository
+    let repository: any DrivingEnvironmentSnapshotRepository
     /// CloudKit 等の遠隔ストア境界です。
-    private let remoteStore: any DrivingEnvironmentRemoteStorePort
+    let remoteStore: any DrivingEnvironmentRemoteStorePort
     /// 気象プロバイダ境界です。
     private let weatherProvider: any DrivingEnvironmentWeatherProviderPort
     /// セッションの位置軌跡読込境界です。
@@ -36,7 +36,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// 自動気象取得設定の読取境界です。
     private let settingsPort: any DrivingEnvironmentSettingsPort
     /// 削除墓石およびアカウント削除状態の確認境界です。
-    private let deletionPort: any DrivingEnvironmentSessionDeletionPort
+    let deletionPort: any DrivingEnvironmentSessionDeletionPort
     /// 距離ベース 10 点上限のサンプリングポリシーです。
     private let samplingPolicy: DrivingEnvironmentSamplingPolicy
     /// 取得記録時刻を返す処理です。
@@ -235,7 +235,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// キャンセル済みまたは削除／失効中アカウントでないことを検証します。
     ///
     /// 責務: 永続化・遠隔送信直前にキャンセルと削除進行を検出し、残留書き込みを確実に遮断します。
-    private func ensureActiveNotCancelled(_ accountIdentifier: String) async throws {
+    func ensureActiveNotCancelled(_ accountIdentifier: String) async throws {
         try Task.checkCancellation()
         guard await validateActiveAccount(accountIdentifier) else {
             throw DrivingEnvironmentError.invalidSession
@@ -245,7 +245,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// アカウント識別子の有効性と削除・失効中でないことを検証します。
     ///
     /// 責務: 空アカウントおよび削除／失効進行中アカウントでの操作を早期に遮断します。
-    private func validateActiveAccount(_ accountIdentifier: String) async -> Bool {
+    func validateActiveAccount(_ accountIdentifier: String) async -> Bool {
         let trimmed = accountIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         return !(await deletionPort.isAccountDeletionActive(for: accountIdentifier))
@@ -254,7 +254,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// 指定セッションが削除墓石に含まれるかを照会し、含まれる場合はローカル残存分も消去します。
     ///
     /// 責務: クラウド削除済みセッションの復活を防ぎ、通信エラー時とキャンセルを切り分けます。
-    private func resolveDeletedSessionStatus(
+    func resolveDeletedSessionStatus(
         sessionID: ConnectionSessionID,
         accountIdentifier: String
     ) async throws -> DeletedCheckStatus {
@@ -276,7 +276,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// ローカル GRDB からスナップショットを読み込み、存在可否と障害を区別して返します。
     ///
     /// 責務: 未保存の `nil` とストレージ利用不能エラーを混同せずに呼び出し元へ伝えます。
-    private func loadLocalSnapshot(sessionID: ConnectionSessionID, accountIdentifier: String) -> LocalLookupResult {
+    func loadLocalSnapshot(sessionID: ConnectionSessionID, accountIdentifier: String) -> LocalLookupResult {
         do {
             if let snapshot = try repository.snapshot(for: sessionID, accountIdentifier: accountIdentifier) {
                 return .found(snapshot)
@@ -290,7 +290,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// ローカル既取得スナップショットがアップロード保留中であれば WeatherKit を呼ばずに CloudKit 再送を試みます。
     ///
     /// 責務: 既存のローカル保存データを損なわず、未同期分のみ遠隔ストアへ補完アップロードします。
-    private func syncPendingRemoteIfNeeded(_ snapshot: DrivingEnvironmentSnapshot) async throws {
+    func syncPendingRemoteIfNeeded(_ snapshot: DrivingEnvironmentSnapshot) async throws {
         try await ensureActiveNotCancelled(snapshot.accountIdentifier)
         let pendingIDs = (try? repository.pendingRemoteUploadSessionIDs(for: snapshot.accountIdentifier)) ?? []
         guard pendingIDs.contains(snapshot.sessionID) else { return }
@@ -308,7 +308,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// CloudKit へ既取得レコードがある場合に取得し、ローカル GRDB へ非保留状態でキャッシュします。
     ///
     /// 責務: 別端末で取得済みの気象データを再取得せず復元してローカル永続化します。
-    private func restoreRemoteSnapshot(
+    func restoreRemoteSnapshot(
         sessionID: ConnectionSessionID,
         accountIdentifier: String
     ) async throws -> DrivingEnvironmentSnapshot? {
@@ -385,7 +385,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// 削除墓石に含まれるローカルスナップショットを消去します。
     ///
     /// 責務: クラウド上で削除済みのセッションがローカルに残存して再送信されるのを防ぎます。
-    private func purgeDeletedLocalSnapshots(
+    func purgeDeletedLocalSnapshots(
         _ deletedIDs: Set<ConnectionSessionID>,
         accountIdentifier: String
     ) throws {
@@ -398,7 +398,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// 保留中の遠隔アップロードを WeatherKit 再呼出なしで再送します。
     ///
     /// 責務: 取得済みスナップショットのクラウド同期を補完し、失敗時は最初の非キャンセルエラーを返します。
-    private func retryPendingRemoteUploads(
+    func retryPendingRemoteUploads(
         _ deletedIDs: Set<ConnectionSessionID>,
         accountIdentifier: String
     ) async throws -> (any Error)? {
@@ -470,7 +470,7 @@ nonisolated struct FetchSessionDrivingEnvironmentUseCase: Sendable {
     /// エラーを `SessionEnvironmentUnavailableReason` へ変換します。
     ///
     /// 責務: ドメインエラーおよび通信・永続化エラーを UI／`Analysis` 向け理由へ統一写像します。
-    private static func mapUnavailableReason(_ error: any Error) -> SessionEnvironmentUnavailableReason {
+    static func mapUnavailableReason(_ error: any Error) -> SessionEnvironmentUnavailableReason {
         guard let domainError = error as? DrivingEnvironmentError else {
             return .offlineOrFailed
         }

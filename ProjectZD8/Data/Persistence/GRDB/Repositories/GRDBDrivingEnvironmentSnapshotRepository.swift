@@ -34,6 +34,21 @@ nonisolated final class GRDBDrivingEnvironmentSnapshotRepository: DrivingEnviron
         ORDER BY fetchedAtMicroseconds DESC, sessionID ASC
         """
 
+    /// 環境スナップショット未保存の終了済みセッションを列挙する SQL です。
+    private static let endedSessionIDsWithoutSnapshotSQL = """
+        SELECT s.id
+        FROM connection_sessions s
+        WHERE s.accountIdentifier = ?
+          AND s.endedAt IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM driving_environment_snapshots des
+              WHERE des.sessionID = s.id
+                AND des.accountIdentifier = s.accountIdentifier
+          )
+        ORDER BY s.endedAt DESC, s.id ASC
+        """
+
     /// 指定 DB Queue へ Migration を適用して生成します。
     ///
     /// 責務: 1 件の SQLite 接続を走行環境スキーマ利用可能状態へ移行します。
@@ -183,6 +198,16 @@ nonisolated final class GRDBDrivingEnvironmentSnapshotRepository: DrivingEnviron
                 }
             }
         }
+    }
+
+    /// 環境スナップショットがローカル未保存の終了済みセッション識別子一覧を返します。
+    ///
+    /// 責務: 位置軌跡テーブルの有無を問わず、CloudKit 復元候補となる終了済みセッションを終了日時の降順で列挙します。
+    /// - Parameter accountIdentifier: 所有アカウント識別子。
+    /// - Returns: 環境スナップショット未保存の終了済みセッション識別子配列。
+    /// - Throws: 不正な UUID 文字列は `.integrityConflict`、読取失敗は `.persistenceUnavailable`。
+    func endedSessionIDsWithoutSnapshot(for accountIdentifier: String) throws -> [ConnectionSessionID] {
+        try fetchSessionIDs(sql: Self.endedSessionIDsWithoutSnapshotSQL, accountIdentifier: accountIdentifier)
     }
 
     /// 親接続セッションの存在とアカウント一致を検証します。

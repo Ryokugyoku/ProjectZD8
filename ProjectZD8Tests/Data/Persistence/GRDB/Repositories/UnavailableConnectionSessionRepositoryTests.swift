@@ -72,4 +72,31 @@ final class UnavailableConnectionSessionRepositoryTests: XCTestCase {
             _ = try UnavailableConnectionSessionRepository().vehicleIDs(for: "account")
         }
     }
+
+    /// 停止確認保存と再公開フラグCAS解除は、DB準備不可時に `unavailable` で失敗します。
+    ///
+    /// 責務: `saveUserInitiatedStopReview` と 3 引数・2 引数 `clearMetadataPendingPublish` が利用不能エラーを投げることを確認します。
+    func testStopReviewAndClearMetadataPendingPublishThrowUnavailable() {
+        let repository = UnavailableConnectionSessionRepository()
+        var session = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 1))
+        session.endedAt = Date(timeIntervalSince1970: 2)
+        session.endReason = .vehicleNoResponse
+
+        assertThrowsError(ConnectionSessionRepositoryError.unavailable) {
+            _ = try repository.saveUserInitiatedStopReview(session)
+        }
+        assertThrowsError(ConnectionSessionRepositoryError.unavailable) {
+            try repository.clearMetadataPendingPublish(
+                sessionID: session.id,
+                expectedVehicleUpdatedAt: nil,
+                expectedStopReviewDecision: .userInitiated
+            )
+        }
+        assertThrowsError(ConnectionSessionRepositoryError.unavailable) {
+            try repository.clearMetadataPendingPublish(
+                sessionID: session.id,
+                expectedVehicleUpdatedAt: nil
+            )
+        }
+    }
 }

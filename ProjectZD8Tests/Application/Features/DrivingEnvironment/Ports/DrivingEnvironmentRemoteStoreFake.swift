@@ -19,12 +19,16 @@ final class DrivingEnvironmentRemoteStoreFake: DrivingEnvironmentRemoteStorePort
     var saveError: (any Error)?
     var fetchError: (any Error)?
     var deleteError: (any Error)?
+    var remoteSessionIDsError: (any Error)?
     var onBeforeSave: (@MainActor (DrivingEnvironmentSnapshot) -> Void)?
+    var onBeforeRemoteSessionIDs: (@MainActor () -> Void)?
+    var remoteSessionIDsOverride: [String: Set<ConnectionSessionID>] = [:]
 
     private(set) var savedSnapshots: [DrivingEnvironmentSnapshot] = []
     private(set) var fetchCalls: [Key] = []
     private(set) var deleteCalls: [Key] = []
     private(set) var deleteAllAccounts: [String] = []
+    private(set) var remoteSessionIDsAccounts: [String] = []
 
     /// 初期化します。
     ///
@@ -84,5 +88,18 @@ final class DrivingEnvironmentRemoteStoreFake: DrivingEnvironmentRemoteStorePort
         deleteAllAccounts.append(accountIdentifier)
         if let deleteError { throw deleteError }
         storage = storage.filter { $0.key.accountIdentifier != accountIdentifier }
+    }
+
+    /// 指定アカウントで遠隔ストアに存在するセッション識別子集合を返します。
+    ///
+    /// 責務: 呼び出し記録・フック・エラー注入の後、オーバーライド値または保存済みスナップショットのセッション ID 集合を返します。
+    func remoteSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
+        remoteSessionIDsAccounts.append(accountIdentifier)
+        onBeforeRemoteSessionIDs?()
+        if let remoteSessionIDsError { throw remoteSessionIDsError }
+        if let overridden = remoteSessionIDsOverride[accountIdentifier] {
+            return overridden
+        }
+        return Set(storage.keys.compactMap { $0.accountIdentifier == accountIdentifier ? $0.sessionID : nil })
     }
 }

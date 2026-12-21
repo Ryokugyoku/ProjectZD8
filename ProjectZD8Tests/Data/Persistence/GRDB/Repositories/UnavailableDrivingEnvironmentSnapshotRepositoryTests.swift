@@ -35,6 +35,7 @@ final class UnavailableDrivingEnvironmentSnapshotRepositoryTests: XCTestCase {
         assertPersistenceUnavailable { _ = try repository.pendingFetchSessionIDs(for: "account-a") }
         assertPersistenceUnavailable { _ = try repository.pendingRemoteUploadSessionIDs(for: "account-a") }
         assertPersistenceUnavailable { try repository.markRemoteUploaded(sessionID: sessionID, accountIdentifier: "account-a") }
+        assertPersistenceUnavailable { _ = try repository.endedSessionIDsWithoutSnapshot(for: "account-a") }
     }
 
     /// 処理が `DrivingEnvironmentError.persistenceUnavailable` で失敗することを検証します。

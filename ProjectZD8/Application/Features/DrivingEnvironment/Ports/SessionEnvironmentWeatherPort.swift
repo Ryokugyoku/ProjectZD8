@@ -33,4 +33,24 @@ nonisolated protocol SessionEnvironmentWeatherPort: Sendable {
     ///
     /// 責務: アカウントスコープの全解除時にすべてのインフライト作業を停止します。
     func cancelAllWork() async
+
+    /// 遠隔ストア上の既取得スナップショットおよびローカルの保留アップロードを双方向同期します（WeatherKit 非呼出）。
+    ///
+    /// 責務: 保留中の CloudKit アップロードを再送し、ローカル未保持かつ遠隔ストアに存在する環境データを一括復元します。
+    /// - Parameter accountIdentifier: 同期対象の Apple アカウント識別子。
+    /// - Returns: 新規にローカルへ保存された件数と、部分失敗時の最初の非キャンセルエラー。
+    /// - Throws: `CancellationError` または同期全体を継続不能にする致命エラー。
+    func synchronizeCloudSnapshots(for accountIdentifier: String) async throws -> (downloadedCount: Int, firstError: (any Error)?)
+}
+
+/// 既存の走行環境ポートテスト実装向けにクラウド双方向同期の互換デフォルトを提供します。
+extension SessionEnvironmentWeatherPort {
+    /// 互換実装ではクラウド同期を行わず 0 件成功を返します。
+    ///
+    /// 責務: 既存テストモックが新規メソッドを実装しなくても動作互換を保ちます。
+    /// - Parameter accountIdentifier: 使用しないアカウント識別子。
+    /// - Returns: ダウンロード件数 `0`、エラー `nil`。
+    func synchronizeCloudSnapshots(for accountIdentifier: String) async throws -> (downloadedCount: Int, firstError: (any Error)?) {
+        (0, nil)
+    }
 }

@@ -12,13 +12,13 @@ enum ConnectionSessionSyncDeviceRole: Equatable, Sendable {
 @MainActor
 struct SynchronizeConnectionSessionsUseCase {
     /// 接続履歴のローカル保存先です。
-    private let sessionRepository: any ConnectionSessionRepository
+    let sessionRepository: any ConnectionSessionRepository
     /// Rawログと端末別保管状態のローカル保存先です。
-    private let rawLogRepository: any ConnectionSessionRawLogRepository
+    let rawLogRepository: any ConnectionSessionRawLogRepository
     /// 削除マーカーを現在端末へ反映するセッション物理削除境界です。
     private let sessionErasureRepository: any ConnectionSessionErasureRepository
     /// CloudKitのセッション転送境界です。
-    private let transferRepository: any ConnectionSessionTransferRepository
+    let transferRepository: any ConnectionSessionTransferRepository
     /// 現在端末が担う同期役割です。
     private let role: ConnectionSessionSyncDeviceRole
     /// アップロードの直前にアカウントの削除済みの印を確認する処理です。印があれば投げ、未設定なら確認しません。
@@ -60,30 +60,53 @@ struct SynchronizeConnectionSessionsUseCase {
         accountIdentifier: String,
         uploadsPendingSessions: Bool = false
     ) async throws {
+        if let partialUploadError = try await executeReturningPartialUploadError(
+            accountIdentifier: accountIdentifier,
+            uploadsPendingSessions: uploadsPendingSessions
+        ) {
+            throw partialUploadError
+        }
+    }
+
+    /// 現在アカウントの受信処理と送信待ち処理を実行し、全工程完走後に発生した部分アップロード失敗だけを返します。
+    ///
+    /// 責務: 基盤失敗やメタデータ同期失敗は即座に送出しつつ、単一セッションのアップロード失敗時は
+    /// 残りのアップロード・メタデータ公開・取込・Mac受領証反映を完走した上で最初の失敗を呼び出し元へ伝えます。
+    /// - Parameters:
+    ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
+    ///   - uploadsPendingSessions: 送信待ちセッションも同期する場合は `true`。
+    /// - Returns: 部分的なセッションアップロード失敗が発生した場合の最初のエラー。すべて成功なら `nil`。
+    /// - Throws: 基盤同期・削除照会・整合性検証・メタデータ公開/取込の失敗、または `CancellationError`。
+    func executeReturningPartialUploadError(
+        accountIdentifier: String,
+        uploadsPendingSessions: Bool = false
+    ) async throws -> (any Error)? {
         let deletedSessionIDs = try await applySessionDeletions(accountIdentifier: accountIdentifier)
         let remoteMetadata = try await transferRepository.downloadMetadata(for: accountIdentifier)
         let remoteManifestDigests = try await transferRepository.downloadTransferManifests(
             for: accountIdentifier
         )
         try await accountDeletionCheck?(accountIdentifier)
-        let uploadedTransfers = uploadsPendingSessions
-            ? try await uploadPendingSessions(
-                accountIdentifier: accountIdentifier,
-                remoteManifestDigests: remoteManifestDigests,
-                excluding: deletedSessionIDs
-            )
-            : []
-        let currentManifestDigests = remoteManifestDigests.merging(
-            uploadedTransfers.reduce(into: [:]) { output, transfer in
-                output[transfer.package.sessionID] = transfer.manifestDigest
-            },
-            uniquingKeysWith: { _, uploaded in uploaded }
-        )
         let remoteMetadataByID = Dictionary(
             remoteMetadata
                 .filter { !deletedSessionIDs.contains($0.session.id) }
                 .map { ($0.session.id, $0) },
             uniquingKeysWith: { _, latest in latest }
+        )
+        let uploadResult = uploadsPendingSessions
+            ? try await uploadPendingSessions(
+                accountIdentifier: accountIdentifier,
+                remoteManifestDigests: remoteManifestDigests,
+                remoteMetadataByID: remoteMetadataByID,
+                excluding: deletedSessionIDs
+            )
+            : (uploadedTransfers: [], firstError: nil)
+        let uploadedTransfers = uploadResult.uploadedTransfers
+        let currentManifestDigests = remoteManifestDigests.merging(
+            uploadedTransfers.reduce(into: [:]) { output, transfer in
+                output[transfer.package.sessionID] = transfer.manifestDigest
+            },
+            uniquingKeysWith: { _, uploaded in uploaded }
         )
         let pendingPublishSessionIDs = try rawLogRepository.pendingMetadataPublishSessionIDs(
             for: accountIdentifier
@@ -99,9 +122,13 @@ struct SynchronizeConnectionSessionsUseCase {
             uniqueKeysWithValues: try sessionRepository.sessions(for: accountIdentifier).map { ($0.id, $0) }
         )
         let uploadedMetadata = uploadedTransfers.compactMap { transfer in
-            localSessionsByID[transfer.package.sessionID].map {
-                ConnectionSessionCloudMetadata(
-                    session: metadataSession($0, manifestDigest: transfer.manifestDigest),
+            localSessionsByID[transfer.package.sessionID].map { local in
+                let merged = reconciledSessionForMetadataPublish(
+                    local: local,
+                    existingRemote: remoteMetadataByID[transfer.package.sessionID]
+                )
+                return ConnectionSessionCloudMetadata(
+                    session: metadataSession(merged, manifestDigest: transfer.manifestDigest),
                     manifestDigest: transfer.manifestDigest
                 )
             }
@@ -112,6 +139,7 @@ struct SynchronizeConnectionSessionsUseCase {
         if role == .iPhone {
             try await applyMacReceipts(accountIdentifier: accountIdentifier, excluding: deletedSessionIDs)
         }
+        return uploadResult.firstError
     }
 
     /// 指定された終了済みセッションだけをiCloudへ送信します。
@@ -144,87 +172,14 @@ struct SynchronizeConnectionSessionsUseCase {
         }
         guard session.rawLogSummary.cloudState != .uploaded else { return }
         try await accountDeletionCheck?(accountIdentifier)
+        let existingRemote = try await transferRepository.downloadMetadata(for: accountIdentifier)
+            .first { $0.session.id == sessionID }
         _ = try await uploadSession(
             session,
             accountIdentifier: accountIdentifier,
+            existingRemote: existingRemote,
             progress: progress
         )
-    }
-
-    /// CloudKit上にRaw Payloadが実在するローカルセッション概要を公開・再公開します。
-    ///
-    /// 責務: 未公開セッションおよび後付け車両更新済みセッションの概要をCloudKitへ同期し、再公開待ちフラグをCAS解除します。
-    /// - Parameters:
-    ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
-    ///   - remoteManifestDigests: CloudKitに実在するセッション別Raw Manifest。
-    ///   - remoteMetadataByID: CloudKitに実在するセッション別概要。
-    ///   - pendingPublishSessionIDs: ローカルで車両更新等により再公開待ちとなっているセッションID集合。
-    ///   - excludedSessionIDs: 削除済みまたは今回アップロード済みの除外セッションID集合。
-    /// - Throws: 履歴取得、Manifest整合性検証、概要保存、またはフラグ解除に失敗した場合のエラー。
-    private func publishLocalMetadata(
-        accountIdentifier: String,
-        remoteManifestDigests: [ConnectionSessionID: String],
-        remoteMetadataByID: [ConnectionSessionID: ConnectionSessionCloudMetadata],
-        pendingPublishSessionIDs: Set<ConnectionSessionID>,
-        excluding excludedSessionIDs: Set<ConnectionSessionID>
-    ) async throws {
-        for session in try sessionRepository.sessions(for: accountIdentifier)
-        where session.endedAt != nil && !excludedSessionIDs.contains(session.id) {
-            guard let remoteDigest = remoteManifestDigests[session.id] else { continue }
-            try await publishSessionMetadataIfNeeded(
-                session: session,
-                accountIdentifier: accountIdentifier,
-                remoteDigest: remoteDigest,
-                existingRemote: remoteMetadataByID[session.id],
-                isPendingPublish: pendingPublishSessionIDs.contains(session.id)
-            )
-        }
-    }
-
-    /// 1件の終了済みセッション概要を未公開または競合規則上ローカル優位のときのみ公開します。
-    ///
-    /// 責務: 1件のセッションについてManifest整合性確認、再公開要否判定、概要保存、およびCASフラグ解除を行います。
-    /// - Parameters:
-    ///   - session: 対象のローカル終了済みセッション。
-    ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
-    ///   - remoteDigest: CloudKitに実在するRaw Manifest。
-    ///   - existingRemote: 既にCloudKitへ公開済みの概要（未公開時は `nil`）。
-    ///   - isPendingPublish: ローカルで再公開待ちフラグが立っているか。
-    /// - Throws: Manifest不一致、概要保存失敗、またはCAS解除失敗。
-    private func publishSessionMetadataIfNeeded(
-        session: ConnectionSession,
-        accountIdentifier: String,
-        remoteDigest: String,
-        existingRemote: ConnectionSessionCloudMetadata?,
-        isPendingPublish: Bool
-    ) async throws {
-        guard existingRemote == nil || isPendingPublish else { return }
-        if let localDigest = session.rawLogSummary.manifestDigest,
-           session.rawLogSummary.cloudState == .uploaded,
-           localDigest != remoteDigest {
-            throw ConnectionSessionRepositoryError.integrityConflict
-        }
-        if let existingRemote,
-           !shouldPublishUpdatedVehicle(local: session, remote: existingRemote.session) {
-            try rawLogRepository.clearMetadataPendingPublish(
-                sessionID: session.id,
-                expectedVehicleUpdatedAt: session.vehicleUpdatedAt
-            )
-            return
-        }
-        try await transferRepository.publishMetadata(
-            ConnectionSessionCloudMetadata(
-                session: metadataSession(session, manifestDigest: remoteDigest),
-                manifestDigest: remoteDigest
-            ),
-            for: accountIdentifier
-        )
-        if isPendingPublish {
-            try rawLogRepository.clearMetadataPendingPublish(
-                sessionID: session.id,
-                expectedVehicleUpdatedAt: session.vehicleUpdatedAt
-            )
-        }
     }
 
     /// 端末固有状態を除いたセッション概要を生成します。
@@ -234,7 +189,7 @@ struct SynchronizeConnectionSessionsUseCase {
     ///   - session: 正規化する終了済みセッション。
     ///   - manifestDigest: CloudKitに実在するRaw Payload Manifest。
     /// - Returns: 件数と容量を保持し端末固有状態を除いたセッション。
-    private func metadataSession(
+    func metadataSession(
         _ session: ConnectionSession,
         manifestDigest: String
     ) -> ConnectionSession {
@@ -300,43 +255,58 @@ struct SynchronizeConnectionSessionsUseCase {
 
     /// ローカルの終了済み送信待ちセッションをCloudKitへ保存します。
     ///
-    /// 責務: 削除済みでない送信可能な全ローカルセッションをCloudKit Assetと保存済みManifestへ変換します。
+    /// 責務: 削除済みでない送信可能な全ローカルセッションをCloudKit Assetと保存済みManifestへ変換し、
+    /// 単一セッションのアップロード失敗時も残りの送信を継続した上で最初の非キャンセルエラーを返します。
     /// - Parameters:
     ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
     ///   - remoteManifestDigests: CloudKitで実在確認できたセッション別Manifest。
+    ///   - remoteMetadataByID: CloudKitで取得済みのセッション別概要。
     ///   - deletedSessionIDs: CloudKit削除マーカーにより除外すべきセッションID集合。
-    /// - Returns: 今回CloudKitへ保存した検証可能な転送Payload。
-    /// - Throws: 履歴読込、Rawログ読込、またはCloudKit保存に失敗した場合のエラー。
+    /// - Returns: 今回CloudKitへ保存成功した検証可能な転送Payload配列と、発生した最初の非キャンセルエラー。
+    /// - Throws: 履歴読込、Manifest整合性検証、または `CancellationError` が発生した場合のエラー。
     private func uploadPendingSessions(
         accountIdentifier: String,
         remoteManifestDigests: [ConnectionSessionID: String],
+        remoteMetadataByID: [ConnectionSessionID: ConnectionSessionCloudMetadata],
         excluding deletedSessionIDs: Set<ConnectionSessionID>
-    ) async throws -> [VerifiedConnectionSessionTransfer] {
+    ) async throws -> (uploadedTransfers: [VerifiedConnectionSessionTransfer], firstError: (any Error)?) {
         let sessions = try sessionRepository.sessions(for: accountIdentifier)
         var uploadedTransfers: [VerifiedConnectionSessionTransfer] = []
+        var firstError: (any Error)?
         for session in sessions where !deletedSessionIDs.contains(session.id) {
             guard try shouldUpload(session, remoteManifestDigest: remoteManifestDigests[session.id]) else {
                 continue
             }
-            uploadedTransfers.append(
-                try await uploadSession(session, accountIdentifier: accountIdentifier)
-            )
+            do {
+                let transfer = try await uploadSession(
+                    session,
+                    accountIdentifier: accountIdentifier,
+                    existingRemote: remoteMetadataByID[session.id]
+                )
+                uploadedTransfers.append(transfer)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if firstError == nil { firstError = error }
+            }
         }
-        return uploadedTransfers
+        return (uploadedTransfers, firstError)
     }
 
     /// 1件のセッションPayloadと概要をCloudKitへ保存してローカル状態を更新します。
     ///
-    /// 責務: 1件の送信可能なセッションをCloudKit保存済み転送へ変換します。
+    /// 責務: 1件の送信可能なセッションをCloudKit保存済み転送へ変換し、既存リモートがある場合はマージ済み概要を公開して3引数CASで解除します。
     /// - Parameters:
     ///   - session: Rawログを現在端末に保持する終了済みセッション。
     ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    ///   - existingRemote: 既にCloudKitへ公開済みの概要（未公開時は `nil`）。
     ///   - progress: `0.0...1.0` の範囲で通知するAsset保存進捗。
     /// - Returns: CloudKitが返したManifestで検証できる転送Payload。
     /// - Throws: Rawログ読込、CloudKit保存、またはローカル同期状態更新に失敗した場合のエラー。
     private func uploadSession(
         _ session: ConnectionSession,
         accountIdentifier: String,
+        existingRemote: ConnectionSessionCloudMetadata? = nil,
         progress: @escaping @MainActor (Double) -> Void = { _ in }
     ) async throws -> VerifiedConnectionSessionTransfer {
         do {
@@ -350,9 +320,13 @@ struct SynchronizeConnectionSessionsUseCase {
                 for: accountIdentifier,
                 progress: progress
             )
+            let publishableSession = reconciledSessionForMetadataPublish(
+                local: session,
+                existingRemote: existingRemote
+            )
             try await transferRepository.publishMetadata(
                 ConnectionSessionCloudMetadata(
-                    session: metadataSession(session, manifestDigest: digest),
+                    session: metadataSession(publishableSession, manifestDigest: digest),
                     manifestDigest: digest
                 ),
                 for: accountIdentifier
@@ -360,7 +334,8 @@ struct SynchronizeConnectionSessionsUseCase {
             try rawLogRepository.markCloudUploaded(sessionID: session.id, manifestDigest: digest)
             try rawLogRepository.clearMetadataPendingPublish(
                 sessionID: session.id,
-                expectedVehicleUpdatedAt: session.vehicleUpdatedAt
+                expectedVehicleUpdatedAt: session.vehicleUpdatedAt,
+                expectedStopReviewDecision: session.stopReviewDecision
             )
             return VerifiedConnectionSessionTransfer(package: package, manifestDigest: digest)
         } catch {

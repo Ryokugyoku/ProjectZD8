@@ -120,10 +120,12 @@ extension UnavailableConnectionSessionRepository {
     /// - Parameters:
     ///   - sessionID: 更新できないセッションID。
     ///   - expectedVehicleUpdatedAt: 使用しない期待車両更新日時。
+    ///   - expectedStopReviewDecision: 使用しない期待停止確認結果。
     /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
-        expectedVehicleUpdatedAt: Date?
+        expectedVehicleUpdatedAt: Date?,
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
     ) throws {
         throw ConnectionSessionRepositoryError.unavailable
     }

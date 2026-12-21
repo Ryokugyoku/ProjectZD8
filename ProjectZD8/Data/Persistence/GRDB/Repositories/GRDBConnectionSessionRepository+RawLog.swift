@@ -221,16 +221,19 @@ extension GRDBConnectionSessionRepository {
         }
     }
 
-    /// 車両更新日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    /// 車両更新日時と停止確認結果が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
     ///
-    /// 責務: 公開開始時の `vehicleUpdatedAt` とDB上の現在値が一致するときだけ `metadataPendingPublish` を解除します。
+    /// 責務: 公開開始時の `vehicleUpdatedAt` および `stopReviewDecision` とDB上の現在値が両方一致するときだけ
+    /// `metadataPendingPublish` を解除します。
     /// - Parameters:
     ///   - sessionID: 解除対象の接続セッションID。
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
     /// - Throws: SQLite書込みに失敗した場合のGRDBエラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
-        expectedVehicleUpdatedAt: Date?
+        expectedVehicleUpdatedAt: Date?,
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
     ) throws {
         try databaseQueue.write { database in
             let key = sessionID.rawValue.uuidString.lowercased()
@@ -239,7 +242,8 @@ extension GRDBConnectionSessionRepository {
                   GRDBConnectionSessionMetadataReconciler.optionalDatesMatchTransferPrecision(
                       record.vehicleUpdatedAt,
                       expectedVehicleUpdatedAt
-                  ) else {
+                  ),
+                  record.stopReviewDecision == expectedStopReviewDecision?.rawValue else {
                 return
             }
             try ConnectionSessionRecord
