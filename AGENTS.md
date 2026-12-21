@@ -23,6 +23,8 @@ ruby .github/testflight_build_publisher_test.rb
 python3 Tools/CodeMetrics/check_swift_metrics.py --changed-since origin/main
 python3 -m unittest discover -s Tools/CodeMetrics/Tests -v
 python3 -m unittest discover -s Tools/XcodeTestRunner/Tests -v
+python3 Tools/ArchitectureTests/check_architecture.py
+python3 -m unittest discover -s Tools/ArchitectureTests/Tests -v
 ```
 
 - **ローカル `xcodebuild test` の実行ルール**:

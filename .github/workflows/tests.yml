@@ -172,3 +172,9 @@ jobs:
         env:
           PYTHONPATH: Tools/VehicleChangeDataQuality
         run: python3 -m unittest discover -s Tools/VehicleChangeDataQuality/Tests -v
+
+      - name: Architecture tests tool unit tests (Python)
+        run: python3 -m unittest discover -s Tools/ArchitectureTests/Tests -v
+
+      - name: Architecture boundary checks
+        run: python3 Tools/ArchitectureTests/check_architecture.py
