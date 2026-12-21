@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 接続履歴一覧の上部に配置する今月の走行サマリーカードです。
 struct IOSConnectionHistorySummaryCard: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 集計対象の今月サマリー指標です。
     let metrics: ConnectionHistorySummaryMetrics
 
     /// 走行時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 今月の走行回数・合計時間・合計距離を3列グリッドで描画します。
     ///
@@ -64,7 +68,7 @@ struct IOSConnectionHistorySummaryCard: View {
                 .foregroundStyle(
                     metrics.totalRecordedDistanceKilometers == nil
                         ? DesignColorTokens.textSecondary
-                        : DesignColorTokens.accentCyan
+                        : DesignColorTokens.textPrimary
                 )
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)

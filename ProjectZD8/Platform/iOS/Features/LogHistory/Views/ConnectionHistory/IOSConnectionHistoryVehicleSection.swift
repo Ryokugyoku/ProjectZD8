@@ -3,6 +3,8 @@ import SwiftUI
 
 /// 1台の車両ごとに終了済みセッション行と絞り込み一覧への導線をまとめたセクションです。
 struct IOSConnectionHistoryVehicleSection: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する車両別履歴グループです。
     let group: ConnectionHistoryVehicleGroup
     /// 検索クエリが入力中かどうかを示します。
@@ -11,7 +13,9 @@ struct IOSConnectionHistoryVehicleSection: View {
     let onOpenVehicleCondition: (VehicleID) -> Void
 
     /// 車両名とグループ識別子を整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
 
     /// 非検索時は直近3件、検索時は一致全件をセッション行として表示し、末尾に絞り込み一覧導線を置きます。
     ///

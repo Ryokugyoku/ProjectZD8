@@ -289,7 +289,12 @@ final class DrivingRouteDetailModel {
     private func phase(for computation: Computation) -> DrivingRouteDetailPhase {
         let noticeKeys = computation.status.noticeKeys
         if let geometry = computation.geometry, let summary = computation.summary {
-            let content = DrivingRouteMapContent(geometry: geometry, summary: summaryFormatter.text(for: summary), noticeKeys: noticeKeys)
+            let content = DrivingRouteMapContent(
+                geometry: geometry,
+                summary: summaryFormatter.text(for: summary),
+                rawSummary: summary,
+                noticeKeys: noticeKeys
+            )
             return .loaded(content)
         }
         let absence = computation.status.absence ?? DrivingRouteTextKeys().absence(.notRecorded)

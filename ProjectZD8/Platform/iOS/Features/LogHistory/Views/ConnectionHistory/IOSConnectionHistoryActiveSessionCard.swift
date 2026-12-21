@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 1件の進行中セッションを記録状態と自動更新の経過時間で示す行カードです。
 struct IOSConnectionHistoryActiveSessionCard: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する未終了セッションです。
     let session: ConnectionSession
 
     /// 車両名称と短縮IDを整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
 
     /// 記録状態、車両、開始時刻、経過時間を描画します。
     ///

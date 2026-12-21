@@ -57,11 +57,7 @@ struct MacOSConnectionHistoryUnassignedBanner: View {
 
     /// 件数を含むローカライズ済み案内文を返します。
     private var messageText: String {
-        String(
-            format: String(localized: "history.unassigned.banner.message", locale: locale),
-            locale: locale,
-            Int64(unassignedCount)
-        )
+        ConnectionHistorySessionTextFormatter(locale: locale).unassignedBannerMessage(count: unassignedCount)
     }
 }
 #endif

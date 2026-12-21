@@ -67,7 +67,15 @@ struct MacOSConnectionSessionDetailRouteCard: View {
     private func sideColumn(_ content: DrivingRouteMapContent) -> some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             header
-            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, isHorizontal: false)
+            MacOSConnectionSessionDetailRouteSummary(
+                summary: content.summary,
+                rawSummary: content.rawSummary,
+                isHorizontal: false
+            )
+            Text("history.route.summary.distance_difference_note")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
             MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys)
             Spacer(minLength: 0)
             Button(action: onExpand) {

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// macOS のセッション詳細で、車両情報と実測基本指標（日時・経過時間・距離・サンプル数）を示す主カードです。
 struct MacOSConnectionSessionDetailHero: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示対象の接続セッションです。
     let session: ConnectionSession
     /// 取得元端末の表示文字列です。
@@ -11,7 +13,9 @@ struct MacOSConnectionSessionDetailHero: View {
     let statusKey: String
 
     /// 時間と距離の整形器です。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 車両識別、状態バッジ、4 項目基本指標をカード内に描画します。
     ///
@@ -105,7 +109,7 @@ struct MacOSConnectionSessionDetailHero: View {
             metricItem(titleKey: "history.detail.elapsed") {
                 Text(verbatim: measurementFormatter.durationText(measurementFormatter.sessionDuration(session)))
             }
-            metricItem(titleKey: "history.detail.distance") {
+            metricItem(titleKey: "history.detail.distance.obd", noteKey: "history.detail.distance.obd.source") {
                 distanceValueText
                     .foregroundStyle(
                         session.recordedDistanceKilometers == nil
@@ -114,7 +118,7 @@ struct MacOSConnectionSessionDetailHero: View {
                     )
             }
             metricItem(titleKey: "history.raw.records") {
-                Text(session.rawLogSummary.recordCount, format: .number)
+                Text(verbatim: measurementFormatter.recordCountText(session.rawLogSummary.recordCount))
             }
         }
     }
@@ -135,7 +139,7 @@ struct MacOSConnectionSessionDetailHero: View {
         if let kilometers = session.recordedDistanceKilometers {
             Text(verbatim: measurementFormatter.distanceText(kilometers))
         } else {
-            Text("history.distance.unrecorded")
+            Text(verbatim: measurementFormatter.unrecordedDistanceText())
         }
     }
 
@@ -150,9 +154,10 @@ struct MacOSConnectionSessionDetailHero: View {
 
     /// 基本指標 1 項目を描画します。
     ///
-    /// 責務: 見出しキーと値ビューを等幅数値フォント付きの縦並びレイアウトで描画します。
+    /// 責務: 見出しキーと値ビュー、任意の算出元補足を等幅数値フォント付きの縦並びレイアウトで描画します。
     private func metricItem<Value: View>(
         titleKey: LocalizedStringKey,
+        noteKey: LocalizedStringKey? = nil,
         @ViewBuilder value: () -> Value
     ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -163,6 +168,14 @@ struct MacOSConnectionSessionDetailHero: View {
                 .designNumericFont(DesignTypographyTokens.callout.weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textPrimary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            if let noteKey {
+                Text(noteKey)
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

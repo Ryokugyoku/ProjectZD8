@@ -4,13 +4,24 @@ import Foundation
 ///
 /// iOS と macOS の履歴画面で共通に使う純粋な表示変換です。空文字列は未設定として扱います。
 struct ConnectionHistorySessionTextFormatter {
+    /// 文言解決に使うロケールです。
+    let locale: Locale
+
+    /// ロケールを固定して生成します。
+    ///
+    /// 責務: 履歴一覧テキストの文言解決に使うロケールを保持します。
+    /// - Parameter locale: 文言解決に使う Locale。既定は自動更新の現在ロケール。
+    init(locale: Locale = .autoupdatingCurrent) {
+        self.locale = locale
+    }
+
     /// 車両名称を未確定状態も含めて返します。
     ///
     /// 責務: 1件のセッションを登録車両名または識別中の文言へ変換します。
     /// - Parameter session: 車両名称を求めるセッション。
     /// - Returns: 空でない登録車両名、または `history.vehicle.pending` の文言。
     func vehicleName(_ session: ConnectionSession) -> String {
-        Self.nonEmpty(session.vehicle?.name) ?? String(localized: "history.vehicle.pending")
+        Self.nonEmpty(session.vehicle?.name) ?? localizedString("history.vehicle.pending")
     }
 
     /// 車両グループの見出しに使う車両名称を返します。
@@ -19,7 +30,7 @@ struct ConnectionHistorySessionTextFormatter {
     /// - Parameter vehicle: 車両グループの車両情報。グループや車両が無い場合は `nil`。
     /// - Returns: 空でない登録車両名、または `history.vehicle.unassigned` の文言。
     func vehicleGroupName(_ vehicle: ConnectionSessionVehicle?) -> String {
-        Self.nonEmpty(vehicle?.name) ?? String(localized: "history.vehicle.unassigned")
+        Self.nonEmpty(vehicle?.name) ?? localizedString("history.vehicle.unassigned")
     }
 
     /// 車両グループの補助表示に使う車両代表識別値を返します。
@@ -47,9 +58,19 @@ struct ConnectionHistorySessionTextFormatter {
     /// - Returns: `端末名 (プラットフォーム)`、または `history.device.unknown` の文言。
     func acquisitionDeviceText(_ session: ConnectionSession) -> String {
         guard let device = session.acquisitionDevice else {
-            return String(localized: "history.device.unknown")
+            return localizedString("history.device.unknown")
         }
         return "\(device.name) (\(device.platform.rawValue))"
+    }
+
+    /// 車両未関連付けバナーの件数入り本文を返します。
+    ///
+    /// 責務: 負値を 0 に丸めた上で現在ロケールに応じた未関連付けセッション数の案内文へ整形します。
+    /// - Parameter count: 車両未関連付けの終了済みセッション件数。
+    /// - Returns: 件数を埋め込んだ案内文。
+    func unassignedBannerMessage(count: Int) -> String {
+        let format = localizedString("history.unassigned.banner.message")
+        return String(format: format, locale: locale, Int64(max(0, count)))
     }
 
     /// 車両グループ識別子をアクセシビリティ識別用文字列へ変換します。
@@ -71,6 +92,16 @@ struct ConnectionHistorySessionTextFormatter {
     /// - Returns: View 側で `LocalizedStringKey` に包むローカライズキー。
     func endReasonKey(_ reason: ConnectionSessionEndReason?) -> String {
         reason?.historyLocalizationKey ?? ConnectionHistoryEndReasonFilter.all.historyLocalizationKey
+    }
+
+    /// 指定 Locale に応じてローカライズ文字列を解決します。
+    ///
+    /// 責務: システム追従時は `String(localized:)` を、明示 Locale 指定時は専用バンドル解決を使用します。
+    private func localizedString(_ key: String) -> String {
+        if locale == .autoupdatingCurrent || locale == .current {
+            return String(localized: String.LocalizationValue(key))
+        }
+        return ConnectionHistoryLocalizationBundle.localizedString(key, locale: locale)
     }
 
     /// 空文字列を未設定として扱った表示可能文字列を返します。

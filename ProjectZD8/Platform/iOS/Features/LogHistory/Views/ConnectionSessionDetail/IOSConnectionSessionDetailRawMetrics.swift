@@ -22,7 +22,13 @@ struct IOSConnectionSessionDetailRawMetrics: View {
     @ViewBuilder
     var body: some View {
         metricRow(titleKey: "history.detail.elapsed", value: elapsedText, systemImage: "timer", tint: DesignColorTokens.accentCyan)
-        metricRow(titleKey: "history.detail.distance", value: distanceText, systemImage: "road.lanes", tint: DesignColorTokens.accentCyan)
+        metricRow(
+            titleKey: "history.detail.distance.obd",
+            noteKey: "history.detail.distance.obd.source",
+            value: distanceText,
+            systemImage: "road.lanes",
+            tint: DesignColorTokens.accentCyan
+        )
         metricRow(titleKey: "history.raw.records", value: recordCountText, systemImage: "number", tint: DesignColorTokens.textSecondary)
         metricRow(titleKey: "history.raw.bytes", value: byteCountText, systemImage: "externaldrive.fill", tint: DesignColorTokens.textSecondary)
         metricRow(titleKey: "history.detail.disposition.title", value: dispositionText, systemImage: "checkmark.seal", tint: DesignColorTokens.textSecondary)
@@ -31,24 +37,33 @@ struct IOSConnectionSessionDetailRawMetrics: View {
 
     /// 1件の指標行を構築します。
     ///
-    /// 責務: アイコン・見出し・等幅数字の値を `.insetGrouped` 内の1行として配置します。
+    /// 責務: アイコン・見出し・任意の算出元補足・等幅数字の値を `.insetGrouped` 内の1行として配置します。
     /// - Parameters:
     ///   - titleKey: 指標見出しのローカライズキー。
+    ///   - noteKey: 算出元などの補足ローカライズキー。不要時は `nil`。
     ///   - value: 表示する値文字列。
     ///   - systemImage: 指標のアイコン名。
     ///   - tint: アイコンの表示色。
     /// - Returns: 指標の1行ビュー。
     private func metricRow(
         titleKey: LocalizedStringKey,
+        noteKey: LocalizedStringKey? = nil,
         value: String,
         systemImage: String,
         tint: Color
     ) -> some View {
         HStack(spacing: DesignSpacingTokens.md) {
             Label {
-                Text(titleKey)
-                    .font(DesignTypographyTokens.subheadline)
-                    .foregroundStyle(DesignColorTokens.textPrimary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titleKey)
+                        .font(DesignTypographyTokens.subheadline)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    if let noteKey {
+                        Text(noteKey)
+                            .font(DesignTypographyTokens.caption)
+                            .foregroundStyle(DesignColorTokens.textTertiary)
+                    }
+                }
             } icon: {
                 Image(systemName: systemImage)
                     .foregroundStyle(tint)

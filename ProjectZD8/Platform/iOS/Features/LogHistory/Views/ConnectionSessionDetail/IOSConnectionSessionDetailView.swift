@@ -34,9 +34,13 @@ struct IOSConnectionSessionDetailView: View {
     /// 画面全体の表示中に下の画面の表示が外れて状態が変わっても、開いた時の内容を描き続けるために保持します。
     @State private var expandedRouteContent: DrivingRouteMapContent?
     /// 詳細画面の判定・整形・文言キーの選択です。
-    private let formatter = ConnectionSessionDetailTextFormatter()
+    private var formatter: ConnectionSessionDetailTextFormatter {
+        ConnectionSessionDetailTextFormatter(locale: locale)
+    }
     /// 経過時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// Rawログの来歴・セッション指標・解析導線・削除操作を `.insetGrouped` で提供します。
     ///
@@ -111,7 +115,7 @@ struct IOSConnectionSessionDetailView: View {
                 isAnalysisPresented = true
             }
         } message: { prompt in
-            Text(downloadConfirmationMessage(prompt))
+            Text(formatter.downloadConfirmationMessage(byteCount: prompt.byteCount))
         }
         .accessibilityIdentifier("ios-connection-session-detail")
     }
@@ -124,7 +128,7 @@ struct IOSConnectionSessionDetailView: View {
             IOSConnectionSessionDetailRawMetrics(
                 elapsedText: elapsedText,
                 distanceText: distanceText,
-                recordCountText: session.rawLogSummary.recordCount.formatted(),
+                recordCountText: measurementFormatter.recordCountText(session.rawLogSummary.recordCount),
                 byteCountText: formatter.byteCountText(session.rawLogSummary.byteCount),
                 dispositionText: formatter.dispositionText(session),
                 endReasonText: formatter.observedEndReasonText(session)
@@ -181,19 +185,6 @@ struct IOSConnectionSessionDetailView: View {
         Binding(
             get: { expandedRouteContent != nil },
             set: { if !$0 { expandedRouteContent = nil } }
-        )
-    }
-
-    /// iCloud取得確認用に予定容量を含む本文を返します。
-    ///
-    /// 責務: 1件のRaw取得確認情報をローカライズ済み容量付き本文へ変換します。
-    /// - Parameter prompt: 取得対象IDと予定バイト数を保持する確認情報。
-    /// - Returns: 現在Locale向けの容量を含む確認本文。
-    private func downloadConfirmationMessage(_ prompt: SessionLogAnalysisState.DownloadPrompt) -> String {
-        String(
-            format: String(localized: "analysis.download.confirm.message", locale: locale),
-            locale: locale,
-            formatter.byteCountText(prompt.byteCount)
         )
     }
 }

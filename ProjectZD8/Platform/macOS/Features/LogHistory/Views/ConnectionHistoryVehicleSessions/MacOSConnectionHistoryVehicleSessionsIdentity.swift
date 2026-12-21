@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 車両別履歴ヘッダーの車両識別表示です。
 struct MacOSConnectionHistoryVehicleSessionsIdentity: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する車両別履歴集計です。見つからない場合は未関連付け表示を使用します。
     let group: ConnectionHistoryVehicleGroup?
 
     /// 車両名称と表示識別子を整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
 
     /// シンボル、見出し、名称、表示識別子を描画します。
     ///

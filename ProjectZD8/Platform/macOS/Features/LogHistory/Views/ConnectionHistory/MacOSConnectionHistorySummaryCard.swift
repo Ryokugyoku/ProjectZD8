@@ -8,7 +8,9 @@ struct MacOSConnectionHistorySummaryCard: View {
     /// 今月分の集計結果です。
     let summary: ConnectionHistorySummaryMetrics
     /// 走行時間と走行距離の整形器です。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 今月の走行回数、合計時間、記録済み距離、要確認件数を描画します。
     ///
@@ -26,14 +28,14 @@ struct MacOSConnectionHistorySummaryCard: View {
             }
             HStack(spacing: DesignSpacingTokens.md) {
                 metricCell(
-                    value: summary.sessionCount.formatted(),
+                    value: summary.sessionCount.formatted(.number.locale(locale)),
                     titleKey: "history.summary.total",
                     color: DesignColorTokens.textPrimary
                 )
                 metricCell(
                     value: measurementFormatter.durationText(summary.totalDuration),
                     titleKey: "history.summary.duration",
-                    color: DesignColorTokens.accentCyan
+                    color: DesignColorTokens.textPrimary
                 )
                 metricCell(
                     value: distanceDisplayText,
@@ -59,7 +61,7 @@ struct MacOSConnectionHistorySummaryCard: View {
     /// 記録済み距離がある場合は単位付き文字列を、全件未記録時は未記録文言を返します。
     private var distanceDisplayText: String {
         guard let totalDistance = summary.totalRecordedDistanceKilometers else {
-            return String(localized: "history.distance.unrecorded", locale: locale)
+            return measurementFormatter.unrecordedDistanceText()
         }
         return measurementFormatter.distanceText(totalDistance)
     }

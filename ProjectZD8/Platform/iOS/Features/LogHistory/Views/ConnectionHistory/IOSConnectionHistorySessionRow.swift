@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 車両別履歴セクション内で1件の終了済みセッションの概要を示す行ビューです。
 struct IOSConnectionHistorySessionRow: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示対象の終了済み接続セッションです。
     let session: ConnectionSession
 
     /// 走行時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 状態アイコン、開始日時、所要時間・記録距離・Raw件数、停止要確認表示を描画します。
     ///
@@ -51,7 +55,7 @@ struct IOSConnectionHistorySessionRow: View {
     private var summaryLine: String {
         let durationText = measurementFormatter.durationText(measurementFormatter.sessionDuration(session))
         let distanceText = session.recordedDistanceKilometers.map { measurementFormatter.distanceText($0) } ?? "-"
-        let countText = session.rawLogSummary.recordCount.formatted()
+        let countText = measurementFormatter.recordCountText(session.rawLogSummary.recordCount)
         return "\(durationText) ・ \(distanceText) ・ \(countText)"
     }
 }

@@ -108,6 +108,50 @@ final class ConnectionHistorySessionTextFormatterTests: XCTestCase {
         XCTAssertEqual(formatter.endReasonKey(nil), "history.reason.all")
     }
 
+    /// 明示ロケール注入時は `ja` / `en` / `es` の専用バンドルから文言を解決します。
+    ///
+    /// 責務: 識別中車両名・未関連付けグループ名・不明端末名がアプリ内言語設定へ追従することを確認します。
+    func testLocalizedTextUsesResolvedBundleAcrossLocales() {
+        let expectations: [(String, String, String, String)] = [
+            ("ja_JP", "車両を識別中", "車両未関連付け", "取得端末不明"),
+            ("en_US", "Identifying vehicle", "Unassigned vehicle", "Acquisition device unknown"),
+            ("es_ES", "Identificando vehículo", "Vehículo sin asignar", "Dispositivo de adquisición desconocido")
+        ]
+        let emptySession = ConnectionSession(accountIdentifier: "account")
+
+        for (identifier, pending, unassigned, unknownDevice) in expectations {
+            let localized = ConnectionHistorySessionTextFormatter(locale: Locale(identifier: identifier))
+
+            XCTAssertEqual(localized.vehicleName(emptySession), pending, identifier)
+            XCTAssertEqual(localized.vehicleGroupName(nil), unassigned, identifier)
+            XCTAssertEqual(localized.vehicleGroupName(makeVehicle(name: "")), unassigned, identifier)
+            XCTAssertEqual(localized.acquisitionDeviceText(emptySession), unknownDevice, identifier)
+        }
+    }
+
+    /// 未関連付けバナー文言が負値クランプと `ja` / `en` / `es` 追従を満たします。
+    ///
+    /// 責務: 負値・0・1・複数件の境界と既定ロケール互換を確認します。
+    func testUnassignedBannerMessageClampsNegativeAndFormatsAcrossLocales() {
+        let expectations: [(String, Int, String)] = [
+            ("ja_JP", -1, "車両に関連付けられていない終了済みセッションが 0 件あります。"),
+            ("ja_JP", 0, "車両に関連付けられていない終了済みセッションが 0 件あります。"),
+            ("ja_JP", 12, "車両に関連付けられていない終了済みセッションが 12 件あります。"),
+            ("en_US", -5, "0 ended sessions are not yet assigned to a vehicle."),
+            ("en_US", 1, "1 ended sessions are not yet assigned to a vehicle."),
+            ("es_ES", 0, "Hay 0 sesiones finalizadas sin un vehículo asignado."),
+            ("es_ES", 12, "Hay 12 sesiones finalizadas sin un vehículo asignado.")
+        ]
+
+        for (identifier, count, expected) in expectations {
+            let localized = ConnectionHistorySessionTextFormatter(locale: Locale(identifier: identifier))
+            XCTAssertEqual(localized.unassignedBannerMessage(count: count), expected, "\(identifier): \(count)")
+        }
+
+        let defaultMessage = formatter.unassignedBannerMessage(count: 3)
+        XCTAssertTrue(defaultMessage.contains("3"), defaultMessage)
+    }
+
     /// 検証用の車両表示情報を生成します。
     ///
     /// 責務: 名称と代表識別値だけを変えた車両スナップショットを返します。

@@ -28,6 +28,25 @@ struct ConnectionHistoryRawSummaryMessageFormatter {
         self.locale = locale
     }
 
+    /// 指定された Locale に追従する整形器を生成します。
+    ///
+    /// 責務: バンドル解決・容量整形・数値書式をすべて指定 Locale へ揃えたインスタンスを返します。
+    /// - Parameter locale: 追従対象の Locale。
+    /// - Returns: 指定 Locale 向けの Raw 集計メッセージ整形器。
+    static func localized(_ locale: Locale) -> ConnectionHistoryRawSummaryMessageFormatter {
+        let detailFormatter = ConnectionSessionDetailTextFormatter(locale: locale)
+        return ConnectionHistoryRawSummaryMessageFormatter(
+            localizedFormat: { key in
+                if locale == .autoupdatingCurrent || locale == .current {
+                    return String(localized: String.LocalizationValue(key))
+                }
+                return ConnectionHistoryLocalizationBundle.localizedString(key, locale: locale)
+            },
+            byteCountText: { detailFormatter.byteCountText($0) },
+            locale: locale
+        )
+    }
+
     /// Raw件数と容量を書式付き文言へ埋め込みます。
     ///
     /// 責務: 1件の書式キー、件数、バイト数を、負のバイト数を0とした警告本文へ変換します。

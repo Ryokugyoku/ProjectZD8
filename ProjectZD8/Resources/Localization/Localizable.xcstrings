@@ -17325,6 +17325,28 @@
         }
       }
     },
+    "history.raw.records.count" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ records"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ registros"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@件"
+          }
+        }
+      }
+    },
     "history.raw.remove.button" : {
       "localizations" : {
         "en" : {
@@ -18523,6 +18545,28 @@
         }
       }
     },
+    "history.route.summary.distance_difference_note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Measured from recorded GPS segments only and may differ from OBD distance."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculado solo con los tramos GPS registrados; puede diferir de la distancia OBD."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS記録区間のみの集計のため、OBD走行距離と異なる場合があります。"
+          }
+        }
+      }
+    },
     "history.route.summary.length" : {
       "localizations" : {
         "en" : {
@@ -18541,6 +18585,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ルートの長さ"
+          }
+        }
+      }
+    },
+    "history.route.summary.length.gps" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPS route length"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longitud de ruta GPS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPSルート長"
           }
         }
       }
@@ -18810,6 +18876,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中断"
+          }
+        }
+      }
+    },
+    "history.row.attention.stop_review" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review needed: stop reason"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere revisión: motivo de parada"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要確認：停止理由"
           }
         }
       }
@@ -19812,6 +19900,50 @@
         }
       }
     },
+    "history.detail.danger.delete_description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete this session and its raw logs from this device, iCloud, and all synced devices. This cannot be undone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina permanentemente esta sesión y sus registros raw de este dispositivo, iCloud y todos los dispositivos sincronizados. No se puede deshacer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このセッションとRawログを、この端末・iCloud・同期中のすべての端末から完全に削除します。この操作は取り消せません。"
+          }
+        }
+      }
+    },
+    "history.detail.danger.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danger zone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de peligro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "危険な操作"
+          }
+        }
+      }
+    },
     "history.detail.datetime" : {
       "localizations" : {
         "en" : {
@@ -19852,6 +19984,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "走行距離"
+          }
+        }
+      }
+    },
+    "history.detail.distance.obd" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OBD distance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia OBD"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OBD走行距離"
+          }
+        }
+      }
+    },
+    "history.detail.distance.obd.source" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vehicle odometer delta"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferencia del odómetro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両オドメーター差分"
           }
         }
       }

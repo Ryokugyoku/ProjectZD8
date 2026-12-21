@@ -48,7 +48,11 @@ struct MacOSConnectionSessionDetailRouteMapSheet: View {
     /// 要約を横に並べ、注記を添えた下端の帯です。
     private var footer: some View {
         HStack(alignment: .top, spacing: DesignSpacingTokens.lg) {
-            MacOSConnectionSessionDetailRouteSummary(summary: content.summary, isHorizontal: true)
+            MacOSConnectionSessionDetailRouteSummary(
+                summary: content.summary,
+                rawSummary: content.rawSummary,
+                isHorizontal: true
+            )
             Spacer(minLength: DesignSpacingTokens.lg)
             MacOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys)
                 .frame(maxWidth: MacOSDrivingRouteDetailMetrics.sheetNoticeMaxWidth, alignment: .leading)

@@ -9,9 +9,13 @@ struct MacOSConnectionHistoryVehicleSessionsRow: View {
     let session: ConnectionSession
 
     /// 取得元端末、終了理由、短縮 ID を整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
     /// 走行時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 状態アイコン、日時、バッジ、終了理由、計測値、短縮 ID を描画します。
     ///
@@ -72,7 +76,7 @@ struct MacOSConnectionHistoryVehicleSessionsRow: View {
     /// 距離が `nil` の場合に `0 km` にせず未記録表現を返します。
     private var distanceText: String {
         guard let kilometers = session.recordedDistanceKilometers else {
-            return String(localized: "history.distance.unrecorded", locale: locale)
+            return measurementFormatter.unrecordedDistanceText()
         }
         return measurementFormatter.distanceText(kilometers)
     }

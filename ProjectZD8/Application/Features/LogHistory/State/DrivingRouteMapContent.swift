@@ -4,6 +4,8 @@ nonisolated struct DrivingRouteMapContent: Equatable, Sendable {
     let geometry: DrivingRouteMapGeometry
     /// 要約の文字列です。
     let summary: DrivingRouteSummaryText
+    /// 現在の環境ロケールで再整形するための生の要約値です。
+    let rawSummary: DrivingRouteSummary
     /// 注記のローカライズキー(表示順)です。
     let noticeKeys: [String]
 }

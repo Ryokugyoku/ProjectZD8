@@ -65,7 +65,11 @@ struct IOSConnectionSessionDetailRouteCard: View {
             )
             .frame(height: IOSDrivingRouteDetailMetrics.mapHeight)
             .clipShape(DesignRadiusTokens.shape(DesignRadiusTokens.md))
-            IOSConnectionSessionDetailRouteSummary(summary: content.summary)
+            IOSConnectionSessionDetailRouteSummary(summary: content.summary, rawSummary: content.rawSummary)
+            Text("history.route.summary.distance_difference_note")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
             IOSConnectionSessionDetailRouteNotices(noticeKeys: content.noticeKeys)
         }
     }

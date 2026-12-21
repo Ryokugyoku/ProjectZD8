@@ -35,10 +35,14 @@ struct MacOSConnectionHistoryView: View {
     /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
 
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// macOS の alert 構成です。
     private let alertFactory = ConnectionHistoryAlertFactory()
     /// alert 本文の Raw 件数と容量を整形します。
-    private let rawSummaryFormatter = ConnectionHistoryRawSummaryMessageFormatter()
+    private var rawSummaryFormatter: ConnectionHistoryRawSummaryMessageFormatter {
+        .localized(locale)
+    }
 
     /// macOS 向けの 2 ペイン接続履歴と車両別一覧・詳細への遷移を提供します。
     ///

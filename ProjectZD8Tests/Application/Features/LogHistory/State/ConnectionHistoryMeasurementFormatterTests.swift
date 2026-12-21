@@ -115,4 +115,92 @@ final class ConnectionHistoryMeasurementFormatterTests: XCTestCase {
 
         XCTAssertEqual(formatter.sessionDuration(session), 0)
     }
+
+    /// `localized(_:)` はカレンダーのロケールを同期し専用バンドルで文言解決します。
+    ///
+    /// 責務: `ja` / `en` / `es` の非対応距離と時間表記がアプリ内ロケールへ追従することを確認します。
+    func testLocalizedFactorySyncsCalendarLocaleAndResolvesLocalizedBundle() {
+        let expectations: [(String, String, String, String)] = [
+            ("ja_JP", "走行距離非対応", "0分", "1時間 0分"),
+            ("en_US", "Distance unsupported", "0 min", "1 hr, 0 min"),
+            ("es_ES", "Distancia no compatible", "0 min", "1 h y 0 min")
+        ]
+
+        for (identifier, unsupported, zeroDuration, oneHourDuration) in expectations {
+            let locale = Locale(identifier: identifier)
+            let localized = ConnectionHistoryMeasurementFormatter.localized(locale)
+
+            XCTAssertEqual(localized.locale, locale, identifier)
+            XCTAssertEqual(localized.calendar.locale, locale, identifier)
+            XCTAssertEqual(localized.distanceText(nil), unsupported, identifier)
+            XCTAssertEqual(localized.durationText(0), zeroDuration, identifier)
+            XCTAssertEqual(localized.durationText(-60), zeroDuration, identifier)
+            XCTAssertEqual(localized.durationText(3_600), oneHourDuration, identifier)
+        }
+    }
+
+    /// 距離未記録の文言が `ja` / `en` / `es` ロケールへ追従します。
+    ///
+    /// 責務: `unrecordedDistanceText()` が各言語の固定文言を返すことを確認します。
+    func testUnrecordedDistanceTextResolvesAcrossLocales() {
+        let expectations: [(String, String)] = [
+            ("ja_JP", "未記録"),
+            ("en_US", "Not Recorded"),
+            ("es_ES", "Sin registro")
+        ]
+
+        for (identifier, expected) in expectations {
+            let localized = ConnectionHistoryMeasurementFormatter.localized(Locale(identifier: identifier))
+            XCTAssertEqual(localized.unrecordedDistanceText(), expected, identifier)
+        }
+    }
+
+    /// Raw 件数は境界値・負値クランプ・3桁区切りを `ja` / `en` / `es` で整形します。
+    ///
+    /// 責務: `0` / `1` / `1,234` / `12,345` / `-1` / `Int64.min` および `Int` オーバーロードを確認します。
+    func testRecordCountTextFormatsBoundariesAndClampsNegativeAcrossLocales() {
+        let ja = ConnectionHistoryMeasurementFormatter.localized(Locale(identifier: "ja_JP"))
+        XCTAssertEqual(ja.recordCountText(Int64(0)), "0件")
+        XCTAssertEqual(ja.recordCountText(Int64(1)), "1件")
+        XCTAssertEqual(ja.recordCountText(Int64(1_234)), "1,234件")
+        XCTAssertEqual(ja.recordCountText(Int64(-1)), "0件")
+        XCTAssertEqual(ja.recordCountText(Int64.min), "0件")
+        XCTAssertEqual(ja.recordCountText(Int(1_234)), "1,234件")
+        XCTAssertEqual(ja.recordCountText(Int(-5)), "0件")
+
+        let en = ConnectionHistoryMeasurementFormatter.localized(Locale(identifier: "en_US"))
+        XCTAssertEqual(en.recordCountText(Int64(0)), "0 records")
+        XCTAssertEqual(en.recordCountText(Int64(1)), "1 records")
+        XCTAssertEqual(en.recordCountText(Int64(1_234)), "1,234 records")
+        XCTAssertEqual(en.recordCountText(Int64(-1)), "0 records")
+
+        let es = ConnectionHistoryMeasurementFormatter.localized(Locale(identifier: "es_ES"))
+        XCTAssertEqual(es.recordCountText(Int64(0)), "0 registros")
+        XCTAssertEqual(es.recordCountText(Int64(1)), "1 registros")
+        // CLDR のスペイン語仕様（minimumGroupingDigits = 2）により 10,000 未満の 4 桁整数では区切り記号が入らない。
+        XCTAssertEqual(es.recordCountText(Int64(1_234)), "1234 registros")
+        XCTAssertEqual(es.recordCountText(Int64(12_345)), "12.345 registros")
+        XCTAssertEqual(es.recordCountText(Int64(-1)), "0 registros")
+    }
+
+    /// 既定 `init()` および `init(locale:)` 経路でも `recordCountText` と `unrecordedDistanceText` を整形します。
+    ///
+    /// 責務: `localized(_:)` 以外の公開イニシャライザ経由でも文言キーに落ちず単位付き整形が機能することを確認します。
+    func testDefaultAndLocaleInitSupportRecordCountAndUnrecordedDistance() {
+        let defaultFormatter = ConnectionHistoryMeasurementFormatter()
+        let validUnrecorded: Set<String> = ["未記録", "Not Recorded", "Sin registro"]
+
+        let defaultUnrecorded = defaultFormatter.unrecordedDistanceText()
+        XCTAssertNotEqual(defaultUnrecorded, "history.distance.unrecorded")
+        XCTAssertTrue(validUnrecorded.contains(defaultUnrecorded), defaultUnrecorded)
+
+        let defaultCount = defaultFormatter.recordCountText(Int64(1_234))
+        XCTAssertNotEqual(defaultCount, "history.raw.records.count")
+        XCTAssertTrue(defaultCount.contains("1,234") || defaultCount.contains("1234"), defaultCount)
+
+        let explicit = ConnectionHistoryMeasurementFormatter(locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(explicit.unrecordedDistanceText(), "Not Recorded")
+        XCTAssertEqual(explicit.recordCountText(Int64(1_234)), "1,234 records")
+        XCTAssertEqual(explicit.recordCountText(Int(-1)), "0 records")
+    }
 }

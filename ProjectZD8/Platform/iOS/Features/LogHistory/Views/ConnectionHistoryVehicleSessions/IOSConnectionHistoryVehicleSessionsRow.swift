@@ -3,13 +3,19 @@ import SwiftUI
 
 /// 1件の終了済みセッションを日時、時間、走行距離、終了理由で示す、詳細へ遷移する一覧行です。
 struct IOSConnectionHistoryVehicleSessionsRow: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する終了済みセッションです。
     let session: ConnectionSession
 
     /// 取得元端末と終了理由を整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
     /// 走行時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 状態アイコン、日時、終了理由、取得元、バッジ、計測値を描画します。
     ///

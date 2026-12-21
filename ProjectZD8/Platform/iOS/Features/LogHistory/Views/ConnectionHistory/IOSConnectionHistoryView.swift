@@ -35,12 +35,16 @@ struct IOSConnectionHistoryView: View {
     /// 解析画面の交通規制の照合の操作をApplicationへ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
 
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 検索バーに入力中の絞り込み語句です。
     @State private var searchQuery = ""
     /// iOSの alert 構成です。アップロード失敗には再試行ボタンを置きます。
     private let alertFactory = ConnectionHistoryAlertFactory()
     /// alert 本文のRaw件数と容量を整形します。
-    private let rawSummaryFormatter = ConnectionHistoryRawSummaryMessageFormatter()
+    private var rawSummaryFormatter: ConnectionHistoryRawSummaryMessageFormatter {
+        .localized(locale)
+    }
 
     /// iPhone向けの階層化された接続履歴と詳細導線を提供します。
     ///

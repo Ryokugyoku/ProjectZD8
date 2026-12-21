@@ -23,6 +23,15 @@ struct DrivingRouteSummaryFormatter {
         self.locale = locale
     }
 
+    /// 指定された Locale に追従する要約整形器を生成します。
+    ///
+    /// 責務: 長さ・時間・割合のすべてを指定 `Locale` へ揃えた整形器を返します。
+    /// - Parameter locale: 追従対象の Locale。
+    /// - Returns: 指定 Locale 向けの要約整形器。
+    static func localized(_ locale: Locale) -> DrivingRouteSummaryFormatter {
+        DrivingRouteSummaryFormatter(measurement: .localized(locale), locale: locale)
+    }
+
     /// 要約を表示用の文字列へ整形します。
     ///
     /// 責務: 長さ・記録できた時間・記録できた割合を、それぞれ単位付きの文字列にします。

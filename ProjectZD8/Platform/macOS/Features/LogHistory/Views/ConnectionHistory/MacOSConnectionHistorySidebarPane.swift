@@ -3,6 +3,8 @@ import SwiftUI
 
 /// macOS 接続履歴 2 ペインの左一覧ペインで、検索・今月サマリー・警告バナー・車両別セッション一覧を表示します。
 struct MacOSConnectionHistorySidebarPane: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// LogHistory が提供する現在の履歴状態です。
     let state: ConnectionHistoryState
     /// 検索絞り込み後の進行中セッション配列です。
@@ -19,7 +21,9 @@ struct MacOSConnectionHistorySidebarPane: View {
     let onSelectSession: (ConnectionSessionID) -> Void
 
     /// 車両名称と識別子の整形器です。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
 
     /// 検索欄・サマリー・エラー/未紐付けバナー・セッション一覧を縦に並べます。
     ///

@@ -37,7 +37,7 @@ struct IOSConnectionSessionDetailRouteMapSheet: View {
     ///
     /// 責務: 要約を半透明の素材の上に置き、画面の端から離します。
     private var summaryOverlay: some View {
-        IOSConnectionSessionDetailRouteSummary(summary: content.summary)
+        IOSConnectionSessionDetailRouteSummary(summary: content.summary, rawSummary: content.rawSummary)
             .padding(IOSDrivingRouteDetailMetrics.sheetSummaryPadding)
             .background(
                 .regularMaterial,

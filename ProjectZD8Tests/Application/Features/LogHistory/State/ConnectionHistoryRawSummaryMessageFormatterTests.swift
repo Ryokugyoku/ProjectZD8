@@ -64,4 +64,60 @@ final class ConnectionHistoryRawSummaryMessageFormatterTests: XCTestCase {
         }
         XCTAssertEqual(formatter.locale, .autoupdatingCurrent)
     }
+
+    /// `localized(_:)` が `ja` / `en` / `es` と既定ロケールで文言・容量を揃えて整形します。
+    ///
+    /// 責務: `localized(_:)` の各言語バンドル解決・実翻訳フレーズ埋め込み・負値バイト保護を確認します。
+    func testLocalizedFactoryResolvesBundleAndByteCountAcrossLocales() {
+        let cases: [(String, [(String, String)])] = [
+            (
+                "ja_JP",
+                [
+                    ("history.raw.remove.safe.message", "RawログはiCloudに保管済みです。この端末から1,234件（"),
+                    ("history.raw.remove.warning.message", "iCloudへの保管を確認できません。Rawログ1,234件（"),
+                    ("history.delete.warning.message", "このセッションとRawログ1,234件（")
+                ]
+            ),
+            (
+                "en_US",
+                [
+                    ("history.raw.remove.safe.message", "The raw log is stored in iCloud. Remove 1,234 raw records ("),
+                    ("history.raw.remove.warning.message", "iCloud storage has not been confirmed. Removing 1,234 raw records ("),
+                    ("history.delete.warning.message", "1,234 Raw records (")
+                ]
+            ),
+            (
+                "es_ES",
+                [
+                    ("history.raw.remove.safe.message", "El registro raw está guardado en iCloud. ¿Eliminar 1234 registros raw ("),
+                    ("history.raw.remove.warning.message", "No se confirmó el almacenamiento en iCloud. Eliminar 1234 registros raw ("),
+                    ("history.delete.warning.message", "Se eliminarán permanentemente 1234 registros raw (")
+                ]
+            )
+        ]
+
+        for (identifier, expectedPhrases) in cases {
+            let locale = Locale(identifier: identifier)
+            let localized = ConnectionHistoryRawSummaryMessageFormatter.localized(locale)
+            let expectedBytes = Int64(1_500_000).formatted(.byteCount(style: .file).locale(locale))
+
+            XCTAssertEqual(localized.locale, locale, identifier)
+            for (key, phrase) in expectedPhrases {
+                let text = localized.text(formatKey: key, recordCount: 1_234, byteCount: 1_500_000)
+                XCTAssertNotEqual(text, key, "\(identifier): \(key)")
+                XCTAssertTrue(text.contains(phrase), "\(identifier): \(key) -> \(text)")
+                XCTAssertTrue(text.contains(expectedBytes), "\(identifier): \(key) -> \(text)")
+            }
+
+            let clamped = localized.text(formatKey: expectedPhrases[0].0, recordCount: 7, byteCount: -50)
+            let zeroText = localized.text(formatKey: expectedPhrases[0].0, recordCount: 7, byteCount: 0)
+            XCTAssertEqual(clamped, zeroText, identifier)
+        }
+
+        let currentLocalized = ConnectionHistoryRawSummaryMessageFormatter.localized(.autoupdatingCurrent)
+        XCTAssertEqual(
+            currentLocalized.text(formatKey: "history.raw.remove.safe.message", recordCount: 5, byteCount: 2_048),
+            ConnectionHistoryRawSummaryMessageFormatter().text(formatKey: "history.raw.remove.safe.message", recordCount: 5, byteCount: 2_048)
+        )
+    }
 }

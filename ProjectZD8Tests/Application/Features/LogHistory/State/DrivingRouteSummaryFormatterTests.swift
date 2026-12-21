@@ -68,6 +68,29 @@ final class DrivingRouteSummaryFormatterTests: XCTestCase {
         }
     }
 
+    /// `localized(_:)` で `ja` / `en` / `es` の長さ・時間・割合がすべて指定ロケールへ追従します。
+    ///
+    /// 責務: `localized(_:)` ファクトリが 3 言語で距離・時間・割合を正しく整形することを確認します。
+    func testLocalizedFactoryFormatsAllFieldsAcrossThreeLocales() {
+        let expectations: [(String, String, String, String)] = [
+            ("ja_JP", "12.3 km", "1時間 1分", "46%"),
+            ("en_US", "12.3 km", "1 hr, 1 min", "46%"),
+            ("es_ES", "12,3 km", "1 h y 1 min", "46%")
+        ]
+        let sample = summary(lengthMeters: 12_345, recordedDuration: 3_660, coverageRatio: 0.456)
+
+        for (identifier, expectedLength, expectedDuration, expectedCoverage) in expectations {
+            let localized = DrivingRouteSummaryFormatter.localized(Locale(identifier: identifier))
+            let result = localized.text(for: sample)
+
+            XCTAssertEqual(result.lengthText, expectedLength, identifier)
+            XCTAssertEqual(result.recordedDurationText, expectedDuration, identifier)
+            XCTAssertEqual(result.coverageText.filter(\.isNumber), expectedCoverage.filter(\.isNumber), identifier)
+            XCTAssertTrue(result.coverageText.contains("%"), identifier)
+            XCTAssertEqual(localized.text(for: summary(coverageRatio: nil)).coverageText, "—", identifier)
+        }
+    }
+
     /// ロケールを固定した整形器を作ります。
     ///
     /// 責務: 時間・距離の整形と割合の整形に同じロケールを渡します。

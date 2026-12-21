@@ -115,6 +115,15 @@ final class DrivingRouteDetailModelTests: XCTestCase {
         XCTAssertEqual(Set(content.geometry.markers.map(\.endpoint)), [.start, .end])
         XCTAssertEqual(content.summary.lengthText.filter(\.isNumber), "44", content.summary.lengthText)
         XCTAssertNotEqual(content.summary.coverageText, "—")
+        XCTAssertGreaterThan(content.rawSummary.lengthMeters, 40)
+        XCTAssertGreaterThan(content.rawSummary.recordedDuration, 0)
+        XCTAssertNotNil(content.rawSummary.coverageRatio)
+        let jaSummary = DrivingRouteSummaryFormatter.localized(Locale(identifier: "ja_JP")).text(for: content.rawSummary)
+        XCTAssertEqual(jaSummary.lengthText, "44 m")
+        let esSummary = DrivingRouteSummaryFormatter.localized(Locale(identifier: "es_ES")).text(for: content.rawSummary)
+        XCTAssertEqual(esSummary.lengthText, "44 m")
+        XCTAssertEqual(esSummary.recordedDurationText, "0 min")
+        XCTAssertTrue(esSummary.coverageText.contains("%"))
     }
 
     /// 事象だけの軌跡は、理由を出す表示になります。

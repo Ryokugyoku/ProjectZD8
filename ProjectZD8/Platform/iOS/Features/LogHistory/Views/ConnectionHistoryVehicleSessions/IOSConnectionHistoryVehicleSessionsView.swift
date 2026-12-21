@@ -3,6 +3,8 @@ import SwiftUI
 
 /// 選択車両の絞り込み可能な終了済みセッション一覧画面です。
 struct IOSConnectionHistoryVehicleSessionsView: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する車両グループ識別子です。
     let groupID: ConnectionHistoryVehicleGroupID
     /// LogHistoryが提供する現在の履歴状態です。
@@ -11,7 +13,9 @@ struct IOSConnectionHistoryVehicleSessionsView: View {
     let send: (ConnectionHistoryAction) -> Void
 
     /// 車両グループ名を整形します。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
     /// 容量解放の表示条件です。手動アップロードの表示条件は `state.isManualUploadAvailable` に従います。
     private let actionPolicy = ConnectionHistorySessionActionPolicy()
 

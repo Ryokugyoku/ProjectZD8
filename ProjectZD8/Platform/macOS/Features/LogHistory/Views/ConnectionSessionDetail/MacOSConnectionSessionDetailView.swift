@@ -38,9 +38,17 @@ struct MacOSConnectionSessionDetailView: View {
     /// 走行ルートの地図を大きく表示しているかを示す一時的な表示状態です。
     @State private var isRouteMapPresented = false
     /// 詳細画面の判定・整形・文言キーの選択です。
-    private let formatter = ConnectionSessionDetailTextFormatter()
+    private var formatter: ConnectionSessionDetailTextFormatter {
+        ConnectionSessionDetailTextFormatter(locale: locale)
+    }
     /// 車両名整形です。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
+    private var textFormatter: ConnectionHistorySessionTextFormatter {
+        ConnectionHistorySessionTextFormatter(locale: locale)
+    }
+    /// 件数・時間・距離の整形器です。
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 車両別学習データの来歴・保管状態・走行ルート・解析導線を提供します。
     ///
@@ -51,11 +59,8 @@ struct MacOSConnectionSessionDetailView: View {
                 showsBackButton: showsBackButton,
                 vehicleTitle: textFormatter.vehicleName(session),
                 startedAt: session.startedAt,
-                canDelete: session.endedAt != nil,
-                isDeleting: isDeleting,
                 onBack: back,
-                onOpenAnalysis: openAnalysis,
-                onDelete: { send(.sessionDeletionRequested(session.id)) }
+                onOpenAnalysis: openAnalysis
             )
             Rectangle()
                 .fill(DesignColorTokens.separator)
@@ -89,7 +94,7 @@ struct MacOSConnectionSessionDetailView: View {
                 isAnalysisPresented = true
             }
         } message: { prompt in
-            Text(downloadConfirmationMessage(prompt))
+            Text(formatter.downloadConfirmationMessage(byteCount: prompt.byteCount))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-connection-session-detail")
@@ -120,6 +125,13 @@ struct MacOSConnectionSessionDetailView: View {
                 hasVehicle: session.vehicle != nil
             )
             MacOSConnectionSessionDetailLineageCard()
+            if session.endedAt != nil {
+                MacOSConnectionSessionDetailDangerCard(
+                    canDelete: true,
+                    isDeleting: isDeleting,
+                    onDelete: { send(.sessionDeletionRequested(session.id)) }
+                )
+            }
         }
     }
 
@@ -185,7 +197,7 @@ struct MacOSConnectionSessionDetailView: View {
     private var rawDataCard: some View {
         MacOSConnectionSessionDetailStatusCard(
             titleKey: "history.training.raw.title",
-            value: session.rawLogSummary.recordCount.formatted(),
+            value: measurementFormatter.recordCountText(session.rawLogSummary.recordCount),
             caption: formatter.byteCountText(session.rawLogSummary.byteCount),
             systemImage: "cylinder.split.1x2.fill",
             color: DesignColorTokens.accentCyan
@@ -197,7 +209,7 @@ struct MacOSConnectionSessionDetailView: View {
         let badge = ConnectionHistoryRawStatusBadge(localState: session.rawLogSummary.localState)
         return MacOSConnectionSessionDetailStatusCard(
             titleKey: "history.detail.local_storage.title",
-            value: String(localized: String.LocalizationValue(badge.titleKey), locale: locale),
+            value: formatter.storageBadgeTitle(badge),
             caption: formatter.byteCountText(session.rawLogSummary.byteCount),
             systemImage: badge.systemImage,
             color: badge.tone.designColor
@@ -207,13 +219,10 @@ struct MacOSConnectionSessionDetailView: View {
     /// iCloud 保管および Mac 取込受領証の状態を表示します。
     private var cloudStorageCard: some View {
         let badge = ConnectionHistoryRawStatusBadge(cloudState: session.rawLogSummary.cloudState)
-        let macStatusKey = session.rawLogSummary.isDurablyImportedByMac
-            ? "history.raw.mac.verified"
-            : "history.raw.mac.pending"
         return MacOSConnectionSessionDetailStatusCard(
             titleKey: "history.raw.storage.cloud",
-            value: String(localized: String.LocalizationValue(badge.titleKey), locale: locale),
-            caption: String(localized: String.LocalizationValue(macStatusKey), locale: locale),
+            value: formatter.storageBadgeTitle(badge),
+            caption: formatter.macImportStatusText(isImported: session.rawLogSummary.isDurablyImportedByMac),
             systemImage: badge.systemImage,
             color: badge.tone.designColor
         )
@@ -239,19 +248,6 @@ struct MacOSConnectionSessionDetailView: View {
         if session.rawLogSummary.localState != .removed {
             isAnalysisPresented = true
         }
-    }
-
-    /// iCloud 取得確認用に予定容量を含む本文を返します。
-    ///
-    /// 責務: 1 件の Raw 取得確認情報をローカライズ済み容量付き本文へ変換します。
-    /// - Parameter prompt: 取得対象 ID と予定バイト数を保持する確認情報。
-    /// - Returns: 現在 Locale 向けの容量を含む確認本文。
-    private func downloadConfirmationMessage(_ prompt: SessionLogAnalysisState.DownloadPrompt) -> String {
-        String(
-            format: String(localized: "analysis.download.confirm.message", locale: locale),
-            locale: locale,
-            formatter.byteCountText(prompt.byteCount)
-        )
     }
 }
 #endif

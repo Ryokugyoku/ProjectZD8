@@ -4,13 +4,24 @@ import Foundation
 ///
 /// iOS と macOS の詳細画面で共通に使う純粋な表示変換です。ローカライズキーは `String` で返し、View 側で `LocalizedStringKey` に包みます。
 struct ConnectionSessionDetailTextFormatter {
+    /// 文言と容量の整形に使うロケールです。
+    let locale: Locale
+
+    /// ロケールを固定して生成します。
+    ///
+    /// 責務: 詳細画面の表示変換に使うロケールを保持します。
+    /// - Parameter locale: 文言・容量の整形に使う Locale。既定は自動更新の現在ロケール。
+    init(locale: Locale = .autoupdatingCurrent) {
+        self.locale = locale
+    }
+
     /// 詳細画面の取得元端末表示を返します。
     ///
     /// 責務: 1件のセッションの取得元端末を、履歴一覧と同じ規則でプラットフォーム付き表示名へ変換します。
     /// - Parameter session: 取得元端末を表示するセッション。
     /// - Returns: `端末名 (プラットフォーム)`、または `history.device.unknown` の文言。
     func acquisitionDeviceText(_ session: ConnectionSession) -> String {
-        ConnectionHistorySessionTextFormatter().acquisitionDeviceText(session)
+        ConnectionHistorySessionTextFormatter(locale: locale).acquisitionDeviceText(session)
     }
 
     /// 停止確認カードの本文に使うローカライズキーを返します。
@@ -28,9 +39,13 @@ struct ConnectionSessionDetailTextFormatter {
     ///
     /// 責務: 1件のバイト数を、負の値を0として扱ったファイル容量文字列へ変換します。
     /// - Parameter bytes: Raw Payload の合計バイト数。
-    /// - Returns: 現在 Locale へ整形した容量文字列。
+    /// - Returns: 指定 Locale へ整形した容量文字列。
     func byteCountText(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: max(0, bytes), countStyle: .file)
+        let clamped = max(0, bytes)
+        if locale == .autoupdatingCurrent || locale == .current {
+            return ByteCountFormatter.string(fromByteCount: clamped, countStyle: .file)
+        }
+        return clamped.formatted(.byteCount(style: .file).locale(locale))
     }
 
     /// セッションの正式データ判定を短い表示値へ変換します。
@@ -39,14 +54,14 @@ struct ConnectionSessionDetailTextFormatter {
     /// - Parameter session: 判定を表示するセッション。
     /// - Returns: 接続中、要確認、ユーザー承認済み、正式、中断のいずれかの文言。
     func dispositionText(_ session: ConnectionSession) -> String {
-        if session.status == .connected { return String(localized: "history.status.connected") }
-        if session.needsStopReview { return String(localized: "history.detail.disposition.review") }
+        if session.status == .connected { return localizedString("history.status.connected") }
+        if session.needsStopReview { return localizedString("history.detail.disposition.review") }
         if session.stopReviewDecision == .userInitiated {
-            return String(localized: "history.detail.disposition.user_accepted")
+            return localizedString("history.detail.disposition.user_accepted")
         }
         return session.status == .completed
-            ? String(localized: "history.detail.disposition.regular")
-            : String(localized: "history.status.interrupted")
+            ? localizedString("history.detail.disposition.regular")
+            : localizedString("history.status.interrupted")
     }
 
     /// アプリが観測した終了理由の表示文字列を返します。
@@ -56,7 +71,7 @@ struct ConnectionSessionDetailTextFormatter {
     /// - Returns: 終了理由の文言。終了理由が無い場合は `—`。
     func observedEndReasonText(_ session: ConnectionSession) -> String {
         guard let reason = session.endReason else { return "—" }
-        return String(localized: String.LocalizationValue(reason.historyLocalizationKey))
+        return localizedString(reason.historyLocalizationKey)
     }
 
     /// 履歴表示用の現在状態に対応するローカライズキーを返します。
@@ -70,6 +85,34 @@ struct ConnectionSessionDetailTextFormatter {
         case .completed: "history.status.completed"
         case .interrupted: "history.status.interrupted"
         }
+    }
+
+    /// 保管状態バッジの見出しを現在の Locale で解決した文字列として返します。
+    ///
+    /// 責務: View 内で `String(localized:)` を呼ばずにローカル/クラウド保管状態の見出しを返します。
+    /// - Parameter badge: 変換対象の保管状態バッジ。
+    /// - Returns: 指定 Locale 向けの保管状態見出し文字列。
+    func storageBadgeTitle(_ badge: ConnectionHistoryRawStatusBadge) -> String {
+        localizedString(badge.titleKey)
+    }
+
+    /// Mac への永続取り込み受領証の状態文字列を返します。
+    ///
+    /// 責務: 取り込み完了フラグを検証済みまたは保留中の表示文字列へ変換します。
+    /// - Parameter isImported: Mac への取り込みが完了しているか。
+    /// - Returns: 指定 Locale 向けの取り込み状態文字列。
+    func macImportStatusText(isImported: Bool) -> String {
+        localizedString(isImported ? "history.raw.mac.verified" : "history.raw.mac.pending")
+    }
+
+    /// iCloud 取得確認アラート用の予定容量付き本文を返します。
+    ///
+    /// 責務: 予定バイト数を負値保護付きで容量表現へ変換し、確認メッセージ書式へ埋め込みます。
+    /// - Parameter byteCount: iCloud から取得する Raw ログの予定バイト数。
+    /// - Returns: 指定 Locale 向けの容量を含む確認本文。
+    func downloadConfirmationMessage(byteCount: Int64) -> String {
+        let format = localizedString("analysis.download.confirm.message")
+        return String(format: format, locale: locale, byteCountText(byteCount))
     }
 
     /// セッションを車両別の学習抽出へ使用できるかを返します。
@@ -91,9 +134,19 @@ struct ConnectionSessionDetailTextFormatter {
     /// - Returns: `analysis.card.caption` に件数を埋め込んだ文字列。
     func analysisCardCaption(_ session: ConnectionSession) -> String {
         String(
-            format: String(localized: "analysis.card.caption"),
-            locale: .autoupdatingCurrent,
+            format: localizedString("analysis.card.caption"),
+            locale: locale,
             session.rawLogSummary.recordCount
         )
+    }
+
+    /// 指定 Locale に応じてローカライズ文字列を解決します。
+    ///
+    /// 責務: システム追従時は `String(localized:)` を、明示 Locale 指定時は専用バンドル解決を使用します。
+    private func localizedString(_ key: String) -> String {
+        if locale == .autoupdatingCurrent || locale == .current {
+            return String(localized: String.LocalizationValue(key))
+        }
+        return ConnectionHistoryLocalizationBundle.localizedString(key, locale: locale)
     }
 }

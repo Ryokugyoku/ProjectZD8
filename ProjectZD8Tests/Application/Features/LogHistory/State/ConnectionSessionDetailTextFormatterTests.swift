@@ -205,6 +205,103 @@ final class ConnectionSessionDetailTextFormatterTests: XCTestCase {
         }
     }
 
+    /// 保管状態バッジと Mac 取り込み状態文字列が `ja` / `en` / `es` と既定ロケールで解決されます。
+    ///
+    /// 責務: CloudKit 4 状態・ローカル 3 状態・Mac 受領証真偽の全分岐を 3 言語と既定値で検証します。
+    func testStorageBadgeTitleAndMacImportStatusAcrossLocales() {
+        let cloudCases: [(ConnectionSessionCloudSyncState, String, String, String)] = [
+            (.notUploaded, "未アップロード", "Not uploaded", "Sin subir"),
+            (.pending, "アップロード待ち", "Waiting to upload", "Pendiente de subir"),
+            (.uploaded, "アップロード完了", "Upload complete", "Carga completada"),
+            (.failed, "再試行が必要", "Retry needed", "Reintento necesario")
+        ]
+        let localCases: [(ConnectionSessionLocalRawState, String, String, String)] = [
+            (.empty, "データなし", "No data", "Sin datos"),
+            (.available, "この端末に保存済み", "Saved on this device", "Guardado en este dispositivo"),
+            (.removed, "この端末に未保存", "Not saved on this device", "No guardado en este dispositivo")
+        ]
+        let ja = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "ja_JP"))
+        let en = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "en_US"))
+        let es = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "es_ES"))
+
+        for (state, jaText, enText, esText) in cloudCases {
+            let badge = ConnectionHistoryRawStatusBadge(cloudState: state)
+            XCTAssertEqual(ja.storageBadgeTitle(badge), jaText)
+            XCTAssertEqual(en.storageBadgeTitle(badge), enText)
+            XCTAssertEqual(es.storageBadgeTitle(badge), esText)
+            XCTAssertEqual(formatter.storageBadgeTitle(badge), String(localized: String.LocalizationValue(badge.titleKey)))
+        }
+        for (state, jaText, enText, esText) in localCases {
+            let badge = ConnectionHistoryRawStatusBadge(localState: state)
+            XCTAssertEqual(ja.storageBadgeTitle(badge), jaText)
+            XCTAssertEqual(en.storageBadgeTitle(badge), enText)
+            XCTAssertEqual(es.storageBadgeTitle(badge), esText)
+        }
+        XCTAssertEqual(ja.macImportStatusText(isImported: true), "取込検証済み")
+        XCTAssertEqual(ja.macImportStatusText(isImported: false), "取込未確認")
+        XCTAssertEqual(en.macImportStatusText(isImported: true), "Verified")
+        XCTAssertEqual(en.macImportStatusText(isImported: false), "Not confirmed")
+        XCTAssertEqual(es.macImportStatusText(isImported: true), "Verificado")
+        XCTAssertEqual(es.macImportStatusText(isImported: false), "Sin confirmar")
+        XCTAssertEqual(formatter.macImportStatusText(isImported: true), String(localized: "history.raw.mac.verified"))
+        XCTAssertEqual(formatter.macImportStatusText(isImported: false), String(localized: "history.raw.mac.pending"))
+    }
+
+    /// iCloud 取得確認メッセージが負値クランプと `ja` / `en` / `es` ロケール追従を満たします。
+    ///
+    /// 責務: 負値・0・大容量のバイト数が各言語の容量付き確認本文へ整形されることを確認します。
+    func testDownloadConfirmationMessageClampsNegativeAndFormatsAcrossLocales() {
+        let locales = ["ja_JP", "en_US", "es_ES"]
+        for identifier in locales {
+            let locale = Locale(identifier: identifier)
+            let localized = ConnectionSessionDetailTextFormatter(locale: locale)
+            let zeroBytes = Int64(0).formatted(.byteCount(style: .file).locale(locale))
+            let largeBytes = Int64(1_500_000).formatted(.byteCount(style: .file).locale(locale))
+
+            XCTAssertEqual(localized.downloadConfirmationMessage(byteCount: -100), localized.downloadConfirmationMessage(byteCount: 0), identifier)
+            XCTAssertTrue(localized.downloadConfirmationMessage(byteCount: 0).contains(zeroBytes), identifier)
+            XCTAssertTrue(localized.downloadConfirmationMessage(byteCount: 1_500_000).contains(largeBytes), identifier)
+        }
+        XCTAssertTrue(formatter.downloadConfirmationMessage(byteCount: 0).contains(ByteCountFormatter.string(fromByteCount: 0, countStyle: .file)))
+    }
+
+    /// 明示ロケール時の端末・容量・正式データ判定・終了理由・解析補足を検証します。
+    ///
+    /// 責務: `ja` / `en` / `es` で全判定分岐と明示ロケール容量整形が追従することを確認します。
+    func testExplicitLocaleFormatsDispositionEndReasonByteCountAndAnalysisCaption() {
+        let ja = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "ja_JP"))
+        let en = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "en_US"))
+        let es = ConnectionSessionDetailTextFormatter(locale: Locale(identifier: "es_ES"))
+
+        XCTAssertEqual(ja.acquisitionDeviceText(makeSession()), "取得端末不明")
+        XCTAssertEqual(en.acquisitionDeviceText(makeSession()), "Acquisition device unknown")
+        XCTAssertEqual(es.acquisitionDeviceText(makeSession()), "Dispositivo de adquisición desconocido")
+
+        XCTAssertEqual(ja.byteCountText(-1), Int64(0).formatted(.byteCount(style: .file).locale(Locale(identifier: "ja_JP"))))
+        XCTAssertTrue(ja.byteCountText(-1).contains("0"))
+        XCTAssertEqual(en.byteCountText(1_500_000), Int64(1_500_000).formatted(.byteCount(style: .file).locale(Locale(identifier: "en_US"))))
+        XCTAssertTrue(en.byteCountText(1_500_000).contains("1.5") && en.byteCountText(1_500_000).contains("MB"))
+        XCTAssertEqual(es.byteCountText(1_500_000), Int64(1_500_000).formatted(.byteCount(style: .file).locale(Locale(identifier: "es_ES"))))
+        XCTAssertTrue(es.byteCountText(1_500_000).contains("1,5") && es.byteCountText(1_500_000).contains("MB"))
+
+        XCTAssertEqual(ja.dispositionText(makeSession(endReason: nil)), "接続中")
+        XCTAssertEqual(en.dispositionText(makeSession(endReason: .vehicleNoResponse)), "Confirmation required")
+        XCTAssertEqual(es.dispositionText(makeSession(endReason: .connectionLost, decision: .userInitiated)), "Parada confirmada por el usuario")
+        XCTAssertEqual(ja.dispositionText(makeSession(endReason: .userDisconnected)), "正式データ")
+        XCTAssertEqual(en.dispositionText(makeSession(endReason: .acquisitionFailed)), "Interrupted")
+
+        XCTAssertEqual(ja.observedEndReasonText(makeSession(endReason: nil)), "—")
+        XCTAssertEqual(ja.observedEndReasonText(makeSession(endReason: .userDisconnected)), "正常終了")
+        XCTAssertEqual(en.observedEndReasonText(makeSession(endReason: .userDisconnected)), "Normal disconnect")
+        XCTAssertEqual(es.observedEndReasonText(makeSession(endReason: .userDisconnected)), "Desconexión normal")
+
+        var session = makeSession()
+        session.rawLogSummary.recordCount = 42
+        XCTAssertEqual(ja.analysisCardCaption(session), "時系列 42 サンプル")
+        XCTAssertEqual(en.analysisCardCaption(session), "42 chronological samples")
+        XCTAssertEqual(es.analysisCardCaption(session), "42 muestras cronológicas")
+    }
+
     /// 検証用のセッションを作ります。
     ///
     /// 責務: 終了理由・判断・取得端末を指定した未保存のセッションを返します。

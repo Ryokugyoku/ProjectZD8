@@ -12,26 +12,33 @@ struct MacOSConnectionHistorySessionRow: View {
     /// 行選択時に呼ばれる操作です。
     let onSelect: () -> Void
 
-    /// セッション表示文字列の整形器です。
-    private let textFormatter = ConnectionHistorySessionTextFormatter()
-    /// 時間と距離の整形器です。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    /// 環境ロケールに追従する行表示プレゼンテーションです。
+    private var presentation: MacOSConnectionHistorySessionRowPresentation {
+        .localized(locale)
+    }
 
-    /// 日時、車両名／短縮 ID、時間・距離・サンプル数、要確認状態を描画します。
+    /// 日時レンジ見出し、時間・距離・サンプル数、要確認状態を描画します。
     ///
-    /// 責務: 左ペインの 1 セッションを選択ハイライトと等幅数値付きで行表示します。
+    /// 責務: 左ペインの 1 セッションを識別性の高い日時見出しと等幅数値・要確認バッジ付きで行表示します。
     var body: some View {
         let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
         Button(action: onSelect) {
             HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
                 iconBox
                 VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                    headerLine
-                    Text(primaryTitleText)
-                        .font(DesignTypographyTokens.subheadline.weight(isSelected ? .semibold : .medium))
-                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Text(verbatim: presentation.primaryDateTimeRangeText(for: session))
+                        .designNumericFont(DesignTypographyTokens.subheadline.weight(isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textPrimary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                    Text(verbatim: presentation.metricsLineText(for: session))
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .lineLimit(1)
-                    metricsLine
+                        .minimumScaleFactor(0.8)
+                    if let badgeKey = presentation.attentionBadgeKey(for: session) {
+                        attentionBadge(key: badgeKey)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -65,48 +72,17 @@ struct MacOSConnectionHistorySessionRow: View {
             .accessibilityHidden(true)
     }
 
-    /// 開始日時と状態アイコンを並べる最上段です。
-    private var headerLine: some View {
-        HStack(spacing: DesignSpacingTokens.xs) {
-            Text(session.startedAt, format: .dateTime.year().month().day().hour().minute())
-                .designNumericFont(DesignTypographyTokens.caption.weight(isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
-                .lineLimit(1)
-            Spacer(minLength: DesignSpacingTokens.xs)
-            if session.status == .interrupted {
-                Circle()
-                    .fill(DesignColorTokens.warningPeakOrange)
-                    .frame(width: 7, height: 7)
-                    .accessibilityLabel(Text("history.status.interrupted"))
-            }
-        }
-    }
-
-    /// 時間・距離・サンプル数を等幅数字で 1 行にまとめます。
-    private var metricsLine: some View {
-        let duration = measurementFormatter.durationText(measurementFormatter.sessionDuration(session))
-        let distance = distanceLabelText
-        let samples = session.rawLogSummary.recordCount.formatted()
-        return Text(verbatim: "\(duration) ・ \(distance) ・ \(samples)")
-            .designNumericFont(DesignTypographyTokens.caption)
-            .foregroundStyle(DesignColorTokens.textSecondary)
+    /// 停止要確認セッションだけに示すオレンジ色の注意バッジです。
+    ///
+    /// 責務: `needsStopReview` が真のセッションにのみ視認性の高い要確認カプセルを描画します。
+    private func attentionBadge(key: String) -> some View {
+        Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle.fill")
+            .font(DesignTypographyTokens.caption.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.warningPeakOrange)
+            .padding(.horizontal, DesignSpacingTokens.sm)
+            .padding(.vertical, 2)
+            .background(DesignColorTokens.warningPeakOrange.opacity(0.14), in: Capsule())
             .lineLimit(1)
-    }
-
-    /// 行の主見出し文字列です（終了理由または車両識別・短縮 ID を表示します）。
-    private var primaryTitleText: String {
-        if let reason = session.endReason {
-            return String(localized: String.LocalizationValue(textFormatter.endReasonKey(reason)), locale: locale)
-        }
-        return textFormatter.vehicleName(session)
-    }
-
-    /// 距離が `nil` の場合に `0 km` にせず未記録表現を返します。
-    private var distanceLabelText: String {
-        guard let kilometers = session.recordedDistanceKilometers else {
-            return String(localized: "history.distance.unrecorded", locale: locale)
-        }
-        return measurementFormatter.distanceText(kilometers)
     }
 
     /// アイコンの文字色です。

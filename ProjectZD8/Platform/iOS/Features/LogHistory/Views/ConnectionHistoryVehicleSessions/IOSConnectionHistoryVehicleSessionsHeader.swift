@@ -3,11 +3,15 @@ import SwiftUI
 
 /// 車両別一覧の上部で、総件数、総時間、総走行距離、中断件数を示す概要です。
 struct IOSConnectionHistoryVehicleSessionsHeader: View {
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する車両別履歴集計です。見つからない時は `nil` で、何も描画しません。
     let group: ConnectionHistoryVehicleGroup?
 
     /// 走行時間と走行距離を整形します。
-    private let measurementFormatter = ConnectionHistoryMeasurementFormatter()
+    private var measurementFormatter: ConnectionHistoryMeasurementFormatter {
+        .localized(locale)
+    }
 
     /// 3列サマリーと任意の中断注意バッジを描画します。
     ///
@@ -17,7 +21,7 @@ struct IOSConnectionHistoryVehicleSessionsHeader: View {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
                 HStack(spacing: 0) {
                     metricColumn(
-                        value: group.sessionCount.formatted(),
+                        value: group.sessionCount.formatted(.number.locale(locale)),
                         titleKey: "history.summary.total",
                         color: DesignColorTokens.textPrimary
                     )
@@ -33,7 +37,7 @@ struct IOSConnectionHistoryVehicleSessionsHeader: View {
                         titleKey: "history.summary.distance",
                         color: group.totalDistanceKilometers == nil
                             ? DesignColorTokens.textSecondary
-                            : DesignColorTokens.accentCyan
+                            : DesignColorTokens.textPrimary
                     )
                 }
                 if group.interruptedCount > 0 {
