@@ -23,6 +23,8 @@ struct ApplicationRootModels {
     let vehicleConditionSummary: VehicleConditionSummaryModel
     /// セッション詳細の走行ルート(地図)のモデルです。
     let drivingRouteDetail: DrivingRouteDetailModel
+    /// セッション詳細の走行KPIのモデルです。
+    let connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。
     let routeAnalysis: RouteAnalysisModel
     /// 現在のセッション・許可・前面かどうかを走行ルート記録へ伝える型です。`launch()` が未呼出しの状態で渡します。
@@ -56,6 +58,7 @@ struct ApplicationRootModels {
         sessionLogAnalysis: SessionLogAnalysisModel,
         vehicleConditionSummary: VehicleConditionSummaryModel? = nil,
         drivingRouteDetail: DrivingRouteDetailModel,
+        connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel? = nil,
         routeAnalysis: RouteAnalysisModel,
         sessionLocationRecording: SessionLocationRecordingDriver,
         roadRegulationSettings: RoadRegulationSettingsModel,
@@ -76,6 +79,7 @@ struct ApplicationRootModels {
         self.sessionLogAnalysis = sessionLogAnalysis
         self.vehicleConditionSummary = vehicleConditionSummary ?? Self.makeFallbackVehicleConditionSummary()
         self.drivingRouteDetail = drivingRouteDetail
+        self.connectionSessionDrivingKPI = connectionSessionDrivingKPI ?? Self.makeFallbackConnectionSessionDrivingKPI()
         self.routeAnalysis = routeAnalysis
         self.sessionLocationRecording = sessionLocationRecording
         self.roadRegulationSettings = roadRegulationSettings
@@ -171,6 +175,7 @@ extension ApplicationRootModels {
         sessionLogAnalysis.send(.accountIdentifierChanged(userIdentifier))
         vehicleConditionSummary.send(.accountIdentifierChanged(userIdentifier))
         drivingRouteDetail.send(.accountIdentifierChanged(userIdentifier))
+        connectionSessionDrivingKPI.send(.accountIdentifierChanged(userIdentifier))
         routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(userIdentifier))
     }
@@ -180,11 +185,13 @@ extension ApplicationRootModels {
     /// 責務: 進行中セッション管理を先頭に、全アカウントスコープ付きモデルの識別子を `nil` へ戻します。
     private func detachCommonAccountScope() {
         Task { await cancelDrivingEnvironmentWork() }
+        connectionSessionLifecycle.cancelPendingDrivingKPIComputations()
         connectionSessionLifecycle.send(.accountIdentifierChanged(nil))
         connectionHistory.send(.accountIdentifierChanged(nil))
         sessionLogAnalysis.send(.accountIdentifierChanged(nil))
         vehicleConditionSummary.send(.accountIdentifierChanged(nil))
         drivingRouteDetail.send(.accountIdentifierChanged(nil))
+        connectionSessionDrivingKPI.send(.accountIdentifierChanged(nil))
         routeAnalysis.send(.accountIdentifierChanged(nil))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(nil))
         accountSettings.send(.accountIdentifierChanged(nil))
@@ -220,6 +227,21 @@ extension ApplicationRootModels {
                 environmentRepository: UnavailableDrivingEnvironmentSnapshotRepository(),
                 maintenanceRepository: UnavailableMaintenanceRecordRepository()
             )
+        )
+    }
+
+    /// 既存テスト互換の未注入時に使用する利用不能境界ベースのフォールバック走行KPIモデルを生成します。
+    ///
+    /// 責務: 引数省略時も非オプショナルの `connectionSessionDrivingKPI` 契約を安全に満たします。
+    private static func makeFallbackConnectionSessionDrivingKPI() -> ConnectionSessionDrivingKPIModel {
+        let unavailableSessionRepo = UnavailableConnectionSessionRepository()
+        let useCase = ComputeConnectionSessionDrivingKPIUseCase(
+            sessionRepository: unavailableSessionRepo,
+            rawLogRepository: unavailableSessionRepo,
+            definitionRepository: UnavailableOBDPIDDefinitionRepository()
+        )
+        return ConnectionSessionDrivingKPIModel(
+            computeKPI: { session in try await useCase.execute(for: session) }
         )
     }
 }

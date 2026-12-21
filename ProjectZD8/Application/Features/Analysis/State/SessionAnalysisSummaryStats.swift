@@ -38,43 +38,53 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
     private static let specs: [Spec] = [
         Spec(
             id: "max-rpm",
-            request: OBDPIDRequest(service: 0x01, pid: 0x0C),
+            request: ConnectionSessionDrivingKPIExtractor.rpmRequest,
             titleKey: "analysis.summary_stats.max_rpm",
             fallbackUnit: "rpm",
             usesAverage: false,
-            peakCelsiusThreshold: nil
+            peakCelsiusThreshold: ConnectionSessionDrivingKPIExtractor.peakThresholdCelsius(
+                for: ConnectionSessionDrivingKPIExtractor.rpmRequest
+            )
         ),
         Spec(
             id: "avg-speed",
-            request: OBDPIDRequest(service: 0x01, pid: 0x0D),
+            request: ConnectionSessionDrivingKPIExtractor.speedRequest,
             titleKey: "analysis.summary_stats.avg_speed",
             fallbackUnit: "km/h",
             usesAverage: true,
-            peakCelsiusThreshold: nil
+            peakCelsiusThreshold: ConnectionSessionDrivingKPIExtractor.peakThresholdCelsius(
+                for: ConnectionSessionDrivingKPIExtractor.speedRequest
+            )
         ),
         Spec(
             id: "max-speed",
-            request: OBDPIDRequest(service: 0x01, pid: 0x0D),
+            request: ConnectionSessionDrivingKPIExtractor.speedRequest,
             titleKey: "analysis.summary_stats.max_speed",
             fallbackUnit: "km/h",
             usesAverage: false,
-            peakCelsiusThreshold: nil
+            peakCelsiusThreshold: ConnectionSessionDrivingKPIExtractor.peakThresholdCelsius(
+                for: ConnectionSessionDrivingKPIExtractor.speedRequest
+            )
         ),
         Spec(
             id: "max-coolant",
-            request: OBDPIDRequest(service: 0x01, pid: 0x05),
+            request: ConnectionSessionDrivingKPIExtractor.coolantTemperatureRequest,
             titleKey: "analysis.summary_stats.max_coolant",
             fallbackUnit: "°C",
             usesAverage: false,
-            peakCelsiusThreshold: 100
+            peakCelsiusThreshold: ConnectionSessionDrivingKPIExtractor.peakThresholdCelsius(
+                for: ConnectionSessionDrivingKPIExtractor.coolantTemperatureRequest
+            )
         ),
         Spec(
             id: "max-oil",
-            request: OBDPIDRequest(service: 0x01, pid: 0x5C),
+            request: ConnectionSessionDrivingKPIExtractor.oilTemperatureRequest,
             titleKey: "analysis.summary_stats.max_oil",
             fallbackUnit: "°C",
             usesAverage: false,
-            peakCelsiusThreshold: 120
+            peakCelsiusThreshold: ConnectionSessionDrivingKPIExtractor.peakThresholdCelsius(
+                for: ConnectionSessionDrivingKPIExtractor.oilTemperatureRequest
+            )
         ),
         Spec(
             id: "max-atf",
@@ -116,22 +126,12 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
                 titleKey: spec.titleKey,
                 value: value,
                 unit: unit,
-                isHighlightedPeak: Self.isPeakExceeded(value: value, unit: unit, threshold: spec.peakCelsiusThreshold)
+                isHighlightedPeak: ConnectionSessionDrivingKPIExtractor.isPeakExceeded(
+                    value: value,
+                    unit: unit,
+                    threshold: spec.peakCelsiusThreshold
+                )
             )
         }
-    }
-
-    /// 摂氏単位の温度が参考ピーク閾値を超えているかを判定します。
-    ///
-    /// 責務: 閾値が定義された摂氏指標に限り参考高温目安への到達を判定します。
-    /// - Parameters:
-    ///   - value: 判定する最大値。
-    ///   - unit: 指標の単位文字列。
-    ///   - threshold: 参考高温閾値（°C）。
-    /// - Returns: 摂氏単位かつ閾値以上のとき `true`。
-    private static func isPeakExceeded(value: Double, unit: String, threshold: Double?) -> Bool {
-        guard let threshold else { return false }
-        let isCelsius = unit.contains("C") || unit.contains("℃")
-        return isCelsius && value >= threshold
     }
 }

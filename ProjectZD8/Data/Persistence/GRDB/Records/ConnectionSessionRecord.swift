@@ -60,6 +60,16 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     let macImportedManifestDigest: String?
     /// 現在端末でRawログを最後に閲覧可能状態へした日時です。
     let rawLastAccessedAt: Date?
+    /// セッション中の最高エンジン回転数（rpm）です。
+    let maxRPM: Double?
+    /// セッション中の最高車速（km/h）です。
+    let maxSpeedKilometersPerHour: Double?
+    /// セッション中の最高エンジン油温（°C）です。
+    let maxOilTemperatureCelsius: Double?
+    /// セッション中の最高冷却水温（°C）です。
+    let maxCoolantTemperatureCelsius: Double?
+    /// 走行KPIを集計確定した日時です。未集計時は `nil` です。
+    let drivingKPIComputedAt: Date?
 
     /// DomainセッションをGRDB保存値へ変換します。
     ///
@@ -95,6 +105,11 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         macImportedAt = session.rawLogSummary.macImportReceipt?.importedAt
         macImportedManifestDigest = session.rawLogSummary.macImportReceipt?.manifestDigest
         rawLastAccessedAt = session.rawLogSummary.lastAccessedAt
+        maxRPM = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxRPM)
+        maxSpeedKilometersPerHour = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxSpeedKilometersPerHour)
+        maxOilTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxOilTemperatureCelsius)
+        maxCoolantTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxCoolantTemperatureCelsius)
+        drivingKPIComputedAt = session.drivingKPI?.computedAt
     }
 
     /// 永続化済み列からDomainセッションを復元します。
@@ -116,7 +131,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
             vehicle: decodedVehicle,
             acquisitionDevice: acquisitionDevice,
             observedVIN: observedVIN,
-            vehicleUpdatedAt: vehicleUpdatedAt
+            vehicleUpdatedAt: vehicleUpdatedAt,
+            drivingKPI: decodedDrivingKPI
         )
         session.endedAt = endedAt
         session.endReason = reason
@@ -126,6 +142,21 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         session.distanceSourceModelCode = distanceSourceModelCode
         session.rawLogSummary = makeRawLogSummary(localState: localState, cloudState: cloudState)
         return session
+    }
+
+    /// 保存済み列から走行KPIを復元します。
+    ///
+    /// 責務: `drivingKPIComputedAt` が存在する集計済みレコードだけを `ConnectionSessionDrivingKPI` へ変換します。
+    /// - Returns: 集計済みの走行KPI。未集計時は `nil`。
+    private var decodedDrivingKPI: ConnectionSessionDrivingKPI? {
+        guard let drivingKPIComputedAt else { return nil }
+        return ConnectionSessionDrivingKPI(
+            maxRPM: maxRPM,
+            maxSpeedKilometersPerHour: maxSpeedKilometersPerHour,
+            maxOilTemperatureCelsius: maxOilTemperatureCelsius,
+            maxCoolantTemperatureCelsius: maxCoolantTemperatureCelsius,
+            computedAt: drivingKPIComputedAt
+        )
     }
 
     /// 保存済み終了原因列を復元します。

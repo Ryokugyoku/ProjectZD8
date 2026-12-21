@@ -10,12 +10,13 @@ final class StopReviewSyncLocalFake:
     var storedSessions: [ConnectionSession]
     /// 再公開待ちセッション ID 集合です。
     var pendingPublishIDs: Set<ConnectionSessionID>
-    /// 3 引数 CAS クリアの呼び出し履歴です。
+    /// 4 引数 CAS クリアの呼び出し履歴です。
     private(set) var clearPendingCalls: [
         (
             sessionID: ConnectionSessionID,
             expectedVehicleUpdatedAt: Date?,
-            expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+            expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+            expectedDrivingKPIComputedAt: Date?
         )
     ] = []
     /// 取り込まれた CloudKit 概要一覧です。
@@ -104,12 +105,22 @@ final class StopReviewSyncLocalFake:
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
-        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
     ) throws {
-        clearPendingCalls.append((sessionID, expectedVehicleUpdatedAt, expectedStopReviewDecision))
+        clearPendingCalls.append((
+            sessionID,
+            expectedVehicleUpdatedAt,
+            expectedStopReviewDecision,
+            expectedDrivingKPIComputedAt
+        ))
         guard let current = storedSessions.first(where: { $0.id == sessionID }),
               current.vehicleUpdatedAt == expectedVehicleUpdatedAt,
-              current.stopReviewDecision == expectedStopReviewDecision else {
+              current.stopReviewDecision == expectedStopReviewDecision,
+              ConnectionSessionMetadataReconciliationPolicy.optionalDatesMatchTransferPrecision(
+                  current.drivingKPI?.computedAt,
+                  expectedDrivingKPIComputedAt
+              ) else {
             return
         }
         pendingPublishIDs.remove(sessionID)

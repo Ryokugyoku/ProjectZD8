@@ -51,11 +51,17 @@ extension SynchronizeConnectionSessionsUseCase {
         let needsStopReviewPublish = existingRemote.map {
             shouldPublishStopReviewDecision(local: session, remote: $0.session)
         } ?? false
-        guard existingRemote == nil || isPendingPublish || needsStopReviewPublish else { return }
+        let needsDrivingKPIPublish = existingRemote.map {
+            shouldPublishDrivingKPI(local: session, remote: $0.session)
+        } ?? false
+        guard existingRemote == nil || isPendingPublish || needsStopReviewPublish || needsDrivingKPIPublish else {
+            return
+        }
         try validateLocalDigest(session: session, remoteDigest: remoteDigest)
         if let existingRemote,
            !shouldPublishUpdatedVehicle(local: session, remote: existingRemote.session),
-           !needsStopReviewPublish {
+           !needsStopReviewPublish,
+           !needsDrivingKPIPublish {
             try clearPendingPublishIfNeeded(for: session, isPendingPublish: isPendingPublish)
             return
         }
@@ -84,7 +90,7 @@ extension SynchronizeConnectionSessionsUseCase {
         }
     }
 
-    /// 再公開待ちフラグが立っている場合のみ 3 引数 CAS で安全に解除します。
+    /// 再公開待ちフラグが立っている場合のみ 4 引数 CAS で安全に解除します。
     ///
     /// 責務: 旧版救済（`isPendingPublish == false`）では呼出を省略し、公開中の更新割り込みを保護します。
     private func clearPendingPublishIfNeeded(
@@ -95,8 +101,28 @@ extension SynchronizeConnectionSessionsUseCase {
         try rawLogRepository.clearMetadataPendingPublish(
             sessionID: session.id,
             expectedVehicleUpdatedAt: session.vehicleUpdatedAt,
-            expectedStopReviewDecision: session.stopReviewDecision
+            expectedStopReviewDecision: session.stopReviewDecision,
+            expectedDrivingKPIComputedAt: session.drivingKPI?.computedAt
         )
+    }
+
+    /// ローカルの走行KPIを既存CloudKit概要へ再公開すべきかを判定します。
+    ///
+    /// 責務: ローカルにKPIが存在し、リモートが未集計またはローカルが持つ非 `nil` 指標がリモート側で欠落している場合のみ `true` を返します。
+    /// - Parameters:
+    ///   - local: ローカルセッション。
+    ///   - remote: CloudKit上の既存セッション概要。
+    /// - Returns: 走行KPIをCloudKitへ再公開すべき場合は `true`。
+    func shouldPublishDrivingKPI(
+        local: ConnectionSession,
+        remote: ConnectionSession
+    ) -> Bool {
+        guard let localKPI = local.drivingKPI else { return false }
+        guard let remoteKPI = remote.drivingKPI else { return true }
+        return (localKPI.maxRPM != nil && remoteKPI.maxRPM == nil)
+            || (localKPI.maxSpeedKilometersPerHour != nil && remoteKPI.maxSpeedKilometersPerHour == nil)
+            || (localKPI.maxOilTemperatureCelsius != nil && remoteKPI.maxOilTemperatureCelsius == nil)
+            || (localKPI.maxCoolantTemperatureCelsius != nil && remoteKPI.maxCoolantTemperatureCelsius == nil)
     }
 
     /// ローカルのユーザー停止確認を既存CloudKit概要へ再公開すべきかを判定します。

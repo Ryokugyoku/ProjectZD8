@@ -22,6 +22,8 @@ struct ApplicationRootFoundation {
     let vehicleConditionSummary: VehicleConditionSummaryModel
     /// セッション詳細の走行ルート(地図)のモデルです。
     let drivingRouteDetail: DrivingRouteDetailModel
+    /// セッション詳細の走行KPIのモデルです。
+    let connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。
     let routeAnalysis: RouteAnalysisModel
     /// 解析画面から参照する走行環境データのポートです。

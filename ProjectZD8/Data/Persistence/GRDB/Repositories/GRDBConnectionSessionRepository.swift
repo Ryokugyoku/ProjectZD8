@@ -48,6 +48,9 @@ final class GRDBConnectionSessionRepository:
             var pendingPublish = false
             if let existing = try fetchSessionWithRecord(session.id, database: database) {
                 preservingRawState.rawLogSummary = existing.session.rawLogSummary
+                if preservingRawState.drivingKPI == nil {
+                    preservingRawState.drivingKPI = existing.session.drivingKPI
+                }
                 pendingPublish = existing.record.metadataPendingPublish
             }
             try ConnectionSessionRecord(
@@ -79,6 +82,52 @@ final class GRDBConnectionSessionRepository:
                 metadataPendingPublish: true
             ).update(database)
             return reviewed
+        }
+    }
+
+    /// 終了済みセッションの走行KPIをアカウント境界付きで非破壊保存します。
+    ///
+    /// 責務: 所有者が一致する終了済みかつ未集計のセッション行だけを原子的 `UPDATE` で更新し、
+    /// 初回アップロード中の再公開漏れを防ぐため常に `metadataPendingPublish = true` を設定します。
+    /// - Parameters:
+    ///   - kpi: 保存する走行KPI。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新が適用された最新セッション。対象不在・他アカウント・未終了・既にKPI保存済みの場合は `nil`。
+    /// - Throws: SQLite書込みまたは読戻し検証に失敗した場合のエラー。
+    func saveDrivingKPI(
+        _ kpi: ConnectionSessionDrivingKPI,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        let key = sessionID.rawValue.uuidString.lowercased()
+        let normalized = ConnectionSessionDrivingKPI(
+            maxRPM: kpi.maxRPM,
+            maxSpeedKilometersPerHour: kpi.maxSpeedKilometersPerHour,
+            maxOilTemperatureCelsius: kpi.maxOilTemperatureCelsius,
+            maxCoolantTemperatureCelsius: kpi.maxCoolantTemperatureCelsius,
+            computedAt: kpi.computedAt
+        )
+        return try databaseQueue.write { database in
+            let updatedCount = try ConnectionSessionRecord
+                .filter(Column("id") == key)
+                .filter(Column("accountIdentifier") == accountIdentifier)
+                .filter(Column("endedAt") != nil)
+                .filter(Column("drivingKPIComputedAt") == nil)
+                .updateAll(
+                    database,
+                    Column("maxRPM").set(to: normalized.maxRPM),
+                    Column("maxSpeedKilometersPerHour").set(to: normalized.maxSpeedKilometersPerHour),
+                    Column("maxOilTemperatureCelsius").set(to: normalized.maxOilTemperatureCelsius),
+                    Column("maxCoolantTemperatureCelsius").set(to: normalized.maxCoolantTemperatureCelsius),
+                    Column("drivingKPIComputedAt").set(to: normalized.computedAt),
+                    Column("metadataPendingPublish").set(to: true)
+                )
+            guard updatedCount == 1,
+                  let updated = try fetchSessionWithRecord(sessionID, database: database) else {
+                return nil
+            }
+            return try sessionWithActualLocalRawSummary(updated.session, database: database)
         }
     }
 

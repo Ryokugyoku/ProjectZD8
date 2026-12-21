@@ -60,6 +60,9 @@ enum ProjectZD8DatabaseMigrator {
             try addConnectionSessionVehicleSyncColumns(in: database)
         }
         migrator.registerMigration("release_v1_add_driving_environment_snapshots", migrate: addDrivingEnvironmentSnapshots)
+        migrator.registerMigration("release_v1_add_connection_session_driving_kpi") { database in
+            try addConnectionSessionDrivingKPIColumns(in: database)
+        }
         return migrator
     }
 
@@ -104,6 +107,31 @@ enum ProjectZD8DatabaseMigrator {
                 ));
             CREATE INDEX connection_sessions_account_observed_vin
                 ON connection_sessions(accountIdentifier, observedVIN);
+            """)
+    }
+
+    /// 接続セッション表へ走行KPIの4指標列と集計確定日時列を追加します。
+    ///
+    /// 責務: 既存セッション行を変更せず、最大値4列・算出日時列と未集計整合CHECK制約を追加します。
+    /// 氷点下の油温・水温を許容するため、温度列には下限CHECK制約を設けません。
+    /// - Parameter database: 列を追加するSQLite接続。
+    /// - Throws: 列追加に失敗した場合のGRDBエラー。
+    nonisolated private static func addConnectionSessionDrivingKPIColumns(in database: Database) throws {
+        try database.execute(sql: """
+            ALTER TABLE connection_sessions ADD COLUMN maxRPM DOUBLE;
+            ALTER TABLE connection_sessions ADD COLUMN maxSpeedKilometersPerHour DOUBLE;
+            ALTER TABLE connection_sessions ADD COLUMN maxOilTemperatureCelsius DOUBLE;
+            ALTER TABLE connection_sessions ADD COLUMN maxCoolantTemperatureCelsius DOUBLE;
+            ALTER TABLE connection_sessions ADD COLUMN drivingKPIComputedAt DATETIME
+                CHECK (
+                    drivingKPIComputedAt IS NOT NULL
+                    OR (
+                        maxRPM IS NULL
+                        AND maxSpeedKilometersPerHour IS NULL
+                        AND maxOilTemperatureCelsius IS NULL
+                        AND maxCoolantTemperatureCelsius IS NULL
+                    )
+                );
             """)
     }
 

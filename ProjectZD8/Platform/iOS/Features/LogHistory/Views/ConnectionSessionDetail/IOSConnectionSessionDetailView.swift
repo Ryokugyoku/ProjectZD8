@@ -25,6 +25,10 @@ struct IOSConnectionSessionDetailView: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 表示対象をiCloudを含めて削除している途中かを示します。
     let isDeleting: Bool
+    /// セッション詳細の走行KPIの表示状態です。
+    var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
+    /// 走行KPIの操作をApplicationへ通知します。
+    var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
     /// PID時系列解析画面を表示しているかを示す一時的なナビゲーション状態です。
@@ -42,10 +46,56 @@ struct IOSConnectionSessionDetailView: View {
         .localized(locale)
     }
 
+    /// 走行KPIの再読込トリガーを組み立てます。
+    private var drivingKPITaskTrigger: DrivingKPITaskTrigger {
+        DrivingKPITaskTrigger(
+            sessionID: session.id,
+            localState: session.rawLogSummary.localState,
+            hasEnded: session.endedAt != nil,
+            hasDrivingKPI: session.drivingKPI != nil
+        )
+    }
+
     /// Rawログの来歴・セッション指標・解析導線・削除操作を `.insetGrouped` で提供します。
     ///
     /// 責務: 1件の接続セッションをiPhoneとCloudKitの保管状態へ分けて描画し、解析画面戻り時に再読込します。
     var body: some View {
+        detailList
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
+            .navigationTitle("history.detail.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $isAnalysisPresented) { analysisView }
+            .onChange(of: isAnalysisPresented) { wasPresented, isPresented in
+                guard wasPresented, !isPresented else { return }
+                send(.localDataChanged)
+            }
+            .fullScreenCover(isPresented: isRouteMapExpanded) { routeMapSheet }
+            .task(id: session.id) { sendDrivingRoute(.sessionShown(session)) }
+            .task(id: drivingKPITaskTrigger) { sendDrivingKPI(.sessionShown(session)) }
+            .onDisappear {
+                sendDrivingRoute(.sessionHidden(session.id))
+                sendDrivingKPI(.sessionHidden(session.id))
+            }
+            .alert(
+                "analysis.download.confirm.title",
+                isPresented: downloadAlertBinding,
+                presenting: analysisState.downloadPrompt
+            ) { _ in
+                Button("analysis.download.cancel", role: .cancel) { sendAnalysis(.downloadCancelled) }
+                Button("analysis.download.confirm") {
+                    sendAnalysis(.downloadConfirmed)
+                    isAnalysisPresented = true
+                }
+            } message: { prompt in
+                Text(formatter.downloadConfirmationMessage(byteCount: prompt.byteCount))
+            }
+            .accessibilityIdentifier("ios-connection-session-detail")
+    }
+
+    /// 詳細画面の `.insetGrouped` セクション群です。
+    private var detailList: some View {
         List {
             Section {
                 IOSConnectionSessionDetailHero(
@@ -71,6 +121,7 @@ struct IOSConnectionSessionDetailView: View {
                     onRetry: { sendDrivingRoute(.retryRequested) }
                 )
             }
+            drivingKPISection
             metricsSection
             Section("history.raw.storage.title") {
                 IOSConnectionSessionDetailStorageJourney(
@@ -91,33 +142,32 @@ struct IOSConnectionSessionDetailView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
-        .navigationTitle("history.detail.title")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $isAnalysisPresented) { analysisView }
-        .onChange(of: isAnalysisPresented) { wasPresented, isPresented in
-            guard wasPresented, !isPresented else { return }
-            send(.localDataChanged)
-        }
-        .fullScreenCover(isPresented: isRouteMapExpanded) { routeMapSheet }
-        .task(id: session.id) { sendDrivingRoute(.sessionShown(session)) }
-        .onDisappear { sendDrivingRoute(.sessionHidden(session.id)) }
-        .alert(
-            "analysis.download.confirm.title",
-            isPresented: downloadAlertBinding,
-            presenting: analysisState.downloadPrompt
-        ) { _ in
-            Button("analysis.download.cancel", role: .cancel) { sendAnalysis(.downloadCancelled) }
-            Button("analysis.download.confirm") {
-                sendAnalysis(.downloadConfirmed)
-                isAnalysisPresented = true
+    }
+
+    /// 走行KPI（最高回転数・最高速度・最高油温・最高水温）またはローカル未保持時の案内セクションです。
+    @ViewBuilder
+    private var drivingKPISection: some View {
+        if drivingKPIState.sessionID == session.id {
+            switch drivingKPIState.phase {
+            case let .loaded(kpi):
+                let items = ConnectionSessionDrivingKPIItem.items(from: kpi, locale: locale)
+                if !items.isEmpty {
+                    Section(LocalizedStringKey(ConnectionSessionDetailTextFormatter.drivingKPISectionTitleKey)) {
+                        IOSConnectionSessionDetailKPICard(items: items)
+                    }
+                }
+            case .unavailableLocalRaw:
+                Section(LocalizedStringKey(ConnectionSessionDetailTextFormatter.drivingKPISectionTitleKey)) {
+                    Text(verbatim: formatter.drivingKPIUnavailableNoteText())
+                        .font(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ios-history-kpi-unavailable-note")
+                }
+            case .idle, .waitingForAccount, .loading, .failed:
+                EmptyView()
             }
-        } message: { prompt in
-            Text(formatter.downloadConfirmationMessage(byteCount: prompt.byteCount))
         }
-        .accessibilityIdentifier("ios-connection-session-detail")
     }
 
     /// 実在する LogHistory 指標のセクションです。
@@ -186,6 +236,18 @@ struct IOSConnectionSessionDetailView: View {
             get: { expandedRouteContent != nil },
             set: { if !$0 { expandedRouteContent = nil } }
         )
+    }
+
+    /// 走行KPI表示の再トリガー条件（M-8準拠）を表す等価キーです。
+    private struct DrivingKPITaskTrigger: Equatable {
+        /// セッションIDです。
+        let sessionID: ConnectionSessionID
+        /// ローカルRawログの保管状態です。
+        let localState: ConnectionSessionLocalRawState
+        /// セッションが終了確定済みかどうかです。
+        let hasEnded: Bool
+        /// 走行KPIが集計済みかどうかです。
+        let hasDrivingKPI: Bool
     }
 }
 #endif

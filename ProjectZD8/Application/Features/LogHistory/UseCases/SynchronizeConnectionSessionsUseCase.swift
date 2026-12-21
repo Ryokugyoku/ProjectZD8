@@ -295,7 +295,7 @@ struct SynchronizeConnectionSessionsUseCase {
 
     /// 1件のセッションPayloadと概要をCloudKitへ保存してローカル状態を更新します。
     ///
-    /// 責務: 1件の送信可能なセッションをCloudKit保存済み転送へ変換し、既存リモートがある場合はマージ済み概要を公開して3引数CASで解除します。
+    /// 責務: 1件の送信可能なセッションをCloudKit保存済み転送へ変換し、既存リモートがある場合はマージ済み概要を公開して4引数CASで解除します。
     /// - Parameters:
     ///   - session: Rawログを現在端末に保持する終了済みセッション。
     ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
@@ -335,7 +335,8 @@ struct SynchronizeConnectionSessionsUseCase {
             try rawLogRepository.clearMetadataPendingPublish(
                 sessionID: session.id,
                 expectedVehicleUpdatedAt: session.vehicleUpdatedAt,
-                expectedStopReviewDecision: session.stopReviewDecision
+                expectedStopReviewDecision: session.stopReviewDecision,
+                expectedDrivingKPIComputedAt: session.drivingKPI?.computedAt
             )
             return VerifiedConnectionSessionTransfer(package: package, manifestDigest: digest)
         } catch {

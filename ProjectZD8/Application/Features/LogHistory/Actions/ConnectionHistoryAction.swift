@@ -8,6 +8,8 @@ enum ConnectionHistoryAction: Equatable, Sendable {
     case refreshRequested
     /// 現在端末で保存内容が変わった履歴だけを再読込します。
     case localDataChanged
+    /// 遅延計算された走行KPIを一覧内該当セッションへ非破壊に部分反映します。
+    case sessionDrivingKPIUpdated(ConnectionSession)
     /// セッション終了時のiCloud自動アップロード設定を一覧表示へ反映します。
     case automaticUploadChanged(Bool)
     /// 指定した未送信セッションだけをiCloudへアップロードします。

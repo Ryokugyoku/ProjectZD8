@@ -132,6 +132,12 @@ struct IOSDestinationView: View {
     /// 接続履歴タブの階層遷移パスを保持します。
     @Binding var historyNavigationState: IOSConnectionHistoryNavigationState
 
+    /// 接続履歴内のセッション詳細の走行KPIへ渡す状態です。
+    var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
+
+    /// 走行KPIの操作をLogHistoryへ通知します。
+    var sendDrivingKPIAction: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+
     /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
     /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブはパス同期可能な `NavigationStack` を使用します。
@@ -187,7 +193,9 @@ struct IOSDestinationView: View {
             routeAnalysisState: routeAnalysisState,
             sendRouteAnalysis: sendRouteAnalysisAction,
             roadRegulationReviewState: sessionRoadRegulationReviewState,
-            sendRoadRegulationReview: sendSessionRoadRegulationReviewAction
+            sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
+            drivingKPIState: drivingKPIState,
+            sendDrivingKPI: sendDrivingKPIAction
         )
     }
 

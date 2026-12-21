@@ -143,7 +143,7 @@ final class ConnectionHistoryModel {
         switch action {
         case let .accountIdentifierChanged(identifier):
             activateAccount(identifier)
-        case .refreshRequested, .localDataChanged, .automaticUploadChanged,
+        case .refreshRequested, .localDataChanged, .sessionDrivingKPIUpdated, .automaticUploadChanged,
              .sessionUploadRequested, .sessionUploadFailureDismissed, .syncFailureDismissed:
             handleSyncAndUploadAction(action)
         case .filterStartDateChanged, .filterEndDateChanged, .endReasonFilterChanged,
@@ -168,6 +168,7 @@ final class ConnectionHistoryModel {
         switch action {
         case .refreshRequested: refreshSessions()
         case .localDataChanged: loadSessions()
+        case let .sessionDrivingKPIUpdated(updatedSession): applyUpdatedDrivingKPI(updatedSession)
         case let .automaticUploadChanged(isEnabled): updateAutomaticUpload(isEnabled)
         case let .sessionUploadRequested(sessionID): uploadSession(sessionID)
         case .sessionUploadFailureDismissed: state.uploadFailureSessionID = nil
@@ -361,6 +362,26 @@ final class ConnectionHistoryModel {
         } catch {
             state.phase = .failed
             state.failureKey = "history.error.storage"
+        }
+    }
+
+    /// 遅延計算された走行KPIを現在アカウントの一覧状態へ非破壊に部分反映します。
+    ///
+    /// 責務: `state.phase` を `.loading` に遷移させず、該当セッションの `drivingKPI` だけを非破壊マージで更新します。
+    /// - Parameter updatedSession: 集計済みの `drivingKPI` を持つ最新セッション。
+    private func applyUpdatedDrivingKPI(_ updatedSession: ConnectionSession) {
+        guard let accountIdentifier,
+              updatedSession.accountIdentifier == accountIdentifier,
+              let updatedKPI = updatedSession.drivingKPI,
+              let index = state.sessions.firstIndex(where: { $0.id == updatedSession.id }) else {
+            return
+        }
+        let merged = ConnectionSessionMetadataReconciliationPolicy.reconcileDrivingKPI(
+            existing: state.sessions[index].drivingKPI,
+            transferred: updatedKPI
+        )
+        if state.sessions[index].drivingKPI != merged {
+            state.sessions[index].drivingKPI = merged
         }
     }
 }

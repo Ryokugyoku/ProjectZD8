@@ -38,6 +38,12 @@ final class ConnectionSessionLifecycleModel {
     @ObservationIgnored private let endedSessionUploadRequested: @MainActor (ConnectionSession) -> Void
     /// 自動アップロード設定に関係なく、セッションの終了を保存できたことを通知する処理です。
     @ObservationIgnored private let sessionEndPersisted: @MainActor (ConnectionSession) -> Void
+    /// 終了確定セッションの走行KPIをバックグラウンド集計する狭い非同期クロージャです。
+    @ObservationIgnored private let computeDrivingKPI: (@MainActor (ConnectionSession) async -> ConnectionSession?)?
+    /// バックグラウンド集計完了後に更新済みセッションを通知する処理です。
+    @ObservationIgnored private let drivingKPIComputed: @MainActor (ConnectionSession) -> Void
+    /// 現在実行中の終了後KPI集計タスクをセッションID単位で保持します。
+    @ObservationIgnored private var kpiComputationTasks: [ConnectionSessionID: (token: UUID, task: Task<Void, Never>)] = [:]
     /// 現在のAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
     /// セッション終了時にiCloudアップロードを要求するかを示します。
@@ -70,6 +76,8 @@ final class ConnectionSessionLifecycleModel {
     ///   - endedSessionUploadRequested: 自動アップロード対象の終了済みセッション通知先。
     ///   - sessionEndPersisted: 自動アップロード設定に関係なく、終了を保存できたセッションの通知先。
     ///   - recoverRelaunchedSession: プロセス復帰時の未終了セッションを処理するuse case。
+    ///   - computeDrivingKPI: 終了確定後に走行KPIをバックグラウンド集計する非同期クロージャ。
+    ///   - drivingKPIComputed: 走行KPI集計完了時に更新済みセッションを受け取る通知先。
     init(
         repository: any ConnectionSessionRepository,
         rawLogRepository: (any ConnectionSessionRawLogRepository)? = nil,
@@ -81,7 +89,9 @@ final class ConnectionSessionLifecycleModel {
         automaticUploadEnabled: Bool = false,
         endedSessionUploadRequested: @escaping @MainActor (ConnectionSession) -> Void = { _ in },
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in },
-        recoverRelaunchedSession: RecoverRelaunchedConnectionSessionUseCase? = nil
+        recoverRelaunchedSession: RecoverRelaunchedConnectionSessionUseCase? = nil,
+        computeDrivingKPI: (@MainActor (ConnectionSession) async -> ConnectionSession?)? = nil,
+        drivingKPIComputed: (@MainActor (ConnectionSession) -> Void)? = nil
     ) {
         self.repository = repository
         self.rawLogRepository = rawLogRepository
@@ -94,6 +104,13 @@ final class ConnectionSessionLifecycleModel {
         self.endedSessionUploadRequested = endedSessionUploadRequested
         self.sessionEndPersisted = sessionEndPersisted
         self.recoverRelaunchedSession = recoverRelaunchedSession
+        self.computeDrivingKPI = computeDrivingKPI
+        self.drivingKPIComputed = drivingKPIComputed ?? { _ in historyDidChange() }
+    }
+
+    /// 進行中の終了後走行KPI集計タスクを取り消します。
+    deinit {
+        kpiComputationTasks.values.forEach { $0.task.cancel() }
     }
 
     /// 型付き操作をセッション永続化へ変換します。
@@ -122,6 +139,7 @@ final class ConnectionSessionLifecycleModel {
     private func activateAccount(_ identifier: String?) {
         guard identifier != accountIdentifier else { return }
         holdActiveSessionForAccountChange()
+        cancelPendingDrivingKPIComputations()
         accountIdentifier = identifier
         activeSession = nil
         lastEndedSession = nil
@@ -150,10 +168,7 @@ final class ConnectionSessionLifecycleModel {
                 }
             }
             if !endedSessions.isEmpty { historyDidChange() }
-            endedSessions.forEach(sessionEndPersisted)
-            if automaticUploadEnabled {
-                endedSessions.forEach(endedSessionUploadRequested)
-            }
+            endedSessions.forEach(notifySessionEndPersisted)
         } catch {
             return
         }
@@ -333,8 +348,7 @@ final class ConnectionSessionLifecycleModel {
             do {
                 let ended = try recoverRelaunchedSession.end(resumable, lastCommittedAt: lastCommittedAt, now: decidedAt)
                 historyDidChange()
-                sessionEndPersisted(ended)
-                if automaticUploadEnabled { endedSessionUploadRequested(ended) }
+                notifySessionEndPersisted(ended)
             } catch {
                 // 終了を保存できなかったセッションは未終了のまま残り、次のアカウント有効化(プロセス復帰の処理)で
                 // 猶予切れとして終了します。新しい接続はそれと独立に記録します。
@@ -414,13 +428,54 @@ final class ConnectionSessionLifecycleModel {
                 ended = saved
             }
             historyDidChange()
-            sessionEndPersisted(ended)
-            if automaticUploadEnabled {
-                endedSessionUploadRequested(ended)
-            }
+            notifySessionEndPersisted(ended)
             return ended
         } catch {
             return nil
         }
+    }
+
+    /// 進行中の終了後走行KPI集計タスクをすべて取り消し、古い世代の結果反映を無効化します。
+    ///
+    /// 責務: アカウント切替・サインアウト・削除ドレイン時にバックグラウンドKPI計算を即時停止させます。
+    func cancelPendingDrivingKPIComputations() {
+        let entries = Array(kpiComputationTasks.values)
+        kpiComputationTasks.removeAll()
+        entries.forEach { $0.task.cancel() }
+    }
+
+    /// 実行中の終了後走行KPI集計タスクがすべて完了するまで待機します（テスト用）。
+    ///
+    /// 責務: 現在管理中の全KPI集計タスクの終了を待ち合わせます。
+    func waitUntilDrivingKPIComputationsIdle() async {
+        while let (sessionID, entry) = kpiComputationTasks.first {
+            await entry.task.value
+            if kpiComputationTasks[sessionID]?.token == entry.token {
+                kpiComputationTasks.removeValue(forKey: sessionID)
+            }
+        }
+    }
+
+    /// 終了確定の通知・自動アップロード要求・走行KPIバックグラウンド集計を起動します。
+    ///
+    /// 責務: `finish` / 復帰終了 / `resolveResumption` の全3経路から共通して終了後処理と世代保護付きKPI集計を起動します。
+    /// - Parameter ended: 終了日時が確定した接続セッション。
+    private func notifySessionEndPersisted(_ ended: ConnectionSession) {
+        sessionEndPersisted(ended)
+        if automaticUploadEnabled { endedSessionUploadRequested(ended) }
+        guard let computeDrivingKPI, ended.accountIdentifier == accountIdentifier else { return }
+        kpiComputationTasks[ended.id]?.task.cancel()
+        let sessionID = ended.id
+        let token = UUID()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let updated = await computeDrivingKPI(ended)
+            guard !Task.isCancelled, self.kpiComputationTasks[sessionID]?.token == token else { return }
+            self.kpiComputationTasks.removeValue(forKey: sessionID)
+            if let updated, updated.drivingKPI != nil {
+                self.drivingKPIComputed(updated)
+            }
+        }
+        kpiComputationTasks[sessionID] = (token: token, task: task)
     }
 }

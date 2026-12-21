@@ -11,6 +11,25 @@ extension UnavailableConnectionSessionRepository {
         throw ConnectionSessionRepositoryError.unavailable
     }
 
+    /// 指定PID絞り込みRawログ読込要求を利用不能として失敗させます。
+    ///
+    /// 責務: 1件のPID限定Rawログ照会を明示的な保存先利用不能へ変換します。
+    /// - Parameters:
+    ///   - sessionID: 読み込めないセッションID。
+    ///   - requests: 抽出できないOBD Service/PID集合。
+    ///   - sequence: 使用しない記録順序カーソル。
+    ///   - limit: 使用しない最大取得件数。
+    /// - Returns: この実装は値を返しません。
+    /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
+    func entries(
+        for sessionID: ConnectionSessionID,
+        matching requests: Set<OBDPIDRequest>,
+        after sequence: Int64?,
+        limit: Int
+    ) throws -> [ConnectionSessionRawLogEntry] {
+        throw ConnectionSessionRepositoryError.unavailable
+    }
+
     /// 車両別Rawログ読込要求を利用不能として失敗させます。
     ///
     /// 責務: 1件の車両別Rawログ照会を明示的な保存先利用不能へ変換します。
@@ -121,11 +140,13 @@ extension UnavailableConnectionSessionRepository {
     ///   - sessionID: 更新できないセッションID。
     ///   - expectedVehicleUpdatedAt: 使用しない期待車両更新日時。
     ///   - expectedStopReviewDecision: 使用しない期待停止確認結果。
+    ///   - expectedDrivingKPIComputedAt: 使用しない期待走行KPI算出日時。
     /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
-        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
     ) throws {
         throw ConnectionSessionRepositoryError.unavailable
     }
