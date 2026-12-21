@@ -1,9 +1,145 @@
 import Foundation
 
 extension SynchronizeConnectionSessionsUseCase {
+    /// CloudKit上にRaw Payloadが実在するローカルセッション概要を公開・再公開します。
+    ///
+    /// 責務: 未公開セッションおよび車両更新・停止確認済みセッションの概要をCloudKitへ同期し、再公開待ちフラグをCAS解除します。
+    /// - Parameters:
+    ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
+    ///   - remoteManifestDigests: CloudKitに実在するセッション別Raw Manifest。
+    ///   - remoteMetadataByID: CloudKitに実在するセッション別概要。
+    ///   - pendingPublishSessionIDs: ローカルで車両更新や停止確認により再公開待ちとなっているセッションID集合。
+    ///   - excludedSessionIDs: 削除済みまたは今回アップロード済みの除外セッションID集合。
+    /// - Throws: 履歴取得、Manifest整合性検証、概要保存、またはフラグ解除に失敗した場合のエラー。
+    func publishLocalMetadata(
+        accountIdentifier: String,
+        remoteManifestDigests: [ConnectionSessionID: String],
+        remoteMetadataByID: [ConnectionSessionID: ConnectionSessionCloudMetadata],
+        pendingPublishSessionIDs: Set<ConnectionSessionID>,
+        excluding excludedSessionIDs: Set<ConnectionSessionID>
+    ) async throws {
+        for session in try sessionRepository.sessions(for: accountIdentifier)
+        where session.endedAt != nil && !excludedSessionIDs.contains(session.id) {
+            guard let remoteDigest = remoteManifestDigests[session.id] else { continue }
+            try await publishSessionMetadataIfNeeded(
+                session: session,
+                accountIdentifier: accountIdentifier,
+                remoteDigest: remoteDigest,
+                existingRemote: remoteMetadataByID[session.id],
+                isPendingPublish: pendingPublishSessionIDs.contains(session.id)
+            )
+        }
+    }
+
+    /// 1件の終了済みセッション概要を未公開または競合規則上ローカル優位のときのみ公開します。
+    ///
+    /// 責務: 1件のセッションについてManifest整合性確認、再公開要否判定、マージ済み概要保存、およびCASフラグ解除を行います。
+    /// - Parameters:
+    ///   - session: 対象のローカル終了済みセッション。
+    ///   - accountIdentifier: 同期対象のAppleアカウント識別子。
+    ///   - remoteDigest: CloudKitに実在するRaw Manifest。
+    ///   - existingRemote: 既にCloudKitへ公開済みの概要（未公開時は `nil`）。
+    ///   - isPendingPublish: ローカルで再公開待ちフラグが立っているか。
+    /// - Throws: Manifest不一致、概要保存失敗、またはCAS解除失敗。
+    private func publishSessionMetadataIfNeeded(
+        session: ConnectionSession,
+        accountIdentifier: String,
+        remoteDigest: String,
+        existingRemote: ConnectionSessionCloudMetadata?,
+        isPendingPublish: Bool
+    ) async throws {
+        let needsStopReviewPublish = existingRemote.map {
+            shouldPublishStopReviewDecision(local: session, remote: $0.session)
+        } ?? false
+        guard existingRemote == nil || isPendingPublish || needsStopReviewPublish else { return }
+        try validateLocalDigest(session: session, remoteDigest: remoteDigest)
+        if let existingRemote,
+           !shouldPublishUpdatedVehicle(local: session, remote: existingRemote.session),
+           !needsStopReviewPublish {
+            try clearPendingPublishIfNeeded(for: session, isPendingPublish: isPendingPublish)
+            return
+        }
+        let publishableSession = reconciledSessionForMetadataPublish(
+            local: session,
+            existingRemote: existingRemote
+        )
+        try await transferRepository.publishMetadata(
+            ConnectionSessionCloudMetadata(
+                session: metadataSession(publishableSession, manifestDigest: remoteDigest),
+                manifestDigest: remoteDigest
+            ),
+            for: accountIdentifier
+        )
+        try clearPendingPublishIfNeeded(for: session, isPendingPublish: isPendingPublish)
+    }
+
+    /// アップロード済みローカルセッションの Manifest と CloudKit 上の Manifest の整合性を検証します。
+    ///
+    /// 責務: 同一セッションで異なる Raw Payload Digest が混在している場合に `.integrityConflict` を送出します。
+    private func validateLocalDigest(session: ConnectionSession, remoteDigest: String) throws {
+        if let localDigest = session.rawLogSummary.manifestDigest,
+           session.rawLogSummary.cloudState == .uploaded,
+           localDigest != remoteDigest {
+            throw ConnectionSessionRepositoryError.integrityConflict
+        }
+    }
+
+    /// 再公開待ちフラグが立っている場合のみ 3 引数 CAS で安全に解除します。
+    ///
+    /// 責務: 旧版救済（`isPendingPublish == false`）では呼出を省略し、公開中の更新割り込みを保護します。
+    private func clearPendingPublishIfNeeded(
+        for session: ConnectionSession,
+        isPendingPublish: Bool
+    ) throws {
+        guard isPendingPublish else { return }
+        try rawLogRepository.clearMetadataPendingPublish(
+            sessionID: session.id,
+            expectedVehicleUpdatedAt: session.vehicleUpdatedAt,
+            expectedStopReviewDecision: session.stopReviewDecision
+        )
+    }
+
+    /// ローカルのユーザー停止確認を既存CloudKit概要へ再公開すべきかを判定します。
+    ///
+    /// 責務: ローカルが `.userInitiated` でリモートが未確認（`nil`）の場合のみ `true` を返し、旧版救済と収束を両立します。
+    /// - Parameters:
+    ///   - local: ローカルセッション。
+    ///   - remote: CloudKit上の既存セッション概要。
+    /// - Returns: 停止確認結果をCloudKitへ再公開すべき場合は `true`。
+    func shouldPublishStopReviewDecision(
+        local: ConnectionSession,
+        remote: ConnectionSession
+    ) -> Bool {
+        local.stopReviewDecision == .userInitiated && remote.stopReviewDecision == nil
+    }
+
+    /// 既存リモート概要がある場合に車両競合・停止確認を調停した公開用セッションを返します。
+    ///
+    /// 責務: CloudKit へメタデータを公開・再公開する前に既存リモートと統合し、先祖返りによる劣化上書きを防ぎます。
+    /// - Parameters:
+    ///   - local: 現在のローカルセッション。
+    ///   - existingRemote: 既にCloudKitへ公開済みの概要（未公開時は `nil`）。
+    /// - Returns: 公開に使用する統合済みセッション。
+    func reconciledSessionForMetadataPublish(
+        local: ConnectionSession,
+        existingRemote: ConnectionSessionCloudMetadata?
+    ) -> ConnectionSession {
+        guard let existingRemote,
+              ConnectionSessionMetadataReconciliationPolicy.areCompatibleArchivedMetadata(
+                  local,
+                  existingRemote.session
+              ) else {
+            return local
+        }
+        return ConnectionSessionMetadataReconciliationPolicy.reconcile(
+            existing: local,
+            transferred: existingRemote.session
+        )
+    }
+
     /// ローカルの車両変更を既存CloudKit概要へ再公開すべきかを競合解決規則で判定します。
     ///
-    /// 責務: 同等車両またはリモート優位のときは不要な再公開を省き、ローカル優位時のみ `true` を返します。
+    /// 責務: Domain の `ConnectionSessionMetadataReconciliationPolicy` へ委譲し、ローカル優位時のみ `true` を返します。
     /// - Parameters:
     ///   - local: ローカルセッション。
     ///   - remote: CloudKit上の既存セッション概要。
@@ -12,71 +148,9 @@ extension SynchronizeConnectionSessionsUseCase {
         local: ConnectionSession,
         remote: ConnectionSession
     ) -> Bool {
-        switch (local.vehicle, remote.vehicle) {
-        case (.some, .none):
-            return true
-        case (.none, .some), (.none, .none):
-            return false
-        case let (.some(localVehicle), .some(remoteVehicle)):
-            guard localVehicle != remoteVehicle else { return false }
-            return shouldLocalVehicleWinConflict(
-                localVehicle: localVehicle,
-                localUpdatedAt: local.vehicleUpdatedAt,
-                remoteVehicle: remoteVehicle,
-                remoteUpdatedAt: remote.vehicleUpdatedAt
-            )
-        }
-    }
-
-    /// 異なる車両同士の競合でローカル側が勝つかをLWWとUUID辞書順タイブレークで判定します。
-    ///
-    /// 責務: 車両更新日時の有無・ミリ秒精度差・UUID辞書順から再公開側の一意性を決定します。
-    /// - Parameters:
-    ///   - localVehicle: ローカル側車両。
-    ///   - localUpdatedAt: ローカル側更新日時。
-    ///   - remoteVehicle: リモート側車両。
-    ///   - remoteUpdatedAt: リモート側更新日時。
-    /// - Returns: ローカル側が勝つ場合は `true`。
-    private func shouldLocalVehicleWinConflict(
-        localVehicle: ConnectionSessionVehicle,
-        localUpdatedAt: Date?,
-        remoteVehicle: ConnectionSessionVehicle,
-        remoteUpdatedAt: Date?
-    ) -> Bool {
-        switch (localUpdatedAt, remoteUpdatedAt) {
-        case (.some, .none):
-            return true
-        case (.none, .some):
-            return false
-        case let (.some(lhsDate), .some(rhsDate)):
-            if abs(lhsDate.timeIntervalSince(rhsDate)) > 0.001_001 {
-                return lhsDate > rhsDate
-            }
-            return preferredConflictVehicle(localVehicle, remoteVehicle) == localVehicle
-        case (.none, .none):
-            return preferredConflictVehicle(localVehicle, remoteVehicle) == localVehicle
-        }
-    }
-
-    /// 同時刻または日時なしの車両衝突で優先する車両を決定します。
-    ///
-    /// 責務: `vehicle.id` の小文字UUID辞書順で大きい方を決定的勝者として返します。
-    /// - Parameters:
-    ///   - lhs: 比較対象の車両。
-    ///   - rhs: 比較対象の車両。
-    /// - Returns: 決定的タイブレークの勝者。
-    private func preferredConflictVehicle(
-        _ lhs: ConnectionSessionVehicle,
-        _ rhs: ConnectionSessionVehicle
-    ) -> ConnectionSessionVehicle {
-        let lhsKey = lhs.id.rawValue.uuidString.lowercased()
-        let rhsKey = rhs.id.rawValue.uuidString.lowercased()
-        if lhsKey != rhsKey {
-            return lhsKey > rhsKey ? lhs : rhs
-        }
-        if lhs.name != rhs.name {
-            return lhs.name > rhs.name ? lhs : rhs
-        }
-        return lhs.displayIdentifier >= rhs.displayIdentifier ? lhs : rhs
+        ConnectionSessionMetadataReconciliationPolicy.shouldPublishUpdatedVehicle(
+            local: local,
+            remote: remote
+        )
     }
 }

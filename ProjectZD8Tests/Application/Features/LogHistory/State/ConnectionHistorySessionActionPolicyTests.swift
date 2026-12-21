@@ -45,12 +45,26 @@ final class ConnectionHistorySessionActionPolicyTests: XCTestCase {
         }
     }
 
-    /// 自動アップロード有効なら、失敗以外の未アップロード状態には手動アップロードを出しません。
+    /// 自動アップロード有効でも、取り残された未アップロード状態（`.notUploaded`）には手動アップロードを出し、進行中（`.pending`）は抑止します。
     ///
-    /// 責務: 未アップロードと待機で `false` になることを確認します。
-    func testCannotUploadNonFailedSessionWhenAutomaticUploadEnabled() {
-        XCTAssertFalse(policy.canUpload(makeSession(cloudState: .notUploaded), automaticUploadEnabled: true))
-        XCTAssertFalse(policy.canUpload(makeSession(cloudState: .pending), automaticUploadEnabled: true))
+    /// 責務: `.notUploaded` が `true`、`.pending` が `false` になることを確認します。
+    func testCanUploadNotUploadedAndCannotUploadPendingWhenAutomaticUploadEnabled() {
+        for localState in [ConnectionSessionLocalRawState.empty, .available] {
+            XCTAssertTrue(
+                policy.canUpload(
+                    makeSession(localState: localState, cloudState: .notUploaded),
+                    automaticUploadEnabled: true
+                ),
+                "\(localState)"
+            )
+            XCTAssertFalse(
+                policy.canUpload(
+                    makeSession(localState: localState, cloudState: .pending),
+                    automaticUploadEnabled: true
+                ),
+                "\(localState)"
+            )
+        }
     }
 
     /// 状態側の `isManualUploadAvailable` は同じ判定へ委譲します。

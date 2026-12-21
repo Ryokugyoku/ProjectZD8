@@ -7,15 +7,17 @@ import Foundation
 /// 一方、`cancelWork(for:)` / `cancelAllWork()` 呼び出し時はアカウント切替・削除ドレイン用に共有 `Task` を確実に停止します。
 actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
     /// 実行種別を区別する列挙です。
-    private enum TaskKind: Hashable, Sendable {
+    enum TaskKind: Hashable, Sendable {
         /// 閲覧専用読込（WeatherKit 非呼出）。
         case loadSaved
         /// 未取得時の 1 回取得・保存（手動取得／再試行）。
         case fetchAndSaveIfMissing
+        /// ローカルヒット時の CloudKit 保留再送（WeatherKit 非呼出）。
+        case syncPendingRemoteUpload
     }
 
     /// 共有インフライト処理を一意に識別するキーです。
-    private struct EnvironmentFetchKey: Hashable, Sendable {
+    struct EnvironmentFetchKey: Hashable, Sendable {
         /// 所有アカウント識別子。
         let accountIdentifier: String
         /// 対象セッション識別子。
@@ -25,7 +27,7 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
     }
 
     /// 呼び出し側の待機継続を安全に 1 回だけ解決するロック付きスロットです。
-    private final class WaiterSlot: @unchecked Sendable {
+    final class WaiterSlot: @unchecked Sendable {
         /// 状態保護ロック。
         private let lock = NSLock()
         /// 待機中の継続。
@@ -70,13 +72,15 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
     }
 
     /// 進行中の共有タスクと待機スロット群を保持するエントリです。
-    private final class InFlightEntry {
+    final class InFlightEntry {
         /// 世代を識別する一意な ID。
         let id = UUID()
         /// 非構造化の共有実行タスク。
         var task: Task<Void, Never>?
         /// 結果を待っている呼び出し側スロット一覧。
         var waiters: [WaiterSlot] = []
+        /// 結果を待機している外部 UI 呼び出し者の識別子集合です（バッチ合流とは区別します）。
+        var externalWaiterIDs: Set<UUID> = []
 
         /// 指定タスクと全待機スロットを強制停止・解放します。
         ///
@@ -92,6 +96,7 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
         func completeWaiters(with result: SessionEnvironmentWeatherResult) {
             let targets = waiters
             waiters.removeAll()
+            externalWaiterIDs.removeAll()
             for slot in targets {
                 slot.finish(with: result)
             }
@@ -99,9 +104,9 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
     }
 
     /// 実際の取得・永続化を担うユースケースです。
-    private let fetchUseCase: FetchSessionDrivingEnvironmentUseCase
+    let fetchUseCase: FetchSessionDrivingEnvironmentUseCase
     /// 現在実行中の共有エントリ辞書です。
-    private var inFlightEntries: [EnvironmentFetchKey: InFlightEntry] = [:]
+    var inFlightEntries: [EnvironmentFetchKey: InFlightEntry] = [:]
 
     /// 取得ユースケースを注入して初期化します。
     ///
@@ -122,16 +127,22 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
 
     /// 保存済み（GRDB または CloudKit）の走行環境データを重複排除付きで読み込みます（WeatherKit 非呼出）。
     ///
-    /// 責務: 閲覧時専用として既取得データの復元を共有タスクで実行します。
+    /// 責務: 閲覧時専用として既取得データの復元を共有タスクで実行し、ローカルヒット時に保留再送があれば非ブロックで起動します。
     /// - Parameters:
     ///   - sessionID: 対象の接続セッション識別子。
     ///   - accountIdentifier: 所有アカウント識別子。
     /// - Returns: 保存済みスナップショットまたは利用不能理由。
     func loadSaved(sessionID: ConnectionSessionID, accountIdentifier: String) async -> SessionEnvironmentWeatherResult {
         let key = EnvironmentFetchKey(accountIdentifier: accountIdentifier, sessionID: sessionID, kind: .loadSaved)
-        return await runShared(key: key) { [fetchUseCase] in
+        let result = await runShared(key: key) { [fetchUseCase] in
             await fetchUseCase.loadSaved(sessionID: sessionID, accountIdentifier: accountIdentifier)
         }
+        if case .available = result,
+           !Task.isCancelled,
+           fetchUseCase.hasPendingRemoteUpload(sessionID: sessionID, accountIdentifier: accountIdentifier) {
+            schedulePendingRemoteSyncIfNeeded(sessionID: sessionID, accountIdentifier: accountIdentifier)
+        }
+        return result
     }
 
     /// 未取得の場合に限り環境データを 1 回取得して保存します（重複排除付き・手動取得は設定 OFF を無視）。
@@ -246,7 +257,7 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
 
     /// 共有タスクへの登録と呼び出し側キャンセル分離待機を実行します。
     ///
-    /// 責務: 共有バックグラウンドタスクを親キャンセルから分離しつつ、呼び出し側キャンセル時は待機のみ即座に離脱します。
+    /// 責務: 共有バックグラウンドタスクを親キャンセルから分離しつつ、呼び出し側キャンセル時は外部待機者登録を外して待機のみ即座に離脱します。
     private func runShared(
         key: EnvironmentFetchKey,
         operation: @escaping @Sendable () async -> SessionEnvironmentWeatherResult
@@ -255,42 +266,83 @@ actor LoadSessionDrivingEnvironmentUseCase: SessionEnvironmentWeatherPort {
             return .unavailable(.offlineOrFailed)
         }
         let slot = WaiterSlot()
-        registerSlot(slot, for: key, operation: operation)
-        return await withTaskCancellationHandler {
+        let waiterID = UUID()
+        let entryID = registerSlot(slot, waiterID: waiterID, for: key, operation: operation)
+        let result = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 slot.attach(continuation)
             }
         } onCancel: {
             slot.finish(with: .unavailable(.offlineOrFailed))
+            Task { [weak self] in
+                await self?.removeExternalWaiter(waiterID, for: key, entryID: entryID)
+            }
         }
+        removeExternalWaiter(waiterID, for: key, entryID: entryID)
+        return result
     }
 
     /// 既存エントリへの待機登録または新規共有タスクの起動をアクター上で原子的に行います。
     ///
-    /// 責務: 重複リクエストを同一共有タスクへ合流させ、完了時の世代一致清理を保証します。
+    /// 責務: 外部 UI 待機者 ID を追跡しつつ重複リクエストを同一共有タスクへ合流させ、エントリの世代 ID を返します。
     private func registerSlot(
         _ slot: WaiterSlot,
+        waiterID: UUID,
         for key: EnvironmentFetchKey,
         operation: @escaping @Sendable () async -> SessionEnvironmentWeatherResult
-    ) {
+    ) -> UUID {
         if let existing = inFlightEntries[key] {
             existing.waiters.append(slot)
-            return
+            existing.externalWaiterIDs.insert(waiterID)
+            return existing.id
         }
         let entry = InFlightEntry()
         entry.waiters.append(slot)
+        entry.externalWaiterIDs.insert(waiterID)
         inFlightEntries[key] = entry
         let entryID = entry.id
         entry.task = Task { [weak self] in
             let result = await operation()
             await self?.completeEntry(for: key, entryID: entryID, result: result)
         }
+        return entryID
+    }
+
+    /// キャンセル離脱または待機完了時に外部 UI 待機者 ID をエントリから除去します。
+    ///
+    /// 責務: 世代 ID が一致するエントリの待機者集合から離脱済み ID を取り除きます。
+    private func removeExternalWaiter(_ waiterID: UUID, for key: EnvironmentFetchKey, entryID: UUID) {
+        guard let current = inFlightEntries[key], current.id == entryID else {
+            return
+        }
+        current.externalWaiterIDs.remove(waiterID)
+    }
+
+    /// ローカルヒット時の CloudKit 保留再送をアクター管理下のバックグラウンドタスクとして起動します。
+    ///
+    /// 責務: 同一セッションの重複送信を防ぎ、アカウント切替・削除時にキャンセルおよびドレインできる形で保留再送を登録します。
+    private func schedulePendingRemoteSyncIfNeeded(sessionID: ConnectionSessionID, accountIdentifier: String) {
+        let key = EnvironmentFetchKey(
+            accountIdentifier: accountIdentifier,
+            sessionID: sessionID,
+            kind: .syncPendingRemoteUpload
+        )
+        guard inFlightEntries[key] == nil else {
+            return
+        }
+        let entry = InFlightEntry()
+        inFlightEntries[key] = entry
+        let entryID = entry.id
+        entry.task = Task { [weak self, fetchUseCase] in
+            await fetchUseCase.syncPendingRemoteSnapshot(sessionID: sessionID, accountIdentifier: accountIdentifier)
+            await self?.completeEntry(for: key, entryID: entryID, result: .unavailable(.notFetchedYet))
+        }
     }
 
     /// 共有タスクの完了時に世代 ID が一致するエントリだけを辞書から除き、待機者へ結果を返します。
     ///
     /// 責務: キャンセル後に新規登録された後続世代のエントリを誤って削除しないように保護します。
-    private func completeEntry(
+    func completeEntry(
         for key: EnvironmentFetchKey,
         entryID: UUID,
         result: SessionEnvironmentWeatherResult

@@ -30,6 +30,8 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
 
     /// テストまたは明示構成時に使用するCloudKitコンテナです。
     private let injectedContainer: CKContainer?
+    /// クエリとページングを共有する private database ストアです。
+    private let recordStore: any CloudKitPrivateRecordStore
     /// Asset用一時ファイルを操作するファイルシステム境界です。
     private let fileManager: FileManager
     /// セッションPayloadの安定したJSON Codecです。
@@ -43,8 +45,10 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
     /// - Parameters:
     ///   - container: private databaseを提供するCloudKitコンテナ。
     ///   - fileManager: Asset一時ファイルを操作する境界。
-    init(container: CKContainer? = nil, fileManager: FileManager = .default) {
+    ///   - recordStore: クエリを実行する private database ストア境界。省略時は `CKDatabasePrivateRecordStore`。
+    init(container: CKContainer? = nil, fileManager: FileManager = .default, recordStore: (any CloudKitPrivateRecordStore)? = nil) {
         injectedContainer = container
+        self.recordStore = recordStore ?? CKDatabasePrivateRecordStore(container: container)
         self.fileManager = fileManager
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -390,7 +394,8 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
     func deletedSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
         let deletionRecords = try await records(
             recordType: Self.deletionRecordType,
-            accountIdentifier: accountIdentifier
+            accountIdentifier: accountIdentifier,
+            desiredKeys: [Self.sessionIDKey]
         )
         return try Set(deletionRecords.map { record in
             guard let sessionIDString = record[Self.sessionIDKey] as? String,
@@ -432,10 +437,7 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         try await deleteRecordIfPresent(
             metadataRecordID(sessionID: sessionID, accountIdentifier: accountIdentifier)
         )
-        let receiptRecords = try await records(
-            recordType: Self.receiptRecordType,
-            accountIdentifier: accountIdentifier
-        )
+        let receiptRecords = try await records(recordType: Self.receiptRecordType, accountIdentifier: accountIdentifier, desiredKeys: [Self.sessionIDKey])
         for record in receiptRecords where (record[Self.sessionIDKey] as? String)?.caseInsensitiveCompare(
             sessionID.rawValue.uuidString
         ) == .orderedSame {
@@ -449,23 +451,22 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
     /// - Parameter accountIdentifier: 削除対象のAppleアカウント識別子。
     /// - Throws: CloudKit検索またはレコード削除に失敗した場合のエラー。
     func deleteAll(for accountIdentifier: String) async throws {
-        let transferRecords = try await records(
-            recordType: Self.transferRecordType,
-            accountIdentifier: accountIdentifier
-        )
-        let receiptRecords = try await records(
-            recordType: Self.receiptRecordType,
-            accountIdentifier: accountIdentifier
-        )
-        let deletionRecords = try await records(
-            recordType: Self.deletionRecordType,
-            accountIdentifier: accountIdentifier
-        )
-        let metadataRecords = try await records(
-            recordType: Self.metadataRecordType,
-            accountIdentifier: accountIdentifier
-        )
-        for record in transferRecords + metadataRecords + receiptRecords + deletionRecords {
+        let recordTypes = [
+            Self.transferRecordType,
+            Self.receiptRecordType,
+            Self.deletionRecordType,
+            Self.metadataRecordType
+        ]
+        var targetRecords: [CKRecord] = []
+        for recordType in recordTypes {
+            let fetched = try await records(
+                recordType: recordType,
+                accountIdentifier: accountIdentifier,
+                desiredKeys: [Self.accountFingerprintKey]
+            )
+            targetRecords.append(contentsOf: fetched)
+        }
+        for record in targetRecords {
             try await deleteRecordIfPresent(record.recordID)
         }
     }
@@ -497,23 +498,12 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         accountIdentifier: String,
         desiredKeys: [CKRecord.FieldKey]? = nil
     ) async throws -> [CKRecord] {
-        let predicate = NSPredicate(
-            format: "%K == %@",
-            Self.accountFingerprintKey,
-            fingerprint(for: accountIdentifier)
-        )
-        let query = CKQuery(recordType: recordType, predicate: predicate)
-        var output: [CKRecord] = []
-        var result = try await privateDatabase.records(
-            matching: query,
+        try await recordStore.records(
+            ofType: recordType,
+            whereField: Self.accountFingerprintKey,
+            equals: fingerprint(for: accountIdentifier),
             desiredKeys: desiredKeys
         )
-        output.append(contentsOf: try result.matchResults.map { try $0.1.get() })
-        while let cursor = result.queryCursor {
-            result = try await privateDatabase.records(continuingMatchFrom: cursor)
-            output.append(contentsOf: try result.matchResults.map { try $0.1.get() })
-        }
-        return output
     }
 
     /// 1件のCloudKitレコードとAssetを取得率通知付きで取得します。

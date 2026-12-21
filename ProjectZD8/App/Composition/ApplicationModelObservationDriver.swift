@@ -157,7 +157,8 @@ final class ApplicationModelObservationDriver {
 
     /// 自動アップロード設定の次の変化を観測し、変化時にライフサイクルと履歴へ伝えます。
     ///
-    /// 責務: `Equatable` 差分で重複通知を防ぎつつ、設定変更をセッション管理と履歴へ同期します。
+    /// 責務: `Equatable` 差分で重複通知を防ぎつつ、設定変更をセッション管理と履歴へ同期し、
+    /// 認証中に未反映の OFF→ON 切替を検知した場合は即座に同期を要求します。
     private func observeAutomaticUpload() {
         let current = withObservationTracking {
             common.accountSettings.settings.automaticSessionUploadEnabled
@@ -165,9 +166,17 @@ final class ApplicationModelObservationDriver {
             Task { @MainActor [weak self] in self?.observeAutomaticUpload() }
         }
         guard current != lastAutomaticUploadEnabled else { return }
+        let wasEnabled = lastAutomaticUploadEnabled ?? false
         lastAutomaticUploadEnabled = current
+        let needsImmediateSync = !wasEnabled
+            && current
+            && !common.connectionHistory.state.automaticUploadEnabled
+            && common.connectionHistory.accountIdentifier != nil
         common.connectionSessionLifecycle.send(.automaticUploadChanged(current))
         common.connectionHistory.send(.automaticUploadChanged(current))
+        if needsImmediateSync {
+            common.connectionHistory.send(.refreshRequested)
+        }
     }
 
     /// 登録車両一覧の次の変化を観測し、変化時に整備と未登録VIN警告へ伝えます。

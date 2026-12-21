@@ -109,25 +109,37 @@ enum ApplicationRootAssembly {
             openDatabaseQueue: database.databaseQueue,
             performanceEvents: performanceEvents
         )
-        let history = makeConnectionHistoryModel(
-            platform,
+        let definitionRepository = Platform.makeOBDPIDDefinitionRepository(database: database)
+        let narrativeGenerator = FoundationModelsSessionNarrativeGenerator(localeProvider: narrativeLocaleProvider)
+        let vehicleConditionSummary = VehicleConditionSummaryComposition.makeModel(
             database: database,
-            repository: storage.sessions,
+            vehicleRepository: vehicleRepository,
+            storage: storage.sessions,
+            definitionRepository: definitionRepository,
+            narrativePort: narrativeGenerator,
             synchronizationCoordinator: synchronizationCoordinator
         )
         let sessionEnvironmentWeather = DrivingEnvironmentComposition.makeSessionWeatherPort(
             database: database,
             synchronizationCoordinator: synchronizationCoordinator
         )
-        let analysisModels = makeAnalysisModels(
+        let history = makeConnectionHistoryModel(
             platform,
             database: database,
-            vehicleRepository: vehicleRepository,
-            storage: storage,
-            history: history,
-            sessionEnvironmentWeather: sessionEnvironmentWeather,
+            repository: storage.sessions,
             synchronizationCoordinator: synchronizationCoordinator,
-            narrativeLocaleProvider: narrativeLocaleProvider
+            sessionEnvironmentWeather: sessionEnvironmentWeather,
+            drivingEnvironmentDidSync: { [weak vehicleConditionSummary] in
+                vehicleConditionSummary?.send(.dataChanged(nil))
+            }
+        )
+        let analysis = makeSessionLogAnalysisModel(
+            definitionRepository: definitionRepository,
+            repository: storage.sessions,
+            vehicleRepository: vehicleRepository,
+            environmentPort: sessionEnvironmentWeather,
+            narrativePort: narrativeGenerator,
+            rawLogRestored: { [weak history] in history?.send(.localDataChanged) }
         )
         let lifecycle = makeLifecycleModel(
             platform,
@@ -140,16 +152,7 @@ enum ApplicationRootAssembly {
             lifecycle: lifecycle,
             database: database
         )
-        let sessionRoadRegulationReview = SessionRoadRegulationReviewComposition.makeModel(
-            database: database,
-            rawLogs: storage.sessions
-        )
-        let roadRegulationSettings = RoadRegulationAssembly.makeSettingsModel(
-            database: database,
-            datasetsDidChange: { [weak sessionRoadRegulationReview] in
-                sessionRoadRegulationReview?.send(.regulationDatasetsChanged)
-            }
-        )
+        let roadRegulation = makeRoadRegulationModels(database: database, rawLogs: storage.sessions)
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents,
             database: database,
@@ -157,20 +160,32 @@ enum ApplicationRootAssembly {
             storage: storage,
             history: history,
             logHistorySynchronizationCoordinator: synchronizationCoordinator,
-            analysis: analysisModels.analysis,
-            vehicleConditionSummary: analysisModels.vehicleConditionSummary,
+            analysis: analysis,
+            vehicleConditionSummary: vehicleConditionSummary,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
-            routeAnalysis: RouteAnalysisComposition.makeModel(
-                database: database,
-                environmentPort: sessionEnvironmentWeather
-            ),
+            routeAnalysis: RouteAnalysisComposition.makeModel(database: database, environmentPort: sessionEnvironmentWeather),
             sessionEnvironmentWeather: sessionEnvironmentWeather,
             lifecycle: lifecycle,
             sessionLocationRecording: sessionLocation.driver,
             routeRecordingSettings: sessionLocation.settings,
-            roadRegulationSettings: roadRegulationSettings,
-            sessionRoadRegulationReview: sessionRoadRegulationReview
+            roadRegulationSettings: roadRegulation.settings,
+            sessionRoadRegulationReview: roadRegulation.review
         )
+    }
+
+    /// 交通規制の設定モデルと解析照合モデルを生成し、データ変更通知で接続します。
+    ///
+    /// 責務: 交通規制データセット変更時に解析照合モデルへ再読込を通知する配線を組み立てます。
+    private static func makeRoadRegulationModels(
+        database: ApplicationDatabaseConnection,
+        rawLogs: any ConnectionSessionRawLogRepository
+    ) -> (settings: RoadRegulationSettingsModel, review: SessionRoadRegulationReviewModel) {
+        let review = SessionRoadRegulationReviewComposition.makeModel(database: database, rawLogs: rawLogs)
+        let settings = RoadRegulationAssembly.makeSettingsModel(
+            database: database,
+            datasetsDidChange: { [weak review] in review?.send(.regulationDatasetsChanged) }
+        )
+        return (settings, review)
     }
 
     /// HOME接続要求を車両識別へ展開するユースケースを組み立てます。
@@ -190,12 +205,16 @@ enum ApplicationRootAssembly {
     ///   - database: プロセス内で共有する製品DB接続。
     ///   - repository: 接続セッションの保存先。
     ///   - synchronizationCoordinator: CloudKit 同期・アップロード・削除を直列化する共有コーディネータ。
+    ///   - sessionEnvironmentWeather: 履歴同期後に走行環境データを同期するポート。
+    ///   - drivingEnvironmentDidSync: 走行環境データのダウンロード完了時に車両総括へ通知する処理。
     /// - Returns: 接続履歴のモデル。
     private static func makeConnectionHistoryModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         database: ApplicationDatabaseConnection,
         repository: ConnectionSessionStorageDependencies.SessionStorage,
-        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
+        sessionEnvironmentWeather: any SessionEnvironmentWeatherPort,
+        drivingEnvironmentDidSync: @escaping @MainActor () -> Void
     ) -> ConnectionHistoryModel {
         let synchronization = Platform.makeConnectionSessionSynchronization(storage: repository)
         let locationTrackSync = Platform.makeConnectionHistoryLocationTrackSync(
@@ -217,44 +236,12 @@ enum ApplicationRootAssembly {
             ),
             synchronizationCoordinator: synchronizationCoordinator,
             uploadLocationTrack: locationTrackSync.upload,
-            loadPendingLocationTrackSessionIDs: locationTrackSync.loadPendingSessionIDs
+            loadPendingLocationTrackSessionIDs: locationTrackSync.loadPendingSessionIDs,
+            synchronizeDrivingEnvironment: { accountIdentifier in
+                try await sessionEnvironmentWeather.synchronizeCloudSnapshots(for: accountIdentifier)
+            },
+            drivingEnvironmentDidSync: drivingEnvironmentDidSync
         )
-    }
-
-    /// 単一セッション解析モデルと車両コンディション総括モデルを組み立てます。
-    ///
-    /// 責務: PID定義・AI要約ポート・環境ポートを共有しながら解析系2モデルを一括生成します。
-    private static func makeAnalysisModels<Platform: ApplicationPlatformComposing>(
-        _ platform: Platform.Type,
-        database: ApplicationDatabaseConnection,
-        vehicleRepository: any VehicleRepository,
-        storage: ConnectionSessionStorageDependencies,
-        history: ConnectionHistoryModel,
-        sessionEnvironmentWeather: any SessionEnvironmentWeatherPort,
-        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
-        narrativeLocaleProvider: @escaping @Sendable () -> Locale
-    ) -> (analysis: SessionLogAnalysisModel, vehicleConditionSummary: VehicleConditionSummaryModel) {
-        let definitionRepository = Platform.makeOBDPIDDefinitionRepository(database: database)
-        let narrativeGenerator = FoundationModelsSessionNarrativeGenerator(localeProvider: narrativeLocaleProvider)
-        let analysis = makeSessionLogAnalysisModel(
-            definitionRepository: definitionRepository,
-            repository: storage.sessions,
-            vehicleRepository: vehicleRepository,
-            environmentPort: sessionEnvironmentWeather,
-            narrativePort: narrativeGenerator,
-            rawLogRestored: { [weak history] in
-                history?.send(.localDataChanged)
-            }
-        )
-        let vehicleConditionSummary = VehicleConditionSummaryComposition.makeModel(
-            database: database,
-            vehicleRepository: vehicleRepository,
-            storage: storage.sessions,
-            definitionRepository: definitionRepository,
-            narrativePort: narrativeGenerator,
-            synchronizationCoordinator: synchronizationCoordinator
-        )
-        return (analysis, vehicleConditionSummary)
     }
 
     /// 保存済みPIDログ解析のモデルを組み立てます。

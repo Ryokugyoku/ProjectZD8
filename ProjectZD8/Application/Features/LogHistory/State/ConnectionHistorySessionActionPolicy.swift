@@ -37,6 +37,7 @@ struct ConnectionHistorySessionActionPolicy {
             return false
         }
         return !automaticUploadEnabled
+            || session.rawLogSummary.cloudState == .notUploaded
             || session.rawLogSummary.cloudState == .failed
             || pendingLocationTrackSessionIDs.contains(session.id)
     }

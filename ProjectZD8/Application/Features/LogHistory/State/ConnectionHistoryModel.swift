@@ -22,6 +22,10 @@ final class ConnectionHistoryModel {
     @ObservationIgnored let uploadLocationTrack: (@MainActor (ConnectionSessionID, String) async throws -> Void)?
     /// iCloud未送信または要再送の位置軌跡を持つセッションID集合を返す処理です。
     @ObservationIgnored let loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)?
+    /// 走行環境（気象）データの保留再送・差分同期を実行する処理です。
+    @ObservationIgnored let synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))?
+    /// 走行環境データの新規ダウンロード反映後に車両総括キャッシュ等へ通知する処理です。
+    @ObservationIgnored let drivingEnvironmentDidSync: (@MainActor () -> Void)?
     /// CloudKit同期・アップロード・削除をFIFO直列化する共有コーディネータです。
     @ObservationIgnored let synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     /// 現在のAppleアカウント識別子です。
@@ -57,6 +61,8 @@ final class ConnectionHistoryModel {
     ///   - synchronizationCoordinator: CloudKit同期・アップロード・削除を直列化する共有コーディネータ。
     ///   - uploadLocationTrack: 単一セッションの位置軌跡をiCloudへ送信する処理。
     ///   - loadPendingLocationTrackSessionIDs: 未送信・要再送の位置軌跡セッションID集合を取得する処理。
+    ///   - synchronizeDrivingEnvironment: 走行環境データの保留再送・差分ダウンロード処理。
+    ///   - drivingEnvironmentDidSync: 走行環境データの保存完了後に車両総括等へ更新を伝える通知処理。
     init(
         state: ConnectionHistoryState,
         repository: any ConnectionSessionRepository,
@@ -67,7 +73,9 @@ final class ConnectionHistoryModel {
         evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase? = nil,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
         uploadLocationTrack: (@MainActor (ConnectionSessionID, String) async throws -> Void)? = nil,
-        loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil
+        loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil,
+        synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))? = nil,
+        drivingEnvironmentDidSync: (@MainActor () -> Void)? = nil
     ) {
         self.state = state
         self.repository = repository
@@ -79,6 +87,8 @@ final class ConnectionHistoryModel {
         self.synchronizationCoordinator = synchronizationCoordinator
         self.uploadLocationTrack = uploadLocationTrack
         self.loadPendingLocationTrackSessionIDs = loadPendingLocationTrackSessionIDs
+        self.synchronizeDrivingEnvironment = synchronizeDrivingEnvironment
+        self.drivingEnvironmentDidSync = drivingEnvironmentDidSync
     }
 
     /// 空の履歴状態と指定セッション照会先を使って生成します。
@@ -94,6 +104,8 @@ final class ConnectionHistoryModel {
     ///   - synchronizationCoordinator: CloudKit同期・アップロード・削除を直列化する共有コーディネータ。
     ///   - uploadLocationTrack: 単一セッションの位置軌跡をiCloudへ送信する処理。
     ///   - loadPendingLocationTrackSessionIDs: 未送信・要再送の位置軌跡セッションID集合を取得する処理。
+    ///   - synchronizeDrivingEnvironment: 走行環境データの保留再送・差分ダウンロード処理。
+    ///   - drivingEnvironmentDidSync: 走行環境データの保存完了後に車両総括等へ更新を伝える通知処理。
     convenience init(
         repository: any ConnectionSessionRepository,
         synchronizeSessions: SynchronizeConnectionSessionsUseCase? = nil,
@@ -103,7 +115,9 @@ final class ConnectionHistoryModel {
         evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase? = nil,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
         uploadLocationTrack: (@MainActor (ConnectionSessionID, String) async throws -> Void)? = nil,
-        loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil
+        loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil,
+        synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))? = nil,
+        drivingEnvironmentDidSync: (@MainActor () -> Void)? = nil
     ) {
         self.init(
             state: ConnectionHistoryState(),
@@ -115,7 +129,9 @@ final class ConnectionHistoryModel {
             evictStaleRawLogs: evictStaleRawLogs,
             synchronizationCoordinator: synchronizationCoordinator,
             uploadLocationTrack: uploadLocationTrack,
-            loadPendingLocationTrackSessionIDs: loadPendingLocationTrackSessionIDs
+            loadPendingLocationTrackSessionIDs: loadPendingLocationTrackSessionIDs,
+            synchronizeDrivingEnvironment: synchronizeDrivingEnvironment,
+            drivingEnvironmentDidSync: drivingEnvironmentDidSync
         )
     }
 
@@ -250,9 +266,9 @@ final class ConnectionHistoryModel {
         )
     }
 
-    /// 表示中の停止確認を正式データ扱いとして保存します。
+    /// 表示中の停止確認を正式データ扱いとして保存し、CloudKit同期を起動します。
     ///
-    /// 責務: 現在の停止確認内容をユーザー操作停止の永続化と履歴再読込へ変換します。
+    /// 責務: 現在の停止確認内容をユーザー操作停止として保存し、即座の一覧反映と端末間同期へ変換します。
     private func confirmStopReview() {
         guard let prompt = state.stopReviewPrompt,
               let session = state.sessions.first(where: { $0.id == prompt.sessionID }),
@@ -260,7 +276,7 @@ final class ConnectionHistoryModel {
         do {
             _ = try reviewInterruptedSession.execute(session: session)
             state.stopReviewPrompt = nil
-            loadSessions()
+            refreshSessions()
         } catch {
             state.stopReviewPrompt = nil
             state.stopReviewFailureKey = "history.stop_review.error"
@@ -270,9 +286,14 @@ final class ConnectionHistoryModel {
     /// 新しいアカウントへ履歴読込範囲を切り替えます。
     ///
     /// 責務: 1件の認証識別子変更を履歴状態と待機キュー・追従同期フラグの初期化および再読込へ反映します。
+    /// 未設定からの初回サインインのみ先行設定済み `automaticUploadEnabled` を維持し、別アカウント切替時は漏洩防止のためリセットします。
     /// - Parameter identifier: 新しいAppleアカウント識別子。
     private func activateAccount(_ identifier: String?) {
         guard identifier != accountIdentifier else { return }
+        let previousIdentifier = accountIdentifier
+        let preservedAutomaticUpload = (previousIdentifier == nil && identifier?.isEmpty == false)
+            ? state.automaticUploadEnabled
+            : false
         accountIdentifier = identifier
         needsFollowUpSync = false
         uploadQueue.removeAll()
@@ -285,7 +306,7 @@ final class ConnectionHistoryModel {
         syncGeneration &+= 1
         uploadGeneration &+= 1
         deletionGeneration &+= 1
-        state = ConnectionHistoryState()
+        state = ConnectionHistoryState(automaticUploadEnabled: preservedAutomaticUpload)
         guard identifier?.isEmpty == false else { return }
         refreshSessions()
     }

@@ -14,4 +14,31 @@ protocol ConnectionSessionRepository {
     /// - Returns: 開始日時が新しい順の接続セッション一覧。
     /// - Throws: 永続化済み履歴を取得できない場合の保存先エラー。
     func sessions(for accountIdentifier: String) throws -> [ConnectionSession]
+
+    /// ユーザー操作停止の確認結果を保存し、再公開待ちフラグを立てた最新セッションを返します。
+    ///
+    /// 責務: 中断された終了済みセッションの停止確認結果を原子的に保存します。
+    /// - Parameter session: 確認対象の接続セッション。
+    /// - Returns: 確認結果反映後の最新接続セッション。
+    /// - Throws: 対象不在、状態不正、または永続化失敗時のエラー。
+    func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession
+}
+
+/// 既存の接続セッションRepository実装へユーザー停止確認保存の互換動作を提供します。
+extension ConnectionSessionRepository {
+    /// 互換実装では `save(_:)` 経由で停止確認結果を保存します。
+    ///
+    /// 責務: 既存テスト実装へユーザー操作停止の保存処理を提供します。
+    /// - Parameter session: 確認対象の接続セッション。
+    /// - Returns: `.userInitiated` を反映した接続セッション。
+    /// - Throws: 状態不正または保存失敗時のエラー。
+    func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession {
+        guard session.endedAt != nil, session.needsStopReview else {
+            throw ConnectionSessionRepositoryError.invalidState
+        }
+        var reviewed = session
+        reviewed.stopReviewDecision = .userInitiated
+        try save(reviewed)
+        return reviewed
+    }
 }

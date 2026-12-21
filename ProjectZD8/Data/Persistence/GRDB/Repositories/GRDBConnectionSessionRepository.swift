@@ -57,6 +57,31 @@ final class GRDBConnectionSessionRepository:
         }
     }
 
+    /// ユーザー操作停止の確認結果を最新行へ原子的に保存し、再公開待ちフラグを立てます。
+    ///
+    /// 責務: 最新レコードの終了状態と要確認条件を再検証した上で `stopReviewDecision = .userInitiated` と
+    /// `metadataPendingPublish = true` を同時に設定し、先行する車両紐付け等を上書きしません。
+    /// - Parameter session: 確認対象の接続セッション。
+    /// - Returns: 確認結果反映後の最新接続セッション。
+    /// - Throws: 対象不在、所有者不一致、状態不正は `ConnectionSessionRepositoryError.invalidState`、SQLite失敗時はGRDBエラー。
+    func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession {
+        try databaseQueue.write { database in
+            guard let existing = try fetchSessionWithRecord(session.id, database: database),
+                  existing.session.accountIdentifier == session.accountIdentifier,
+                  existing.session.endedAt != nil,
+                  existing.session.needsStopReview else {
+                throw ConnectionSessionRepositoryError.invalidState
+            }
+            var reviewed = existing.session
+            reviewed.stopReviewDecision = .userInitiated
+            try ConnectionSessionRecord(
+                session: reviewed,
+                metadataPendingPublish: true
+            ).update(database)
+            return reviewed
+        }
+    }
+
     /// 指定アカウントの接続セッションを新しい順で復元します。
     ///
     /// 責務: 1件のアカウント識別子に一致するGRDBレコードをDomain履歴へ復元します。

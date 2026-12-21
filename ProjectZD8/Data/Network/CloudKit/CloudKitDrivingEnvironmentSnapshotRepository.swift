@@ -115,6 +115,45 @@ final class CloudKitDrivingEnvironmentSnapshotRepository: DrivingEnvironmentRemo
         }
     }
 
+    /// 指定アカウントで CloudKit に存在する互換環境レコードのセッション識別子集合を返します。
+    ///
+    /// 責務: `payloadAsset` を取得しない軽量クエリで所有権・形式版・セッション UUID を検証し、互換版のセッション ID だけを列挙します。
+    /// - Parameter accountIdentifier: 照会対象の Apple アカウント識別子。
+    /// - Returns: CloudKit 上で取得可能なセッション識別子集合。
+    /// - Throws: 所有権不正・形式版欠落・UUID 不正の場合は `DrivingEnvironmentError.integrityConflict`、
+    ///   CloudKit 検索エラーはそのまま送出。
+    func remoteSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
+        let fingerprint = CloudKitRecordDigest.accountFingerprint(for: accountIdentifier)
+        let records = try await store.records(
+            ofType: DrivingEnvironmentSnapshotPayload.recordType,
+            whereField: DrivingEnvironmentSnapshotPayload.accountFingerprintKey,
+            equals: fingerprint,
+            desiredKeys: [
+                DrivingEnvironmentSnapshotPayload.accountFingerprintKey,
+                DrivingEnvironmentSnapshotPayload.sessionIDKey,
+                DrivingEnvironmentSnapshotPayload.payloadFormatVersionKey
+            ]
+        )
+        var sessionIDs: Set<ConnectionSessionID> = []
+        for record in records {
+            guard DrivingEnvironmentSnapshotPayload.isOwnedRecord(record, accountFingerprint: fingerprint) else {
+                throw DrivingEnvironmentError.integrityConflict
+            }
+            guard let version = (record[DrivingEnvironmentSnapshotPayload.payloadFormatVersionKey] as? NSNumber)?.int64Value else {
+                throw DrivingEnvironmentError.integrityConflict
+            }
+            guard version == DrivingEnvironmentSnapshotPayload.currentFormatVersion else {
+                continue
+            }
+            guard let rawSessionID = record[DrivingEnvironmentSnapshotPayload.sessionIDKey] as? String,
+                  let uuid = UUID(uuidString: rawSessionID) else {
+                throw DrivingEnvironmentError.integrityConflict
+            }
+            sessionIDs.insert(ConnectionSessionID(rawValue: uuid))
+        }
+        return sessionIDs
+    }
+
     /// スナップショットの JSON 符号化と SHA-256 算出をメインスレッド外で実行します。
     ///
     /// 責務: ペイロード符号化と整合性検証用ダイジェスト算出を `Task.detached` でバックグラウンドスレッドへ逃がします。

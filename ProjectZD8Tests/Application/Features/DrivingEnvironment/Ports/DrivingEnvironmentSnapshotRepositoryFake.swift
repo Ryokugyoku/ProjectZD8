@@ -25,12 +25,15 @@ nonisolated final class DrivingEnvironmentSnapshotRepositoryFake: DrivingEnviron
     private let lock = NSLock()
     private var storage: [Key: StoredEntry] = [:]
     private var pendingFetchByAccount: [String: [ConnectionSessionID]] = [:]
+    private var endedWithoutSnapshotByAccount: [String: [ConnectionSessionID]] = [:]
 
     var snapshotLookupError: (any Error)?
     var saveError: (any Error)?
+    var saveErrorBySessionID: [ConnectionSessionID: any Error] = [:]
     var deleteError: (any Error)?
     var pendingRemoteUploadError: (any Error)?
     var pendingFetchError: (any Error)?
+    var endedWithoutSnapshotError: (any Error)?
     var markRemoteUploadedError: (any Error)?
     var onBeforeSave: (@Sendable (DrivingEnvironmentSnapshot, Bool) -> Void)?
     var onBeforeMarkRemoteUploaded: (@Sendable (ConnectionSessionID, String) -> Void)?
@@ -96,6 +99,7 @@ nonisolated final class DrivingEnvironmentSnapshotRepositoryFake: DrivingEnviron
                     isPendingRemoteUpload: isPendingRemoteUpload
                 )
             )
+            if let sessionError = saveErrorBySessionID[snapshot.sessionID] { throw sessionError }
             if let saveError { throw saveError }
             let key = Key(accountIdentifier: snapshot.accountIdentifier, sessionID: snapshot.sessionID)
             storage[key] = StoredEntry(snapshot: snapshot, isPendingRemoteUpload: isPendingRemoteUpload)
@@ -162,6 +166,26 @@ nonisolated final class DrivingEnvironmentSnapshotRepositoryFake: DrivingEnviron
                 entry.isPendingRemoteUpload = false
                 storage[key] = entry
             }
+        }
+    }
+
+    /// 環境スナップショット未保存の終了済みセッション ID 一覧を設定します。
+    ///
+    /// 責務: `endedSessionIDsWithoutSnapshot(for:)` の返却値を設定します。
+    func setEndedSessionIDsWithoutSnapshot(_ ids: [ConnectionSessionID], for accountIdentifier: String) {
+        lock.withLock {
+            endedWithoutSnapshotByAccount[accountIdentifier] = ids
+        }
+    }
+
+    /// 環境スナップショット未保存の終了済みセッション一覧を返します。
+    ///
+    /// 責務: エラー設定時は送出し、そうでなければ事前設定済みまたは未保存分を返します。
+    func endedSessionIDsWithoutSnapshot(for accountIdentifier: String) throws -> [ConnectionSessionID] {
+        try lock.withLock {
+            if let endedWithoutSnapshotError { throw endedWithoutSnapshotError }
+            let configured = endedWithoutSnapshotByAccount[accountIdentifier] ?? []
+            return configured.filter { storage[Key(accountIdentifier: accountIdentifier, sessionID: $0)] == nil }
         }
     }
 }

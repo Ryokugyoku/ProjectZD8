@@ -21,9 +21,6 @@ struct ReviewInterruptedConnectionSessionUseCase {
         guard session.endedAt != nil, session.needsStopReview else {
             throw ConnectionSessionRepositoryError.invalidState
         }
-        var reviewed = session
-        reviewed.stopReviewDecision = .userInitiated
-        try repository.save(reviewed)
-        return reviewed
+        return try repository.saveUserInitiatedStopReview(session)
     }
 }

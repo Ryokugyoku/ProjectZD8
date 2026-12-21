@@ -9,6 +9,18 @@ extension ConnectionHistoryModel {
         case remotelyDeleted
     }
 
+    /// 排他同期 1 回の結果集約です。
+    private struct SynchronizationRunOutcome {
+        /// 終了後に設定する同期状態。
+        let phase: ConnectionHistorySyncPhase
+        /// セッション一覧を再読込すべきか。
+        let reloads: Bool
+        /// 新規ダウンロードされた走行環境データの件数。
+        let drivingEnvironmentDownloadedCount: Int
+        /// 自動退避失敗時のローカライズキー。
+        let rawEvictionFailureKey: String?
+    }
+
     /// 指定セッションの全端末物理削除確認を準備します。
     ///
     /// 責務: 1件の終了済みセッションIDを全端末削除警告の表示状態へ変換します。
@@ -110,51 +122,64 @@ extension ConnectionHistoryModel {
         }
         syncGeneration &+= 1
         let generation = syncGeneration
+        let uploadsPendingSessions = state.automaticUploadEnabled
         state.syncPhase = .syncing
         syncTask = Task { [weak self] in
             await self?.runSynchronizationTask(
                 generation: generation,
                 accountIdentifier: accountIdentifier,
-                synchronizeSessions: synchronizeSessions
+                synchronizeSessions: synchronizeSessions,
+                uploadsPendingSessions: uploadsPendingSessions
             )
         }
     }
 
-    /// 排他コーディネータ経由でCloudKit同期と独立した自動退避を実行します。
+    /// 排他コーディネータ経由でセッション同期・走行環境同期・自動退避を順次実行します。
     ///
-    /// 責務: 同期本体成功後に期限切れRaw自動退避を独立した `do/catch` で実行し、同期成否と退避失敗を分離して反映します。
+    /// 責務: 基盤同期とメタデータ取込後に走行環境同期と期限切れRaw退避を実行し、
+    /// 部分失敗時も取得済み一覧を反映しつつ失敗段階を明示します。
     /// - Parameters:
     ///   - generation: 同期開始時の世代番号。
     ///   - accountIdentifier: 同期対象のアカウント識別子。
     ///   - synchronizeSessions: セッション同期ユースケース。
+    ///   - uploadsPendingSessions: 自動アップロード設定に基づき未送信セッションを送信するか。
     private func runSynchronizationTask(
         generation: UInt,
         accountIdentifier: String,
-        synchronizeSessions: SynchronizeConnectionSessionsUseCase
+        synchronizeSessions: SynchronizeConnectionSessionsUseCase,
+        uploadsPendingSessions: Bool
     ) async {
         let evictStaleRawLogs = evictStaleRawLogs
+        let synchronizeDrivingEnvironment = synchronizeDrivingEnvironment
         do {
-            let evictionFailureKey: String? = try await synchronizationCoordinator.perform {
-                try await synchronizeSessions.execute(
+            let outcome: SynchronizationRunOutcome = try await synchronizationCoordinator.perform {
+                let partialUploadError = try await synchronizeSessions.executeReturningPartialUploadError(
                     accountIdentifier: accountIdentifier,
-                    uploadsPendingSessions: false
+                    uploadsPendingSessions: uploadsPendingSessions
                 )
-                guard let evictStaleRawLogs else { return nil }
-                do {
-                    try evictStaleRawLogs.execute(accountIdentifier: accountIdentifier)
-                    return nil
-                } catch let cancellation as CancellationError {
-                    throw cancellation
-                } catch {
-                    return "history.error.raw_eviction"
-                }
+                let envOutcome = try await Self.runDrivingEnvironmentSyncIfNeeded(
+                    synchronizeDrivingEnvironment,
+                    accountIdentifier: accountIdentifier
+                )
+                let evictionFailureKey = try Self.runRawEvictionIfNeeded(
+                    evictStaleRawLogs,
+                    accountIdentifier: accountIdentifier
+                )
+                let hasSyncFailure = partialUploadError != nil || envOutcome.hasError
+                return SynchronizationRunOutcome(
+                    phase: hasSyncFailure ? .failed : .synchronized,
+                    reloads: true,
+                    drivingEnvironmentDownloadedCount: envOutcome.downloadedCount,
+                    rawEvictionFailureKey: evictionFailureKey
+                )
             }
             finishSync(
                 generation: generation,
                 accountIdentifier: accountIdentifier,
-                phase: .synchronized,
-                reloads: true,
-                rawEvictionFailureKey: evictionFailureKey
+                phase: outcome.phase,
+                reloads: outcome.reloads,
+                drivingEnvironmentDownloadedCount: outcome.drivingEnvironmentDownloadedCount,
+                rawEvictionFailureKey: outcome.rawEvictionFailureKey
             )
         } catch is CancellationError {
             finishSync(generation: generation, accountIdentifier: accountIdentifier, phase: .idle, reloads: false)
@@ -163,25 +188,68 @@ extension ConnectionHistoryModel {
         }
     }
 
+    /// 走行環境同期を実行し、キャンセル以外のエラーは部分失敗として捕捉します。
+    ///
+    /// 責務: セッション同期確定後に気象データの保留再送・差分復元を行い、`CancellationError` 以外はセッション一覧反映を止めません。
+    private static func runDrivingEnvironmentSyncIfNeeded(
+        _ synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))?,
+        accountIdentifier: String
+    ) async throws -> (downloadedCount: Int, hasError: Bool) {
+        guard let synchronizeDrivingEnvironment else {
+            return (0, false)
+        }
+        do {
+            let result = try await synchronizeDrivingEnvironment(accountIdentifier)
+            return (result.downloadedCount, result.firstError != nil)
+        } catch let cancellation as CancellationError {
+            throw cancellation
+        } catch {
+            return (0, true)
+        }
+    }
+
+    /// 期限切れ Raw ログの自動退避を実行し、非キャンセルエラーをエラーキーへ変換します。
+    ///
+    /// 責務: `CancellationError` は再送出し、その他の退避失敗は専用エラーキーとして分離します。
+    private static func runRawEvictionIfNeeded(
+        _ evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase?,
+        accountIdentifier: String
+    ) throws -> String? {
+        guard let evictStaleRawLogs else { return nil }
+        do {
+            try evictStaleRawLogs.execute(accountIdentifier: accountIdentifier)
+            return nil
+        } catch let cancellation as CancellationError {
+            throw cancellation
+        } catch {
+            return "history.error.raw_eviction"
+        }
+    }
+
     /// CloudKit 同期タスクの終了結果を現在世代へ反映し、保留中の追従同期があれば起動します。
     ///
-    /// 責務: 世代・アカウント一致時のみタスク参照を解放し、成功時の再読込・退避失敗反映・キャンセル復帰・追従同期を行います。
+    /// 責務: 世代・アカウント一致時のみタスク参照を解放し、一覧再読込・気象同期通知・退避失敗反映・キャンセル復帰・追従同期を行います。
     /// - Parameters:
     ///   - generation: 同期開始時の世代番号。
     ///   - accountIdentifier: 同期対象のアカウント識別子。
     ///   - phase: 同期終了後に設定する同期表示段階。
     ///   - reloads: ローカル一覧を再読込するか。
+    ///   - drivingEnvironmentDownloadedCount: 新規ダウンロードされた走行環境データの件数。
     ///   - rawEvictionFailureKey: 自動退避が失敗した場合のエラーキー。
     private func finishSync(
         generation: UInt,
         accountIdentifier: String,
         phase: ConnectionHistorySyncPhase,
         reloads: Bool,
+        drivingEnvironmentDownloadedCount: Int = 0,
         rawEvictionFailureKey: String? = nil
     ) {
         guard syncGeneration == generation, self.accountIdentifier == accountIdentifier else { return }
         syncTask = nil
         if reloads { loadSessions() }
+        if drivingEnvironmentDownloadedCount > 0 {
+            drivingEnvironmentDidSync?()
+        }
         state.syncPhase = phase
         if let rawEvictionFailureKey {
             state.rawEvictionFailureKey = rawEvictionFailureKey

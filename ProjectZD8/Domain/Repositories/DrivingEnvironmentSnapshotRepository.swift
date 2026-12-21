@@ -54,4 +54,11 @@ nonisolated protocol DrivingEnvironmentSnapshotRepository: Sendable {
     ///   - sessionID: 対象の接続セッション識別子。
     ///   - accountIdentifier: 所有アカウント識別子。
     func markRemoteUploaded(sessionID: ConnectionSessionID, accountIdentifier: String) throws
+
+    /// 終了済みかつローカル環境スナップショットをまだ保持していないセッション識別子一覧を返します。
+    ///
+    /// 責務: 位置軌跡の有無を問わず、CloudKit からのダウンロード候補となる終了済みセッションを列挙します。
+    /// - Parameter accountIdentifier: 所有アカウント識別子。
+    /// - Returns: 環境スナップショット未保存の終了済みセッション識別子配列。
+    func endedSessionIDsWithoutSnapshot(for accountIdentifier: String) throws -> [ConnectionSessionID]
 }

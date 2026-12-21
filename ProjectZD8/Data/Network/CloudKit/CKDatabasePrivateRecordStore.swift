@@ -13,24 +13,45 @@ final class CKDatabasePrivateRecordStore: CloudKitPrivateRecordStore {
     /// クエリを続けるページ数の上限です。超えた場合は異常として失敗にします。
     static let maximumQueryPageCount = 1_000
 
-    /// テストまたは明示の構成で使う CloudKit コンテナです。`nil` なら利用時に既定のコンテナを使います。
-    private let injectedContainer: CKContainer?
-    /// クエリの失敗がレコードタイプの不在かを判定する規則です。
-    private let missingRecordTypePolicy = CloudKitMissingRecordTypePolicy()
+    /// クエリ継続カーソルを本番 CloudKit とテスト用スタブで透過的に扱う表現です。
+    enum QueryCursor {
+        /// 本番 `CKDatabase` が返す継続カーソルです。
+        case cloudKit(CKQueryOperation.Cursor)
+        /// 単体テストで複数ページ継続を再現するための識別子です。
+        case stub(String)
+    }
 
     /// クエリ1ページ分の結果です。
-    private typealias QueryPage = (
+    typealias QueryPage = (
         matchResults: [(CKRecord.ID, Result<CKRecord, any Error>)],
-        queryCursor: CKQueryOperation.Cursor?
+        queryCursor: QueryCursor?
     )
+
+    /// ページ単位の CloudKit クエリ実行境界です（テスト時に差し替え可能）。
+    struct QueryExecutor: Sendable {
+        /// 初回ページを取得する処理です。
+        let fetchFirstPage: @MainActor (CKQuery, [CKRecord.FieldKey]?) async throws -> QueryPage
+        /// カーソルから続きのページを取得する処理です。
+        let fetchNextPage: @MainActor (QueryCursor, [CKRecord.FieldKey]?) async throws -> QueryPage
+    }
+
+    /// テストまたは明示の構成で使う CloudKit コンテナです。`nil` なら利用時に既定のコンテナを使います。
+    private let injectedContainer: CKContainer?
+    /// クエリ実行境界です。`nil` の場合は `privateDatabase` を使用します。
+    private let injectedQueryExecutor: QueryExecutor?
+    /// クエリの失敗がレコードタイプの不在かを判定する規則です。
+    private let missingRecordTypePolicy = CloudKitMissingRecordTypePolicy()
 
     /// コンテナを固定して作ります。CloudKit にはまだ触れません。
     ///
     /// 責務: private database の取得先を、利用時まで遅らせて保持します。
     /// 値を保持するだけなので隔離せず、リポジトリの init の既定引数からも作れるようにします。
-    /// - Parameter container: private database を提供するコンテナ。`nil` は `CKContainer.default()`。
-    nonisolated init(container: CKContainer? = nil) {
+    /// - Parameters:
+    ///   - container: private database を提供するコンテナ。`nil` は `CKContainer.default()`。
+    ///   - queryExecutor: 単体テスト用のページ単位クエリ実行境界。`nil` は本番 `CKDatabase` を使用。
+    nonisolated init(container: CKContainer? = nil, queryExecutor: QueryExecutor? = nil) {
         injectedContainer = container
+        injectedQueryExecutor = queryExecutor
     }
 
     /// 1件のレコードを取得します。
@@ -91,11 +112,12 @@ final class CKDatabasePrivateRecordStore: CloudKitPrivateRecordStore {
             return []
         }
         var output = try Self.records(in: page.matchResults)
+        let executor = resolvedQueryExecutor
         for _ in 1..<Self.maximumQueryPageCount {
             guard let cursor = page.queryCursor else {
                 return output
             }
-            page = try await privateDatabase.records(continuingMatchFrom: cursor, desiredKeys: desiredKeys)
+            page = try await executor.fetchNextPage(cursor, desiredKeys)
             output.append(contentsOf: try Self.records(in: page.matchResults))
         }
         guard page.queryCursor == nil else {
@@ -133,10 +155,33 @@ final class CKDatabasePrivateRecordStore: CloudKitPrivateRecordStore {
         desiredKeys: [CKRecord.FieldKey]?
     ) async throws -> QueryPage? {
         do {
-            return try await privateDatabase.records(matching: query, desiredKeys: desiredKeys)
+            return try await resolvedQueryExecutor.fetchFirstPage(query, desiredKeys)
         } catch where missingRecordTypePolicy.isMissingRecordType(error) {
             return nil
         }
+    }
+
+    /// 本番 `CKDatabase` またはテスト注入されたクエリ実行境界を返します。
+    ///
+    /// 責務: 既定では `privateDatabase` を使ったページ取得クロージャを組み立てます。
+    private var resolvedQueryExecutor: QueryExecutor {
+        if let injectedQueryExecutor {
+            return injectedQueryExecutor
+        }
+        let database = privateDatabase
+        return QueryExecutor(
+            fetchFirstPage: { query, desiredKeys in
+                let page = try await database.records(matching: query, desiredKeys: desiredKeys)
+                return (page.matchResults, page.queryCursor.map(QueryCursor.cloudKit))
+            },
+            fetchNextPage: { cursor, desiredKeys in
+                guard case let .cloudKit(cloudKitCursor) = cursor else {
+                    throw ConnectionSessionRepositoryError.invalidState
+                }
+                let page = try await database.records(continuingMatchFrom: cloudKitCursor, desiredKeys: desiredKeys)
+                return (page.matchResults, page.queryCursor.map(QueryCursor.cloudKit))
+            }
+        )
     }
 
     /// 1ページ分のクエリ結果からレコードを取り出します。

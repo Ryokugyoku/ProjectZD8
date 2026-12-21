@@ -161,8 +161,11 @@ extension ApplicationRootModels {
         maintenance.send(.vehiclesChanged(vehicleManagement.state.vehicles))
         let readings = vehicleManagement.state.activityByVehicleID.compactMapValues(\.latestOdometerKilometers)
         maintenance.send(.odometerReadingsChanged(readings))
-        connectionHistory.send(.accountIdentifierChanged(userIdentifier))
+        if connectionHistory.accountIdentifier != nil && connectionHistory.accountIdentifier != userIdentifier {
+            connectionHistory.send(.accountIdentifierChanged(nil))
+        }
         connectionHistory.send(.automaticUploadChanged(automaticUpload))
+        connectionHistory.send(.accountIdentifierChanged(userIdentifier))
         connectionSessionLifecycle.send(.automaticUploadChanged(automaticUpload))
         connectionSessionLifecycle.send(.accountIdentifierChanged(userIdentifier))
         sessionLogAnalysis.send(.accountIdentifierChanged(userIdentifier))

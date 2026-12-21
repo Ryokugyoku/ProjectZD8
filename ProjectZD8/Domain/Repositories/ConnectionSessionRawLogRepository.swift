@@ -118,16 +118,18 @@ protocol ConnectionSessionRawLogRepository {
     /// - Throws: 永続化情報の読取に失敗した場合の保存先エラー。
     func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID>
 
-    /// 車両更新日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    /// 車両更新日時と停止確認結果が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
     ///
-    /// 責務: 公開開始時の `vehicleUpdatedAt` と現在値が一致するセッションだけ再公開待ちフラグを原子的に解除します。
+    /// 責務: 公開開始時の `vehicleUpdatedAt` および `stopReviewDecision` と現在値が両方一致するセッションだけ再公開待ちフラグを原子的に解除します。
     /// - Parameters:
     ///   - sessionID: 解除対象の接続セッションID。
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
     /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
-        expectedVehicleUpdatedAt: Date?
+        expectedVehicleUpdatedAt: Date?,
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
     ) throws
 }
 
@@ -171,10 +173,30 @@ extension ConnectionSessionRawLogRepository {
     /// - Parameters:
     ///   - sessionID: 使用しないセッションID。
     ///   - expectedVehicleUpdatedAt: 使用しない車両更新日時。
+    ///   - expectedStopReviewDecision: 使用しない停止確認結果。
+    func clearMetadataPendingPublish(
+        sessionID: ConnectionSessionID,
+        expectedVehicleUpdatedAt: Date?,
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+    ) throws {}
+
+    /// 停止確認指定なしの旧2引数呼出を安全側（`expectedStopReviewDecision: nil`）で3引数契約へ橋渡しします。
+    ///
+    /// 責務: 旧呼び出し元が `.userInitiated` の再公開待ちフラグを誤って解除しないよう安全側へ委譲します。
+    /// - Parameters:
+    ///   - sessionID: 解除対象の接続セッションID。
+    ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?
-    ) throws {}
+    ) throws {
+        try clearMetadataPendingPublish(
+            sessionID: sessionID,
+            expectedVehicleUpdatedAt: expectedVehicleUpdatedAt,
+            expectedStopReviewDecision: nil
+        )
+    }
 }
 
 
