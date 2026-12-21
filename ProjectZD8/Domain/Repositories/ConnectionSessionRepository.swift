@@ -22,6 +22,21 @@ protocol ConnectionSessionRepository {
     /// - Returns: 確認結果反映後の最新接続セッション。
     /// - Throws: 対象不在、状態不正、または永続化失敗時のエラー。
     func saveUserInitiatedStopReview(_ session: ConnectionSession) throws -> ConnectionSession
+
+    /// 終了済みセッションの走行KPIをアカウント境界付きで非破壊保存します。
+    ///
+    /// 責務: 指定アカウントが所有する終了済みかつKPI未保存のセッションに限り走行KPIを原子的に保存し、更新後セッションを返します。
+    /// - Parameters:
+    ///   - kpi: 保存する走行KPI。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新が適用された最新セッション。対象不在・他アカウント・未終了・既にKPI保存済みの場合は `nil`。
+    /// - Throws: 永続化を完了できない場合の保存先エラー。
+    func saveDrivingKPI(
+        _ kpi: ConnectionSessionDrivingKPI,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession?
 }
 
 /// 既存の接続セッションRepository実装へユーザー停止確認保存の互換動作を提供します。
@@ -40,5 +55,29 @@ extension ConnectionSessionRepository {
         reviewed.stopReviewDecision = .userInitiated
         try save(reviewed)
         return reviewed
+    }
+
+    /// 互換実装では所有セッションを検索し、終了済みかつKPI未保存のときだけ `save(_:)` 経由で保存します。
+    ///
+    /// 責務: 既存テスト実装を破壊せず、未終了・他アカウント・既存KPI上書きを防ぐ互換動作を提供します。
+    /// - Parameters:
+    ///   - kpi: 保存する走行KPI。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新を保存できた場合は更新後セッション、条件を満たさない場合は `nil`。
+    /// - Throws: 読込または保存に失敗した場合のエラー。
+    func saveDrivingKPI(
+        _ kpi: ConnectionSessionDrivingKPI,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        guard var target = try sessions(for: accountIdentifier).first(where: { $0.id == sessionID }),
+              target.endedAt != nil,
+              target.drivingKPI == nil else {
+            return nil
+        }
+        target.drivingKPI = kpi
+        try save(target)
+        return target
     }
 }

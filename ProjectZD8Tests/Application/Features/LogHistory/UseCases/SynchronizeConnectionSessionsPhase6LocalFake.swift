@@ -124,18 +124,23 @@ final class SynchronizeConnectionSessionsPhase6LocalFake:
         pendingPublishIDs
     }
 
-    /// 期待更新日時と停止確認結果が一致するときだけ再公開待ちフラグを CAS 解除します。
+    /// 期待更新日時・停止確認結果・走行KPI算出日時が一致するときだけ再公開待ちフラグを CAS 解除します。
     ///
-    /// 責務: 呼び出しを記録し、現在の `vehicleUpdatedAt` と `stopReviewDecision` が一致する場合のみ `pendingPublishIDs` から外します。
+    /// 責務: 呼び出しを記録し、現在の `vehicleUpdatedAt`・`stopReviewDecision`・`drivingKPI?.computedAt` が一致する場合のみ `pendingPublishIDs` から外します。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
-        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
     ) throws {
         clearPendingCalls.append((sessionID, expectedVehicleUpdatedAt))
         guard let current = storedSessions.first(where: { $0.id == sessionID }),
               current.vehicleUpdatedAt == expectedVehicleUpdatedAt,
-              current.stopReviewDecision == expectedStopReviewDecision else {
+              current.stopReviewDecision == expectedStopReviewDecision,
+              ConnectionSessionMetadataReconciliationPolicy.optionalDatesMatchTransferPrecision(
+                  current.drivingKPI?.computedAt,
+                  expectedDrivingKPIComputedAt
+              ) else {
             return
         }
         pendingPublishIDs.remove(sessionID)

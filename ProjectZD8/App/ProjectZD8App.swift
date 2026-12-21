@@ -36,6 +36,9 @@ struct ProjectZD8App: App {
     /// セッション詳細の走行ルート(地図)の読み込み状態を保持するモデルです。
     @State private var drivingRouteDetailModel: DrivingRouteDetailModel
 
+    /// セッション詳細の走行KPIの読み込み・遅延集計状態を保持するモデルです。
+    @State private var connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel
+
     /// 解析画面の走行ルート(色分けとグラフ連動)の状態を保持するモデルです。
     @State private var routeAnalysisModel: RouteAnalysisModel
 
@@ -114,6 +117,7 @@ struct ProjectZD8App: App {
         _sessionLogAnalysisModel = State(initialValue: models.sessionLogAnalysis)
         _vehicleConditionSummaryModel = State(initialValue: models.vehicleConditionSummary)
         _drivingRouteDetailModel = State(initialValue: models.drivingRouteDetail)
+        _connectionSessionDrivingKPIModel = State(initialValue: models.connectionSessionDrivingKPI)
         _routeAnalysisModel = State(initialValue: models.routeAnalysis)
         _roadRegulationSettingsModel = State(initialValue: models.roadRegulationSettings)
         _sessionRoadRegulationReviewModel = State(initialValue: models.sessionRoadRegulationReview)
@@ -216,6 +220,7 @@ struct ProjectZD8App: App {
             sessionLogAnalysisModel: sessionLogAnalysisModel,
             vehicleConditionSummaryModel: vehicleConditionSummaryModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
+            connectionSessionDrivingKPIModel: connectionSessionDrivingKPIModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,
@@ -246,6 +251,7 @@ struct ProjectZD8App: App {
             sessionLogAnalysisModel: sessionLogAnalysisModel,
             vehicleConditionSummaryModel: vehicleConditionSummaryModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
+            connectionSessionDrivingKPIModel: connectionSessionDrivingKPIModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,

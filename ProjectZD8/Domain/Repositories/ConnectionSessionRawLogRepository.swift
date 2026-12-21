@@ -35,6 +35,23 @@ protocol ConnectionSessionRawLogRepository {
         limit: Int
     ) throws -> [ConnectionSessionRawLogEntry]
 
+    /// セッション内の指定PID集合に一致するRaw応答を、指定順序より後から上限件数まで返します。
+    ///
+    /// 責務: 走行KPI集計など特定PIDだけが必要な処理向けに、対象PIDへ絞り込んだ記録順カーソル読取を提供します。
+    /// - Parameters:
+    ///   - sessionID: 読み込む接続セッションID。
+    ///   - requests: 抽出対象のOBD Service/PID集合。
+    ///   - sequence: 直前に読み込んだ記録順序。先頭ページでは `nil`。
+    ///   - limit: 1回で返す最大件数。
+    /// - Returns: `sequence`昇順で指定PIDに一致する上限以下のRawログ。
+    /// - Throws: 永続化済みログを読み込めない場合の保存先エラー。
+    func entries(
+        for sessionID: ConnectionSessionID,
+        matching requests: Set<OBDPIDRequest>,
+        after sequence: Int64?,
+        limit: Int
+    ) throws -> [ConnectionSessionRawLogEntry]
+
     /// 車両に属する全セッションのRaw応答を時系列で返します。
     ///
     /// 責務: 1件のアカウントと車両IDに属する未デコード応答をセッション境界付きで復元します。
@@ -118,18 +135,21 @@ protocol ConnectionSessionRawLogRepository {
     /// - Throws: 永続化情報の読取に失敗した場合の保存先エラー。
     func pendingMetadataPublishSessionIDs(for accountIdentifier: String) throws -> Set<ConnectionSessionID>
 
-    /// 車両更新日時と停止確認結果が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    /// 車両更新日時・停止確認結果・走行KPI算出日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
     ///
-    /// 責務: 公開開始時の `vehicleUpdatedAt` および `stopReviewDecision` と現在値が両方一致するセッションだけ再公開待ちフラグを原子的に解除します。
+    /// 責務: 公開開始時の `vehicleUpdatedAt`・`stopReviewDecision`・`drivingKPI?.computedAt` と現在値がすべて一致する
+    /// セッションだけ再公開待ちフラグを原子的に解除します。
     /// - Parameters:
     ///   - sessionID: 解除対象の接続セッションID。
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
     ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
+    ///   - expectedDrivingKPIComputedAt: 公開処理開始時点で参照していた走行KPI算出日時。
     /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
-        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
     ) throws
 }
 
@@ -174,11 +194,34 @@ extension ConnectionSessionRawLogRepository {
     ///   - sessionID: 使用しないセッションID。
     ///   - expectedVehicleUpdatedAt: 使用しない車両更新日時。
     ///   - expectedStopReviewDecision: 使用しない停止確認結果。
+    ///   - expectedDrivingKPIComputedAt: 使用しない走行KPI算出日時。
+    func clearMetadataPendingPublish(
+        sessionID: ConnectionSessionID,
+        expectedVehicleUpdatedAt: Date?,
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
+    ) throws {}
+
+    /// KPI算出日時指定なしの旧3引数呼出を安全側（`expectedDrivingKPIComputedAt: nil`）で4引数契約へ橋渡しします。
+    ///
+    /// 責務: 公開中に完了した走行KPIの `metadataPendingPublish` を誤って解除しないよう安全側へ委譲します。
+    /// - Parameters:
+    ///   - sessionID: 解除対象の接続セッションID。
+    ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
+    ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
+    /// - Throws: 永続化情報の更新に失敗した場合の保存先エラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
         expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
-    ) throws {}
+    ) throws {
+        try clearMetadataPendingPublish(
+            sessionID: sessionID,
+            expectedVehicleUpdatedAt: expectedVehicleUpdatedAt,
+            expectedStopReviewDecision: expectedStopReviewDecision,
+            expectedDrivingKPIComputedAt: nil
+        )
+    }
 
     /// 停止確認指定なしの旧2引数呼出を安全側（`expectedStopReviewDecision: nil`）で3引数契約へ橋渡しします。
     ///
@@ -234,5 +277,41 @@ extension ConnectionSessionRawLogRepository {
                 .filter { $0.sequence > lowerBound }
                 .prefix(max(0, limit))
         )
+    }
+
+    /// 既存のページング読取を順次走査し、指定PID集合に一致するエントリだけを収集します。
+    ///
+    /// 責務: PID絞り込み専用クエリを持たない実装向けに、読み落としなく指定PIDエントリだけをページング返却します。
+    /// - Parameters:
+    ///   - sessionID: 読み込む接続セッションID。
+    ///   - requests: 抽出対象のOBD Service/PID集合。
+    ///   - sequence: 直前に読み込んだ記録順序。先頭ページでは `nil`。
+    ///   - limit: 1回で返す最大件数。
+    /// - Returns: `sequence`昇順で指定PIDに一致する上限以下のRawログ。
+    /// - Throws: ページング読取に失敗した場合の保存先エラー。
+    func entries(
+        for sessionID: ConnectionSessionID,
+        matching requests: Set<OBDPIDRequest>,
+        after sequence: Int64?,
+        limit: Int
+    ) throws -> [ConnectionSessionRawLogEntry] {
+        guard !requests.isEmpty, limit > 0 else { return [] }
+        var collected: [ConnectionSessionRawLogEntry] = []
+        var cursor = sequence
+        while collected.count < limit {
+            let batch = try entries(for: sessionID, after: cursor, limit: limit)
+            guard let lastSequence = batch.last?.sequence else { break }
+            for entry in batch where requests.contains(OBDPIDRequest(service: entry.service, pid: entry.pid)) {
+                collected.append(entry)
+                if collected.count == limit {
+                    break
+                }
+            }
+            if batch.count < limit || lastSequence == cursor {
+                break
+            }
+            cursor = lastSequence
+        }
+        return collected
     }
 }

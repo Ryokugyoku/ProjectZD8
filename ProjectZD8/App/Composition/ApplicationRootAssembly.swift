@@ -65,6 +65,7 @@ enum ApplicationRootAssembly {
             sessionLogAnalysis: foundation.analysis,
             vehicleConditionSummary: foundation.vehicleConditionSummary,
             drivingRouteDetail: foundation.drivingRouteDetail,
+            connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
@@ -141,10 +142,12 @@ enum ApplicationRootAssembly {
             narrativePort: narrativeGenerator,
             rawLogRestored: { [weak history] in history?.send(.localDataChanged) }
         )
+        let drivingKPI = makeConnectionSessionDrivingKPI(repository: storage.sessions, definitionRepository: definitionRepository, history: history)
         let lifecycle = makeLifecycleModel(
             platform,
             storage: storage,
             history: history,
+            computeDrivingKPI: drivingKPI.useCase,
             sessionEndPersisted: sessionEndPersisted
         )
         let sessionLocation = SessionLocationRecordingAssembly.make(
@@ -163,6 +166,7 @@ enum ApplicationRootAssembly {
             analysis: analysis,
             vehicleConditionSummary: vehicleConditionSummary,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
+            connectionSessionDrivingKPI: drivingKPI.model,
             routeAnalysis: RouteAnalysisComposition.makeModel(database: database, environmentPort: sessionEnvironmentWeather),
             sessionEnvironmentWeather: sessionEnvironmentWeather,
             lifecycle: lifecycle,
@@ -186,6 +190,35 @@ enum ApplicationRootAssembly {
             datasetsDidChange: { [weak review] in review?.send(.regulationDatasetsChanged) }
         )
         return (settings, review)
+    }
+
+    /// セッション詳細の走行KPIモデルと終了後算出ユースケースを組み立てます。
+    ///
+    /// 責務: 4 PID抽出のKPI算出ユースケースを生成し、遅延算出結果を履歴一覧へ非破壊反映する詳細KPIモデルと結び付けます。
+    /// - Parameters:
+    ///   - repository: 接続セッションとRawログの保存先。
+    ///   - definitionRepository: OBD PID定義の取得先。
+    ///   - history: 集計済みKPIを一覧へ部分反映する履歴モデル。
+    /// - Returns: 算出ユースケースと詳細画面KPIモデルの組。
+    private static func makeConnectionSessionDrivingKPI(
+        repository: ConnectionSessionStorageDependencies.SessionStorage,
+        definitionRepository: any OBDPIDDefinitionRepository,
+        history: ConnectionHistoryModel
+    ) -> (useCase: ComputeConnectionSessionDrivingKPIUseCase, model: ConnectionSessionDrivingKPIModel) {
+        let useCase = ComputeConnectionSessionDrivingKPIUseCase(
+            sessionRepository: repository,
+            rawLogRepository: repository,
+            definitionRepository: definitionRepository
+        )
+        let model = ConnectionSessionDrivingKPIModel(
+            computeKPI: { session in
+                try await useCase.execute(for: session)
+            },
+            onKPIComputed: { [weak history] updated in
+                history?.send(.sessionDrivingKPIUpdated(updated))
+            }
+        )
+        return (useCase, model)
     }
 
     /// HOME接続要求を車両識別へ展開するユースケースを組み立てます。
@@ -284,17 +317,19 @@ enum ApplicationRootAssembly {
 
     /// 接続セッションのライフサイクルのモデルを組み立てます。
     ///
-    /// 責務: 接続セッション保存先・取得終了・プロセス復帰の処理と、履歴モデルへの通知を結び付けます。
+    /// 責務: 接続セッション保存先・取得終了・プロセス復帰の処理と、履歴モデルへの通知および終了後KPI集計を結び付けます。
     /// - Parameters:
     ///   - platform: OS固有の生成手順。
     ///   - storage: 接続セッション保存先一式。
-    ///   - history: 保存後の再読込とアップロードを通知する履歴モデル。
+    ///   - history: 保存後の再読込とアップロード・KPI更新を通知する履歴モデル。
+    ///   - computeDrivingKPI: 終了確定後に走行KPIをバックグラウンド集計するユースケース。
     ///   - sessionEndPersisted: 自動アップロード設定に関係なく、終了を保存できたセッションの通知先。
     /// - Returns: 接続セッションのライフサイクルのモデル。
     private static func makeLifecycleModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         storage: ConnectionSessionStorageDependencies,
         history: ConnectionHistoryModel,
+        computeDrivingKPI: ComputeConnectionSessionDrivingKPIUseCase,
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void
     ) -> ConnectionSessionLifecycleModel {
         ConnectionSessionLifecycleModel(
@@ -307,7 +342,13 @@ enum ApplicationRootAssembly {
                 history.send(.sessionUploadRequested(session.id))
             },
             sessionEndPersisted: sessionEndPersisted,
-            recoverRelaunchedSession: storage.makeRelaunchRecovery()
+            recoverRelaunchedSession: storage.makeRelaunchRecovery(),
+            computeDrivingKPI: { session in
+                try? await computeDrivingKPI.execute(for: session)
+            },
+            drivingKPIComputed: { updated in
+                history.send(.sessionDrivingKPIUpdated(updated))
+            }
         )
     }
 

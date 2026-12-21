@@ -50,6 +50,8 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     var distanceSourceModelCode: String?
     /// 未デコードRawログの件数と端末間保管状態です。
     var rawLogSummary: ConnectionSessionRawLogSummary
+    /// セッションの走行KPI（最高回転数・最高速度・最高油温・最高水温）と算出日時です。未集計時は `nil` です。
+    var drivingKPI: ConnectionSessionDrivingKPI?
 
     /// 終了情報から履歴表示用の現在状態を返します。
     var status: Status {
@@ -86,6 +88,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
     ///   - acquisitionDevice: ログ取得を開始した端末の表示情報。
     ///   - observedVIN: 車両未確定のまま観測したVIN。前後の空白を除き、空なら `nil` として保持します。
     ///   - vehicleUpdatedAt: 接続車両情報の最終更新日時。後付け紐付け時以外は `nil`。
+    ///   - drivingKPI: 集計済みの走行KPI。未集計時は `nil`。
     init(
         id: ConnectionSessionID = ConnectionSessionID(),
         accountIdentifier: String,
@@ -93,7 +96,8 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         vehicle: ConnectionSessionVehicle? = nil,
         acquisitionDevice: ConnectionSessionAcquisitionDevice? = nil,
         observedVIN: String? = nil,
-        vehicleUpdatedAt: Date? = nil
+        vehicleUpdatedAt: Date? = nil,
+        drivingKPI: ConnectionSessionDrivingKPI? = nil
     ) {
         self.id = id
         self.accountIdentifier = accountIdentifier
@@ -109,6 +113,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         endingOdometerKilometers = nil
         distanceSourceModelCode = nil
         rawLogSummary = .empty
+        self.drivingKPI = drivingKPI
     }
 
     /// 符号化キーです。合成Codableと同じキー名を明示し、既存の符号化形式を維持します。
@@ -141,6 +146,8 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         case distanceSourceModelCode
         /// 未デコードRawログの件数と保管状態のキーです。
         case rawLogSummary
+        /// 走行KPI（最高回転数・最高速度・最高油温・最高水温・算出日時）のキーです。旧データには存在しません。
+        case drivingKPI
     }
 
     /// 符号化済みセッションを復号し、観測VINを正規化します。
@@ -164,6 +171,7 @@ nonisolated struct ConnectionSession: Identifiable, Equatable, Codable, Sendable
         endingOdometerKilometers = try container.decodeIfPresent(Double.self, forKey: .endingOdometerKilometers)
         distanceSourceModelCode = try container.decodeIfPresent(String.self, forKey: .distanceSourceModelCode)
         rawLogSummary = try container.decode(ConnectionSessionRawLogSummary.self, forKey: .rawLogSummary)
+        drivingKPI = try container.decodeIfPresent(ConnectionSessionDrivingKPI.self, forKey: .drivingKPI)
     }
 
     /// 観測VINを保存可能な正規形へ変換します。

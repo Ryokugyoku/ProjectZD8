@@ -58,12 +58,45 @@ extension GRDBConnectionSessionRepository {
                 .order(Column("sequence"))
                 .limit(max(0, limit))
                 .fetchAll(database)
-            return try records.map { record in
-                guard let entry = record.makeDomainEntry() else {
-                    throw ConnectionSessionRepositoryError.integrityConflict
-                }
-                return entry
+            return try decodeRawLogEntries(records)
+        }
+    }
+
+    /// 指定セッションの指定PID集合に一致するRawログを記録順カーソルで分割して返します。
+    ///
+    /// 責務: SQLiteクエリ上で対象Service/PIDと記録順カーソルを絞り込み、不要なBLOB読出しを避けて次ページを返します。
+    /// - Parameters:
+    ///   - sessionID: 読み込む接続セッションID。
+    ///   - requests: 抽出対象のOBD Service/PID集合。
+    ///   - sequence: 直前に読み込んだ記録順序。先頭ページでは `nil`。
+    ///   - limit: 1回で返す最大件数。
+    /// - Returns: `sequence`昇順で指定PIDに一致する上限以下のRawログ。
+    /// - Throws: SQLite読込または保存値検証に失敗した場合のエラー。
+    func entries(
+        for sessionID: ConnectionSessionID,
+        matching requests: Set<OBDPIDRequest>,
+        after sequence: Int64?,
+        limit: Int
+    ) throws -> [ConnectionSessionRawLogEntry] {
+        guard !requests.isEmpty, limit > 0 else { return [] }
+        return try databaseQueue.read { database in
+            let pidPredicates = requests
+                .sorted { ($0.service, $0.pid) < ($1.service, $1.pid) }
+                .map { Column("service") == Int($0.service) && Column("pid") == Int($0.pid) }
+            var request = ConnectionSessionRawLogRecord
+                .filter(Column("sessionID") == sessionID.rawValue.uuidString.lowercased())
+            if let first = pidPredicates.first {
+                let combined = pidPredicates.dropFirst().reduce(first) { $0 || $1 }
+                request = request.filter(combined)
             }
+            if let sequence {
+                request = request.filter(Column("sequence") > sequence)
+            }
+            let records = try request
+                .order(Column("sequence"))
+                .limit(limit)
+                .fetchAll(database)
+            return try decodeRawLogEntries(records)
         }
     }
 
@@ -221,19 +254,21 @@ extension GRDBConnectionSessionRepository {
         }
     }
 
-    /// 車両更新日時と停止確認結果が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
+    /// 車両更新日時・停止確認結果・走行KPI算出日時が一致する場合のみ、メタデータ再公開待ちフラグを解除します。
     ///
-    /// 責務: 公開開始時の `vehicleUpdatedAt` および `stopReviewDecision` とDB上の現在値が両方一致するときだけ
-    /// `metadataPendingPublish` を解除します。
+    /// 責務: 公開開始時の `vehicleUpdatedAt`・`stopReviewDecision`・`drivingKPI?.computedAt` とDB上の現在値が
+    /// すべて一致するときだけ `metadataPendingPublish` を解除します。
     /// - Parameters:
     ///   - sessionID: 解除対象の接続セッションID。
     ///   - expectedVehicleUpdatedAt: 公開処理開始時点で参照していた車両更新日時。
     ///   - expectedStopReviewDecision: 公開処理開始時点で参照していた停止確認結果。
+    ///   - expectedDrivingKPIComputedAt: 公開処理開始時点で参照していた走行KPI算出日時。
     /// - Throws: SQLite書込みに失敗した場合のGRDBエラー。
     func clearMetadataPendingPublish(
         sessionID: ConnectionSessionID,
         expectedVehicleUpdatedAt: Date?,
-        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?
+        expectedStopReviewDecision: ConnectionSessionStopReviewDecision?,
+        expectedDrivingKPIComputedAt: Date?
     ) throws {
         try databaseQueue.write { database in
             let key = sessionID.rawValue.uuidString.lowercased()
@@ -243,12 +278,31 @@ extension GRDBConnectionSessionRepository {
                       record.vehicleUpdatedAt,
                       expectedVehicleUpdatedAt
                   ),
-                  record.stopReviewDecision == expectedStopReviewDecision?.rawValue else {
+                  record.stopReviewDecision == expectedStopReviewDecision?.rawValue,
+                  GRDBConnectionSessionMetadataReconciler.optionalDatesMatchTransferPrecision(
+                      record.drivingKPIComputedAt,
+                      expectedDrivingKPIComputedAt
+                  ) else {
                 return
             }
             try ConnectionSessionRecord
                 .filter(Column("id") == key)
                 .updateAll(database, Column("metadataPendingPublish").set(to: false))
+        }
+    }
+
+    /// 取得したRawログレコード配列をDomainエントリ配列へ検証付きで変換します。
+    ///
+    /// 責務: カーソル読取クエリ共通のレコード検証とDomain変換を担います。
+    /// - Parameter records: 変換対象のGRDB Rawログレコード配列。
+    /// - Returns: 検証済みのDomain Rawログ配列。
+    /// - Throws: 範囲外の値を含むレコードが存在する場合は `ConnectionSessionRepositoryError.integrityConflict`。
+    private func decodeRawLogEntries(_ records: [ConnectionSessionRawLogRecord]) throws -> [ConnectionSessionRawLogEntry] {
+        try records.map { record in
+            guard let entry = record.makeDomainEntry() else {
+                throw ConnectionSessionRepositoryError.integrityConflict
+            }
+            return entry
         }
     }
 

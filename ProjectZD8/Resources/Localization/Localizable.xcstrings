@@ -20076,6 +20076,50 @@
         }
       }
     },
+    "history.detail.kpi.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Driving KPI"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KPI de conducción"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走行 KPI"
+          }
+        }
+      }
+    },
+    "history.detail.kpi.unavailable_local_raw" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculated after downloading raw logs from iCloud for analysis"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se calcula al descargar los registros sin procesar de iCloud para su análisis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud から Raw ログを取得して解析すると計測されます"
+          }
+        }
+      }
+    },
     "history.detail.local_storage.title" : {
       "localizations" : {
         "en" : {

@@ -1009,6 +1009,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
         }
         var ended = session
         ended.rawLogSummary = storedDomain.rawLogSummary
+        ended.drivingKPI = storedDomain.drivingKPI
         ended.endedAt = endedAt
         ended.endReason = reason
         let expected = ConnectionSessionRecord(session: ended)
@@ -1684,17 +1685,13 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
     private func validateBoundarySequence(
         _ records: [ConnectionSessionAcquisitionRawBoundaryRecord]
     ) throws {
-        guard !records.isEmpty else {
-            return
-        }
+        guard !records.isEmpty else { return }
         guard records.count <= 2,
               records[0].eventKind == "started",
               records[0].endReason == nil else {
             throw ConnectionSessionAcquisitionRepositoryError.unavailable
         }
-        guard records.count == 2 else {
-            return
-        }
+        guard records.count == 2 else { return }
         guard records[1].eventKind == "ended",
               records[1].occurredAtMicroseconds >= records[0].occurredAtMicroseconds,
               let reason = records[1].endReason,

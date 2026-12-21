@@ -138,6 +138,7 @@ struct IOSApplicationRoot {
             sessionLogAnalysis: foundation.analysis,
             vehicleConditionSummary: foundation.vehicleConditionSummary,
             drivingRouteDetail: foundation.drivingRouteDetail,
+            connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,

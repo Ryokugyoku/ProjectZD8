@@ -4,6 +4,11 @@ import Foundation
 ///
 /// iOS と macOS の詳細画面で共通に使う純粋な表示変換です。ローカライズキーは `String` で返し、View 側で `LocalizedStringKey` に包みます。
 struct ConnectionSessionDetailTextFormatter {
+    /// 走行KPIセクション見出しのローカライズキーです。
+    nonisolated static let drivingKPISectionTitleKey = "history.detail.kpi.title"
+    /// ローカルRaw未保持かつ未集計時に表示する控えめな注記のローカライズキーです。
+    nonisolated static let drivingKPIUnavailableNoteKey = "history.detail.kpi.unavailable_local_raw"
+
     /// 文言と容量の整形に使うロケールです。
     let locale: Locale
 
@@ -138,6 +143,65 @@ struct ConnectionSessionDetailTextFormatter {
             locale: locale,
             session.rawLogSummary.recordCount
         )
+    }
+
+    /// 走行KPIのエンジン回転数を現在 Locale 向けの整数表記へ整形します。
+    ///
+    /// 責務: 有限値の回転数を小数なし・桁区切り付きの文字列へ変換します。
+    /// - Parameter rpm: 最高エンジン回転数（rpm）。
+    /// - Returns: 指定 Locale に追従した整数文字列。非有限値時は `"—"`。
+    func drivingKPIRPMText(_ rpm: Double) -> String {
+        Self.formattedDrivingKPIRPM(rpm, locale: locale)
+    }
+
+    /// 走行KPIの最高車速を現在 Locale 向けの数値表記（小数0〜1桁）へ整形します。
+    ///
+    /// 責務: 有限値の車速を指定 Locale の小数表記へ変換します。
+    /// - Parameter speedKilometersPerHour: 最高車速（km/h）。
+    /// - Returns: 指定 Locale に追従した数値文字列。非有限値時は `"—"`。
+    func drivingKPISpeedText(_ speedKilometersPerHour: Double) -> String {
+        Self.formattedDrivingKPIDecimalMetric(speedKilometersPerHour, locale: locale)
+    }
+
+    /// 走行KPIの温度指標（油温・水温）を現在 Locale 向けの数値表記（小数0〜1桁）へ整形します。
+    ///
+    /// 責務: 有限値の温度（氷点下の負値を含む）を指定 Locale の小数表記へ変換します。
+    /// - Parameter celsius: 最高温度（°C）。
+    /// - Returns: 指定 Locale に追従した数値文字列。非有限値時は `"—"`。
+    func drivingKPITemperatureText(_ celsius: Double) -> String {
+        Self.formattedDrivingKPIDecimalMetric(celsius, locale: locale)
+    }
+
+    /// ローカルRawログ未保持かつKPI未集計時に表示する控えめな注記文言を返します。
+    ///
+    /// 責務: View 内で `String(localized:)` を直呼びせず、現在 Locale 向けの1行案内文を解決します。
+    /// - Returns: 解決済みの案内文字列。
+    func drivingKPIUnavailableNoteText() -> String {
+        localizedString(Self.drivingKPIUnavailableNoteKey)
+    }
+
+    /// エンジン回転数を指定 Locale 向けの整数文字列へ整形します。
+    ///
+    /// 責務: `nonisolated` 文脈からも利用できる純粋な回転数整形を提供します。
+    /// - Parameters:
+    ///   - rpm: エンジン回転数（rpm）。
+    ///   - locale: 適用する Locale。
+    /// - Returns: 小数0桁・桁区切り付きの文字列。非有限時は `"—"`。
+    nonisolated static func formattedDrivingKPIRPM(_ rpm: Double, locale: Locale) -> String {
+        guard rpm.isFinite else { return "—" }
+        return rpm.formatted(.number.precision(.fractionLength(0)).locale(locale))
+    }
+
+    /// 車速・温度などの小数対応KPI値を指定 Locale 向けの文字列（小数0〜1桁）へ整形します。
+    ///
+    /// 責務: `nonisolated` 文脈からも利用できる純粋な小数指標整形を提供します。
+    /// - Parameters:
+    ///   - value: 指標数値。
+    ///   - locale: 適用する Locale。
+    /// - Returns: 小数0〜1桁のロケール追従文字列。非有限時は `"—"`。
+    nonisolated static func formattedDrivingKPIDecimalMetric(_ value: Double, locale: Locale) -> String {
+        guard value.isFinite else { return "—" }
+        return value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     }
 
     /// 指定 Locale に応じてローカライズ文字列を解決します。

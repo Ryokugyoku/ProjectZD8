@@ -48,7 +48,40 @@ nonisolated enum ConnectionSessionMetadataReconciliationPolicy {
         if reconciled.distanceSourceModelCode == nil {
             reconciled.distanceSourceModelCode = transferred.distanceSourceModelCode
         }
+        reconciled.drivingKPI = reconcileDrivingKPI(
+            existing: existing.drivingKPI,
+            transferred: transferred.drivingKPI
+        )
         return reconciled
+    }
+
+    /// 既存セッションと転送セッションの走行KPIを非破壊で統合します。
+    ///
+    /// 責務: 片方のみ集計済みの場合はその値を採用し、両方集計済みの場合は各4指標を欠落補完・算出日時を決定的に統合します。
+    /// - Parameters:
+    ///   - existing: ローカルに保持している走行KPI。
+    ///   - transferred: CloudKit概要から取得した走行KPI。
+    /// - Returns: 統合後の走行KPI。両方未集計の場合は `nil`。
+    static func reconcileDrivingKPI(
+        existing: ConnectionSessionDrivingKPI?,
+        transferred: ConnectionSessionDrivingKPI?
+    ) -> ConnectionSessionDrivingKPI? {
+        switch (existing, transferred) {
+        case (.none, .none):
+            nil
+        case let (.some(lhs), .none):
+            lhs
+        case let (.none, .some(rhs)):
+            rhs
+        case let (.some(lhs), .some(rhs)):
+            ConnectionSessionDrivingKPI(
+                maxRPM: lhs.maxRPM ?? rhs.maxRPM,
+                maxSpeedKilometersPerHour: lhs.maxSpeedKilometersPerHour ?? rhs.maxSpeedKilometersPerHour,
+                maxOilTemperatureCelsius: lhs.maxOilTemperatureCelsius ?? rhs.maxOilTemperatureCelsius,
+                maxCoolantTemperatureCelsius: lhs.maxCoolantTemperatureCelsius ?? rhs.maxCoolantTemperatureCelsius,
+                computedAt: max(lhs.computedAt, rhs.computedAt)
+            )
+        }
     }
 
     /// ローカルの車両変更を既存CloudKit概要へ再公開すべきかを競合解決規則で判定します。

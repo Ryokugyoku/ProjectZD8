@@ -34,6 +34,10 @@ struct IOSConnectionHistoryView: View {
     let roadRegulationReviewState: SessionRoadRegulationReviewState
     /// 解析画面の交通規制の照合の操作をApplicationへ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
+    /// セッション詳細の走行KPIの表示状態です。
+    var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
+    /// 走行KPIの操作をApplicationへ通知します。
+    var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
 
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
@@ -190,7 +194,9 @@ struct IOSConnectionHistoryView: View {
                 sendRouteAnalysis: sendRouteAnalysis,
                 roadRegulationReviewState: roadRegulationReviewState,
                 sendRoadRegulationReview: sendRoadRegulationReview,
-                isDeleting: state.deletingSessionID == session.id
+                isDeleting: state.deletingSessionID == session.id,
+                drivingKPIState: drivingKPIState,
+                sendDrivingKPI: sendDrivingKPI
             )
         }
     }

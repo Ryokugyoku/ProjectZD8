@@ -17,6 +17,10 @@ struct MacOSConnectionSessionDetailView: View {
     let drivingRouteState: DrivingRouteDetailState
     /// 走行ルートの操作を Application へ通知します。
     let sendDrivingRoute: (DrivingRouteDetailAction) -> Void
+    /// 走行KPIの表示状態です。
+    var drivingKPIState = ConnectionSessionDrivingKPIState()
+    /// 走行KPIの操作を Application へ通知します。
+    var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
     /// PID 解析画面の走行ルート（色分けとグラフ連動）の表示状態です。
     let routeAnalysisState: RouteAnalysisState
     /// 解析画面の走行ルートの操作を Application へ通知します。
@@ -82,7 +86,11 @@ struct MacOSConnectionSessionDetailView: View {
         }
         .sheet(isPresented: routeMapSheetBinding) { routeMapSheet }
         .task(id: session.id) { sendDrivingRoute(.sessionShown(session)) }
-        .onDisappear { sendDrivingRoute(.sessionHidden(session.id)) }
+        .task(id: drivingKPITaskID) { sendDrivingKPI(.sessionShown(session)) }
+        .onDisappear {
+            sendDrivingRoute(.sessionHidden(session.id))
+            sendDrivingKPI(.sessionHidden(session.id))
+        }
         .alert(
             "analysis.download.confirm.title",
             isPresented: downloadPromptBinding,
@@ -119,6 +127,7 @@ struct MacOSConnectionSessionDetailView: View {
                 onExpand: { isRouteMapPresented = true },
                 onRetry: { sendDrivingRoute(.retryRequested) }
             )
+            drivingKPISection
             storageMetricsGrid
             MacOSConnectionSessionDetailTrainingCard(
                 isTrainingReady: formatter.isTrainingReady(session),
@@ -240,6 +249,53 @@ struct MacOSConnectionSessionDetailView: View {
         )
     }
 
+    /// 走行KPIセクションです。セッション一致かつ有効状態のみ表示し、未取得や失敗時は他カードを妨げず非表示にします。
+    @ViewBuilder
+    private var drivingKPISection: some View {
+        if drivingKPIState.sessionID == session.id {
+            drivingKPISectionContent(for: drivingKPIState.phase)
+        }
+    }
+
+    /// 走行KPIの読み込み段階に応じた表示中身を構築します。
+    ///
+    /// 責務: 集計済みKPIがあればグリッドを、ローカルRaw未保持時のみ1行注記を出し分け、それ以外は非表示にします。
+    /// - Parameter phase: 対象セッションに一致する走行KPI表示段階。
+    /// - Returns: 段階に応じた走行KPIビューまたは `EmptyView`。
+    @ViewBuilder
+    private func drivingKPISectionContent(for phase: ConnectionSessionDrivingKPIState.Phase) -> some View {
+        switch phase {
+        case .loaded(let kpi):
+            let items = ConnectionSessionDrivingKPIItem.items(from: kpi, locale: locale)
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+                    Text(LocalizedStringKey(ConnectionSessionDetailTextFormatter.drivingKPISectionTitleKey))
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    MacOSConnectionSessionDetailKPIGrid(items: items)
+                }
+            }
+        case .unavailableLocalRaw:
+            Text(verbatim: formatter.drivingKPIUnavailableNoteText())
+                .font(DesignTypographyTokens.footnote)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("macos-history-kpi-unavailable-note")
+        case .idle, .waitingForAccount, .loading, .failed:
+            EmptyView()
+        }
+    }
+
+    /// M-8 に基づき、Raw復元や終了確定・KPI保存の変化で `.sessionShown` を再発火させるためのタスク識別子です。
+    private var drivingKPITaskID: DrivingKPITaskID {
+        DrivingKPITaskID(
+            sessionID: session.id,
+            localState: session.rawLogSummary.localState,
+            isEnded: session.endedAt != nil,
+            hasDrivingKPI: session.drivingKPI != nil
+        )
+    }
+
     /// 解析の対象を選び、ローカルに Raw ログが残っていれば解析画面を開きます。
     ///
     /// 責務: 解析の選択を送出し、ローカルの Raw ログが除去済みでない時だけ解析画面への遷移状態を立てます。
@@ -249,5 +305,17 @@ struct MacOSConnectionSessionDetailView: View {
             isAnalysisPresented = true
         }
     }
+}
+
+/// 走行KPIの `.task(id:)` 再評価トリガーを構成する同値比較用キーです。
+private struct DrivingKPITaskID: Equatable {
+    /// 表示対象のセッションIDです。
+    let sessionID: ConnectionSessionID
+    /// 端末内のRawログ保持状態です（iCloud復元後の再トリガー検知用）。
+    let localState: ConnectionSessionLocalRawState
+    /// セッションが終了確定済みかどうかです。
+    let isEnded: Bool
+    /// セッションに走行KPIが保存済みかどうかです。
+    let hasDrivingKPI: Bool
 }
 #endif

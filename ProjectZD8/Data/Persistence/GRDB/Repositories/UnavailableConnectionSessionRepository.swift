@@ -106,4 +106,21 @@ struct UnavailableConnectionSessionRepository:
     ) throws -> Int {
         throw ConnectionSessionRepositoryError.unavailable
     }
+
+    /// 走行KPI保存を利用不能として失敗させます。
+    ///
+    /// 責務: 走行KPIの保存要求を明示的な保存先利用不能へ変換します。
+    /// - Parameters:
+    ///   - kpi: 保存できない走行KPI。
+    ///   - sessionID: 更新できないセッションID。
+    ///   - accountIdentifier: 更新できないAppleアカウント識別子。
+    /// - Returns: この実装は値を返しません。
+    /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
+    func saveDrivingKPI(
+        _ kpi: ConnectionSessionDrivingKPI,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        throw ConnectionSessionRepositoryError.unavailable
+    }
 }
