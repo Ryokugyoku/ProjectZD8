@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLifecycleAction.vinObserved` による観測VINの記録を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Charts
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両コンディション・性能総括画面で過去セッション間の総合変化指標推移を描く Swift Charts カードです。
 struct IOSVehicleConditionTrendChartCard: View {

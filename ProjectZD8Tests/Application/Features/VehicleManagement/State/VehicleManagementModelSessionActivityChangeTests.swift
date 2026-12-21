@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// セッションの活動変化の通知が、Garage の「接続中」表示と接続待ちの段階へ反映されることを検証します。
 @MainActor

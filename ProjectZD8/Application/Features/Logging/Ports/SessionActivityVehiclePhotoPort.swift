@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 記録中表示に使う車両写真を、表示側(Widget Extension)から読める場所へ置く境界です。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 記録中のLive Activityへ載せる表示内容です。SwiftUI・ActivityKitに依存しない純粋型です。
 ///

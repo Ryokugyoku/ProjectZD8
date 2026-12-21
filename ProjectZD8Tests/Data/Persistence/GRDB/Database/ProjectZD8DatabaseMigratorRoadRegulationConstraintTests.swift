@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の表の CHECK・一意制約・外部キー・CASCADE を、直接 INSERT で検証します。
 @MainActor

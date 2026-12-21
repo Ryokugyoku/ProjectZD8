@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceTighteningStep` の表示用の書式キーを検証します。
 final class MaintenanceTighteningStepKeyTests: XCTestCase {

@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 接続履歴 2 ペインの左一覧ペインで、検索・今月サマリー・警告バナー・車両別セッション一覧を表示します。
 struct MacOSConnectionHistorySidebarPane: View {

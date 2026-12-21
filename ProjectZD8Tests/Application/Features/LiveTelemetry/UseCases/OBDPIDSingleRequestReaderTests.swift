@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 1件要求の読取が取得境界の結果・エラーを排他的なTransport観測へ分類することを検証します。
 @MainActor

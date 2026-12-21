@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// ユーザー切断後の抑止状態を、仕様の入口(記録中に `.userDisconnected` で終了)から作るテスト用の組み立てです。

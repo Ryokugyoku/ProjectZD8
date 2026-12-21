@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 固定のPID定義を返し、読込失敗も指定できる定義Repositoryです。
 struct StubOBDPIDDefinitionRepository: OBDPIDDefinitionRepository {

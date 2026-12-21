@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細の入力項目を、区分の見出しつきで並べます。
 struct MacOSMaintenanceEditorFieldGroupView: View {

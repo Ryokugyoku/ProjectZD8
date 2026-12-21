@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `MaintenanceModel` の確認つきの取り消しと削除の状態遷移を検証します。

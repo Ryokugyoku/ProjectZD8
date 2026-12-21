@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import UIKit
+import ZD8Domain
 
 /// 整備記録 1 件の要約カードです。押すと編集を開始します。
 struct IOSMaintenanceRecordCard: View {

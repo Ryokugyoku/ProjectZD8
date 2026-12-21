@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続終端ごとに、常駐リンク上のトランスポートか従来のトランスポートかを選んで生成します。
 ///

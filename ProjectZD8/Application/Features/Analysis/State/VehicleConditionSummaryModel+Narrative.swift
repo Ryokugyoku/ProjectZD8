@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `VehicleConditionSummaryModel` のオンデバイス AI 車両総括生成・PII 遮断入力構築・世代検証を担当します。
 extension VehicleConditionSummaryModel {

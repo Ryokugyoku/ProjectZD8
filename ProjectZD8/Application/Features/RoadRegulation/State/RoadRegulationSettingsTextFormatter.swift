@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの設定画面・管理画面の、値を差し込む文言を作る純粋型です(SwiftUI に依存しない)。
 ///

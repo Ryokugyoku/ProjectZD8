@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitConnectionSessionLocationTrackRepository` の upload・一時ファイル・概要を検証します。
 ///

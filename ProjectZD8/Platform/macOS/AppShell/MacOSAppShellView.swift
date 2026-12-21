@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOSアプリケーション専用のルートレイアウトを描画します。
 struct MacOSAppShellView: View {

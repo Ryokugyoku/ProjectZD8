@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// DB 準備不可時の走行環境スナップショット Repository が、すべての操作を `.persistenceUnavailable` として失敗させることを検証します。
 final class UnavailableDrivingEnvironmentSnapshotRepositoryTests: XCTestCase {

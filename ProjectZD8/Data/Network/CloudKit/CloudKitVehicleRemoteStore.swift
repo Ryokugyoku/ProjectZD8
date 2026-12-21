@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// CloudKit private database へ車両カタログを JSON Asset として保存します。
 @MainActor

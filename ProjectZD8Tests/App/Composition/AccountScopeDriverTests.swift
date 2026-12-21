@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AccountScopeDriver` の認証段階監視・停止→消去順序・重複抑止・前面復帰再同期を検証します。

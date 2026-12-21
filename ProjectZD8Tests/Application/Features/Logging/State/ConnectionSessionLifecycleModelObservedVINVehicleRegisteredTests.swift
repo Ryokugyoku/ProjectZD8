@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLifecycleAction.observedVINVehicleRegistered` が、記録中の車両なしセッションの観測VINと
 /// 登録された車両のVINが一致した時だけ、同じセッションへ車両を入れることを検証します。

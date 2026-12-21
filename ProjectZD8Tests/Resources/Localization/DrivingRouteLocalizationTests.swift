@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルート(`history.route.*`)の文言キーが、すべて `Localizable.xcstrings` にあり ja / en / es で訳されていることを検証します。
 @MainActor

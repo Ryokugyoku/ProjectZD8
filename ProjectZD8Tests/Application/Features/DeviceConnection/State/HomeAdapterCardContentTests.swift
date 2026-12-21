@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 既定アダプターの状態からアダプターカードの名前・文言キー・記号・主操作を決める規則を検証します。

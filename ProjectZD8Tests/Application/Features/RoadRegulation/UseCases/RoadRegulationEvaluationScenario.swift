@@ -1,5 +1,7 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// evaluator のテストで、1本の東向きの軌跡の上に4種類の規制を順に置いた場面を作る補助です。
 ///

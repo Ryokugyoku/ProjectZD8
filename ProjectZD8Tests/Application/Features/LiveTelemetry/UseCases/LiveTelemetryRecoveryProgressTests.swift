@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 段階的回復の進み方(段階・試行番号・次の動作)を検証します。
 final class LiveTelemetryRecoveryProgressTests: XCTestCase {

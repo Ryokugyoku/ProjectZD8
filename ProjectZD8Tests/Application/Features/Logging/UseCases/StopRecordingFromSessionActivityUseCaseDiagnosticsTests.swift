@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 記録中の[切断]操作が、停止を送ったときだけ「accepted」を、何もしなかったときだけ「declined」を1回記録することを検証します。

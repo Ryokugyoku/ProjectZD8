@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// CloudKit概要とローカル接続セッションの互換性検証および項目マージを行います。
 ///

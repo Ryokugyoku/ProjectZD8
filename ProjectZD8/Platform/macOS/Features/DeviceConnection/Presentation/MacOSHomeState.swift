@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(macOS)
 /// macOSホームの表示状態です。macOSの接続先の規則(USBに限る)だけを持ち、配置と内容は共通の `HomeScreenState` に任せます。
 struct MacOSHomeState: Equatable {

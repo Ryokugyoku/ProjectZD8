@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 1回の走行の交通規制の照合(解析画面の「ルート」モードのカード)の読み込みと状態を持ちます。
 ///

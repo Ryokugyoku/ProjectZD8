@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import ZD8Domain
 
 /// iOSアプリのルートが保持する、共通のモデル一式とiOS固有のモデル・常駐リンク監視です。
 ///

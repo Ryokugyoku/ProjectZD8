@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細へ紐づける写真を選ぶ行です。写真を押すと紐づけの入り切りをします。
 struct MacOSMaintenanceEditorPhotoLinks: View {

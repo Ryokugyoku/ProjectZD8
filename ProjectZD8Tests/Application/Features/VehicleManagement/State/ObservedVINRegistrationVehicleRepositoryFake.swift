@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 観測VINからの車両登録テストで、空の一覧を返し保存要求を記録する車両 Repository の fake です。
 @MainActor

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選択されたiOS遷移先に対応する画面を描画します。
 struct IOSDestinationView: View {

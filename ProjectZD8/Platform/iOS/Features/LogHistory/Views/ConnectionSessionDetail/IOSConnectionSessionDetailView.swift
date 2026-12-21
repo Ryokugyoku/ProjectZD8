@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone向けに選択セッションの指標・走行ルート・Rawログ端末・CloudKit保管状態を描画します。
 struct IOSConnectionSessionDetailView: View {

@@ -1,5 +1,6 @@
 import Foundation
 import Synchronization
+import ZD8Domain
 
 /// 取り込みの事象を、間引きながら1本の流れへ順に送る型です。
 ///

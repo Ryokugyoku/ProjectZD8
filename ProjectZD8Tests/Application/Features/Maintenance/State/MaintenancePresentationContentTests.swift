@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenancePresentationContent` の全表示判定・集計・検索・境界値を検証します。
 @MainActor

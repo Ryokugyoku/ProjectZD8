@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの送信ユースケースが、失敗を潰さず、仕様どおりの範囲で処理を止めるか続けることを検証します。
 @MainActor

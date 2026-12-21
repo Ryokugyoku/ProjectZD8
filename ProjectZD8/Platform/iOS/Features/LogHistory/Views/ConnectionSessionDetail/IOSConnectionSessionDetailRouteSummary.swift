@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション詳細で、走行ルートの長さ・記録できた時間・記録できた割合を横に並べて表示します。
 struct IOSConnectionSessionDetailRouteSummary: View {

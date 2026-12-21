@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 @testable import ProjectZD8
+import ZD8Domain
 
 /// テストの前準備で、未終了セッションへRaw応答を1件ずつ採番して追記する部品です。
 ///

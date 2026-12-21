@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Raw ダウンロードの保留・進捗送信・成否を制御できる転送 Fake です。
 @MainActor

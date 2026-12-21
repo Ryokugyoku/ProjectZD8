@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// チェックリストの1本分です。✓と時刻を見せ、開くと位置・実測トルク・工具・担当者・写真を入力できます。
 struct MacOSMaintenanceEditorFastenerEvidenceRow: View {

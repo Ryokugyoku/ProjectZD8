@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 受信した応答と取得証跡をメモリ上に積み、終端済みbatch単位でチャンクへ組み立てます。
 ///

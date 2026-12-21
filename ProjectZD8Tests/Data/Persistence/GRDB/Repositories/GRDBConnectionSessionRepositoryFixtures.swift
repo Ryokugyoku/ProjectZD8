@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` のテスト群が共有するDB準備と期待エラー検証の部品です。
 @MainActor

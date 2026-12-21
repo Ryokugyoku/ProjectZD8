@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// 接続セッションの位置サンプルと位置記録事象の表を定義します。
 nonisolated enum ConnectionSessionLocationSchema {

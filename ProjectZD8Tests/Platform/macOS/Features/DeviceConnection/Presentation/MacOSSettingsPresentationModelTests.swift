@@ -1,6 +1,7 @@
 #if os(macOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS設定プレゼンテーションモデルの選択状態遷移を検証します。
 @MainActor

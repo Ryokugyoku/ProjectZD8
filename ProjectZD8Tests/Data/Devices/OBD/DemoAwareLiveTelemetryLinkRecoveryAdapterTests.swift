@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// デモ終端では回復操作を何もせずに成功させ、それ以外は実アダプターへ渡すことを検証します。
 @MainActor

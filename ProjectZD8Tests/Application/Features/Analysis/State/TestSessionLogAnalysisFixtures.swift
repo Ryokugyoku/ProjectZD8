@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の表示ロジックのテストが共有する、PID系列・相関・セッションの組み立て補助です。
 enum TestSessionLogAnalysisFixtures {

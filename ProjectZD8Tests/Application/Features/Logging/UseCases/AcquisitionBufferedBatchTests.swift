@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 保存待ちbatchの記録順序・終端化・打切り・証拠化を検証します。

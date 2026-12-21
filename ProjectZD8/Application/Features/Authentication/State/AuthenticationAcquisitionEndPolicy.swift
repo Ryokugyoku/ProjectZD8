@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 認証段階の変化から、進行中の取得(記録)をどの理由で終わらせるかを決める純粋な判定です。SwiftUIに依存しません。
 ///
 /// サインアウト、アカウント削除の開始(`deletingAccount`)、および遠隔失効の開始(`revokingSession`)では、

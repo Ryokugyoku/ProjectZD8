@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 常駐リンク監視が記録側へ渡す記録開始要求です。登録済み車両の照合は含みません。
 nonisolated struct AdapterLinkRecordingStartRequest: Equatable, Sendable {
     /// 記録に使う常駐リンクの接続終端です。

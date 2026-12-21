@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 軌跡の削除を足すデコレーターが、削除以外の11個の要件を、同じ引数・同じ返り値でそのまま base へ転送し、
 /// 軌跡側を呼ばないことを検証します(extension の既定実装に落ちていないことの確認)。

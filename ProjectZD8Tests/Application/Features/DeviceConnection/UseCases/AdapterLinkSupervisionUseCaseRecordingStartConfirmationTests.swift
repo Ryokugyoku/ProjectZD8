@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkSupervisionUseCase.recordingDidStart()`(記録開始の確定)の後にだけ「記録を開始しました」を出すことを検証します。

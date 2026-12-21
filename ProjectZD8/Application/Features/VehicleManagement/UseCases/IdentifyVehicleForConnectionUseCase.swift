@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// OBD識別結果を登録済み車両または新規登録候補へ振り分けます。
 struct IdentifyVehicleForConnectionUseCase {

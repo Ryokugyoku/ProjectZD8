@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 取得が途切れた後、回復段階を順に試し、使い切ったら一時停止して猶予内の復帰を待つ手順です。
 ///
 /// 一時停止中は通知(フォアグラウンド復帰・リンク復帰)に加え、`AcquisitionGracePeriodPolicy.retryIntervalNanoseconds`

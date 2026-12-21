@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両別の保存済み対応PIDを再利用し、未収集時だけService 01ビットマップを探索します。
 struct LoadVehiclePIDCapabilitiesUseCase: Sendable {

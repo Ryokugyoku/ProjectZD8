@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの無応答・接続断・停止・世代切替による終了を検証します。
 @MainActor

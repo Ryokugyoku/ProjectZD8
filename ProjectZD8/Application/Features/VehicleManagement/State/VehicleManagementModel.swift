@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 車両一覧、OBD識別確認、登録編集を永続化とOBD識別へ結び付けます。
 @MainActor

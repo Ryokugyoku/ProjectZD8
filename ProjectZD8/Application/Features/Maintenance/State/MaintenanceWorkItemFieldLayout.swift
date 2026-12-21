@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 明細の入力項目を区分ごとの並びへ組み立てます。
 nonisolated enum MaintenanceWorkItemFieldLayout {

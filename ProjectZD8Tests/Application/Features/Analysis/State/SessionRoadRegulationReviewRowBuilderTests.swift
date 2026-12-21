@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 照合結果の entry から一覧の行を作る規則を検証します(設計書 §3.2 Row、§3.3 RowBuilder、§7 TC1a)。

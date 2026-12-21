@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ローカル（GRDB）と遠隔（CloudKit）の車両カタログを墓石・更新日時基準で双方向統合します。
 @MainActor

@@ -1,4 +1,5 @@
 import Observation
+import ZD8Domain
 
 /// 設定画面の「走行ルートを記録」区画の操作を、設定の保存・位置情報の許可要求・表示内容へ変換します。
 ///

@@ -1,6 +1,7 @@
 #if os(iOS)
 import AuthenticationServices
 import UIKit
+import ZD8Domain
 
 /// iOSアプリケーションで使用する実装依存関係を組み立てます。
 @MainActor

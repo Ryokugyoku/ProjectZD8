@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 添付済みの写真の一覧から、1本に紐づけるものを選ぶ行です。
 struct MacOSMaintenanceEditorFastenerPhotoRow: View {

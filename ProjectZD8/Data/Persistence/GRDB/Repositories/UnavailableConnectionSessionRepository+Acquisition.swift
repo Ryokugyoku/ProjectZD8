@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension UnavailableConnectionSessionRepository {
     /// manifest開始保存を利用不能として失敗させます。

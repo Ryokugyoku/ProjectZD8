@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MacOSGarageSidebarPresentation` の車両サブ行生成・欠損フォールバック・ロケール切替を検証します。
 @MainActor

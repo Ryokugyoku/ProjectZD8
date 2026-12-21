@@ -1,6 +1,7 @@
 import CloudKit
 import CryptoKit
 import Foundation
+import ZD8Domain
 
 /// CloudKit private databaseへ、削除時刻だけを持つ削除済みの印を保存します。
 @MainActor

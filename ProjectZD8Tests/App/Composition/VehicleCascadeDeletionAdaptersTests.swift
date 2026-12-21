@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleCascadeDeletionAdapters` の整備削除順序、PID 設定削除、3 者アカウント消去を検証します。
 @MainActor

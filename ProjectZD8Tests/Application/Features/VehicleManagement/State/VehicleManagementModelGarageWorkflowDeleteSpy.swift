@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModelGarageWorkflowTests` 用の削除セッション Spy です。
 @MainActor

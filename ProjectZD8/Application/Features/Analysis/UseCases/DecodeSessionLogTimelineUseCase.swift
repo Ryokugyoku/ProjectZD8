@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存済みRawログへPID定義の数式を適用し時系列表示値を作成します。
 struct DecodeSessionLogTimelineUseCase {

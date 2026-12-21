@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 入力欄と明細の項目値の間の変換規則です。
 nonisolated enum MaintenanceFieldValueEditing {

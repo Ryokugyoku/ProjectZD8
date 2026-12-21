@@ -1,3 +1,4 @@
+import ZD8Domain
 /// GRDB を開けない場合に失敗を明示する車両保存境界です。
 @MainActor
 struct UnavailableVehicleRepository: VehicleRepository {

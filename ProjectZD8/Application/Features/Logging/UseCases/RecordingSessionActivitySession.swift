@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 記録中の常時表示が、1回の記録セッションの間だけ保持する情報です。
 nonisolated struct RecordingSessionActivitySession: Equatable, Sendable {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// アカウント保存データとログイン識別子を順序付けて削除します。
 @MainActor
 struct DeleteAccountUseCase {

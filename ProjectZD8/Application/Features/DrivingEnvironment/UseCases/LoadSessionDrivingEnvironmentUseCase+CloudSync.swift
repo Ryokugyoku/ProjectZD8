@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension LoadSessionDrivingEnvironmentUseCase {
     /// 遠隔ストア上の既取得スナップショットとローカル保留分を双方向同期します（WeatherKit 非呼出）。

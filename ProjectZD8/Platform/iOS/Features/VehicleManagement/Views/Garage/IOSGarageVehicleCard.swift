@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// Stitch モックに準拠した iOS 用の車両カードです。上段に写真・識別・ログ実績、下段に標準リスト操作行を配置します。
 struct IOSGarageVehicleCard: View {

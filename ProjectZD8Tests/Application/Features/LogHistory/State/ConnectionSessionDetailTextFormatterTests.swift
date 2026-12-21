@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続セッション詳細画面の判定・文言・ローカライズキー選択を検証します。
 @MainActor

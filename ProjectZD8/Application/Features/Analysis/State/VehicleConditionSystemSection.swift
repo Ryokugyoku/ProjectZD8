@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 動的 5 系統の折りたたみ用行モデル（主要指標最大 3 項目＋その他取得済み PID 一覧＋未取得透明表示）です。
 nonisolated struct VehicleConditionSystemSection: Equatable, Identifiable, Sendable {

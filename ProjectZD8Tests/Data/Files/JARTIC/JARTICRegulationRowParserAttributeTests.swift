@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRegulationRowParser` の §3.1 の規則10〜13(速度・一方通行の別・片側両側・外周道路・条件)を検証します。
 @MainActor

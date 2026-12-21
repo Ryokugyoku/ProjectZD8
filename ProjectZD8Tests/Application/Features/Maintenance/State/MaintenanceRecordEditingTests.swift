@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `MaintenanceRecordEditing` が状態と実施者を入力欄の値へ相互変換する規則を検証します。

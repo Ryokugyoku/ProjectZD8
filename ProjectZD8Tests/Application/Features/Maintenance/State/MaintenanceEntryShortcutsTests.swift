@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `MaintenanceEntryShortcuts` の定番と最近の作業を検証します。

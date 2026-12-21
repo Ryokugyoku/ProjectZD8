@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 向け「車両コンディション・性能総括 v2」のルートビューです。
 ///

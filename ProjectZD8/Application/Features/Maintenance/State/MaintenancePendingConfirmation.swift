@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 未保存の編集内容を破棄した後に実行する保留中の遷移先です。
 nonisolated enum MaintenancePendingEditorTransition: Equatable, Sendable {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録車両の警告テストで使う「車両未割当かつ観測VINあり」のセッションを作ります。
 enum UnassignedObservedVINSessionFixture {

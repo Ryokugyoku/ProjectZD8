@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 入力中の記録を読み書きする Binding を作ります。変更は `draftChanged` として送ります。
 struct IOSMaintenanceDraftEditing {

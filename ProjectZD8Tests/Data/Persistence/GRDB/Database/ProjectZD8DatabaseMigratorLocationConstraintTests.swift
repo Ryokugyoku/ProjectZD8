@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置表・事象表のCHECK・主キー・外部キーを直接INSERTで検証します。
 ///

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続終端に対して、常駐リンク上のトランスポートを使うか従来のトランスポートを使うかを決める純粋な方針です。
 nonisolated struct AdapterLinkTransportSelectionPolicy: Sendable {

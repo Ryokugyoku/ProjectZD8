@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の CSV の1行を、保存前の規制(`RoadRegulationDraft`)・読み飛ばし・理由つきの破棄のどれかに直す型です。
 ///

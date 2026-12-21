@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループから受けた記録の呼び出しを順に記録し、指定した呼び出しだけ失敗させる記録ポートです。
 ///

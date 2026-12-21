@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingUseCase` が記録中の設定・許可・取得可否の変化で購読と事象を更新することを検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// プロセス復帰後に続行可能なセッションを、次の接続で続けてよいかを判定します。
 ///

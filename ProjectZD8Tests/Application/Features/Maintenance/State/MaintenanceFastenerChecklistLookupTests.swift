@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceFastenerChecklist` の本数の求め方と1本の差し替えを検証します。
 final class MaintenanceFastenerChecklistLookupTests: XCTestCase {

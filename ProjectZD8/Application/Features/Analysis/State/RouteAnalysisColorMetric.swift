@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 走行ルートを色分けできる指標です。区分の境界は固定値で、セッションの間で色の意味が変わりません。
 nonisolated enum RouteAnalysisColorMetric: String, CaseIterable, Sendable {
     /// 車速(0x01/0x0D、km/h)。

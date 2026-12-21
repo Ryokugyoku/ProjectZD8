@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ写真を含む車両別整備記録を保存します。
 final class GRDBMaintenanceRecordRepository: MaintenanceRecordRepository, @unchecked Sendable {

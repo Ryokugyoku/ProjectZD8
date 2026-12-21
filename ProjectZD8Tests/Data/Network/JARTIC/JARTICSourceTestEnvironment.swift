@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得元のテストが共有する、偽の通信・保存先のフォルダ・検証対象の取得元の組です。
 struct JARTICSourceTestEnvironment {

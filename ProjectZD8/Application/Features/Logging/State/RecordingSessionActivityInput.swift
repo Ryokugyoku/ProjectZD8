@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 常時表示(Live Activity)の構築と制御に使う、Loggingのセッション正本とテレメトリ指標を統合した純粋スナップショットです。
 ///

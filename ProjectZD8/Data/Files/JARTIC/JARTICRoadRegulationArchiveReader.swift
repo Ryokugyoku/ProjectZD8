@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// JARTIC の配布 ZIP を読み、中の CSV を展開しながら1行ずつ解釈して渡す読み取り器です。
 ///

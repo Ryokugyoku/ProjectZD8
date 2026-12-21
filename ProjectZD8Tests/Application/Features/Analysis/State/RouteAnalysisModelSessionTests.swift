@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の走行ルートのモデルで、同じセッションの再表示・アカウントの変化・契約外の失敗の扱いを検証します。
 @MainActor

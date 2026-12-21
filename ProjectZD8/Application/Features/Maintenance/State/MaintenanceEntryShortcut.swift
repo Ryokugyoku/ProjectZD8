@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 「記録する」シートに並べる、複数の明細をまとめて作る入口です。
 nonisolated struct MaintenanceEntryShortcut: Equatable, Sendable {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 設定画面の「走行ルートを記録」区画に表示する内容です。
 nonisolated struct RouteRecordingSettingsSection: Equatable, Sendable {
     /// 区画の種別を短く示すローカライズキーです。

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ImportRoadRegulationDatasetUseCase` の空き容量の確認(ダウンロード前は 100 MB 以上、ダウンロード後は ZIP の大きさ × 3 + 50 MB 以上)を、
 /// 境界のちょうどと1バイト不足で検証します。MB は 1,000,000 バイトとして計算します(設計書は2進の単位を MiB と書き分けているため)。

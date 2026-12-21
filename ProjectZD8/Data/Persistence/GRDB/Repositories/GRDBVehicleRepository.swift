@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLite へ車両プロフィールと削除墓石をアカウント単位で永続化します。
 final class GRDBVehicleRepository: VehicleRepository, @unchecked Sendable {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション解析の概要表示です。AI 性能サマリー・セッション時間・距離・速度帯・回転域・部品・系統を整理して表示します。
 struct IOSSessionLogAnalysisOverview: View {

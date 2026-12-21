@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1回のOBD接続で指定PIDの未加工データを読み取る能力です。
 protocol OBDPIDTelemetryPort: Sendable {
     /// 複数要求を順番に実行し、送信後の結果を要求単位で返します。

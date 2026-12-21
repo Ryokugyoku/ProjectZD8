@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 常駐リンク上の初期化済みアダプター越しに、標準PID `0100` でECUの応答を確認します。
 ///

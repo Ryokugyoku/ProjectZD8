@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1件のセッションに現在必要な手動アップロード操作(通常、再試行、進捗)です。
 struct IOSConnectionHistoryVehicleSessionsUploadAction: View {

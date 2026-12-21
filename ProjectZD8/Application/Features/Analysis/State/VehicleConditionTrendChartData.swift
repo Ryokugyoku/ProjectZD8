@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両横断トレンドチャート用の時系列ポイント列・軸範囲・凡例を構築する純粋表示モデルです。
 nonisolated struct VehicleConditionTrendChartData: Equatable, Sendable {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 主要 KPI サンプル（最大 6 件）を 2 列のカードグリッドで並べる区画です。
 struct IOSLiveTelemetryPanelPrimaryDashboard: View {

@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `release_v1_add_connection_session_location_samples_and_events` の表・列の作成と、旧スキーマからの移行を検証します。
 final class ProjectZD8DatabaseMigratorLocationTests: XCTestCase {

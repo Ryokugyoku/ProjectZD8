@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得開始前に、車両の収集トグルとPIDカタログから取得対象とcapabilityを確定することを検証します。
 @MainActor

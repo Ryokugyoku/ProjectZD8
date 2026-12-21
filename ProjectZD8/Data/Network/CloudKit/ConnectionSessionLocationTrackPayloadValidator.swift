@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 復号した軌跡の符号化表現を検証し、Domain の軌跡へ戻します。
 ///

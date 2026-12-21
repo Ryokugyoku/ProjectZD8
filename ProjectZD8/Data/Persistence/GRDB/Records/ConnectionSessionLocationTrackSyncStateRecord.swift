@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する走行ルートの同期記録の永続化表現です。
 nonisolated struct ConnectionSessionLocationTrackSyncStateRecord: Codable, FetchableRecord, PersistableRecord {

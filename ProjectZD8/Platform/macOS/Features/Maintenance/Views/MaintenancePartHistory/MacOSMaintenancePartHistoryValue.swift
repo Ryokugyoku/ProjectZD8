@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品別履歴の入力値 1 項目です。項目名と値を並べます。
 struct MacOSMaintenancePartHistoryValue: View {

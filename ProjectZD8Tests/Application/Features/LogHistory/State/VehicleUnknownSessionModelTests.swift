@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleUnknownSessionModel` の照会・警告・画面の開閉・選択・紐付け・失敗の表示を、メモリ上の保存先で検証します。
 ///

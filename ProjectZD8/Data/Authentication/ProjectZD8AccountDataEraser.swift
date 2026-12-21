@@ -1,3 +1,4 @@
+import ZD8Domain
 /// ProjectZD8が現在端末に保持する運転データ、同期設定、端末固有設定を消去します。
 @MainActor
 final class ProjectZD8AccountDataEraser: AccountDataErasurePort {

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 接続セッションの開始、車両関連付け、観測VIN記録、終了を永続化へ結び付けます。
 ///

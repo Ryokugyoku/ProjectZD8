@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1台の車両ごとに終了済みセッション行と絞り込み一覧への導線をまとめたセクションです。
 struct IOSConnectionHistoryVehicleSection: View {

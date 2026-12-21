@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行解析画面の環境カードに表示する走行環境サマリー（天候・気温・風・取得状態）です。
 ///

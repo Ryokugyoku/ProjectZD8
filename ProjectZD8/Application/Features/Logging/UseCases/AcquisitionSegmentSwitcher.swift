@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 取得中の連続取得区間を閉じ、欠損を挟んで次の区間を開く保存手順です。
 ///

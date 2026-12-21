@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両未登録のまま観測VIN付きで記録した接続セッションを照会します。
 struct LoadUnassignedObservedVINConnectionSessionsUseCase {
     /// 観測VIN付きセッションの照会境界です。

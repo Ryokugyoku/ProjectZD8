@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `BLEAdapterLinkResidentDiscoveryState` が接続中の常駐アダプターを照合可能な候補へ変換することを検証します。

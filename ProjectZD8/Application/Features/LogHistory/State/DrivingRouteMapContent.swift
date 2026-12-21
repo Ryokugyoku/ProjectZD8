@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 走行ルートを描ける時に地図カードへ出す内容です。
 nonisolated struct DrivingRouteMapContent: Equatable, Sendable {
     /// 地図に描く形です。

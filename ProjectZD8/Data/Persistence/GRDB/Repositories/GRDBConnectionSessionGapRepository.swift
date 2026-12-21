@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ連続取得区間の間の空白を保存します。
 nonisolated final class GRDBConnectionSessionGapRepository: ConnectionSessionGapRepository {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 段階締めの指定の追加・削除・数値の変更の純粋な規則です。
 nonisolated enum MaintenanceTighteningStepEditing {

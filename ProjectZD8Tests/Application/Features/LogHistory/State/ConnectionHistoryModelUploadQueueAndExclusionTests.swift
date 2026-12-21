@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryModel` のアップロード待機キュー、重複排除、削除除外、および `LogHistoryCloudSynchronizationCoordinator` による排他・キャンセル復帰を検証します。
 @MainActor

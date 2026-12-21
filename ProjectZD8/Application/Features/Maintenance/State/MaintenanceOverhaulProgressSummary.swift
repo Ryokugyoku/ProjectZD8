@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// オーバーホールの段階の進み具合です。
 nonisolated struct MaintenanceOverhaulProgressSummary: Equatable, Sendable {

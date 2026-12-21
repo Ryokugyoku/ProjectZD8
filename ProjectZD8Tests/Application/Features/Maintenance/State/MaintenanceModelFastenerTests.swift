@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` のネジのチェックリストとオーバーホールの段階の Action を検証します。
 @MainActor

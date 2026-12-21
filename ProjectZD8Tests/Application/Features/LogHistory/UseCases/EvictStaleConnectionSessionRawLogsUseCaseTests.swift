@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 期限切れRawキャッシュのアカウント単位退避を検証します。
 @MainActor

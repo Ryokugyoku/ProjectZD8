@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 明細の入力値を表示用の要約へ変えます。
 nonisolated enum MaintenanceFieldValueSummary {

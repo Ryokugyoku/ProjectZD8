@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行の規制の判定を求めた結果です。
 nonisolated enum SessionRoadRegulationEvaluationOutcome: Equatable, Sendable {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityUseCase` の開始・前面復帰・システムによる終了のテストです。
 @MainActor

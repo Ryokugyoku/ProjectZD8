@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存前に整備入力の必須項目と値の範囲を確かめます。
 nonisolated enum MaintenanceDraftValidator: Sendable {

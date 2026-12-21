@@ -1,5 +1,7 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 走行ルートの色分け・強調・地図の層・連動のテストで、メートル単位の形と秒から時間の軸を組み立てる補助です。
 ///

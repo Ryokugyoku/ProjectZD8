@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 位置情報の利用許可の読取と要求の境界です。
 @MainActor
 protocol LocationAuthorizationPort: AnyObject {

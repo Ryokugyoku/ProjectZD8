@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `SessionLogAnalysisModel` におけるオンデバイス AI サマリー生成・環境読込・世代検証・タスク破棄を担当します。
 extension SessionLogAnalysisModel {

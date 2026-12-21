@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `RouteAnalysisTimeline.nearestPointIndex(to:within:)` の最近傍の探索を検証します。

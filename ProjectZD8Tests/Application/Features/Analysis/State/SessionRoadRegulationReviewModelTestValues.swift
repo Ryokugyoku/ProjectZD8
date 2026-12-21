@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合のモデルのテストが共有する入力(照合結果)と、仕様(設計書 §3.3・§3.4)から手で書いた期待値です。
 ///

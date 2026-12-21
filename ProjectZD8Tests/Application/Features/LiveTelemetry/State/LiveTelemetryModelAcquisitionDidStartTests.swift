@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryModel.acquisitionDidStart` が、取得が実際に始まった時点(最初の周回で ECU が正応答し取得対象が確定した時)に
 /// 取得セッションごとに1回だけ呼ばれ、準備の失敗や応答のない周回では呼ばれないことを検証します。

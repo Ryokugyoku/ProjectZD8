@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除の開始時に、各機能が止まれるよう認証段階が変わることを検証します。
 ///

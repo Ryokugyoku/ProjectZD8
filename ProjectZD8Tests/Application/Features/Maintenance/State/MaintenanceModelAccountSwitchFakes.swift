@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 読込・保存の完了をテストから制御できる整備記録リポジトリ Fake です。
 final class ControllableMaintenanceRepository: MaintenanceRecordRepository, @unchecked Sendable {

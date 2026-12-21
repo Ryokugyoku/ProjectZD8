@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 整備の対象車両選択と、選択車両の記録件数・交換期限・未修理傷のサマリーを表示します。
 struct IOSMaintenanceVehiclePicker: View {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceFieldValueEditing` の読み取り・書き込み・`updating` を検証します。
 final class MaintenanceFieldValueEditingTests: XCTestCase {

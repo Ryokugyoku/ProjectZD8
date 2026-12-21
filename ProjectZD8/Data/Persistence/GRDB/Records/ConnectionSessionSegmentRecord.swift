@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する連続取得区間の永続化表現です。
 nonisolated struct ConnectionSessionSegmentRecord: Codable, FetchableRecord, PersistableRecord {

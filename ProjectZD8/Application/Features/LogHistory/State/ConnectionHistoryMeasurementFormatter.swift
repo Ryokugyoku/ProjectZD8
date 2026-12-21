@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴画面の走行時間と走行距離を単位付き文字列へ変換します。
 ///

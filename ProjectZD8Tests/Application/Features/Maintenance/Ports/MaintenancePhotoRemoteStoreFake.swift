@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenancePhotoRemoteStore` のメモリ上のフェイクです。呼び出しと引数を記録し、返り値と失敗を設定できます。
 @MainActor

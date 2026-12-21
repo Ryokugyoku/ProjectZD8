@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceWorkItemLabel` の表示キーと選べる作業の型を検証します。
 final class MaintenanceWorkItemLabelTests: XCTestCase {

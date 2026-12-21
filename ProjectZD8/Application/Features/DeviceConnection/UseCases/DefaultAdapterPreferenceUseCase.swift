@@ -1,3 +1,4 @@
+import ZD8Domain
 /// デフォルトアダプター設定の保存、復元、検出候補との照合を提供します。
 struct DefaultAdapterPreferenceUseCase {
     /// デフォルト設定を保持する保存境界です。

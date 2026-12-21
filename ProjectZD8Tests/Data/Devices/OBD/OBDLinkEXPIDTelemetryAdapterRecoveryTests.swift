@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// OBDLink EX アダプターの回復操作(プロンプト再同期・ATZ再初期化・再接続)を、応答を予約したTransportで検証します。
 @MainActor

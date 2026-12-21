@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// セグメント・欠損・CANフレーム保存の失敗を接続セッションRepositoryの失敗理由へ変換します。
 nonisolated struct GRDBConnectionSessionSegmentationErrorTranslator {

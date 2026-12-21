@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS の単一セッション解析「走行ログ分析 v2」で表示する AI 性能サマリー＆時刻ジャンプカードです。
 ///

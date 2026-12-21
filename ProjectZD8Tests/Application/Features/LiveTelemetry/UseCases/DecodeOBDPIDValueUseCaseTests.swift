@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// PID定義取得と数値変換のApplication境界を検証します。
 @MainActor

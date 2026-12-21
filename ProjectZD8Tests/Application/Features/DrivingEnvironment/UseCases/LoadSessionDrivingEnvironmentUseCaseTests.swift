@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LoadSessionDrivingEnvironmentUseCase` の重複排除・キャンセル分離・ドレイン保証・削除ゲートを検証します。
 @MainActor

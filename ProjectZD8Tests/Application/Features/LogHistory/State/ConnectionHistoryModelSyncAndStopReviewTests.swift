@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryModel` の停止確認同期起動・自動送信設定追従・気象同期部分成功通知・世代ガードを検証します。
 @MainActor

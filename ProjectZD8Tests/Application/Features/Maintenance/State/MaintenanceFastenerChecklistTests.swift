@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceFastenerChecklist` の本数の増減・チェックの入切・写真の紐づけを検証します。
 final class MaintenanceFastenerChecklistTests: XCTestCase {

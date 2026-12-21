@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS の位置記録の部品が、位置を扱わないプラットフォームとして振る舞うことを検証します。
 @MainActor

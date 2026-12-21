@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// オーバーホールの段階の完了記録の純粋な更新規則です。
 nonisolated enum MaintenanceOverhaulProgress {

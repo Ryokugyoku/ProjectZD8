@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteRecordingSettingsSection` の状態・注意表示・警告・リンク・固定キーを検証します。
 final class RouteRecordingSettingsSectionTests: XCTestCase {

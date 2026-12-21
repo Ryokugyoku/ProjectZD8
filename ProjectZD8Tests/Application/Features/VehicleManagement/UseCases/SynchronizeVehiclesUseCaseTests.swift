@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SynchronizeVehiclesUseCase` の墓石統合、削除復活防止、不要保存抑止、競合リトライ、キャンセル中断を検証します。
 @MainActor

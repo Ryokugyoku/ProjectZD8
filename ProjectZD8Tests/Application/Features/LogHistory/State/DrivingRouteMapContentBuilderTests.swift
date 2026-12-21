@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 区切った軌跡から地図に描く線・印・範囲を作る規則を検証します。
 @MainActor

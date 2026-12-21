@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存済みプライマリー設定がある時のiOS設定表示(選択済み表示と検出状態)を検証します。
 @MainActor

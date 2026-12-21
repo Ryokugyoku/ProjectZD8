@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iOS / macOS 共通で Garage 画面の表示判定・整形・検索を担う SwiftUI 非依存の純粋ロジックです。
 struct GaragePresentationContent {

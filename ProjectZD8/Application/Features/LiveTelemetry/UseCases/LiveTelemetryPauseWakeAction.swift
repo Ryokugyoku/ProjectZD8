@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 一時停止中に起きたときに取る動作です。
 nonisolated enum LiveTelemetryPauseWakeAction: Equatable, Sendable {
     /// 猶予を超えたため取得を終えます。

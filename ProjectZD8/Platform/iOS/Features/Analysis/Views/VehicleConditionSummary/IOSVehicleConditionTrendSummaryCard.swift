@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両コンディション・性能総括画面で過去傾向比較・オンデバイス AI 総括・直近整備参考を提示するカードです。
 struct IOSVehicleConditionTrendSummaryCard: View {

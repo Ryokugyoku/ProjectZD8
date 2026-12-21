@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// AppleプラットフォームのBluetoothアドバタイズメント変換規則を検証します。

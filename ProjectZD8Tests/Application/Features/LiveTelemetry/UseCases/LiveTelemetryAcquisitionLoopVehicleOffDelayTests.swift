@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループへ注入した「エンジン停止とみなす時間」(10秒・180秒)どおりに終わることを検証します。
 ///

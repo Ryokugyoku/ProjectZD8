@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `FetchSessionDrivingEnvironmentUseCase` と `LoadSessionDrivingEnvironmentUseCase` テスト用の共通フィクスチャです。
 @MainActor

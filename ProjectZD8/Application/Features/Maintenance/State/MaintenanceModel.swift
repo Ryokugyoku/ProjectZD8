@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 車両別整備の一覧、編集、GRDB保存、CloudKit同期を調整します。
 @MainActor

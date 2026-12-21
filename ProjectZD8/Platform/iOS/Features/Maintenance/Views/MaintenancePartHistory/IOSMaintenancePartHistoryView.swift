@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品ごとの作業履歴を新しい順に見るシートです。
 struct IOSMaintenancePartHistoryView: View {

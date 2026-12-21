@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析の走行ルートの表示(色分け・グラフ・連動)を画面へ公開する状態です。
 nonisolated struct RouteAnalysisState: Equatable, Sendable {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceDueStatusCalculator` の対象選定・目安の優先・並び順を検証します。
 final class MaintenanceDueStatusCalculatorTests: XCTestCase {

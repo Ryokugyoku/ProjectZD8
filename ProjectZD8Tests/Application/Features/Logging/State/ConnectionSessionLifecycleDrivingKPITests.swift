@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLifecycleModel` における終了後KPIバックグラウンド算出・通知・キャンセル整合を検証します。
 @MainActor

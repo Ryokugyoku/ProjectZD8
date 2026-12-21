@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 交通規制データの管理画面の操作を、ユースケースの呼び出しと状態の遷移へ変換するモデルです。
 ///

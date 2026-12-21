@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの判定・状態・地図の内容・モデルのテストが共有する、軌跡と区切った軌跡の値を作ります。
 ///

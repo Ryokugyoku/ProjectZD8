@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// カタログの入力項目1つを、入力形式に合った欄で編集します。
 struct MacOSMaintenanceFieldInput: View {

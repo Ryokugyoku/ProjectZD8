@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 保存済みセッションのPID時系列解析を画面へ公開する状態です。
 struct SessionLogAnalysisState: Equatable {

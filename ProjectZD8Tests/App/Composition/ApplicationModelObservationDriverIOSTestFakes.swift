@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOS `ApplicationModelObservationDriver` テスト用の空探索ポートです。
 @MainActor

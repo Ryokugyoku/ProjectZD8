@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionTransition` が、記録中のユーザー切断を抑止状態(リンクが `ready` でなければリンク待ちの保持)へ移し、
 /// それ以外の終了理由・終了中の通知は従来どおりに扱うことを検証します。

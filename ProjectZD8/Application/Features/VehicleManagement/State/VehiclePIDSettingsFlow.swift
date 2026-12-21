@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両別の対応PID収集設定と車種専用PIDの登録状態を、PID保存先から車両管理状態へ反映します。
 struct VehiclePIDSettingsFlow {
     /// 車両別対応PID設定の永続化境界です。

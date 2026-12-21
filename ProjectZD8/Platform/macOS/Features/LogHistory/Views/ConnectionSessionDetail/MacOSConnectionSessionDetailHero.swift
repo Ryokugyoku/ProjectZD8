@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS のセッション詳細で、車両情報と実測基本指標（日時・経過時間・距離・サンプル数）を示す主カードです。
 struct MacOSConnectionSessionDetailHero: View {

@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// `maintenance_records` 行とDomain整備記録を相互変換します。
 struct MaintenanceRecordRecord: Codable, FetchableRecord, PersistableRecord {

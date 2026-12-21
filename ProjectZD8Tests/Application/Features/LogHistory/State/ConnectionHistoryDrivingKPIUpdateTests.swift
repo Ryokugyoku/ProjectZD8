@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryAction.sessionDrivingKPIUpdated` による非破壊部分更新を検証します。
 @MainActor

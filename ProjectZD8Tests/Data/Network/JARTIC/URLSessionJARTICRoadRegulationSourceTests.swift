@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `URLSessionJARTICRoadRegulationSource` の一覧の取得と、ダウンロードした ZIP の掃除を、偽の通信で検証します。
 @MainActor

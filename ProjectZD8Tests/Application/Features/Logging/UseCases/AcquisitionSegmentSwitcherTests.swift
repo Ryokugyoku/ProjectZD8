@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 区間の終了と、欠損を挟んだ次の区間の開始を検証します。
 final class AcquisitionSegmentSwitcherTests: XCTestCase {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 終了済み接続セッションの未デコードRawログから走行KPI 4指標を集計して永続化します。
 ///

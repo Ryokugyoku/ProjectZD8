@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// iPhone の接続履歴タブにおける階層遷移先を表します。
 enum IOSConnectionHistoryRoute: Hashable, Sendable {

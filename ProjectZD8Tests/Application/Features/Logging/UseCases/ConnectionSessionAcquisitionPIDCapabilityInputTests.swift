@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得manifestへ渡すPIDのcapability証跡のうち、未登録車両用の値を検証します。
 final class ConnectionSessionAcquisitionPIDCapabilityInputTests: XCTestCase {

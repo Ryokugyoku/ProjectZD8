@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 進行中セッションを終了済みアーカイブから分離して示すセクションです。
 ///

@@ -1,6 +1,7 @@
 #if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
+import ZD8Domain
 
 /// 写真の追加、説明の編集、削除をする区画です。
 struct MacOSMaintenanceEditorPhotosSection: View {

@@ -1,4 +1,5 @@
 import Observation
+import ZD8Domain
 
 /// 画面表示(`.onAppear` / `.onChange`)に依存せず、モデル間の状態連携を `withObservationTracking` で駆動します。
 ///

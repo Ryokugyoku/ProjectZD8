@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 解析の地図に描く内容(線・印・表示範囲・凡例)です。
 nonisolated struct RouteAnalysisMapLayers: Equatable, Sendable {
     /// 色の区間ごとの線です。

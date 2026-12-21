@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの要約(長さ・記録できた時間・割合)の文字列への整形を、ロケールを ja / en に固定して検証します。
 ///

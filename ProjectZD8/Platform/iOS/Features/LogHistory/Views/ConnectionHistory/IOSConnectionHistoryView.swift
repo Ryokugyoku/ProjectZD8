@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone向けにサマリー・バナー・進行中セッション・車両別履歴一覧を描画します。
 struct IOSConnectionHistoryView: View {

@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import ZD8Domain
 
 /// 位置記録の保存失敗を統合ログ(`Logger`)へ出力します。
 ///

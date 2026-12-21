@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationRootModels` の `A → B` 直接アカウント遷移における `automaticUploadEnabled` 保護と単発同期を検証します。
 @MainActor

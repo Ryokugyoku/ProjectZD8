@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOSのBluetooth Classic接続一覧とBluetooth Low Energyスキャンを統合します。
 @MainActor

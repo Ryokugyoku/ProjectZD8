@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 未登録車両のログがあることをホームと車両画面で知らせる警告の表示状態です。
 enum UnassignedObservedVINWarning: Equatable, Sendable {
     /// 警告を表示しません。未サインイン、照会前、または対象ログが0件の場合です。

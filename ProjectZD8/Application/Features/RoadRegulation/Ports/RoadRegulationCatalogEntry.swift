@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 配布の一覧にある1都道府県の ZIP です。
 nonisolated struct RoadRegulationCatalogEntry: Equatable, Sendable {

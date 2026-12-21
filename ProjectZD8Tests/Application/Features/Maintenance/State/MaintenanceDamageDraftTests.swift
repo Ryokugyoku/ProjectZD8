@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 損傷の記録の入力の初期値と入力チェックを検証します。
 final class MaintenanceDamageDraftTests: XCTestCase {

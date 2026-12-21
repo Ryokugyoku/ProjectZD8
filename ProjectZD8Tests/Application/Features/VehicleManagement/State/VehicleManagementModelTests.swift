@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両管理モデルが識別失敗を原因別の表示状態へ変換することを検証します。
 @MainActor

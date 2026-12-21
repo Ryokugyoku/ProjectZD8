@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 判定のユースケースの結果を解析のポートの結果へ写すアダプターを検証します(設計書 §3.6「Adapter の流れ」・§7 TC2)。
 ///

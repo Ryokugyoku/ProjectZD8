@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS Maintenance の 3 カラム一覧詳細における検索と選択記録解決を担う純粋ロジックです。
 enum MacOSMaintenanceSelectionState {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合のモデルを、ポートの Fake と、言語設定に依存しない部品で組み立て、期限つきの待ちを提供します。
 ///

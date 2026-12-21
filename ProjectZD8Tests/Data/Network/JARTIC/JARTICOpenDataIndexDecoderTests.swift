@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICOpenDataIndexDecoder` が配布の一覧 JSON を仕様どおりに解読し、採用できない行を捨てることを検証します。
 @MainActor

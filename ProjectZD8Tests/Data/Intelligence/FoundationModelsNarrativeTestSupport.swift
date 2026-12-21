@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 import os
 #if canImport(FoundationModels)
 import FoundationModels

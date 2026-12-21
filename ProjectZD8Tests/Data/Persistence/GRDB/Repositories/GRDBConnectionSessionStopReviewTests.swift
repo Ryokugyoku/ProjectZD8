@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` の停止確認原子的保存と 3 引数 CAS クリアを検証します。
 @MainActor

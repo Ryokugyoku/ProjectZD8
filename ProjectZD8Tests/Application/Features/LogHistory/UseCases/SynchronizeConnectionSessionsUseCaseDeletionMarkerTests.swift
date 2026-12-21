@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続セッションの同期が、アップロード・公開の直前に削除済みの印を確認することを仕様から検証します。
 ///

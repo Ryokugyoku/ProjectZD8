@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `IOSSettingsPresentationModel` の起動時スキャン抑止、デモ同期復元、前面復帰・`.settingsAppeared` 照合、常駐リンク同期ガードを検証します。
 @MainActor

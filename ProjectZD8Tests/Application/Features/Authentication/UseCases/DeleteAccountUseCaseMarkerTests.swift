@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除の全順序と、削除済みの印の保存を仕様から検証します。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// リンク断の途切れで、リンク可用性の通知(`notify(.linkRestored)` / `notify(.linkLost)`)が復帰の機会として失われないことを検証します。
 ///

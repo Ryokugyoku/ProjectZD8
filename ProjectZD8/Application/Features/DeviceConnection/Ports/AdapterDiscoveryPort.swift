@@ -1,3 +1,4 @@
+import ZD8Domain
 /// アダプター候補をシステムのデバイス情報から取得する境界です。
 @MainActor
 protocol AdapterDiscoveryPort {

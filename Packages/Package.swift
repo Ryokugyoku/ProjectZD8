@@ -22,15 +22,26 @@ let package = Package(
             name: "ZD8Domain",
             targets: ["ZD8Domain"]
         ),
+        .library(
+            name: "ZD8DomainTestSupport",
+            type: .dynamic,
+            targets: ["ZD8DomainTestSupport"]
+        ),
     ],
     targets: [
         .target(
             name: "ZD8Domain",
             swiftSettings: sharedSwiftSettings
         ),
+        .target(
+            name: "ZD8DomainTestSupport",
+            dependencies: ["ZD8Domain"],
+            path: "TestSupport/ZD8DomainTestSupport",
+            swiftSettings: sharedSwiftSettings
+        ),
         .testTarget(
             name: "ZD8DomainTests",
-            dependencies: ["ZD8Domain"],
+            dependencies: ["ZD8Domain", "ZD8DomainTestSupport"],
             swiftSettings: sharedSwiftSettings
         ),
     ],

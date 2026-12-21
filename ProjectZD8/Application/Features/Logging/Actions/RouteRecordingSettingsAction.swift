@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 軌跡記録設定の画面から送られる操作です。
 enum RouteRecordingSettingsAction: Equatable {
     /// 記録のオン・オフが切り替えられました。

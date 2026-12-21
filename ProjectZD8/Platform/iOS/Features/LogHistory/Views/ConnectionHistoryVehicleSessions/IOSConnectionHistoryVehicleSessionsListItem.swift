@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1件のセッション行へ詳細導線、必要なアップロード、端末容量解放操作を縦に並べた一覧項目です。
 struct IOSConnectionHistoryVehicleSessionsListItem: View {

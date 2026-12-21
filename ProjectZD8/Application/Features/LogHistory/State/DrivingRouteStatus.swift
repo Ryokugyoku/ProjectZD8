@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 軌跡の取得結果から決めた、走行ルートの表示の状態です。
 nonisolated struct DrivingRouteStatus: Equatable, Sendable {
     /// 描ける点が1つ以上ある時だけの走行ルートです。

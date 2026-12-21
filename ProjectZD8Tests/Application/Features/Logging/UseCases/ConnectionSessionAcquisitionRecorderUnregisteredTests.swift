@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 未登録車両(車両なしのセッション)でも、未登録車両用のcapability証跡で取得manifestが確定し、Rawが保存されることをGRDBで検証します。
 @MainActor

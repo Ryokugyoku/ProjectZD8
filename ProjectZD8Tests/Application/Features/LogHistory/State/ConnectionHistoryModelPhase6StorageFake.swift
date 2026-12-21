@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryModelPhase6Tests` 向けのローカル保存先 Fake です。
 final class ConnectionHistoryModelPhase6StorageFake:

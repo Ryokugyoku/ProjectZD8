@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 作業の型を固定ローカライズキーへ写像します。
 extension MaintenanceWorkType {
     /// 画面表示に使用する固定String Catalogキーです。

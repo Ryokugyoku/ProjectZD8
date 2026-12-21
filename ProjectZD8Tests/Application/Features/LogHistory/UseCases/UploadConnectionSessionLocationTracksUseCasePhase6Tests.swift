@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UploadConnectionSessionLocationTracksUseCase.execute(sessionID:accountIdentifier:)` の全分岐を検証します。
 @MainActor

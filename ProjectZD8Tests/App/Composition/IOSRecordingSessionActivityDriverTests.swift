@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `IOSRecordingSessionActivityDriver` の前面判定フォールバック・`lastEndedSession` 参照・`consumedEndedSessionID` クリア・BG 車両再解決を検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1台の登録車両とその接続セッション・整備記録・PID設定を全端末から安全な順序で削除します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// アカウント削除の開始時に、自動アップロードを止め、PID継続取得の終了を上限付きで待つ配線です。
 ///

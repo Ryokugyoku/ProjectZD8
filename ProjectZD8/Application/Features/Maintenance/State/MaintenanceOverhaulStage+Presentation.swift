@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// オーバーホールの段階の表示用キーです。
 nonisolated extension MaintenanceOverhaulStage {

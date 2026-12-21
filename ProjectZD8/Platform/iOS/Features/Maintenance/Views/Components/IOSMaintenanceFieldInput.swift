@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 整備明細の項目1つの入力欄です。項目の種類に応じた入力部品を出します。
 struct IOSMaintenanceFieldInput: View {

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 最新要求だけを有効にするアダプター探索ライフサイクルを調整します。
 @MainActor
 final class LatestAdapterDiscoveryUseCase {

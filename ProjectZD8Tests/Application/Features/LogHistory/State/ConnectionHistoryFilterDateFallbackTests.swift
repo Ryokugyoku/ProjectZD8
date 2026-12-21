@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 履歴の絞り込みの日付の既定値(開始日時の最小・最大)を検証します。
 @MainActor

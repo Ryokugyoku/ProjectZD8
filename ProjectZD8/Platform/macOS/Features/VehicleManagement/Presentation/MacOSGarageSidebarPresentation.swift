@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS Garage 左ペインの車両行サブタイトル文字列を組み立てる純粋プレゼンテーションロジックです。
 enum MacOSGarageSidebarPresentation {

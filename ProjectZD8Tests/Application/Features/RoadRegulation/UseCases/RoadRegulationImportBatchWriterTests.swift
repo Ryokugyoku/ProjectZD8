@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationImportBatchWriter` の、件数ごとのまとめ書き(境界 999 / 1,000 / 1,001)・升目の付与・件数と理由の集計・範囲を検証します。
 @MainActor

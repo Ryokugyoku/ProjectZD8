@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(macOS)
 /// macOS設定画面へ渡すConnection専用の選択状態です。
 struct MacOSSettingsState: Equatable {

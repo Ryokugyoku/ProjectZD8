@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// HOME接続開始が車両確定前の識別だけへ展開されることを検証します。
 @MainActor

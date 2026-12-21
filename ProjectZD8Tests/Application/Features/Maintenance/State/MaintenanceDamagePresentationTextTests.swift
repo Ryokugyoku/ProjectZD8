@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 損傷の5つの列挙の `localizationKey` の形と、`Localizable.xcstrings` の3言語の揃いを検証します。
 final class MaintenanceDamagePresentationTextTests: XCTestCase {

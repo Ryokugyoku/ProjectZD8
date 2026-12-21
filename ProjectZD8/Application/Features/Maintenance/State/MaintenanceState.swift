@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備画面が描画する同期済み一覧と編集状態です。
 nonisolated struct MaintenanceState: Equatable, Sendable {

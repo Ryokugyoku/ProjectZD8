@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBRoadRegulationDatasetRepository` の取り込み(開始・追記・有効化)と、有効な版の見え方を検証します。
 @MainActor

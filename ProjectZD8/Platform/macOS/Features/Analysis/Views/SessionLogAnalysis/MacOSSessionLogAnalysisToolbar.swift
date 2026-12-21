@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS のセッション解析画面上部に配置する統合ヘッダーバーです。
 ///

@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// iCloudから取得した軌跡でローカルの軌跡行を置き換えます。
 nonisolated struct GRDBConnectionSessionLocationTrackRestorer {

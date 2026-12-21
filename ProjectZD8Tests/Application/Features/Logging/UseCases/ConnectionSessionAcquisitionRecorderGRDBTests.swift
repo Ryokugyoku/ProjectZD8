@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// メモリ上のGRDBへ、取得記録がチャンク・欠損・区間を保存する主要経路を検証します。
 @MainActor

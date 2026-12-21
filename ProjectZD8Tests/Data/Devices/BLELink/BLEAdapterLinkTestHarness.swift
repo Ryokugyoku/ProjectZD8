@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 実物の `BLEAdapterLink` をフェイクの中央役・ペリフェラル役・待機手段と組み合わせ、状態と受信を記録する準備です。

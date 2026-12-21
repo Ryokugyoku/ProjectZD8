@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの読み込みを、セッションごとに止めておき、指定した時に再開させる門です。
 ///

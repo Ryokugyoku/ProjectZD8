@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryModel` の接続中車両更新(`.vehicleUpdated`)と非アクティブ時停止ガードを検証します。
 @MainActor

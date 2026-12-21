@@ -1,3 +1,4 @@
+import ZD8Domain
 /// アプリのルートで1回だけ生成し、各モデルが共有する保存先と接続セッション系のモデルです。
 ///
 /// `ApplicationRootAssembly.makeFoundation` が生成します。PID継続取得と車両管理のモデルは、

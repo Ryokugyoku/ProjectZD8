@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 古い評価の結果が、セッションの切り替え・raw の変化・待ちへの後退・閉じた後に届いても反映されないこと(取消と世代の照合)を検証します
 /// (設計書 §6.3・§7 TC3)。

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 位置を取得する唯一の口です。消費者は配布役の1つだけで、消費している間だけ取得します。
 @MainActor
 protocol LocationUpdateSourcePort: AnyObject {

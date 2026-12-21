@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitDrivingEnvironmentSnapshotRepository` の保存・取得・整合性検証・削除をテストします。
 @MainActor

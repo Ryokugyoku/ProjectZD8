@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryModelPhase6Tests` 向けの CloudKit 転送 Fake です。
 @MainActor

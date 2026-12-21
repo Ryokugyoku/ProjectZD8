@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `RoutingAdapterLink` の BLE/Classic 切替順序・非アクティブ遮断・`.idle` 一意性・委譲を検証します。

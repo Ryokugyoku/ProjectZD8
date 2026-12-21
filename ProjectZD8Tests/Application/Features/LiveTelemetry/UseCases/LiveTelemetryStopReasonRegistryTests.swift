@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `LiveTelemetryStopReasonRegistry` が、世代ごとに最初に結び付けた停止理由を1回だけ取り出せることを検証します。

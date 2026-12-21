@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS で車両別の整備記録を 3 カラム List-Detail 構成で一覧・閲覧し、保護付きシートで編集します。
 struct MacOSMaintenanceView: View {

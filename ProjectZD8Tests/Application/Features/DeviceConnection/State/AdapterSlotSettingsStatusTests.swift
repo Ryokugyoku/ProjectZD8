@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterSlotSettingsStatus` の接続方式バッジ・プライマリー常駐状態・Classic 注記・セカンダリー制約を検証します。
 @MainActor

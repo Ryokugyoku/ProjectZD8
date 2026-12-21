@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkRecordingStopReason` の、稼働条件の変化からの理由の決め方と、保存する終了理由への写し方を検証します。
 ///

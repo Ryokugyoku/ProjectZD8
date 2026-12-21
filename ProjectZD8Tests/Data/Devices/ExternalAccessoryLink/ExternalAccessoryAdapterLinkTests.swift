@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ExternalAccessoryAdapterLink` の起動・自動接続・切断回復・上限終端・再入ガード・外部休止を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する位置サンプルの永続化表現です。
 nonisolated struct ConnectionSessionLocationSampleRecord: Codable, FetchableRecord, PersistableRecord {

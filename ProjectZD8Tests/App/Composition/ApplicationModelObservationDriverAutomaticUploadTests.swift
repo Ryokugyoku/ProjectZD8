@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationModelObservationDriver` の自動アップロード OFF→ON 検知による即時再同期発火を検証します。
 @MainActor

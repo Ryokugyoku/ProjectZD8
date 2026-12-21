@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// メンテナンス状況です。部品ごとの前回からの経過と次回目安をカードで並べ、押すと部品別履歴を開きます。
 struct MacOSMaintenanceDueSection: View {

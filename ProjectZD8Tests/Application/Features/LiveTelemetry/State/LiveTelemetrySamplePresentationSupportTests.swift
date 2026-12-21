@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetrySamplePresentationSupport` の距離抽出・表示順整列・表示リセット・準備失敗変換を検証します。
 @MainActor

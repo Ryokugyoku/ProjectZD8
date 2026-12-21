@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 車両コンディション・性能総括画面の環境条件フィルタバーです。
 ///

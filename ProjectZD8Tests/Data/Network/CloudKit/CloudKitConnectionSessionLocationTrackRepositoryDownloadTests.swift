@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitConnectionSessionLocationTrackRepository.download` の復元と検証を確認します。
 ///

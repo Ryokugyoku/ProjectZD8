@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `MaintenanceModel` の作成・明細操作・絞り込み系 Action の状態遷移を検証します。

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceTighteningStep` の入力行用の見出しキー・単位・数値・数値の文字列を検証します。
 final class MaintenanceTighteningStepPresentationTests: XCTestCase {

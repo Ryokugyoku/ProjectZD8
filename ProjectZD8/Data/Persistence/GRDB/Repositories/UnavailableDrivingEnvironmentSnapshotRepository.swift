@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境スナップショットの保存先 DB を準備できない場合に明示的失敗を返します。
 nonisolated struct UnavailableDrivingEnvironmentSnapshotRepository: DrivingEnvironmentSnapshotRepository {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceEditorDraft` のオーバーホール関連(`hasOverhaulWork`・段階チェックの写し)を検証します。
 final class MaintenanceEditorDraftOverhaulTests: XCTestCase {

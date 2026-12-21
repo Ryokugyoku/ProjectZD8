@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// グラフで選んだ時刻と、その時刻の位置・値の読み出しです。
 nonisolated struct RouteAnalysisCursor: Equatable, Sendable {

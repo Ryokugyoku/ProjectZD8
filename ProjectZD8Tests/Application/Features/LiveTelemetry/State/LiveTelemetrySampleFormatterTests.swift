@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// PID の値を、主要値は小数0〜1桁、詳細値は小数0〜2桁で、ロケールの小数点と桁区切りに従って整形する規則を検証します。
 ///

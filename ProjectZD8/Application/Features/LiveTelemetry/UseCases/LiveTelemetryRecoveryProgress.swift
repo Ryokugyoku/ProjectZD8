@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 途絶からの回復で、現在の段階とその段階の失敗回数を進めます。
 nonisolated struct LiveTelemetryRecoveryProgress: Equatable, Sendable {
     /// 次に試す回復段階です。

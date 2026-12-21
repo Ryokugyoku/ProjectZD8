@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// OBD車両識別結果を登録済み車両と新規登録へ振り分ける規則を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementState` の画面ルーティング・操作可否・競合判定プロパティを検証します。
 @MainActor

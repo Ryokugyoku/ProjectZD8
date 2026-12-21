@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionSegmentRepository` の保存・終了・読込・エラー分類を仕様から検証します。
 @MainActor

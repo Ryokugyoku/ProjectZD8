@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの詳細のモデルを、実物の読み込みユースケースとフェイクのリポジトリで組み立てます。
 ///

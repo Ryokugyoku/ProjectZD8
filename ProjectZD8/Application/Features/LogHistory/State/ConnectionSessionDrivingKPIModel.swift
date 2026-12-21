@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// セッション詳細画面における走行KPIの表示状態と遅延集計のライフサイクルを管理します。
 ///

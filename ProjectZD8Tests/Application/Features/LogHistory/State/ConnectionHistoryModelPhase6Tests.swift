@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryModel` の自動退避失敗分離・Raw 削除エラー・追従同期・軌跡単独送信・他端末削除抑止を検証します。
 @MainActor

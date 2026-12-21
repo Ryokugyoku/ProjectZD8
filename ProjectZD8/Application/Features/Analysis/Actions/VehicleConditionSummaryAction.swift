@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション・性能総括画面の操作を状態遷移モデルへ通知します。
 nonisolated enum VehicleConditionSummaryAction: Equatable, Sendable {

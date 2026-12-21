@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 認証モデルテストで車両データ削除境界を再現します。
 @MainActor

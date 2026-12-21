@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1 分類に含まれる現在値を小型カードで並べる詳細画面です。PID 説明のシートもこの画面が持ちます。
 struct IOSLiveTelemetryPanelCategoryDetail: View {

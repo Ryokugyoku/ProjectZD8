@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionHistoryUploadQueue` の FIFO 順序、重複排除、現在実行中・削除対象の除外、全消去を検証します。
 final class ConnectionHistoryUploadQueueTests: XCTestCase {

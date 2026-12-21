@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 未接続時のホームで、デフォルトアダプターの状態と接続・設定の主要操作をまとめたカードです。
 struct IOSHomeAdapterCard: View {

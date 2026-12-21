@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import ZD8Domain
 
 /// 記録セッション終了後の後処理(`BGProcessingTask`)と終了直後の軌跡アップロードを、iOSのルートの依存関係へ結び付けます。
 ///

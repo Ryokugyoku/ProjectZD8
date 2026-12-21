@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// Bundleと注入済みschema authorityから取得runtime evidenceを生成します。
 nonisolated struct BundleConnectionSessionAcquisitionEvidenceAdapter: ConnectionSessionAcquisitionEvidencePort {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 主要 KPI の現在値を等幅数字で示すカードです。押すと PID 説明を開きます。
 struct IOSLiveTelemetryPanelPrimaryCard: View {

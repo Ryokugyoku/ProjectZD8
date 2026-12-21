@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの詳細のモデルの、セッションの切り替え・再表示・アカウントの変化・閉じた時の取消を検証します。
 ///

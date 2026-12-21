@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存待ちバッファが終端済みbatchだけをチャンクに組み立て、連番を割り当て、commit結果を反映することを検証します。
 final class AcquisitionChunkBufferTests: XCTestCase {

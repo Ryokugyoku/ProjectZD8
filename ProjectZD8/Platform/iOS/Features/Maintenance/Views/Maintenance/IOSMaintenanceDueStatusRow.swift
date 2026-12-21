@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// メンテナンス状況の 1 部品分の行です。押すと部品別履歴を開きます。
 struct IOSMaintenanceDueStatusRow: View {

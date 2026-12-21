@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 破棄したチャンクを bufferOverflow の欠損として記録することを検証します。
 final class AcquisitionChunkLossRecorderTests: XCTestCase {

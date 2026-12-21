@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析の時間の軸に並べた走行ルートの1点です。
 nonisolated struct RouteAnalysisTimelinePoint: Equatable, Sendable {

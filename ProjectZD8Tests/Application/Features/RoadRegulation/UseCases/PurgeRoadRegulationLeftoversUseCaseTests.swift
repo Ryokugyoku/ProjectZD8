@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `PurgeRoadRegulationLeftoversUseCase` が、取り込み途中(importing)と退役(retired)の版と、残ったダウンロードを消し、有効な版を残すことを検証します。
 @MainActor

@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得manifestへ保存するアダプター判定証跡(チップ種別とATMA判定結果)の往復と保存文字列を検証します。
 @MainActor

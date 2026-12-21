@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CKDatabasePrivateRecordStore` の `unknownItem` 耐性、カーソル継続 `desiredKeys` 引き継ぎ、ページ上限を検証します。
 @MainActor

@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 観測VIN付きセッションの照会・紐付けの引数を記録し、固定結果または失敗を返すRepositoryのフェイクです。
 final class ObservedVINConnectionSessionRepositorySpy: ObservedVINConnectionSessionRepository {

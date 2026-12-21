@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import ZD8Domain
 
 /// `UserDefaults` へ、アカウント削除の再試行に備えた車両IDの控えを端末ローカルで保持します。
 @MainActor

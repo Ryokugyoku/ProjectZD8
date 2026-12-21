@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICConditionSetParser` が、対象1〜5と除外1〜5の9項目ずつを、解釈せずそのまま正しい位置の組へ入れることを検証します。
 @MainActor

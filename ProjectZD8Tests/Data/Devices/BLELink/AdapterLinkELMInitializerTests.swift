@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkELMInitializer` のコマンド順・チップ判定・ATMA判定・失敗時の振る舞いを検証します。
 @MainActor

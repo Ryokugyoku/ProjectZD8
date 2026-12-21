@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitConnectionSessionLocationTrackRepository` の一覧・削除を検証します。
 ///

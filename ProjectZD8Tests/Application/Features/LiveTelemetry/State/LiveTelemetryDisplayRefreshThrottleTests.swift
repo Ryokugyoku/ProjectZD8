@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 表示更新の間引きが、最小間隔と保留中の観測を仕様どおりに扱うことを検証します。
 final class LiveTelemetryDisplayRefreshThrottleTests: XCTestCase {

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhoneで指定スロットへ割り当てるBluetooth候補（BLE・Bluetooth Classic）を表示します。
 struct IOSAdapterSelectionView: View {

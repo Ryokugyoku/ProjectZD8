@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する接続セッションの永続化表現です。
 struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {

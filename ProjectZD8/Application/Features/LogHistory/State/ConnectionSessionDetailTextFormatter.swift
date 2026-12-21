@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続セッション詳細画面の判定、文字列整形、ローカライズキーの選択を返します。
 ///

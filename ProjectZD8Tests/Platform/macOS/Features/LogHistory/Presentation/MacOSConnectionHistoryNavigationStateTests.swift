@@ -1,6 +1,7 @@
 #if os(macOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS 接続履歴の 2 ペイン選択状態と一時的な階層遷移を検証します。
 final class MacOSConnectionHistoryNavigationStateTests: XCTestCase {

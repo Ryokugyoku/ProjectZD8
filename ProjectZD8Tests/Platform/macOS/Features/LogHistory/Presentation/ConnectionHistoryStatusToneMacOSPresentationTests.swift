@@ -2,6 +2,7 @@
 import SwiftUI
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 共通の状態トーンからmacOS表示色への対応を検証します。
 @MainActor

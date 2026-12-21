@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingUseCase` のストリーム自発終了後の再評価、バックオフ再購読、上限停止、外部リセット、停止時取消を検証します。
 @MainActor

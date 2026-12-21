@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationSettingsState` の初期状態(47行)と、まとめ(件数・最も古い基準月・最新の取得日・取り込み中・文言キー)を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車の図で傷の場所を選ぶセクションです。
 struct IOSMaintenanceEditorDamageDiagramSection: View {

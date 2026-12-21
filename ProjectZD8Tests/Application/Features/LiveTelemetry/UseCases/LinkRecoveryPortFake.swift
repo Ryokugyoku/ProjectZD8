@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 回復操作の呼び出しを順に記録し、予約した結果(成功・失敗)を返す回復ポートのフェイクです。
 ///

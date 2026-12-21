@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 位置記録の保存失敗を握りつぶさず残す診断の境界です(DB が使えないと状態変化の行も書けないため)。
 nonisolated protocol SessionLocationRecordingDiagnosticsPort: Sendable {
     /// 位置の保存失敗を残します。

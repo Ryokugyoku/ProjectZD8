@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Phase 6 の `GRDBConnectionSessionRepository`（ダイヤモンドFK削除、Raw整理、車両同期・競合解決、CAS、Unavailable）を検証します。
 @MainActor

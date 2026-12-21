@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteAnalysisEnvironmentFormatter` の文言キー選択・数値書式・バッジ判定・風向要約を検証します。
 @MainActor

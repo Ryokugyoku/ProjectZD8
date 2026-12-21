@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両削除時に該当車両へ紐づく車両別PID設定をカスケード削除する境界です。
 protocol VehiclePIDCapabilityCascadeDeletionPort: Sendable {
     /// 指定車両の対応PIDおよび収集選択をすべて削除します。

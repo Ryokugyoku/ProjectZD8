@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import ZD8Domain
 
 /// 記録中表示用の車両写真を縮小し、Widget Extensionから読めるApp Group共有コンテナへ保存する実装です。
 ///

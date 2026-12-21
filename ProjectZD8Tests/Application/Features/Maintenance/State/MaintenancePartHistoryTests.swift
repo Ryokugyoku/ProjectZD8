@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenancePartHistory` の部品別履歴の抽出を検証します。
 final class MaintenancePartHistoryTests: XCTestCase {

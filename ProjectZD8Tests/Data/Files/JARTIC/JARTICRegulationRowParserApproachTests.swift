@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICRegulationRowParser` の §3.1 の規則8・9(一時停止の進入方向と、除外区間の座標)を検証します。
 @MainActor

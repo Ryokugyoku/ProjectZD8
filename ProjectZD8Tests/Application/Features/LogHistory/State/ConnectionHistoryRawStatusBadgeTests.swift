@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Raw保管状態バッジの表示変換を検証します。
 @MainActor

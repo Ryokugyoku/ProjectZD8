@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetryReceiveGrace` のエンジン停止の疑い(設定秒数での終了)を検証します。
 ///

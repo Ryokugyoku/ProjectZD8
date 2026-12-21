@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICCoordinateListParser` が、範囲外・数値でない値・欠けた点を `nil` にすることを検証します。
 @MainActor

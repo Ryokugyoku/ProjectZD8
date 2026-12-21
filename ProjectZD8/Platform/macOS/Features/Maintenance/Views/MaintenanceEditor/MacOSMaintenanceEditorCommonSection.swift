@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 記録全体の共通欄です。日付、走行距離、実施者、費用、作業中、表題、メモを編集します。
 struct MacOSMaintenanceEditorCommonSection: View {

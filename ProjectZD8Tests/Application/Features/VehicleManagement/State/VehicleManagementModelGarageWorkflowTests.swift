@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModel` の途中登録、写真削除/再選択、保存失敗維持、同期直列化・削除連打ガードを検証します。
 @MainActor

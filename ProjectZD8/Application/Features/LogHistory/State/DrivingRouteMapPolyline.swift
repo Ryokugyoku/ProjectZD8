@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 地図に描く走行ルートの折れ線1本です。
 nonisolated struct DrivingRouteMapPolyline: Identifiable, Equatable, Sendable {
     /// 地図の中で一意な番号です。

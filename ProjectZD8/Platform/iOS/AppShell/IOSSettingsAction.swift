@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOS設定画面からAppShellへ通知するConnection操作です。
 enum IOSSettingsAction: Equatable {

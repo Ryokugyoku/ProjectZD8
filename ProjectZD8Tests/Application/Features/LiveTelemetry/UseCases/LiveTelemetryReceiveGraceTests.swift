@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 最後の正応答の受信を起点にした猶予の判定・猶予切れ・期限を検証します。

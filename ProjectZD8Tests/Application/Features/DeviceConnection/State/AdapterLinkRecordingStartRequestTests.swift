@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkRecordingStartRequest` の接続対象設定と検知車両からの組み立てを検証します。

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備編集画面へ表示する未保存入力です。
 nonisolated struct MaintenanceEditorDraft: Equatable, Sendable {

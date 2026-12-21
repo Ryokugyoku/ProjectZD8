@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleCascadeDeletionAdaptersTests` で用いる永続化・遠隔ストアの Spy 群です。
 final class CascadeEventLog: @unchecked Sendable {

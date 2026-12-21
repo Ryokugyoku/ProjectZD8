@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 固定の PID 定義を返す Fake です。
 struct StaticSessionLogDefinitionRepository: OBDPIDDefinitionRepository {

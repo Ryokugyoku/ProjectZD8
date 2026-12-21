@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置記録Repositoryのテストが共有する、同一Queue上のRepository群と値生成の部品です。
 @MainActor

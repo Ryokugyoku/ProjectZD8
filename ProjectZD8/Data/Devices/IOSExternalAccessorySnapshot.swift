@@ -1,6 +1,7 @@
 #if os(iOS)
 import CryptoKit
 import Foundation
+import ZD8Domain
 
 /// ExternalAccessoryフレームワークから取得した検出時点の不変値です。
 nonisolated struct IOSExternalAccessorySnapshot: Equatable, Sendable {

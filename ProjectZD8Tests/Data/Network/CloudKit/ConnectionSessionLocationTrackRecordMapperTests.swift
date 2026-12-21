@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLocationTrackRecordMapper` の recordName・レコードの形・概要の読み取りを検証します。
 ///

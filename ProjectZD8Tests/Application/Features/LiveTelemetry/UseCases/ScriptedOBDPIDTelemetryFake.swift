@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 指定した観測・応答・エラーを即座に返し、受けた要求を記録するPID取得境界のフェイクです。
 @MainActor

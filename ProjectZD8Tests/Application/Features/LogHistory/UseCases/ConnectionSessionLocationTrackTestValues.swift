@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルート同期のテストが共有する軌跡・同期記録・digest の値を生成します。
 enum ConnectionSessionLocationTrackTestValues {

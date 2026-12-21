@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の走行ルートのモデルの、PID の時系列の受け取り・色分けの選択肢・指標の切り替え・重ね合わせを検証します。
 @MainActor

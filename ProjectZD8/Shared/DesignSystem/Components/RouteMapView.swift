@@ -1,6 +1,7 @@
 import CoreLocation
 import MapKit
 import SwiftUI
+import ZD8Domain
 
 /// 線・端の印・連動の印を MapKit の地図に描く、機能の知識を持たない汎用の地図部品です。
 ///

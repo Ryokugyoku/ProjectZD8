@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 整備画面とAppからMaintenanceへ通知する型付き操作です。
 enum MaintenanceAction {

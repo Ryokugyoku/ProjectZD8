@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 傷の修理として結びつけられる整備記録の候補を選びます。
 nonisolated enum MaintenanceDamageRepairCandidates: Sendable {

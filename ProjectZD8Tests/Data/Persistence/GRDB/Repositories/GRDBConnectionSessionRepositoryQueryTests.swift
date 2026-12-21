@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` の初期化と読取系メソッドを分岐・境界単位で検証します。
 @MainActor

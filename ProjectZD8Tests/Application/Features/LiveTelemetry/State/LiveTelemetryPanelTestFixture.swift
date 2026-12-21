@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// リアルタイム表示パネルの純粋型テストで使う PID サンプルと表示状態を作ります。
 @MainActor

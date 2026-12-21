@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// LiveTelemetryModel が回復中・一時停止中を専用の表示状態にし、復帰で取得中へ戻り、セッションを終了扱いにしないことを検証します。

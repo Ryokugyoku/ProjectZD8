@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS サイドバー下部に常駐し、登録車両の表示と切り替えを担うセレクター View です。
 struct MacOSSidebarVehicleSelector: View {

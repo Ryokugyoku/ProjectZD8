@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkSupervisionUseCase` の、ユーザー切断後の見張り・手動接続との排他・記録中と終了処理中の沈黙・記録終了後のやり直しの対象を、fake で検証します。

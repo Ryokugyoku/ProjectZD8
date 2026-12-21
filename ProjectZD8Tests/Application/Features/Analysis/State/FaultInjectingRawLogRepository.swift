@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 実体の `ConnectionSessionRawLogRepository` へ委譲しつつ `entries(for:after:limit:)` のみ障害注入できるテストラッパーです。
 final class FaultInjectingRawLogRepository: ConnectionSessionRawLogRepository {

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLogAnalysisModel` の AI サマリー生成・再試行・キャンセル・世代競合・PII 遮断を検証します。
 @MainActor

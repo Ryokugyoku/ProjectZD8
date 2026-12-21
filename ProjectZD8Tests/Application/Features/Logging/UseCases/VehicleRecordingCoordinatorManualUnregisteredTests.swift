@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 手動接続で識別した車両が未登録だった時(`VehicleRecordingStartRequest.manualUnregisteredConnection`)、
 /// 調停役がそれを手動の記録中として扱い、常駐リンクの記録開始を受け付けず、記録の終わりまで手動使用を続けることを検証します。

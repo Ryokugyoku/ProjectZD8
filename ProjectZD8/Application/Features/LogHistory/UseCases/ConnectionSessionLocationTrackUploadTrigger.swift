@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// セッション終了の直後に、走行ルート(位置の軌跡)のアップロードを1回起動します(Raw の `.sessionUploadRequested` に相当)。
 ///

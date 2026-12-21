@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ReviewInterruptedConnectionSessionUseCase` の入力検証と停止確認保存委譲を検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続履歴の端末間同期表示段階です。
 enum ConnectionHistorySyncPhase: Equatable, Sendable {

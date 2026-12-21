@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LoadVehicleUnknownConnectionSessionsUseCase` が保存先の照会結果を返し、失敗を空の一覧に潰さないことを検証します。
 ///

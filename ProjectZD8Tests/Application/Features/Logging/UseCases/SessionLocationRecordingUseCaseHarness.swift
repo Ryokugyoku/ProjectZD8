@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingUseCase` のテストが共有する組み立てと、期限つきの確認をまとめた土台です。
 @MainActor

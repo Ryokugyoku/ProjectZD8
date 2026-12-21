@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Phase 6 の `GRDBConnectionSessionRepository` 検証で共有するダイヤモンドFK付きテストデータ生成部品です。
 @MainActor

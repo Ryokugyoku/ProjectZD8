@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone で車両別の整備記録の一覧・交換期限・未修理傷を表示し、記録の作成・編集を始めます。
 struct IOSMaintenanceView: View {

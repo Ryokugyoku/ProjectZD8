@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得チャンクのRaw連番・セッション・セグメント・時刻情報の検証失敗を、行を書かないことと併せて検証します。
 @MainActor

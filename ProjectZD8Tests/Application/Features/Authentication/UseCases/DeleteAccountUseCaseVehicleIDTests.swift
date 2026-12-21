@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除が、控えた車両IDと端末キャッシュの車両IDを合わせてローカル消去へ渡すことを仕様から検証します。
 ///

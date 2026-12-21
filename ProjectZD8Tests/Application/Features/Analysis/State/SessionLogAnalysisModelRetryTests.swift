@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLogAnalysisModel` の途中失敗・再試行・世代競合・ID 照合付きクリーンアップ・完了待機を検証します。
 @MainActor

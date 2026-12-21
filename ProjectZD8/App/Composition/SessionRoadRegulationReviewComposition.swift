@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析画面の交通規制の照合のモデルを、iOS と macOS で共有して組み立てます。
 ///

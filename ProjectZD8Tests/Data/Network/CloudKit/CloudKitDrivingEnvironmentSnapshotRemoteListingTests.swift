@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitDrivingEnvironmentSnapshotRepository.remoteSessionIDs` の軽量列挙と検証規則をテストします。
 @MainActor

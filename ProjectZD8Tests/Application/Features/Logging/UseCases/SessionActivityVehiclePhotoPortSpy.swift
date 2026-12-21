@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 表示用写真の境界の偽物です。呼び出しを記録し、指定した失敗を返します。
 @MainActor

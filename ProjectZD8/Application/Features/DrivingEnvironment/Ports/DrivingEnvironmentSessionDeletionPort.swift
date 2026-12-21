@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境取得時に削除済みセッションおよびアカウント削除・遠隔失効状態を照会するポートです。
 nonisolated protocol DrivingEnvironmentSessionDeletionPort: Sendable {

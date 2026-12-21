@@ -1,4 +1,5 @@
 import GRDB
+import ZD8Domain
 
 /// 製品DBの現行SQLiteスキーマと旧開発DBの非破壊移行を定義します。
 enum ProjectZD8DatabaseMigrator {

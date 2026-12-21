@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DrivingEnvironmentSnapshotPayload` の JSON 符号化・復号・`CKRecord` 構築・整合性検証をテストします。
 final class DrivingEnvironmentSnapshotPayloadTests: XCTestCase {

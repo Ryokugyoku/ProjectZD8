@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBDrivingEnvironmentSnapshotRepository` と永続化レコードの保存・検索・削除・整合性検証をテストします。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationSettingsTextFormatter` が、書式への値の差し込み・百分率・年月・日付をロケールとタイムゾーンに合わせて作ることを検証します。
 @MainActor

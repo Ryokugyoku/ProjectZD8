@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 一時停止中の起床理由ごとの動作の判定を検証します。

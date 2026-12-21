@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行ルートの読み込みの段階と解析の読み込みの段階から、交通規制の照合を始められるかを決めます。
 ///

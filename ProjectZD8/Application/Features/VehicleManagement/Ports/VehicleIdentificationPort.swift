@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 指定OBD終端へ接続して車両識別情報を取得する能力です。
 protocol VehicleIdentificationPort: Sendable {
     /// 指定されたOBD接続終端から利用可能な識別情報を取得します。

@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkSupervisionUseCase` が、ユーザー切断で記録が終わった後は同じリンク接続のあいだ再び記録を始めず、

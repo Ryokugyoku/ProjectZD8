@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `CreateConnectionSessionAcquisitionManifestUseCase.execute` の続行の経路(保存済みmanifestのあるセッションへの再開始)を検証します。
 ///

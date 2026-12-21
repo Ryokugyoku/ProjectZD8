@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetry のテストが共有するPID定義・終端・車両IDの値を生成します。
 enum LiveTelemetryTestDefinitions {

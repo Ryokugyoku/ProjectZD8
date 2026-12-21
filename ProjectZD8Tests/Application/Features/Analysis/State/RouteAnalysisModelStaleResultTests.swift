@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 古い読み込みの結果が、別のセッションへの切り替えや閉じた後に届いても反映されないこと(取り消しと世代の照合)を検証します。
 ///

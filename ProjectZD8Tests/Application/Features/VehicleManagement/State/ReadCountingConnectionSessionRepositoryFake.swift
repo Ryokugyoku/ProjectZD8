@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// セッションの読込回数を数え、保存・終了は内側の可変 fake へ委ねる接続セッション Repository の fake です。
 final class ReadCountingConnectionSessionRepositoryFake: ConnectionSessionRepository {

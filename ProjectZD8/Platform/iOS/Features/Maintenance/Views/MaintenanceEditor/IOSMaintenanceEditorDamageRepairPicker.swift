@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷に結ぶ修理の整備記録を選ぶ Picker です。
 struct IOSMaintenanceEditorDamageRepairPicker: View {

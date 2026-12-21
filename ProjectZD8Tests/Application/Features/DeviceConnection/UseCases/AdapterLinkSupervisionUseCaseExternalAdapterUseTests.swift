@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionUseCase` の入力 `externalAdapterUseDidBegin()` / `externalAdapterUseDidEnd()` による
 /// 監視の抑止と解除を、fake のポートを通して検証します。

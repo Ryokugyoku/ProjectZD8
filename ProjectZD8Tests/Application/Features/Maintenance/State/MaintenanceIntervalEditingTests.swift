@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceIntervalEditing` が距離と月数の入力から次回目安を作る規則を検証します。
 final class MaintenanceIntervalEditingTests: XCTestCase {

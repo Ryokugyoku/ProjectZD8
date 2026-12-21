@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS 向けに保存済み PID ログを統合ツールバー・メイン解析領域・右 Inspector（300pt）の構成で描画します。
 ///

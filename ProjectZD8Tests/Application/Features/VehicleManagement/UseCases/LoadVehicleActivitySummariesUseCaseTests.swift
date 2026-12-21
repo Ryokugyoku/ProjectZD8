@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Garage用の車両別アクティビティ集約を検証します。
 @MainActor

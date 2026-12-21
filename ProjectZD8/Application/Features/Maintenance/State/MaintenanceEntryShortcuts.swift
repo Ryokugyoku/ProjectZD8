@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 定番の作業と、最近行った作業の入口を提供します。
 nonisolated enum MaintenanceEntryShortcuts: Sendable {

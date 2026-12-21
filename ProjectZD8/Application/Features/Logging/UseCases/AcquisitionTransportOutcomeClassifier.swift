@@ -1,3 +1,4 @@
+import ZD8Domain
 /// Transport観測を取得証跡のrequest結果と分類理由へ変換します。
 nonisolated struct AcquisitionTransportOutcomeClassifier: Sendable {
     /// 状態を持たない分類器を生成します。

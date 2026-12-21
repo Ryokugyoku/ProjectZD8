@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の単一セッション解析概要に配置する Layer 1 決定論的観察プロファイル＋Layer 2 AI 性能サマリー＆時刻ジャンプカードです。
 struct IOSSessionLogAnalysisAISummaryCard: View {

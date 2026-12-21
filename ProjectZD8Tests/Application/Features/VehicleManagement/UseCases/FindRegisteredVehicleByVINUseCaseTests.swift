@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `FindRegisteredVehicleByVINUseCase` が VIN でサインイン中アカウントの登録済み車両を照合することを検証します。
 @MainActor

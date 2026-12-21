@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionDrivingKPIItem` と `ConnectionSessionDetailTextFormatter` のKPI整形・ロケール追従・ピーク強調を検証します。
 @MainActor

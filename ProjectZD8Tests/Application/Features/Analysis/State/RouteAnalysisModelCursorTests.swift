@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の走行ルートのモデルで、グラフ上の時刻の選択が地図の印(cursor)を同期で動かすことを検証します(設計書 §2.3、§3.4)。
 @MainActor

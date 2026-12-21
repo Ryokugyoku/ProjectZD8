@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 位置の保存先DBを準備できない場合に明示的失敗を返します。
 nonisolated struct UnavailableConnectionSessionLocationRepository: ConnectionSessionLocationRepository {

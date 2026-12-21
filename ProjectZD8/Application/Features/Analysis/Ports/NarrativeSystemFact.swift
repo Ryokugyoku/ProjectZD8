@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 単一系統の主要指標に関する統計値（中央値・p95・最大値）を表す AI 要約入力要素です。
 nonisolated struct NarrativeSystemFact: Equatable, Sendable {

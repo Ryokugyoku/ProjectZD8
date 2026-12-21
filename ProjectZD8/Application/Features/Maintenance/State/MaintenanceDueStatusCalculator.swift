@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 部品ごとの前回の作業から、次回の目安までの残りと段階を求めます。
 nonisolated enum MaintenanceDueStatusCalculator: Sendable {

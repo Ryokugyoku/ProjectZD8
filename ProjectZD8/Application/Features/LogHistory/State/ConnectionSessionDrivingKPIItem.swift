@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// セッション詳細画面へ渡す走行KPI 1項目の表示モデルです。
 ///

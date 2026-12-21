@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 解析の走行ルートのモデルの、読み込みの状態の変化(アカウント待ち・読み込み中・読み込み済み・理由・失敗と再試行・閉じる)を検証します。

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析画面が読込段階と時系列の有無から本文を選ぶ規則を検証します。
 @MainActor

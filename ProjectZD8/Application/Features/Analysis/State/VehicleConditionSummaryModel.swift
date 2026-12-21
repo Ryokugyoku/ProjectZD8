@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// 車両コンディション・性能総括の状態遷移・指紋キャッシュ・世代管理を統括するモデルです。
 @MainActor @Observable

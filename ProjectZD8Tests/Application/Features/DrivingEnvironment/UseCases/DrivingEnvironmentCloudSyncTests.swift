@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行環境（気象データ）の非ブロック保留再送・一括クラウド同期・重複排除・バッチドレインを検証します。
 @MainActor

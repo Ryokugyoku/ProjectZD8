@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 応答駆動の取得ループの現在の段階です。
 nonisolated enum LiveTelemetryAcquisitionPhase: Equatable, Sendable {
     /// 要求を送り、応答を受けて記録しています。

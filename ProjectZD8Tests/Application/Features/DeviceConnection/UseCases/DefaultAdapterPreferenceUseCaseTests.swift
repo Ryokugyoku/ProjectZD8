@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 共通デフォルトアダプター設定ユースケースの保存と照合を検証します。
 @MainActor

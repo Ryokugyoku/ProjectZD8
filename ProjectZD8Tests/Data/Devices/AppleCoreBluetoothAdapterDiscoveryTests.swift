@@ -1,5 +1,6 @@
 #if os(iOS) || os(macOS)
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AppleCoreBluetoothAdapterDiscovery` の入力制約・キャンセル・単調時計タイムアウト注入を検証します。

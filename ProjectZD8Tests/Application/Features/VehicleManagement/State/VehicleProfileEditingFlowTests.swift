@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両プロフィールの登録確認・観測VIN登録・登録取消・編集開始・編集終了の状態遷移を検証します。
 @MainActor

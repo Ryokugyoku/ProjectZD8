@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// iOS設定画面へ渡すConnection専用の選択状態です。
 struct IOSSettingsState: Equatable {

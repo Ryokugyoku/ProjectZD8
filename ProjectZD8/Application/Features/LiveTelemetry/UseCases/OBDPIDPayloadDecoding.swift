@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1件の正応答payloadを取得時定義で評価した結果です。
 nonisolated struct OBDPIDPayloadDecoding: Equatable, Sendable {
     /// 取得証跡へ残す値の評価結果です。

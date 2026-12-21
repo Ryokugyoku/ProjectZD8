@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `JARTICCoordinateListParser` が、「経度 緯度」の並び(`;` で点、`/` で区間)を点列にし、不正な値を `nil` にすることを検証します。
 @MainActor

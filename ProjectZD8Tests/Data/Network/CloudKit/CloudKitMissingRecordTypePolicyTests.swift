@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitMissingRecordTypePolicy` が「レコードタイプが無い」エラーだけを判定することを検証します。
 ///

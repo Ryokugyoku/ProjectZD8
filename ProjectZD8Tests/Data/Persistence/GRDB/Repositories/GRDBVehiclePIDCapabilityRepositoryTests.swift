@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// GRDB車両別対応PIDの初期登録と選択更新を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 #if os(iOS)
 import Charts
 import SwiftUI
+import ZD8Domain
 
 /// iPhone のセッション解析で選択 PID の時間変化を折れ線グラフとカーソル読み出しで示すカードです。
 struct IOSSessionLogAnalysisTrendCard: View {

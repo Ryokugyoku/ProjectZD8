@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// OBDLink EX／MX+主要PID読取の許可コマンド列と応答保持を検証します。
 @MainActor

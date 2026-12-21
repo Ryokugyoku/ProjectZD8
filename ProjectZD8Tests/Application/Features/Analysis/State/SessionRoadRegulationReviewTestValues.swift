@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の照合結果を解析画面に出す純粋型(段階5c の C1a・C1b)のテストが共有する値です。
 ///

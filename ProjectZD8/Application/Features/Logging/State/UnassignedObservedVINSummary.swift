@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両未割当で観測VINを持つセッションの集計です。
 struct UnassignedObservedVINSummary: Equatable, Sendable {
     /// 未登録の車両数です。大文字小文字だけが異なるVINは同じ車両として数えます。

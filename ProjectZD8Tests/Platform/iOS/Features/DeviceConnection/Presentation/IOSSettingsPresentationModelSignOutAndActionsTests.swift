@@ -1,6 +1,7 @@
 #if os(iOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// iOS設定プレゼンテーションモデルのサインアウト初期化および分割されたアクション分岐を検証します。
 @MainActor

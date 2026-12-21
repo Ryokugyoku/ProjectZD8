@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 位置の読み出しで必ず `ConnectionSessionRepositoryError.unavailable` を投げる、位置の Repository の偽物です。
 nonisolated final class RoadRegulationFailingLocationRepository: ConnectionSessionLocationRepository, @unchecked Sendable {

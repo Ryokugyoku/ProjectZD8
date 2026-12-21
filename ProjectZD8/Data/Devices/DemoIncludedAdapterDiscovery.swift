@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 実デバイス探索へ指定されたデモ候補一覧を追加します。
 @MainActor
 struct DemoIncludedAdapterDiscovery: AdapterDiscoveryPort {

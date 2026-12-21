@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行環境サマリー（OBD 0x46 外気温優先合成・気象集計・利用不可理由維持）の構築規則を検証します。
 @MainActor

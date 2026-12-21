@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// オーバーホールの5段階のチェックと、次の段階の案内の区画です。
 struct MacOSMaintenanceEditorOverhaulStageSection: View {

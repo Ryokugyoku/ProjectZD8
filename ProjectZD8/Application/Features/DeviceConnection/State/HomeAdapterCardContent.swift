@@ -1,3 +1,4 @@
+import ZD8Domain
 /// ホームのアダプターカードに出す名称・状態・記号・主操作です。
 ///
 /// iOSとmacOSで共通の判定です。OSごとの接続先の規則は呼び出し側が `connectionEndpoint` に反映します。

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両総括における 5 系統別の代表統計と過去比傾向を表す AI 要約入力要素です。
 nonisolated struct NarrativeSystemTrend: Equatable, Sendable {

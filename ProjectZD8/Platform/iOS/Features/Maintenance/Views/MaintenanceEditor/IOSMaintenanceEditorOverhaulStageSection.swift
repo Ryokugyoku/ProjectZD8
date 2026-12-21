@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// オーバーホールの5段階のチェックと、次の段階の案内のセクションです。
 struct IOSMaintenanceEditorOverhaulStageSection: View {

@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// フェーズ・一時停止状態・失敗キーから状態バナーの文言キー・記号・色調・進行表示を決める規則を検証します。

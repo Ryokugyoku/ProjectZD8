@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModel` の注入点 `connectionIdentificationWillBegin` / `connectionIdentificationDidEnd` が、
 /// 手動接続の車両識別の直前と終了時(全結果)に1回ずつ呼ばれることを検証します。

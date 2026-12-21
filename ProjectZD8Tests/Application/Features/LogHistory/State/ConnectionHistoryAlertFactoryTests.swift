@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続履歴状態から導出する alert 内容を検証します。
 @MainActor

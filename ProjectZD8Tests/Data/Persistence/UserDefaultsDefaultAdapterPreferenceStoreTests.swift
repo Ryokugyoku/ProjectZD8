@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UserDefaults`によるデフォルトアダプター設定の保存と復元を検証します。
 final class UserDefaultsDefaultAdapterPreferenceStoreTests: XCTestCase {

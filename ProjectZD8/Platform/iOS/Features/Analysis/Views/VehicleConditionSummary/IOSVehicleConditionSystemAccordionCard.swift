@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両コンディション・性能総括画面で 1 系統分の主要指標（最大 3 項目）＋ `DisclosureGroup` 展開指標＋未取得基準 PID を示すカードです。
 struct IOSVehicleConditionSystemAccordionCard: View {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両ごとの対応PIDを返し、読込・保存の失敗を指定でき、収集選択の更新を記録する対応PID Repository の fake です。
 final class ScriptedVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, @unchecked Sendable {

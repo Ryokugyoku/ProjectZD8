@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Maintenance の第 2 カラム（276pt）で車両選択・検索・領域フィルタ・交換期限サマリー・記録一覧を表示します。
 struct MacOSMaintenanceSidebarList: View {

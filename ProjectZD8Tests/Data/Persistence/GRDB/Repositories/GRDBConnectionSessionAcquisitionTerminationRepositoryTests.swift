@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// session、open batch、取得境界の原子終了と回復を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iOS ホームへ差し込むリアルタイム表示パネルです。状態バナー、再試行、主要 KPI、車種専用値、テレメトリ詳細一覧を並べます。
 struct IOSLiveTelemetryPanel: View {

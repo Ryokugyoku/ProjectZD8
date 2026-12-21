@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選んだ部品に使える作業の型を並べ、選ぶと確定します。
 struct IOSMaintenancePartPickerWorkTypeList: View {

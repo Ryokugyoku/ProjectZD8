@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細1件分の入力セクションです。部品と作業の型に合った欄だけを出します。
 struct IOSMaintenanceEditorWorkItemSection: View {

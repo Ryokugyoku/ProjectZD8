@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ImportRoadRegulationDatasetUseCase.start(for:catalog:)` の実タスク完了待機を検証します。
 @MainActor

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// PID定義DBの準備失敗を読取時まで保持します。
 struct UnavailableOBDPIDDefinitionRepository: OBDPIDDefinitionRepository {
     /// PID定義DBを利用できないことを表す内部エラーです。

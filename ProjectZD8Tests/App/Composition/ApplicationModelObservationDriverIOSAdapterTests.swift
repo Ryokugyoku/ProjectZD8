@@ -3,6 +3,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ApplicationModelObservationDriver` の iOS 固有常駐リンク同期（初回同期・リンク状態変化追従・Demo非上書きガード）を検証します。
 @MainActor

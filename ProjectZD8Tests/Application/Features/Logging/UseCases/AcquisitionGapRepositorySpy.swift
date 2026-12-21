@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 欠損をメモリ上に保持し、保存の失敗も指定できる欠損Repositoryです。
 final class AcquisitionGapRepositorySpy: ConnectionSessionGapRepository, @unchecked Sendable {

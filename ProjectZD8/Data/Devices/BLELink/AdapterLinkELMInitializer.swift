@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 常駐リンク上のELM/STNアダプターを初期化し、チップ種別とATMA対応可否を判定します。
 ///

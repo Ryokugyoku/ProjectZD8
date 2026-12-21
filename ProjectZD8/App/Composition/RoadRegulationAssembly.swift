@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制データの設定画面のモデルと、走行の判定のユースケースを、iOS と macOS で共有して組み立てます。
 ///

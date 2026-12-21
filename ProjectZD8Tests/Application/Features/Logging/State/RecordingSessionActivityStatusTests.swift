@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 記録中表示の状態欄が、取得段階ごとに仕様どおりの文言キーと強調になることを検証します。

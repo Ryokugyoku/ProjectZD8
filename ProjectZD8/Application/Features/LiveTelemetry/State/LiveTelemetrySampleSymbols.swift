@@ -1,3 +1,4 @@
+import ZD8Domain
 /// リアルタイム表示のPIDと分類に対応するSF Symbol名を返す名前空間です。
 ///
 /// iOSとmacOSで共通の対応表です。

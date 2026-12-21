@@ -2,6 +2,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// macOS Presentation における `RouteAnalysisWindArrow` から `RouteMapDirectionMarker` への変換を検証します。
 @MainActor

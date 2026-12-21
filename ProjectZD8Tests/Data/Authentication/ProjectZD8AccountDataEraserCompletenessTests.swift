@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ProjectZD8AccountDataEraser` の複数経路車両ID統合・削除順序・端末ローカル設定4項目消去を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionTransferRepository` の13個の要件すべてについて、呼び出しと引数を順に記録し、
 /// 設定した値を返すか、設定したエラーを投げる Spy です(extension の既定実装には頼りません)。

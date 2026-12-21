@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 最後の正応答の追跡と、途絶(応答途絶・リンク断)の判定を検証します。
 final class LiveTelemetryReceiveTrackerTests: XCTestCase {

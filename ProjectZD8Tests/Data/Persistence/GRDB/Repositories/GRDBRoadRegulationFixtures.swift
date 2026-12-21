@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の保存・検索のテストが共有する、同一 Queue 上の Repository 群と、値を作る補助です。
 struct GRDBRoadRegulationFixtures {

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `DrivingEnvironmentLocationTrackPort` のテストダブルです。
 nonisolated final class DrivingEnvironmentLocationTrackFake: DrivingEnvironmentLocationTrackPort, @unchecked Sendable {

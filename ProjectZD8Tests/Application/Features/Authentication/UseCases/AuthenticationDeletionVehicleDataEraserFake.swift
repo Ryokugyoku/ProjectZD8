@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アカウント削除テストで車両カタログ削除を記録します。
 @MainActor

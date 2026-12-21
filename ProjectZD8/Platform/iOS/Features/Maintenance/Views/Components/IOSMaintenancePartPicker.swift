@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 領域、部位、部品、作業の型の順にたどって、部品と作業の型を選びます。
 ///

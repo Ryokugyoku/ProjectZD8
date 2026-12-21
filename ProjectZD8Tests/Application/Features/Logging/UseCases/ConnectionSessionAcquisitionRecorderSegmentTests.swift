@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録の開始・終了で連続取得区間を開き、閉じ、未完了の周回を打ち切ることを検証します。
 @MainActor

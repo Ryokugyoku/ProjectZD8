@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 取り込みの流れが知らせる出来事です。
 nonisolated enum RoadRegulationImportEvent: Equatable, Sendable {

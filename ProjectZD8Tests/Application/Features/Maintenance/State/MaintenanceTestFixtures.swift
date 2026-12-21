@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 整備の Application 層テストで共有する、小さなカタログと記録の組み立て補助です。
 ///

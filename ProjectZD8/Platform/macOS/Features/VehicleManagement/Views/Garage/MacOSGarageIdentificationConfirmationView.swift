@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS で未登録車両の OBD 識別確認画面を表示します。
 struct MacOSGarageIdentificationConfirmationView: View {

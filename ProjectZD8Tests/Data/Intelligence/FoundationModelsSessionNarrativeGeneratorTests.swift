@@ -4,6 +4,7 @@ import XCTest
 import FoundationModels
 #endif
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `FoundationModelsSessionNarrativeGenerator`・`FoundationModelsNarrativePromptBuilder`・Layer 2 ポート DTO を検証します。
 final class FoundationModelsSessionNarrativeGeneratorTests: XCTestCase {

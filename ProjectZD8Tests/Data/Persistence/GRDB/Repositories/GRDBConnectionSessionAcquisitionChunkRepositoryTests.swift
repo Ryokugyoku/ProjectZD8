@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 取得チャンクの成功時の保存内容、連続チャンク、空チャンクを検証します。

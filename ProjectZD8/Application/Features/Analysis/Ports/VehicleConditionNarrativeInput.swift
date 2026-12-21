@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション総括 AI サマリー生成へ渡す、PII・自由記述・生位置情報を遮断した安全な入力 DTO です。
 nonisolated struct VehicleConditionNarrativeInput: Equatable, Sendable {

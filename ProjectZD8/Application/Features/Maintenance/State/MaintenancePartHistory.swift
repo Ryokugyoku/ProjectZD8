@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1つの部品に対する作業の履歴を取り出します。
 nonisolated enum MaintenancePartHistory: Sendable {

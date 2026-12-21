@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 車両を特定できずに保存したログ(車両なし・観測VINなし)の一覧を読み込みます。
 struct LoadVehicleUnknownConnectionSessionsUseCase {
     /// 車両不明ログの保存先です。

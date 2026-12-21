@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部品ごとのメンテナンス状況をハイライトカードとグループ化リストで表示します。
 struct IOSMaintenanceDueStatusSection: View {

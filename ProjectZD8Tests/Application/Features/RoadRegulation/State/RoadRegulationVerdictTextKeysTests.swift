@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationVerdictTextKeys` が、判定・理由・種類から文言キーを返すことを検証します(設計書 §2.7、TB9)。
 ///

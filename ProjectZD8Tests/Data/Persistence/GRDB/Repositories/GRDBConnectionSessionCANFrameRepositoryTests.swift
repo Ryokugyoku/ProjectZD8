@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionCANFrameRepository` の保存・読込・一括保存の原子性を仕様から検証します。
 @MainActor

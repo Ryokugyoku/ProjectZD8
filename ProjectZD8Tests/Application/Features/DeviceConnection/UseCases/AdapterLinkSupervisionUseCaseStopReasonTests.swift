@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionUseCase` が、記録中の停止要求に原因ごとの理由を付け、記録中のリンク可用性の変化を記録側へ伝えることを検証します。
 ///

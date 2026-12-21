@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 既存の `VehicleRepository` を包み、旧 `UserDefaults` 車両キャッシュをオフライン・非空 DB でも決定論的に移行します。
 @MainActor

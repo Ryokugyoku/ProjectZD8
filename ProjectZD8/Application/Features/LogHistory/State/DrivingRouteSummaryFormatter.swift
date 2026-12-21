@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行ルートの要約(長さ・記録できた時間・記録できた割合)を表示用の文字列へ整形します。
 ///

@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// 走行環境スナップショットを CloudKit の private database へ保存・取得・削除するリポジトリです。
 ///

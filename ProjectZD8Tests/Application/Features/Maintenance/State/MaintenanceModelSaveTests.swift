@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` の入力チェック付き保存の状態遷移を検証します。
 @MainActor

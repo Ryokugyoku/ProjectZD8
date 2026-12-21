@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 常駐BLEリンクの状態と車両の応答から、車両検知・通知または自動記録開始・記録終了までを監視します。
 ///

@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `VehicleManagementAction.observedVINRegistrationRequested` を受けた `VehicleManagementModel` が、

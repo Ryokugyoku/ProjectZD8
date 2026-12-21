@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LoadVehicleConditionSummaryUseCase` の車両検証・墓石除外・ページング取得・値域除外・指紋キャッシュを検証します。
 @MainActor

@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// `replaceWithRestoredTrack` の往復・置き換え・衝突・全体性と、セッション削除時の CASCADE を仕様から検証します。
 @MainActor

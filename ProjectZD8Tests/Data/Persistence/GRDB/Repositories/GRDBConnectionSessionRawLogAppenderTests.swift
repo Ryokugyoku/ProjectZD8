@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Raw応答を1件ずつ採番して追記する `appendNextSequence` が、未終了セッションだけへ書き、不明・終了済みを拒否することを検証します。
 ///

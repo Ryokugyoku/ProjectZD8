@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 常駐リンク上で検知した車両について、記録開始に引き継ぐ観測値の組です。
 nonisolated struct AdapterLinkDetectedVehicle: Equatable, Sendable {
     /// 初期化時に判定したアダプターのチップ種別とATMA判定結果です。

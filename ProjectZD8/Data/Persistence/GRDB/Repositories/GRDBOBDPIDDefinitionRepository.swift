@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへPID変換定義を保存します。
 final class GRDBOBDPIDDefinitionRepository: OBDPIDDefinitionRepository {

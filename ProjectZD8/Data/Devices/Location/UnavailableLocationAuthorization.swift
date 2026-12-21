@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 位置を扱わないプラットフォーム(macOS)用の許可の境界です。常に `unsupportedPlatform` を返し、要求は何もしません。
 @MainActor

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 位置を扱わないプラットフォーム(macOS)用の位置の取得元です。すぐ終わる流れを返し、何も取得しません。
 @MainActor

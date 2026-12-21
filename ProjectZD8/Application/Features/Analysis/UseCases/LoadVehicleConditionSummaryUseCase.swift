@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両単位の蓄積セッション・Raw ログ・環境スナップショット・整備記録を統合読込するユースケースです。
 struct LoadVehicleConditionSummaryUseCase {

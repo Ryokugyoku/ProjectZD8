@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 交通規制の取り込み・設定のテストが共有する値を作る補助です。形状は基準点からのメートル単位の位置で作ります。架空の座標だけを使います。
 nonisolated enum RoadRegulationTestValues {

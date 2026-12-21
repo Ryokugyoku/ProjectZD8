@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 取得チャンクの後半で失敗したとき、そのチャンク全体が保存されないことを検証します。

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 確定済み取得入力からsessionの取得開始証拠を原子的に保存します。
 actor CreateConnectionSessionAcquisitionManifestUseCase {

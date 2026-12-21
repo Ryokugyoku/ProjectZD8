@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// ホーム画面の純粋型テストで使う接続先・表示状態・セッション・車両を作ります。
 @MainActor

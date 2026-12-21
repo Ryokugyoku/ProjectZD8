@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 固定の保存済みcapabilityを返す車両別capability Repositoryです。
 struct StubVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository {

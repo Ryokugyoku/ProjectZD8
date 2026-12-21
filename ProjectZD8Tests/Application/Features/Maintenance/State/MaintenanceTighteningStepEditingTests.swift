@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceTighteningStepEditing` の追加・削除・数値の変更・1行化を検証します。
 final class MaintenanceTighteningStepEditingTests: XCTestCase {

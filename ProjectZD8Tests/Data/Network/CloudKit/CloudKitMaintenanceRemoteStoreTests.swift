@@ -2,6 +2,7 @@ import CloudKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitMaintenanceRemoteStore` の Asset 読書き、楽観ロック競合検知、一時ファイル削除、アカウント全削除を検証します。
 @MainActor

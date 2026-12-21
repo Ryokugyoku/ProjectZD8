@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// PID要求を1件ずつ送り、結果を受けた処理の中で次の1件を送る応答駆動の取得ループです。
 ///

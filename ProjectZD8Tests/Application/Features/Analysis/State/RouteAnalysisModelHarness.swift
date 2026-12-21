@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析の走行ルートのモデルを、ポートの Fake と既定の実物の部品で組み立て、期限つきの待ちを提供します。
 ///

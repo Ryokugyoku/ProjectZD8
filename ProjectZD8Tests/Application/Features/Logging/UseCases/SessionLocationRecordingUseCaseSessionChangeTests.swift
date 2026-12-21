@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionLocationRecordingUseCase` が現在のセッションの変化(同じ ID・nil・別の ID)に応じて購読と事象を扱うことを検証します。
 @MainActor

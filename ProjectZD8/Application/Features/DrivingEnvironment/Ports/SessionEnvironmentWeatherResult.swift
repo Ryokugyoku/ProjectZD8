@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `Analysis` Feature へ返す走行環境データの読込・取得結果です。
 ///

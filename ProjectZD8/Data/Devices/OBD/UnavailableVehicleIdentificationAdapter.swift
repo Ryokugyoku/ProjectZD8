@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 実OBD識別プロトコルが提供されるまで明示的に利用不能を返します。
 struct UnavailableVehicleIdentificationAdapter: VehicleIdentificationPort {
     /// 呼び出し元へ返す利用不能理由です。

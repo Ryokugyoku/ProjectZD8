@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 判定の報告を解析の照合結果へ写す Mapper の、一時停止・一方通行・徐行の写しを検証します(設計書 §3.6 の表・§7 TC2)。
 ///

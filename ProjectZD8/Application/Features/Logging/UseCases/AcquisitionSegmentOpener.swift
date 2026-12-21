@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 取得開始時にセッションの次の連続取得区間を開始し、欠損番号の続きを求めます。
 ///

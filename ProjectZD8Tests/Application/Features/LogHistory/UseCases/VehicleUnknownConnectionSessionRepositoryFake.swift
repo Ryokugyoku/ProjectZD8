@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両不明ログの照会・紐付けをメモリ上の一覧で再現し、引数を記録するRepositoryのフェイクです。
 ///

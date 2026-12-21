@@ -1,6 +1,7 @@
 import CloudKit
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitPrivateRecordStore` のメモリ上のフェイクです。CloudKit には接続しません。
 ///

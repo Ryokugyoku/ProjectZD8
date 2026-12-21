@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得ループの出来事ストリームを件数上限付きで購読し、受けた出来事を保持します。
 ///

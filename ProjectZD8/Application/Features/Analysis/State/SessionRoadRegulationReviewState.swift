@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制の照合を画面へ公開する状態です。
 nonisolated struct SessionRoadRegulationReviewState: Equatable, Sendable {

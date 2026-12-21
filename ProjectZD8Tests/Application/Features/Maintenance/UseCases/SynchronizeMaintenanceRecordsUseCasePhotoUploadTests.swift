@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 整備記録の同期で、写真の画像をカタログから分けてアップロード・取得する分岐を仕様(§9.2)から検証します。
 @MainActor

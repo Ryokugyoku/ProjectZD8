@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車の図に出す、未修理の傷の1か所の印です。
 nonisolated struct MaintenanceDamageMarker: Identifiable, Equatable, Sendable {

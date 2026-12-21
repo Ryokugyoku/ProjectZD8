@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS サイドバー下部の車両セレクターが表示すべき状態とメニュー項目を解決する純粋モデルです。
 struct MacOSSidebarVehicleSelectorState: Equatable {

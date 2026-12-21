@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両識別の結果を台本で決め、呼び出しを記録し、指定時は応答を保留する車両識別ポートの fake です。
 @MainActor

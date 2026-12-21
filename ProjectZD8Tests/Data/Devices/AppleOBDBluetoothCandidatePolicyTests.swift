@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// AppleプラットフォームのBLE一覧が既知OBD候補だけを公開することを検証します。
 final class AppleOBDBluetoothCandidatePolicyTests: XCTestCase {

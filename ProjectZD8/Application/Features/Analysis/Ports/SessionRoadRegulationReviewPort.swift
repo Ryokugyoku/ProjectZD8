@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 1回の走行の交通規制の照合結果を返すポートです。App 層のアダプターが RoadRegulation の判定で実装します。
 @MainActor protocol SessionRoadRegulationReviewPort {

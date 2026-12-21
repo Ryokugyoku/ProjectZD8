@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS設定画面の「OBD 接続と記録」セクションを描画します。
 struct MacOSSettingsOBDSection: View {

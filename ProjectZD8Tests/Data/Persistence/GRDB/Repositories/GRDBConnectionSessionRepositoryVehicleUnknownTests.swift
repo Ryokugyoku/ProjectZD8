@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` の車両不明ログ(終了済み・車両なし・観測VINなし)の照会と、登録車両への紐付けを検証します。
 ///

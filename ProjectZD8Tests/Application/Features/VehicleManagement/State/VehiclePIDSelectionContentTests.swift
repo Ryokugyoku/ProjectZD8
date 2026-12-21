@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehiclePIDSelectionContent` の絞り込み、検索、16 進表記整形を検証します。
 @MainActor

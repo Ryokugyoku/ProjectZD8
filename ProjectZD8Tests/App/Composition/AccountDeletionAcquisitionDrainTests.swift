@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AccountDeletionAcquisitionDrain` が、自動アップロードを止め、記録の終了を要求し、接続が切れるまで上限付きで待つことを検証します。

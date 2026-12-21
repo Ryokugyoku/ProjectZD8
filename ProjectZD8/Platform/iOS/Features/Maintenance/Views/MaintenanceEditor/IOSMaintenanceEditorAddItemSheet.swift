@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細を追加する時に、部品を領域から選ぶか自由記録にするかを選ぶシートです。
 struct IOSMaintenanceEditorAddItemSheet: View {

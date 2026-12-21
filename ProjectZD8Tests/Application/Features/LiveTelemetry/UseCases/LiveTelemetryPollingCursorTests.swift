@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 周回番号・batch番号・取得対象の確定を進める周回の位置を検証します。

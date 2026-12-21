@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 記録を領域で絞り込む Capsule チップの横スクロールバーです。
 struct IOSMaintenanceAreaFilterBar: View {

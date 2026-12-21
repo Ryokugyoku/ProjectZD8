@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 部位の段階締め(トルク・角度)の指定の行と、足す・消すの操作です。
 struct MacOSMaintenanceEditorFastenerStepsView: View {

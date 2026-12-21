@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録が開始入力のアダプター判定結果をmanifestへ保存することと、判定結果の違う取得でプロセス復帰後に
 /// 同じセッションを続けられること(区間・連番・batch番号が続き、保存済みmanifestは最初の値のまま)をメモリ上のGRDBで検証します。

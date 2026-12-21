@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// Transport観測の分類と、要求結果からのbatch失敗の集約を検証します。
 final class AcquisitionTransportOutcomeClassifierTests: XCTestCase {

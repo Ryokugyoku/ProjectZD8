@@ -1,2 +1,3 @@
+import ZD8Domain
 /// DomainのPID能力入力 `AcquisitionPIDCapabilityInput` への互換エイリアスです。
 typealias ConnectionSessionAcquisitionPIDCapabilityInput = AcquisitionPIDCapabilityInput

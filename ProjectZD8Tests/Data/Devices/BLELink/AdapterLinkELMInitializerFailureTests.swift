@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkELMInitializer` が通信失敗を throw し、証跡を返さないことを検証します。
 @MainActor

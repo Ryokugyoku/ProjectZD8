@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選んだ領域の部位ごとに部品を並べます。
 struct IOSMaintenancePartPickerAreaDetail: View {

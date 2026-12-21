@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import ZD8Domain
 
 /// `CLLocation` を Domain の `LocationFix` へ変換します。判断は無効値の除外と単調時刻の補正だけです。
 ///

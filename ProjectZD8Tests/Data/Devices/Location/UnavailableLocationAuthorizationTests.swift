@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `UnavailableLocationAuthorization` が常に非対応を返し、要求を無視することを検証します。
 @MainActor

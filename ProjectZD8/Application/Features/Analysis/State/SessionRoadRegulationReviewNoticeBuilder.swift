@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 照合の結果と一覧の行から、カードに添える注記を選びます。
 ///

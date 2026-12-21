@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceConfirmationTransitions` / `MaintenanceDraftTransitions` / `MaintenanceListTransitions` の未保存破棄ガードを検証します。
 @MainActor

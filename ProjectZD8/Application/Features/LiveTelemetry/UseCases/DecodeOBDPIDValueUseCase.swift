@@ -1,3 +1,4 @@
+import ZD8Domain
 /// PIDテーブルの定義を使って未加工応答バイトを意味のある数値へ変換します。
 struct DecodeOBDPIDValueUseCase {
     /// 定義を取得する永続化境界です。

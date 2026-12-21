@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 全端末セッション削除の副作用順序と状態制約を検証します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取り込みのユースケースを偽物だけで組み立て、通知を期限つきで集め、「途中の状態を残さない」ことを確かめる補助です。
 ///

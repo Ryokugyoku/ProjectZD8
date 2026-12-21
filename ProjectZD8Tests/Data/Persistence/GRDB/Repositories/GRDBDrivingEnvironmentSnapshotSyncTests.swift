@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBDrivingEnvironmentSnapshotRepository.endedSessionIDsWithoutSnapshot` の抽出条件・アカウント分離・並び順を検証します。
 @MainActor

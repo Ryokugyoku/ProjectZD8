@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1つの PID の値を時刻順に並べた列です。
 nonisolated struct RouteAnalysisValueSeries: Equatable, Sendable {
     /// 値を記録した PID です。

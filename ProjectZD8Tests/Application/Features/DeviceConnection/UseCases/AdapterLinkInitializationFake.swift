@@ -1,4 +1,5 @@
 @testable import ProjectZD8
+import ZD8Domain
 
 /// アダプター初期化の fake です。結果は台本かテストからの後渡しで決めます。
 @MainActor

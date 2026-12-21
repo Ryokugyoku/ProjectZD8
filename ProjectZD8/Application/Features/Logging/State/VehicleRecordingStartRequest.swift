@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 手動接続と常駐リンクの両方から記録を始めるための確定済み要求です。
 ///
 /// LiveTelemetry の開始要求へは App の配線で写します(Logging は LiveTelemetry の型に依存しません)。

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RemoveRoadRegulationDatasetUseCase` が、指定の県の有効な版を退役させてから掃除し、他の県の版に触れないことを検証します。
 ///

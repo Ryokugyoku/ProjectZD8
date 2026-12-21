@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの iCloud Repository をメモリ上のレコード(セッション ID → 軌跡と digest)で再現し、
 /// 呼び出しを順に記録して、メソッドごと・セッションごとに失敗を注入できる Fake です。

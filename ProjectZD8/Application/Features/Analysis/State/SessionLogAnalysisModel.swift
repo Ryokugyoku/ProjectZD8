@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ZD8Domain
 
 /// セッションRawログ解析の状態遷移を保持します。
 @MainActor @Observable

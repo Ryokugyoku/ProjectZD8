@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車の図の座標表 `MaintenanceDamageDiagramLayout` を、仕様の表と幾何の性質から検証します。
 final class MaintenanceDamageDiagramLayoutTests: XCTestCase {

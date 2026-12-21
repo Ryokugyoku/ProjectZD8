@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// プロセス復帰時の未終了セッションの欠損記録・続行可否・終了と、続行後の取得の区間・連番を検証します。
 @MainActor

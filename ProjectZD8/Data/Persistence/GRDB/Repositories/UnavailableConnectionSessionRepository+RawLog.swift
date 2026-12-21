@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 extension UnavailableConnectionSessionRepository {
     /// Rawログ読込要求を利用不能として失敗させます。

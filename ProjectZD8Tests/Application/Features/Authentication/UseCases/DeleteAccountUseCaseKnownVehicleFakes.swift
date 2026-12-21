@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 端末キャッシュの車両IDを設定でき、キャッシュ削除を共有履歴へ載せる車両削除Fakeです。
 @MainActor

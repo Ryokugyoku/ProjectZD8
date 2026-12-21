@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// テレメトリサンプル配列から表示順の整列と優先累積距離の抽出を行う純粋ヘルパーです。
 nonisolated enum LiveTelemetrySamplePresentationSupport {

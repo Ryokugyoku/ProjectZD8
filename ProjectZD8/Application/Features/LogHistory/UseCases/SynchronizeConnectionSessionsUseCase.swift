@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続セッション同期で現在端末が担う役割です。
 enum ConnectionSessionSyncDeviceRole: Equatable, Sendable {

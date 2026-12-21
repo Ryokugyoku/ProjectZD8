@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB へ保存する走行環境スナップショットの永続化表現です。
 nonisolated struct DrivingEnvironmentSnapshotRecord: Codable, FetchableRecord, PersistableRecord {

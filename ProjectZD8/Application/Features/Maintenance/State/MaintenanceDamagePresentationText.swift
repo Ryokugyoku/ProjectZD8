@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 傷の場所を固定ローカライズキーへ写像します。
 extension MaintenanceDamageLocation {
     /// 画面表示に使用する固定String Catalogキーです。

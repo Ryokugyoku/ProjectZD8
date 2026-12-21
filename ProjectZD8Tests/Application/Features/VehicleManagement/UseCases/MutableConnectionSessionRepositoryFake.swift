@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存済みセッションを保存・終了の操作で差し替えられる接続セッション Repository の fake です。
 final class MutableConnectionSessionRepositoryFake: ConnectionSessionRepository {

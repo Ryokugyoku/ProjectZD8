@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `MaintenanceModel` のアカウント切替時状態初期化・タスクキャンセル・世代管理を検証します。
 @MainActor

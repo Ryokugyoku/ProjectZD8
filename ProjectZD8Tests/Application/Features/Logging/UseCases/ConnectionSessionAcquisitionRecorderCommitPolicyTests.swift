@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得記録が件数上限・経過時間・flush契機でだけチャンクをcommitすることを検証します。
 ///

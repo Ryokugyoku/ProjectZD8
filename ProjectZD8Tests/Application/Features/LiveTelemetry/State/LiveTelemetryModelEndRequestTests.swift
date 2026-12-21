@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryModel が、ユーザーの[切断]と区別した理由付きの終了要求で、取得記録と終了通知へ同じ理由を渡すことを検証します。
 ///

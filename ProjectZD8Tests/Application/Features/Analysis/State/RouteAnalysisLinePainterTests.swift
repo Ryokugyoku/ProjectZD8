@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 点ごとの色の分類から、地図に描く線をまとめる規則を検証します(設計書 §3.4 `lines`)。
 ///

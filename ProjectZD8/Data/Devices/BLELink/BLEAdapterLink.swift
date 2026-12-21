@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import Foundation
 import OSLog
+import ZD8Domain
 
 /// 登録済みアダプターへ保留中の接続要求を出し続け、状態復元に対応する常駐BLEリンクです。
 ///

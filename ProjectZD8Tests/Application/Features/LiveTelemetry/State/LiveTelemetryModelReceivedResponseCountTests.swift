@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// LiveTelemetryState.receivedResponseCount が応答の受信ごとに増え、新しいセッションで0に戻ることを検証します。
 @MainActor

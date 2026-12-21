@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleConditionSummaryComposition` の DI 組み立てと利用不能 DB フォールバックを検証します。
 @MainActor

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// アカウント削除でCloudKit上のデータを消す3つの境界をまとめた値です。
 @MainActor
 struct AccountCloudDataErasers {

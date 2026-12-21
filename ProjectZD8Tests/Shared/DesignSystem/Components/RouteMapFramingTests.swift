@@ -2,6 +2,7 @@ import CoreLocation
 import MapKit
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RouteMapFraming` の表示範囲の計算(余白・最小の広がり・切り詰め・設定値の補正)を、管理役が確定した式から独立に計算した値で検証します。
 @MainActor

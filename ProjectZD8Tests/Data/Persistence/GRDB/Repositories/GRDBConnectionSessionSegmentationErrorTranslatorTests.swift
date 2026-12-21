@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionSegmentationErrorTranslator` の3分岐(素通し・制約違反・その他)を検証します。
 final class GRDBConnectionSessionSegmentationErrorTranslatorTests: XCTestCase {

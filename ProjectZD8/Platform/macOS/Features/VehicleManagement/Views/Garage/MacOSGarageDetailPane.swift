@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Garage の右ペインで選択車両のプロフィール・ログ実績・PID 構成・操作を表示します。
 struct MacOSGarageDetailPane: View {

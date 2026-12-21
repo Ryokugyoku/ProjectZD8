@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` のセッション状態遷移・削除系メソッドを分岐単位で検証します。
 @MainActor

@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 回復中・一時停止中の表示状態と文言キーを検証します。

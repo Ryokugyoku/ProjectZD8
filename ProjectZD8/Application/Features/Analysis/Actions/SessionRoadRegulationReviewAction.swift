@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析画面の交通規制の照合への操作です。
 enum SessionRoadRegulationReviewAction: Equatable {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 走行環境の地図レイヤーにおける路線区間の分類です。
 ///

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RoadRegulationSettingsModel` の削除(確認してから実行・取り消し・取得済みだけ・取り込み中は削除できない)を検証します。
 @MainActor

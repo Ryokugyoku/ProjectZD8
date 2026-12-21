@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 保存済みPIDログの時系列変換が、Rawログの単調時刻をサンプルへ運ぶことを検証します。
 @MainActor

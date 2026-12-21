@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 受け取った ZIP を新しい版として取り込み、有効にするまでの手順です(設計書 §3.7 の 7〜10、13)。
 ///

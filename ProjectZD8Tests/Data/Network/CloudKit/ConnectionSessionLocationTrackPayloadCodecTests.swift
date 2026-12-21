@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `ConnectionSessionLocationTrackPayloadCodec` の往復と出力形式を検証します。
 ///

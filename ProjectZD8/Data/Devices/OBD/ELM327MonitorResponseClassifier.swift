@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `ATMA`送信後に届いた行の列を受信監視の試行結果へ分類します。
 nonisolated struct ELM327MonitorResponseClassifier: Sendable {

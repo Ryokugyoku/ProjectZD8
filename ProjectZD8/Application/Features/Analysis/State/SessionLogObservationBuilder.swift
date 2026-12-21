@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// タイムライン解析サンプルから Layer 1 観察結果および PII を遮断した Layer 2 AI 要約入力を構築するビルダーです。
 nonisolated enum SessionLogObservationBuilder {

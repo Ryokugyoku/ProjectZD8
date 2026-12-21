@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 共通接続役割へmacOS設定画面固有の表示情報を付与します。
 extension AdapterConnectionRole {

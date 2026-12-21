@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 交通規制データの保存・読取の失敗を `RoadRegulationRepositoryError` へ変換します。
 nonisolated struct GRDBRoadRegulationErrorTranslator: Sendable {

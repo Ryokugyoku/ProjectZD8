@@ -1,6 +1,8 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// DB準備不可時の軌跡同期Repositoryが、すべての操作を明示的な利用不能として失敗させることを検証します。
 final class UnavailableConnectionSessionLocationTrackSyncRepositoryTests: XCTestCase {

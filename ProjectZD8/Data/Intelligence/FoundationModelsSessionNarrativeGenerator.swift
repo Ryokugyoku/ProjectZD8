@@ -1,6 +1,7 @@
 import Foundation
 #if canImport(FoundationModels)
 import FoundationModels
+import ZD8Domain
 #endif
 
 /// Apple `FoundationModels` を用いて決定論的観察結果から安全な自然言語サマリーを生成するアダプターです。

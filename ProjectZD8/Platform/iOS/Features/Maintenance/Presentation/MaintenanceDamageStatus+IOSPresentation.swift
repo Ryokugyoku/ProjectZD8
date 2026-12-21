@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 傷の修理状態を色へ写します。未修理は赤、修理予定はシアン、修理済みは第2階層ラベル色にします。
 extension MaintenanceDamageStatus {

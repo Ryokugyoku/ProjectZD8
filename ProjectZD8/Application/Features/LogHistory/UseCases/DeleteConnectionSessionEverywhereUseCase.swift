@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1件の接続セッションをCloudKitと現在端末から削除します。
 @MainActor
 struct DeleteConnectionSessionEverywhereUseCase {

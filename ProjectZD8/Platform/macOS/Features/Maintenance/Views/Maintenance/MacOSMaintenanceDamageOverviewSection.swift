@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選択車両の未修理の傷を、車の図の上の印で示す区画です。印を押すとその記録を開きます。
 struct MacOSMaintenanceDamageOverviewSection: View {

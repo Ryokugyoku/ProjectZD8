@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 一時停止中の猶予の起点が、一時停止に入った時刻ではなく最後の正応答を受信した時刻であることを検証します。
 ///

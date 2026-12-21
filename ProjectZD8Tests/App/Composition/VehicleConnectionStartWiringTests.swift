@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 接続開始の配線が、登録済み車両と未登録車両それぞれでセッションと取得を正しい車両の状態で始めることを検証します。
 @MainActor

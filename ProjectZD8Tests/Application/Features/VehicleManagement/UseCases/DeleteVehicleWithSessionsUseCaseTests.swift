@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 車両削除が関連セッションを全端末から先に除去することを検証します。
 @MainActor

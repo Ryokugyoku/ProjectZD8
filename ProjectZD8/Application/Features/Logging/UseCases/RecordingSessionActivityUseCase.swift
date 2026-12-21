@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 接続セッション正本とPID継続取得の状態変化・前面復帰を受け、記録中の常時表示(Live Activity)を開始・更新・終了します。
 ///

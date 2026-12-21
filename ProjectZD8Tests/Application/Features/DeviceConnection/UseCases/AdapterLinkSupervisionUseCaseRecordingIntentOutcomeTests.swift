@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// `AdapterLinkSupervisionUseCase` が「記録開始の意思」を期限ちょうどまで使い、1回で消し、処理できない時と期限切れに

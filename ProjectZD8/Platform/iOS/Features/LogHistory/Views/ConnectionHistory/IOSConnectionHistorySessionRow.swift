@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 車両別履歴セクション内で1件の終了済みセッションの概要を示す行ビューです。
 struct IOSConnectionHistorySessionRow: View {

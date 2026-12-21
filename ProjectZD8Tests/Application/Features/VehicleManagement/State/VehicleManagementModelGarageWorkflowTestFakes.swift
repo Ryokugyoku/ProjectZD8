@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `VehicleManagementModelGarageWorkflowTests` 用のゲート付きテストダブル群です。
 @MainActor

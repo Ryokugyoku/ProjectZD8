@@ -1,4 +1,5 @@
 import Observation
+import ZD8Domain
 
 /// 車両を特定できなかったログ(車両なし・観測VINなし)の警告と、登録済みの車両への紐付けを保持するモデルです。
 ///

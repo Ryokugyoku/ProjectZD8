@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// 取り込み中の版へ、規制と升目の索引の行をまとめて挿入します。
 ///

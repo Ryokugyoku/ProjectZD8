@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS のセッション解析の概要表示です。サンプル品質、走行サマリー、速度帯・回転域ランキング、部品・系統を一覧化します。
 struct MacOSSessionLogAnalysisOverview: View {

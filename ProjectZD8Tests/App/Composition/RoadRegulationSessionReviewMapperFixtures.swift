@@ -1,5 +1,7 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
+import ZD8DomainTestSupport
 
 /// 交通規制の照合結果の写し(Mapper・アダプター)のテストで、判定の報告と期待する entry を組み立てる補助です。
 ///

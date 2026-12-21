@@ -1,6 +1,7 @@
 import CloudKit
 import CryptoKit
 import Foundation
+import ZD8Domain
 
 /// CloudKit private databaseで接続セッションAssetとMac取込受領証を交換します。
 @MainActor

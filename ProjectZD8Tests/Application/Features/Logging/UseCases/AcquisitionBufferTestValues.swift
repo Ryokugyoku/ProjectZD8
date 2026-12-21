@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 取得バッファ系の純粋型のテストが共有する値を生成します。
 enum AcquisitionBufferTestValues {

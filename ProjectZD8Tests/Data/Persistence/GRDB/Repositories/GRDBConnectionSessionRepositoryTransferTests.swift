@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `GRDBConnectionSessionRepository` のCloudKit概要取込とRaw転送復元を分岐・境界単位で検証します。
 @MainActor

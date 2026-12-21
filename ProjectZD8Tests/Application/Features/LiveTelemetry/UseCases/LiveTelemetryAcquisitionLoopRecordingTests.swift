@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 取得ループと記録ポートの連携、記録失敗時の終了、記録ポートなしの経路を検証します。

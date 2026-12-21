@@ -1,6 +1,7 @@
 #if os(iOS) || os(macOS)
 import CoreBluetooth
 import Foundation
+import ZD8Domain
 
 /// CoreBluetoothを使ってAppleデバイス周辺のBluetooth Low Energy候補を一定時間探索します。
 @MainActor

@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityOperationSequencer` の世代管理・直列実行・世代と表示状態による実行判定・失敗後の継続を検証します。
 ///

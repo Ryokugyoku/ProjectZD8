@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDBへ保存する、交通規制データの版ごとの拒否件数の永続化表現です。
 nonisolated struct RoadRegulationDatasetRejectionRecord: Codable, FetchableRecord, PersistableRecord {

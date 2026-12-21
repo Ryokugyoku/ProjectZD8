@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB/SQLiteへ接続セッションの位置サンプルと位置記録事象を保存します。
 nonisolated final class GRDBConnectionSessionLocationRepository: ConnectionSessionLocationRepository {

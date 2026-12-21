@@ -1,5 +1,6 @@
 import CloudKit
 import Foundation
+import ZD8Domain
 
 /// 軌跡の CloudKit レコードと値を相互に変換し、recordName を決めます。
 ///

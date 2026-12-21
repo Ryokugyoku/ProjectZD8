@@ -1,3 +1,4 @@
+import ZD8Domain
 /// リアルタイムPID取得と表示に必要な現在状態です。
 struct LiveTelemetryState: Equatable {
     /// PID読取処理の現在段階です。

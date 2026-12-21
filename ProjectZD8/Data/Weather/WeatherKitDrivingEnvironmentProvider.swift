@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import WeatherKit
+import ZD8Domain
 
 /// WeatherKit とローカル格子キャッシュを用いてサンプリング地点列の気象データを取得するプロバイダです。
 ///

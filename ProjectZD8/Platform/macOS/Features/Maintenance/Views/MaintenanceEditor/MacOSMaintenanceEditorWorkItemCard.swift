@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細1件のカードです。部品、作業の型、区分ごとの入力欄、次回目安、費用、メモ、写真の紐づけを持ちます。
 struct MacOSMaintenanceEditorWorkItemCard: View {

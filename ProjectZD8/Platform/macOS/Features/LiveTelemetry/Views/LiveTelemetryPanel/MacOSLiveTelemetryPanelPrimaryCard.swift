@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 主要 PID の現在値を示す KPI カードです。タップまたは説明ボタンから PID 説明のポップオーバーを開きます。
 struct MacOSLiveTelemetryPanelPrimaryCard: View {

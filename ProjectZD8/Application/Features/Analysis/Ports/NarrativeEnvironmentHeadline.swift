@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 生 GPS 座標や地名を一切含まない、気象・環境条件の安全な数値要約です。
 nonisolated struct NarrativeEnvironmentHeadline: Equatable, Sendable {

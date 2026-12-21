@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 地図の線の色分けの方法です。
 nonisolated enum RouteAnalysisColoring: Equatable, Sendable {
     /// 色分けしません(基本の色)。

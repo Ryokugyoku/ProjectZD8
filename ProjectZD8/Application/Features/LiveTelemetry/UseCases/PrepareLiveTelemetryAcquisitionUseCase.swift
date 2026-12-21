@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 取得開始前に、車両の登録状態に応じて取得対象のPID定義とcapabilityを確定します。
 ///
 /// 登録済み車両: 車両別の収集トグル(`isCollectionEnabled`)が切られたPIDは

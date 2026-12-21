@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両コンディション総括画面の環境条件フィルタと 1〜2 行環境サマリーを構築する純粋表示モデルです。
 nonisolated struct VehicleConditionEnvironmentSummary: Equatable, Sendable {

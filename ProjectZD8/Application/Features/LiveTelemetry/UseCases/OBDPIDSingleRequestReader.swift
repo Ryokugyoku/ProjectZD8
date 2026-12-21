@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 1件のPID要求を送り、その結果をTransport観測へ変換します。
 nonisolated struct OBDPIDSingleRequestReader: Sendable {
     /// PID単位のtyped Transport観測を返す取得境界です。

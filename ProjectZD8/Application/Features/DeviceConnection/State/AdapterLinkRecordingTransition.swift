@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両検知後の通知・記録開始と、記録終了から待機へ戻るまでを決める純粋な遷移です。
 nonisolated struct AdapterLinkRecordingTransition: Sendable {

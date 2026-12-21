@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 明細のセクションを並べ、明細の追加を受け付けます。
 struct IOSMaintenanceEditorWorkItemsSection: View {

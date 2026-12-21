@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 重ね合わせの時刻の範囲から、地図に重ねる強調の線を作る規則を検証します(設計書 §1-4、§3.4 `RouteAnalysisHighlightBuilder`)。
 ///

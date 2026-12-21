@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 交通規制の照合の一覧の1行です。文字列は表示用に解決済み、またはローカライズキーです。
 nonisolated struct SessionRoadRegulationReviewRow: Identifiable, Equatable, Sendable {

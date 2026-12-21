@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// ユーザー確認済みのZD8専用読取りPID定義を提供します。
 enum ZD8OBDPIDSeed {

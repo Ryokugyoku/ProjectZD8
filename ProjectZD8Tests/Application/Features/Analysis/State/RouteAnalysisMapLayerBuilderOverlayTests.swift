@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 重ね合わせ(軌跡の区間 → 分類)を受け取った時の地図の層を検証します(設計書 §1-4、§2.2、§3.4)。
 ///

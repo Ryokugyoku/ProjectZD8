@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `Analysis` Feature テスト用の走行環境ポート Fake です。
 @MainActor

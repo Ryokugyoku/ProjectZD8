@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// 選択車両の絞り込み可能な終了済みセッション一覧画面です。
 struct IOSConnectionHistoryVehicleSessionsView: View {

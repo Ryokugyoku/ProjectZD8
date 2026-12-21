@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import ZD8Domain
 
 /// GRDB へ保存する走行環境観測サンプルの永続化表現です。
 nonisolated struct DrivingEnvironmentSampleRecord: Codable, FetchableRecord, PersistableRecord {

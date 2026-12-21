@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `SessionAnalysisSummaryStats` の統計抽出・未取得除外・単位補完・高温ピーク強調境界を検証します。
 @MainActor

@@ -1,5 +1,6 @@
 import Foundation
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 連続取得区間をメモリ上に保持し、終了の失敗も指定できる区間Repositoryです。
 final class AcquisitionSegmentRepositorySpy: ConnectionSessionSegmentRepository, @unchecked Sendable {

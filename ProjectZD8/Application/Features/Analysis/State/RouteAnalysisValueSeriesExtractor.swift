@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 解析の時系列から、1つの PID の値の列と、時計の判定に使う時刻の組を取り出します。
 nonisolated struct RouteAnalysisValueSeriesExtractor: Sendable {

@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// `RouteAnalysisModel` の作り直し（時刻合わせ・選択肢・地図レイヤー・グラフ生成）に用いる型と純粋処理です。
 extension RouteAnalysisModel {

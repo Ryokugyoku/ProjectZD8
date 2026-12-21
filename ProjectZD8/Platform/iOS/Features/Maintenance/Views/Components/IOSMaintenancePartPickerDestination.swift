@@ -1,3 +1,4 @@
+import ZD8Domain
 #if os(iOS)
 /// 部品の選択で、領域から先へ進む遷移先です。
 enum IOSMaintenancePartPickerDestination: Hashable {

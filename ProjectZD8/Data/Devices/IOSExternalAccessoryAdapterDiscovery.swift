@@ -1,6 +1,7 @@
 #if os(iOS)
 @preconcurrency import ExternalAccessory
 import Foundation
+import ZD8Domain
 
 /// iOSが現在のアプリへ公開した接続済みExternalAccessory候補を取得します。
 @MainActor

@@ -1,3 +1,4 @@
+import ZD8Domain
 /// アカウントに属するCloudKit車両カタログ、ローカルGRDB車両行、旧キャッシュを消去します。
 @MainActor
 protocol AccountVehicleDataErasurePort: AnyObject {

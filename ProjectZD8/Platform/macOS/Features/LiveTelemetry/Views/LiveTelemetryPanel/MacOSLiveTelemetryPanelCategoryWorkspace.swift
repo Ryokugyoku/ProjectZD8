@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// カテゴリフィルタチップで分類を選び、選んだ分類の詳細 PID 一覧を表示する区画です。
 struct MacOSLiveTelemetryPanelCategoryWorkspace: View {

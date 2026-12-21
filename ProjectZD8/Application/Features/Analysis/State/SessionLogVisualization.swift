@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// PID時系列の1系列を用途別表示と折れ線グラフへ渡す状態です。
 struct SessionPIDSeries: Identifiable, Equatable, Sendable {

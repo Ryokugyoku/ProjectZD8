@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS Maintenance 詳細ペインで選択中整備記録の作業項目・締結トルク・損傷・写真・メモを描画します。
 struct MacOSMaintenanceDetailCards: View {

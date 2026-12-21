@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iPhone の車両編集フォームで動力分類とエネルギー種別を選択します。
 struct IOSVehicleEditorEnergySection: View {

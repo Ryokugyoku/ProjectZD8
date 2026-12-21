@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 日付の絞り込みを有効にした時の初期日を、終了済みセッションの開始日時から決めます。
 struct ConnectionHistoryFilterDateFallback {

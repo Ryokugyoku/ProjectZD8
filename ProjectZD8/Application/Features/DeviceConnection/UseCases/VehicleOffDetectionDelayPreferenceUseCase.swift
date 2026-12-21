@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 「エンジン停止とみなす時間」の設定を読み書きします。
 struct VehicleOffDetectionDelayPreferenceUseCase {
     /// 設定の保存境界です。

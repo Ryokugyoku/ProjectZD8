@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 車両確認中の進行状況です。確認窓の終了時刻と実行済みの確認回数で再確認の上限を決めます。
 nonisolated struct AdapterLinkVehicleConfirmation: Equatable, Sendable {

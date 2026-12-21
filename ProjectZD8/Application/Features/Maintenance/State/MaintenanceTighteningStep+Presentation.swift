@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 段階締めの1段階の表示用の値とキーです。
 nonisolated extension MaintenanceTighteningStep {

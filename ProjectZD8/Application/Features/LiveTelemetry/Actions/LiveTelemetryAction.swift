@@ -1,3 +1,4 @@
+import ZD8Domain
 /// リアルタイムPID取得をApplicationへ通知する操作です。
 enum LiveTelemetryAction: Equatable {
     /// 指定OBD終端から、登録済み車両(車種適用済み)または未登録車両の継続取得開始を要求します。

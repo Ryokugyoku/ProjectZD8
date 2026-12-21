@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// セッション削除で位置・事象の行が消えること、Rawログの端末退避と転送の復元では残ることを検証します。
 @MainActor

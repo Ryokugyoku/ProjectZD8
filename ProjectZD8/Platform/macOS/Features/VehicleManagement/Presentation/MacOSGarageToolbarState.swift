@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import ZD8Domain
 
 /// macOS Garage 画面上部ツールバーの表示項目と有効状態を算出する純粋状態です。
 struct MacOSGarageToolbarState: Equatable {

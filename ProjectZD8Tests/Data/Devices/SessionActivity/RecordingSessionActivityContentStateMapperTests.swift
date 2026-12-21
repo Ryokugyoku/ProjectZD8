@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityContentStateMapper` が Application の表示内容を同じ意味の `ContentState` へ写すことを、分岐ごとに検証します。
 ///

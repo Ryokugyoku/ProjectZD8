@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `WeatherGridCacheKey` の 5 km 空間格子量子化・高緯度クランプ・UTC 1 時間バケット境界を検証します。
 final class WeatherGridCacheKeyTests: XCTestCase {

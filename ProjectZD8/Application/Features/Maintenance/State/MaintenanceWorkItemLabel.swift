@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 明細の見出しと選べる作業の型です。
 nonisolated struct MaintenanceWorkItemLabel: Equatable, Sendable {

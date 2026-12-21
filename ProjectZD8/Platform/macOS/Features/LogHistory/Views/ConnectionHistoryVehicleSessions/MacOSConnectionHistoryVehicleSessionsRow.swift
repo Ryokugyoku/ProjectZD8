@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 1 件の終了済みセッションを日時、取得元、保管状態、時間、走行距離、終了理由で示す一覧行です。
 struct MacOSConnectionHistoryVehicleSessionsRow: View {

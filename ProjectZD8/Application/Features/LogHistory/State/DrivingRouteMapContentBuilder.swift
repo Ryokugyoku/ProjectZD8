@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 走行ルートを、地図に描く形(間引いた折れ線・端の印・表示範囲)へ変換します。
 ///
 /// MapKit の型は使わず、座標は `GeoCoordinate`、範囲は `GeoBoundingBox` で表します。

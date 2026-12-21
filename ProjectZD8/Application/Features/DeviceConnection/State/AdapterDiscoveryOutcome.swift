@@ -1,3 +1,4 @@
+import ZD8Domain
 /// 最新のアダプター探索がApplication境界へ返す結果です。
 enum AdapterDiscoveryOutcome: Equatable {
     /// 候補一覧の取得に成功しました。

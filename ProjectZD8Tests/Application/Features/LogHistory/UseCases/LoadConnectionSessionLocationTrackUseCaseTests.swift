@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 走行ルートの取得ユースケースが、ローカルの状態と iCloud の状態に応じて、取得・復元・出どころの値を仕様どおりに返すことを検証します。
 @MainActor

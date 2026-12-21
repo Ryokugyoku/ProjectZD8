@@ -1,3 +1,4 @@
+import ZD8Domain
 /// ECUへService 01の対応PIDビットマップ(PID 00/20/40…)を問い合わせ、対応を返した標準PIDを求めます。
 struct DiscoverSupportedStandardPIDsUseCase: Sendable {
     /// 対応PIDビットマップを読み取る取得境界です。

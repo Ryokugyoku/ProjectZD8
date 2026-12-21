@@ -1,4 +1,5 @@
 import Foundation
+import ZD8Domain
 
 /// 物理通信なしで決定的なデモ車両識別観測を返します。
 struct DemoVehicleIdentificationAdapter: VehicleIdentificationPort {

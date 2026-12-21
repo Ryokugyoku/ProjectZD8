@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `AdapterLinkSupervisionTransition` が、監視下の記録開始が辞退・失敗(終了理由なし)で終わった後、
 /// リンクが `ready` なら延長確認と同じ間隔(5秒)の待ちを挟んでから車両確認(再初期化)へ戻ることを検証します(S1-3)。

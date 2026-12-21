@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 常駐リンク監視からの記録開始要求を受けた `VehicleRecordingCoordinator` が、
 /// VIN で登録済み車両を照合し、接続セッションとテレメトリを仕様どおりに始めることを検証します。

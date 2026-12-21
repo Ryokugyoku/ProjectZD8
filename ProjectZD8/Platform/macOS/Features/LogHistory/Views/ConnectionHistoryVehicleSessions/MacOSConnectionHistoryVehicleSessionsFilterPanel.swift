@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// 日付範囲、終了理由、並び順を同時指定できる絞り込みパネルです。
 struct MacOSConnectionHistoryVehicleSessionsFilterPanel: View {

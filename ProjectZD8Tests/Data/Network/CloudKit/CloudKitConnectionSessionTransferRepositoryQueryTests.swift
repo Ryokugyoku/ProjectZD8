@@ -3,6 +3,7 @@ import CryptoKit
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `CloudKitConnectionSessionTransferRepository` の `CloudKitPrivateRecordStore` 委譲・`unknownItem` 耐性・`desiredKeys` を検証します。
 @MainActor
