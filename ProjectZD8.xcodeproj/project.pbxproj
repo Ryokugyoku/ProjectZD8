@@ -10,6 +10,7 @@
 		A1B2C3D40000000000000001 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000002 /* GRDB */; };
 		A1B2C3D40000000000000004 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D40000000000000002 /* GRDB */; };
 		B7E1A0000000000000000003 /* RecordingSessionLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B7E1A0000000000000000002 /* RecordingSessionLiveActivity.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D1E2F3A40000000000000003 /* ZD8Domain in Frameworks */ = {isa = PBXBuildFile; productRef = D1E2F3A40000000000000002 /* ZD8Domain */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -131,6 +132,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D40000000000000001 /* GRDB in Frameworks */,
+				D1E2F3A40000000000000003 /* ZD8Domain in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -205,6 +207,7 @@
 			packageProductDependencies = (
 				A1B2C3D40000000000000002 /* GRDB */,
 				A1B2C3D40000000000000002 /* GRDB */,
+				D1E2F3A40000000000000002 /* ZD8Domain */,
 			);
 			productName = ProjectZD8;
 			productReference = 9C6E28D7300C7A9200C839C2 /* RevTorque Insight.app */;
@@ -325,6 +328,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A1B2C3D40000000000000003 /* XCRemoteSwiftPackageReference "GRDB.swift" */,
+				D1E2F3A40000000000000001 /* XCLocalSwiftPackageReference "Packages" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9C6E28D8300C7A9200C839C2 /* Products */;
@@ -857,6 +861,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		D1E2F3A40000000000000001 /* XCLocalSwiftPackageReference "Packages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		A1B2C3D40000000000000003 /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -873,6 +884,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A1B2C3D40000000000000003 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
+		};
+		D1E2F3A40000000000000002 /* ZD8Domain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D1E2F3A40000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = ZD8Domain;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

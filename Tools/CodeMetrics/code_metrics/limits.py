@@ -32,7 +32,11 @@ BASELINE_SCAN_DIRS = (
     "ProjectZD8Tests",
     "ProjectZD8UITests",
     "RecordingSessionLiveActivity",
+    "Packages",
 )
+
+# 全件走査時に枝刈りして除外するディレクトリ。
+EXCLUDED_SCAN_DIRS = (".build", ".swiftpm")
 
 # ルートからのベースラインファイルの相対パス。
 BASELINE_RELATIVE_PATH = "Tools/CodeMetrics/baseline.json"
