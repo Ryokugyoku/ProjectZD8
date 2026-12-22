@@ -130,4 +130,112 @@ final class GRDBVehicleRepositoryTests: XCTestCase {
         XCTAssertTrue(clearedA.isEmpty)
         XCTAssertEqual(stillKeptB, [b1])
     }
+
+    /// `analysisPreferences` の SQLite 往復保存と、`deleteVehicle` 墓石化時の `photoData` / `analysisPreferences` クリアを検証します。
+    ///
+    /// 責務: オイル熱負荷しきい値・トランスミッション設定の往復永続化と、削除墓石構築時の付帯設定消去を確認します。
+    func testSaveLoadRoundTripsAnalysisPreferencesAndDeleteClearsThemOnTombstone() async throws {
+        let deleteDate = Date(timeIntervalSince1970: 800)
+        let repository = try GRDBVehicleRepository(databaseQueue: DatabaseQueue(), now: { deleteDate })
+        let preferences = VehicleAnalysisPreferences(
+            oilThermalProfile: OilThermalThresholdProfile(
+                warningTemperatureCelsius: 112.5,
+                severeTemperatureCelsius: 124.5,
+                coldRunThresholdCelsius: 66.0,
+                sourcePresetKind: .custom
+            ),
+            transmissionProfile: TransmissionAnalysisProfile(
+                mode: .stepped,
+                finalDriveRatio: 4.1,
+                gearRatios: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767],
+                tireCircumferenceMeters: 1.985,
+                presetCode: "ZD8-MT"
+            )
+        )
+        let vehicle = VehicleProfile(
+            id: VehicleID(),
+            vin: "JF1ZD8A11P9000777",
+            name: "BRZ Custom",
+            photoData: Data([0x10, 0x20, 0x30]),
+            updatedAt: Date(timeIntervalSince1970: 500),
+            analysisPreferences: preferences
+        )
+
+        try await repository.saveVehicle(vehicle, for: "account-a")
+        let loaded = try await repository.loadVehicles(for: "account-a")
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded.first?.analysisPreferences, preferences)
+        XCTAssertEqual(loaded.first?.photoData, Data([0x10, 0x20, 0x30]))
+
+        try await repository.deleteVehicle(id: vehicle.id, for: "account-a")
+        let activeAfterDelete = try await repository.loadVehicles(for: "account-a")
+        XCTAssertTrue(activeAfterDelete.isEmpty)
+
+        let allStored = try await repository.allVehiclesIncludingDeleted(for: "account-a")
+        let tombstone = try XCTUnwrap(allStored.first)
+        XCTAssertEqual(tombstone.deletedAt, deleteDate)
+        XCTAssertEqual(tombstone.updatedAt, deleteDate)
+        XCTAssertNil(tombstone.photoData)
+        XCTAssertNil(tombstone.analysisPreferences)
+    }
+
+    /// `vehicles.payload` に `analysisPreferences` キーを持たない旧 JSON が保存された既存 DB 行を正常に復号できることを検証します。
+    ///
+    /// 責務: アプリ更新前の既存 SQLite 行を読み出した際に `analysisPreferences == nil` として後方互換復元されることを確認します。
+    func testLoadVehiclesDecodesLegacyPayloadWithoutAnalysisPreferencesKey() async throws {
+        let queue = try DatabaseQueue()
+        let repository = try GRDBVehicleRepository(databaseQueue: queue)
+        let vehicleID = VehicleID()
+        let updatedAt = Date(timeIntervalSince1970: 1_234)
+
+        let legacyTemplate = VehicleProfile(
+            id: vehicleID,
+            vin: "JF1ZD8A11P9000555",
+            obdIdentifier: "OBD-LEGACY",
+            name: "Legacy BRZ",
+            manufacturer: "SUBARU",
+            engineModel: "FA24",
+            powertrain: .combustion,
+            energySources: [.gasolineRegular],
+            tankCapacityLiters: 50.0,
+            modelYear: 2022,
+            note: "旧形式レコード",
+            isDefault: true,
+            updatedAt: updatedAt,
+            deletedAt: nil,
+            analysisPreferences: nil
+        )
+        let encoded = try JSONEncoder().encode(legacyTemplate)
+        var jsonObject = try XCTUnwrap(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        jsonObject.removeValue(forKey: "analysisPreferences")
+        XCTAssertNil(jsonObject["analysisPreferences"])
+        let legacyPayload = try JSONSerialization.data(withJSONObject: jsonObject)
+
+        try await queue.write { database in
+            try database.execute(
+                sql: """
+                    INSERT INTO vehicles (id, accountIdentifier, vin, obdIdentifier, updatedAt, deletedAt, payload)
+                    VALUES (?, ?, ?, ?, ?, NULL, ?)
+                    """,
+                arguments: [
+                    vehicleID.rawValue.uuidString.lowercased(),
+                    "account-legacy",
+                    "JF1ZD8A11P9000555",
+                    "OBD-LEGACY",
+                    updatedAt,
+                    legacyPayload
+                ]
+            )
+        }
+
+        let loaded = try await repository.loadVehicles(for: "account-legacy")
+        XCTAssertEqual(loaded.count, 1)
+        let restored = try XCTUnwrap(loaded.first)
+        XCTAssertEqual(restored.id, vehicleID)
+        XCTAssertEqual(restored.name, "Legacy BRZ")
+        XCTAssertEqual(restored.manufacturer, "SUBARU")
+        XCTAssertEqual(restored.engineModel, "FA24")
+        XCTAssertEqual(restored.note, "旧形式レコード")
+        XCTAssertNil(restored.analysisPreferences)
+    }
 }

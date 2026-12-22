@@ -5,9 +5,9 @@ import ZD8Domain
 
 /// DB準備不可時の位置Repositoryが、すべての操作を明示的な利用不能として失敗させることを検証します。
 final class UnavailableConnectionSessionLocationRepositoryTests: XCTestCase {
-    /// 追記と読出しの4メソッドはすべて利用不能で失敗します。
+    /// 追記と単一・一括読出しの5メソッドはすべて利用不能で失敗します。
     ///
-    /// 責務: 位置・事象の追記と読出しが、成功や空配列を返さないことを確認します。
+    /// 責務: 位置・事象の追記と単一・一括読出し（空配列含む）が、成功や空配列・空辞書を返さないことを確認します。
     func testAllOperationsThrowUnavailable() throws {
         let repository = UnavailableConnectionSessionLocationRepository()
         let sessionID = ConnectionSessionID()
@@ -20,6 +20,8 @@ final class UnavailableConnectionSessionLocationRepositoryTests: XCTestCase {
 
         assertUnavailable { try repository.appendSample(fix, for: sessionID) }
         assertUnavailable { _ = try repository.samples(for: sessionID) }
+        assertUnavailable { _ = try repository.altitudeAndSpeedSummaries(for: [sessionID]) }
+        assertUnavailable { _ = try repository.altitudeAndSpeedSummaries(for: []) }
         assertUnavailable { try repository.appendEvent(.recording, occurredAt: Date(timeIntervalSince1970: 2), for: sessionID) }
         assertUnavailable { _ = try repository.events(for: sessionID) }
     }

@@ -32,6 +32,28 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
     public var updatedAt: Date
     /// 端末間削除同期のための削除日時です。未削除なら `nil` です。
     public var deletedAt: Date?
+    /// 車両ごとの解析専用設定（オイル熱負荷しきい値・トランスミッション設定）です。
+    public var analysisPreferences: VehicleAnalysisPreferences?
+
+    /// 符号化・復号に使うキーです。
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case vin
+        case obdIdentifier
+        case name
+        case manufacturer
+        case engineModel
+        case powertrain
+        case energySources
+        case tankCapacityLiters
+        case modelYear
+        case note
+        case photoData
+        case isDefault
+        case updatedAt
+        case deletedAt
+        case analysisPreferences
+    }
 
     /// VINとOBD由来識別子を混同せず表示用の代表値を返します。
     public var displayIdentifier: String {
@@ -56,7 +78,8 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         photoData: Data? = nil,
         isDefault: Bool = false,
         updatedAt: Date = Date(),
-        deletedAt: Date? = nil
+        deletedAt: Date? = nil,
+        analysisPreferences: VehicleAnalysisPreferences? = nil
     ) {
         self.id = id
         self.vin = vin
@@ -73,5 +96,57 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         self.isDefault = isDefault
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
+        self.analysisPreferences = analysisPreferences
+    }
+
+    /// デコーダから車両プロフィールを復元します。
+    ///
+    /// 責務: 既存必須フィールドの厳格復号を維持しつつ、`analysisPreferences` 欠落 JSON を `nil` として後方互換復号します。
+    /// - Parameter decoder: デコーダ。
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(VehicleID.self, forKey: .id)
+        vin = try container.decode(String.self, forKey: .vin)
+        obdIdentifier = try container.decodeIfPresent(String.self, forKey: .obdIdentifier)
+        name = try container.decode(String.self, forKey: .name)
+        manufacturer = try container.decode(String.self, forKey: .manufacturer)
+        engineModel = try container.decode(String.self, forKey: .engineModel)
+        powertrain = try container.decode(VehiclePowertrainKind.self, forKey: .powertrain)
+        energySources = try container.decode([VehicleEnergySource].self, forKey: .energySources)
+        tankCapacityLiters = try container.decodeIfPresent(Double.self, forKey: .tankCapacityLiters)
+        modelYear = try container.decodeIfPresent(Int.self, forKey: .modelYear)
+        note = try container.decode(String.self, forKey: .note)
+        photoData = try container.decodeIfPresent(Data.self, forKey: .photoData)
+        isDefault = try container.decode(Bool.self, forKey: .isDefault)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
+        analysisPreferences = try container.decodeIfPresent(
+            VehicleAnalysisPreferences.self,
+            forKey: .analysisPreferences
+        )
+    }
+
+    /// エンコーダへ車両プロフィールを書き出します。
+    ///
+    /// 責務: 全車両プロフィール項目および設定済みの `analysisPreferences` を符号化します。
+    /// - Parameter encoder: エンコーダ。
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(vin, forKey: .vin)
+        try container.encodeIfPresent(obdIdentifier, forKey: .obdIdentifier)
+        try container.encode(name, forKey: .name)
+        try container.encode(manufacturer, forKey: .manufacturer)
+        try container.encode(engineModel, forKey: .engineModel)
+        try container.encode(powertrain, forKey: .powertrain)
+        try container.encode(energySources, forKey: .energySources)
+        try container.encodeIfPresent(tankCapacityLiters, forKey: .tankCapacityLiters)
+        try container.encodeIfPresent(modelYear, forKey: .modelYear)
+        try container.encode(note, forKey: .note)
+        try container.encodeIfPresent(photoData, forKey: .photoData)
+        try container.encode(isDefault, forKey: .isDefault)
+        try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
+        try container.encodeIfPresent(analysisPreferences, forKey: .analysisPreferences)
     }
 }

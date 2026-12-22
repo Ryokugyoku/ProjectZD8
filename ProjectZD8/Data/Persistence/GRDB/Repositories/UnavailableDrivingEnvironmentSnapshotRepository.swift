@@ -20,6 +20,21 @@ nonisolated struct UnavailableDrivingEnvironmentSnapshotRepository: DrivingEnvir
         throw DrivingEnvironmentError.persistenceUnavailable
     }
 
+    /// 常に読取失敗を通知します。
+    ///
+    /// 責務: 複数セッションスナップショット一括読取を利用不能エラーへ変換し、空辞書として扱いません。
+    /// - Parameters:
+    ///   - sessionIDs: 使用しない接続セッション識別子配列。
+    ///   - accountIdentifier: 使用しないアカウント識別子。
+    /// - Returns: 正常終了しません。
+    /// - Throws: 常に `DrivingEnvironmentError.persistenceUnavailable`。
+    nonisolated func snapshots(
+        for sessionIDs: [ConnectionSessionID],
+        accountIdentifier: String
+    ) throws -> [ConnectionSessionID: DrivingEnvironmentSnapshot] {
+        throw DrivingEnvironmentError.persistenceUnavailable
+    }
+
     /// 常に保存失敗を通知します。
     ///
     /// 責務: スナップショット保存を利用不能エラーへ変換し、成功として扱いません。

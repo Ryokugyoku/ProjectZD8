@@ -5,9 +5,9 @@ import ZD8Domain
 
 /// DB 準備不可時の走行環境スナップショット Repository が、すべての操作を `.persistenceUnavailable` として失敗させることを検証します。
 final class UnavailableDrivingEnvironmentSnapshotRepositoryTests: XCTestCase {
-    /// 7 つすべての操作が `DrivingEnvironmentError.persistenceUnavailable` を送出することを検証します。
+    /// 一括読取を含むすべての操作が `DrivingEnvironmentError.persistenceUnavailable` を送出することを検証します。
     ///
-    /// 責務: 読取・保存・削除・一覧取得・完了記録のいずれの操作も、成功や `nil`・空配列へ潰されないことを確認します。
+    /// 責務: 読取・一括読取（空配列含む）・保存・削除・一覧取得・完了記録のいずれの操作も、成功や `nil`・空配列・空辞書へ潰されないことを確認します。
     func testAllOperationsThrowPersistenceUnavailable() throws {
         let repository = UnavailableDrivingEnvironmentSnapshotRepository()
         let sessionID = ConnectionSessionID()
@@ -30,6 +30,8 @@ final class UnavailableDrivingEnvironmentSnapshotRepositoryTests: XCTestCase {
         )
 
         assertPersistenceUnavailable { _ = try repository.snapshot(for: sessionID, accountIdentifier: "account-a") }
+        assertPersistenceUnavailable { _ = try repository.snapshots(for: [sessionID], accountIdentifier: "account-a") }
+        assertPersistenceUnavailable { _ = try repository.snapshots(for: [], accountIdentifier: "account-a") }
         assertPersistenceUnavailable { try repository.save(snapshot, isPendingRemoteUpload: true) }
         assertPersistenceUnavailable { try repository.delete(sessionID: sessionID, accountIdentifier: "account-a") }
         assertPersistenceUnavailable { try repository.deleteAll(for: "account-a") }

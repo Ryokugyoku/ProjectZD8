@@ -85,6 +85,33 @@ nonisolated final class ConnectionSessionLocationRepositorySpy: ConnectionSessio
         storedFixes(for: sessionID).enumerated().map { ConnectionSessionLocationSample(sequence: Int64($0.offset), fix: $0.element) }
     }
 
+    /// 複数セッションの標高・速度解析用サンプル列を一括で返します。
+    ///
+    /// 責務: 保持中の位置情報から対象セッションの軽量投影サンプル列を連番昇順で組み立てます。
+    /// - Parameter sessionIDs: 対象の接続セッション識別子配列。
+    /// - Returns: セッション別の軽量サンプル列辞書。
+    func altitudeAndSpeedSummaries(
+        for sessionIDs: [ConnectionSessionID]
+    ) throws -> [ConnectionSessionID: [SessionElevationSpeedSample]] {
+        var result: [ConnectionSessionID: [SessionElevationSpeedSample]] = [:]
+        for sessionID in sessionIDs {
+            let fixes = storedFixes(for: sessionID)
+            guard !fixes.isEmpty else { continue }
+            result[sessionID] = fixes.enumerated().compactMap { offset, fix in
+                SessionElevationSpeedSample(
+                    sequence: Int64(offset),
+                    observedAt: fix.observedAt,
+                    latitude: fix.latitude,
+                    longitude: fix.longitude,
+                    altitudeMeters: fix.altitudeMeters,
+                    verticalAccuracyMeters: fix.verticalAccuracyMeters,
+                    speedMetersPerSecond: fix.speedMetersPerSecond
+                )
+            }
+        }
+        return result
+    }
+
     /// 状態変化を1件追記します。
     ///
     /// 責務: 失敗の指定があれば `.unavailable` を投げ、なければ番号を付けてセッションの末尾へ追加します。

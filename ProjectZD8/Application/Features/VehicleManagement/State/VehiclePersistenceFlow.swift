@@ -100,7 +100,8 @@ struct VehiclePersistenceFlow {
             photoData: vehicle.photoData,
             isDefault: vehicle.isDefault,
             updatedAt: updatedAt,
-            deletedAt: vehicle.deletedAt
+            deletedAt: vehicle.deletedAt,
+            analysisPreferences: vehicle.analysisPreferences
         )
     }
 

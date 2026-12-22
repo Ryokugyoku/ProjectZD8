@@ -208,4 +208,110 @@ final class GRDBConnectionSessionLocationRepositoryTests: XCTestCase {
         XCTAssertEqual(try fixtures.locations.events(for: missing), [])
         XCTAssertEqual(try fixtures.rowCounts(for: missing).events, 0)
     }
+
+    // MARK: - altitudeAndSpeedSummaries(for:)
+
+    /// `altitudeAndSpeedSummaries(for:)` が空配列・重複排除・未記録除外・`sequence` 昇順復元・optional `nil` を扱うことを検証します。
+    ///
+    /// 責務: 一括投影取得が重複セッションIDや未知IDを含んでも正当なセッションのみ `sequence` 昇順で返すことを確認します。
+    func testAltitudeAndSpeedSummariesEmptyDeduplicatedAndSequenceOrdered() throws {
+        let fixtures = try GRDBConnectionSessionLocationFixtures()
+        XCTAssertEqual(try fixtures.locations.altitudeAndSpeedSummaries(for: []), [:])
+
+        let first = try fixtures.seedSession()
+        let second = try fixtures.seedSession()
+        let emptySession = try fixtures.seedSession()
+        let unknown = ConnectionSessionID()
+
+        let fix0 = try GRDBConnectionSessionLocationFixtures.fix(latitude: 35.1, observedAt: Date(timeIntervalSince1970: 1_000.5))
+        let fix1 = try GRDBConnectionSessionLocationFixtures.fixWithoutOptionals(observedAt: Date(timeIntervalSince1970: 1_001.25))
+        let fix2 = try GRDBConnectionSessionLocationFixtures.fix(latitude: 36.2, observedAt: Date(timeIntervalSince1970: 2_000.5))
+
+        try fixtures.locations.appendSample(fix0, for: first)
+        try fixtures.locations.appendSample(fix2, for: second)
+        try fixtures.locations.appendSample(fix1, for: first)
+
+        let summaries = try fixtures.locations.altitudeAndSpeedSummaries(
+            for: [first, second, first, emptySession, unknown]
+        )
+
+        XCTAssertEqual(Set(summaries.keys), [first, second])
+        XCTAssertEqual(summaries[first]?.count, 2)
+        XCTAssertEqual(summaries[first]?.map(\.sequence), [0, 1])
+        XCTAssertEqual(summaries[first]?[0].altitudeMeters, fix0.altitudeMeters)
+        XCTAssertEqual(summaries[first]?[0].verticalAccuracyMeters, fix0.verticalAccuracyMeters)
+        XCTAssertEqual(summaries[first]?[0].speedMetersPerSecond, fix0.speedMetersPerSecond)
+        XCTAssertEqual(summaries[first]?[0].observedAt, fix0.observedAt)
+        XCTAssertNil(summaries[first]?[1].altitudeMeters)
+        XCTAssertNil(summaries[first]?[1].verticalAccuracyMeters)
+        XCTAssertNil(summaries[first]?[1].speedMetersPerSecond)
+        XCTAssertEqual(summaries[second]?.map(\.sequence), [0])
+        XCTAssertEqual(summaries[second]?[0].latitude, 36.2)
+    }
+
+    /// 400 件超（450 セッション）に対してチャンク分割 `IN (...)` クエリで全件取得できることを検証します。
+    ///
+    /// 責務: `sessionQueryChunkSize = 400` を跨ぐセッション群で取りこぼしなく各セッションの昇順サンプルを取得できることを確認します。
+    func testAltitudeAndSpeedSummaries450SessionsAcrossChunks() throws {
+        let fixtures = try GRDBConnectionSessionLocationFixtures()
+        let sessionIDs = (0..<450).map { _ in ConnectionSessionID() }
+        let baseDate = Date(timeIntervalSince1970: 10_000)
+
+        try fixtures.queue.write { database in
+            for (index, id) in sessionIDs.enumerated() {
+                let session = ConnectionSession(id: id, accountIdentifier: "account", startedAt: baseDate)
+                try ConnectionSessionRecord(session: session).insert(database)
+                for seq in [1, 0] {
+                    let fix = try GRDBConnectionSessionLocationFixtures.fix(
+                        latitude: 35.0 + Double(index % 10) * 0.01,
+                        longitude: 139.0 + Double(seq) * 0.01,
+                        observedAt: baseDate.addingTimeInterval(Double(seq))
+                    )
+                    try ConnectionSessionLocationSampleRecord(fix: fix, sequence: Int64(seq), sessionID: id).insert(database)
+                }
+            }
+        }
+
+        let summaries = try fixtures.locations.altitudeAndSpeedSummaries(for: sessionIDs)
+        XCTAssertEqual(summaries.count, 450)
+        for (index, id) in sessionIDs.enumerated() {
+            let samples = try XCTUnwrap(summaries[id])
+            XCTAssertEqual(samples.map(\.sequence), [0, 1])
+            XCTAssertEqual(samples[0].latitude, 35.0 + Double(index % 10) * 0.01, accuracy: 0.0001)
+            XCTAssertEqual(samples[0].longitude, 139.0)
+            XCTAssertEqual(samples[1].longitude, 139.01)
+        }
+    }
+
+    /// 標高・垂直精度ペア欠損、負の速度、範囲外座標の破損行を `.integrityConflict` として拒否することを検証します。
+    ///
+    /// 責務: `SessionElevationSpeedSample` の不変条件違反が黙って無視・欠損落ちせず明示エラーになることを確認します。
+    func testAltitudeAndSpeedSummariesRejectsInvalidInvariants() throws {
+        let invalidSpecs: [(String, Double?, Double?, Double?, Double)] = [
+            ("標高のみ非NULL", 12.0, nil, 5.0, 35.0),
+            ("負の速度", 12.0, 2.0, -1.0, 35.0),
+            ("範囲外緯度", 12.0, 2.0, 5.0, 95.0)
+        ]
+
+        for (_, altitude, verticalAcc, speed, latitude) in invalidSpecs {
+            let fixtures = try GRDBConnectionSessionLocationFixtures()
+            let sessionID = try fixtures.seedSession()
+            let key = sessionID.rawValue.uuidString.lowercased()
+            try fixtures.base.writeIgnoringCheckConstraints { database in
+                try database.execute(
+                    sql: """
+                        INSERT INTO connection_session_location_samples
+                        (sessionID, sequence, observedAtMicroseconds, monotonicNanoseconds, latitude, longitude,
+                         altitudeMeters, horizontalAccuracyMeters, verticalAccuracyMeters, speedMetersPerSecond, courseDegrees)
+                        VALUES (?, 0, 1000000, 1000, ?, 139.0, ?, 5.0, ?, ?, 90.0)
+                        """,
+                    arguments: [key, latitude, altitude, verticalAcc, speed]
+                )
+            }
+
+            assertThrowsError(ConnectionSessionRepositoryError.integrityConflict) {
+                _ = try fixtures.locations.altitudeAndSpeedSummaries(for: [sessionID])
+            }
+        }
+    }
 }

@@ -13,13 +13,14 @@ final class VehiclePersistenceFlowTests: XCTestCase {
 
     private final class StubRemoteStore: VehicleRemoteStore {
         var shouldFail = false
+        var failureError: (any Error)?
         var snapshot = VehicleRemoteCatalogSnapshot(vehicles: [], changeTag: nil)
         func fetchCatalog(for accountIdentifier: String) async throws -> VehicleRemoteCatalogSnapshot {
-            if shouldFail { throw StubError.syncFailed }
+            if shouldFail { throw failureError ?? StubError.syncFailed }
             return snapshot
         }
         func saveCatalog(_ vehicles: [VehicleProfile], expectedChangeTag: String?, for accountIdentifier: String) async throws {
-            if shouldFail { throw StubError.syncFailed }
+            if shouldFail { throw failureError ?? StubError.syncFailed }
         }
         func deleteAllVehicleData(for accountIdentifier: String) async throws {}
     }
@@ -314,5 +315,139 @@ final class VehiclePersistenceFlowTests: XCTestCase {
         } else {
             XCTFail(".deletedButSyncFailed が返る必要があります")
         }
+    }
+
+    /// `prepareVehicleForSave` が車名・メモ・写真等の編集保存および新規途中登録時にも `analysisPreferences` を保持することを検証します。
+    ///
+    /// 責務: 車両編集保存や `obdIdentifier` 引継ぎに伴う再構築で解析専用設定が欠落しないことを確認します。
+    func testPrepareVehicleForSavePreservesAnalysisPreferences() {
+        let flow = makeFlow()
+        let updatedAt = Date(timeIntervalSince1970: 1_200)
+        let preferences = VehicleAnalysisPreferences(
+            oilThermalProfile: OilThermalThresholdProfile(
+                warningTemperatureCelsius: 118.0,
+                severeTemperatureCelsius: 128.0,
+                coldRunThresholdCelsius: 72.0,
+                sourcePresetKind: .highViscosity
+            ),
+            transmissionProfile: TransmissionAnalysisProfile(
+                mode: .stepped,
+                finalDriveRatio: 4.1,
+                gearRatios: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767],
+                tireCircumferenceMeters: 1.98,
+                presetCode: "ZD8-MT"
+            )
+        )
+        let editedVehicle = VehicleProfile(
+            id: VehicleID(),
+            vin: " jf1zd8a11p9000099 ",
+            obdIdentifier: nil,
+            name: "BRZ 編集後",
+            note: "更新メモ",
+            photoData: Data([0xDE, 0xAD, 0xBE, 0xEF]),
+            isDefault: true,
+            updatedAt: Date(timeIntervalSince1970: 900),
+            analysisPreferences: preferences
+        )
+
+        let preparedEdit = flow.prepareVehicleForSave(
+            editedVehicle,
+            isRegistration: false,
+            activeUnregistered: nil,
+            updatedAt: updatedAt
+        )
+        XCTAssertEqual(preparedEdit.vin, "JF1ZD8A11P9000099")
+        XCTAssertEqual(preparedEdit.name, "BRZ 編集後")
+        XCTAssertEqual(preparedEdit.note, "更新メモ")
+        XCTAssertEqual(preparedEdit.photoData, Data([0xDE, 0xAD, 0xBE, 0xEF]))
+        XCTAssertEqual(preparedEdit.updatedAt, updatedAt)
+        XCTAssertEqual(preparedEdit.analysisPreferences, preferences)
+
+        let nonVINActive = VehicleIdentificationSnapshot(
+            vin: nil,
+            obdIdentifier: "OBD-INHERITED",
+            fields: [],
+            observedAt: updatedAt
+        )
+        let registeredVehicle = VehicleProfile(
+            vin: " ",
+            obdIdentifier: nil,
+            name: "GR86",
+            analysisPreferences: preferences
+        )
+        let preparedRegistration = flow.prepareVehicleForSave(
+            registeredVehicle,
+            isRegistration: true,
+            activeUnregistered: nonVINActive,
+            updatedAt: updatedAt
+        )
+        XCTAssertEqual(preparedRegistration.obdIdentifier, "OBD-INHERITED")
+        XCTAssertEqual(preparedRegistration.analysisPreferences, preferences)
+    }
+
+    /// `applySavedProfile` による `analysisPreferences` 保持、および読込・同期・削除の `CancellationError` 処理を検証します。
+    ///
+    /// 責務: 保存反映時の解析設定維持と編集一時状態の初期化、ならびに全非同期操作のキャンセル結果返却を確認します。
+    func testApplySavedProfilePreservesAnalysisPreferencesAndCancellationOutcomes() async {
+        let preferences = VehicleAnalysisPreferences(
+            oilThermalProfile: OilThermalThresholdProfile.preset(for: .heavyDuty),
+            transmissionProfile: TransmissionAnalysisProfile(mode: .stepped, finalDriveRatio: 4.1, presetCode: "ZD8-MT")
+        )
+        let repo = AccountScopedVehicleRepositoryFake()
+        let remote = StubRemoteStore()
+        let spy = VehicleDeletionDependenciesSpy(sessions: [])
+        let cancelledDeleteUseCase = DeleteVehicleWithSessionsUseCase(
+            sessionRepository: spy,
+            localSessionErasureRepository: spy,
+            sessionTransferRepository: spy,
+            vehicleRepository: spy,
+            performSynchronized: { _ in throw CancellationError() }
+        )
+        let flow = makeFlow(repository: repo, remoteStore: remote, deleteUseCase: cancelledDeleteUseCase)
+
+        // applySavedProfile: 新規追加および既存更新で analysisPreferences を保持し編集状態を閉じる
+        var state = VehicleManagementState()
+        let older = VehicleProfile(vin: "VIN-OLD", name: "Old", updatedAt: Date(timeIntervalSince1970: 100))
+        state.vehicles = [older]
+        state.editingVehicle = older
+        state.isSaving = true
+        state.phase = .editing
+
+        let inserted = VehicleProfile(
+            vin: "VIN-NEW",
+            name: "New",
+            updatedAt: Date(timeIntervalSince1970: 200),
+            analysisPreferences: preferences
+        )
+        flow.applySavedProfile(inserted, to: &state, specialModelCodes: [inserted.id: "ZD8"])
+        XCTAssertEqual(state.vehicles.map(\.id), [inserted.id, older.id])
+        XCTAssertEqual(state.vehicles.first?.analysisPreferences, preferences)
+        XCTAssertNil(state.editingVehicle)
+        XCTAssertFalse(state.isSaving)
+        XCTAssertEqual(state.phase, .idle)
+
+        var updated = inserted
+        updated.name = "Updated"
+        updated.updatedAt = Date(timeIntervalSince1970: 300)
+        flow.applySavedProfile(updated, to: &state, specialModelCodes: nil)
+        XCTAssertEqual(state.vehicles.first?.name, "Updated")
+        XCTAssertEqual(state.vehicles.first?.analysisPreferences, preferences)
+
+        // CancellationError 経路
+        remote.shouldFail = true
+        remote.failureError = CancellationError()
+        let loadCancelled = await flow.executeLoad(for: "acc", currentVehicles: [])
+        if case .cancelled = loadCancelled {} else { XCTFail("executeLoad は .cancelled を返すべきです") }
+
+        let postSaveCancelled = await flow.executeSynchronizeAfterSave(accountIdentifier: "acc")
+        if case .cancelled = postSaveCancelled {} else { XCTFail("executeSynchronizeAfterSave は .cancelled を返すべきです") }
+
+        repo.loadFailure = CancellationError()
+        let legacyFlow = makeFlow(repository: repo, remoteStore: nil)
+        let legacyCancelled = await legacyFlow.executeLoad(for: "acc", currentVehicles: [])
+        if case .cancelled = legacyCancelled {} else { XCTFail("ローカル読込キャンセルは .cancelled を返すべきです") }
+
+        let deleteCancelled = await flow.executeDelete(inserted.id, accountIdentifier: "acc")
+        if case .cancelled = deleteCancelled {} else { XCTFail("executeDelete は .cancelled を返すべきです") }
     }
 }

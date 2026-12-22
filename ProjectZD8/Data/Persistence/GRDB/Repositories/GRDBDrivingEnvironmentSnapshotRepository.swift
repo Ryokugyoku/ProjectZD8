@@ -7,6 +7,9 @@ nonisolated final class GRDBDrivingEnvironmentSnapshotRepository: DrivingEnviron
     /// SQLite の直列化された読書き境界です。
     private let databaseQueue: DatabaseQueue
 
+    /// SQLite バインド変数上限を考慮した 1 クエリあたりのセッション ID チャンク上限です。
+    private static let sessionQueryChunkSize = 400
+
     /// 取得待ちセッションを列挙する SQL です。
     private static let pendingFetchSQL = """
         SELECT s.id
@@ -86,6 +89,67 @@ nonisolated final class GRDBDrivingEnvironmentSnapshotRepository: DrivingEnviron
                 return try snapshotRecord.makeDomainSnapshot(samples: samples)
             }
         }
+    }
+
+    /// 複数セッション・アカウントの環境スナップショットをチャンク一括読込で返します。
+    ///
+    /// 責務: `SQLITE_MAX_VARIABLE_NUMBER` を考慮した 400 件単位チャンクの `IN (...)` クエリで N+1 を解消して復元します。
+    /// - Parameters:
+    ///   - sessionIDs: 取得対象の接続セッション識別子配列。
+    ///   - accountIdentifier: 所有アカウント識別子。
+    /// - Returns: セッション識別子をキーとしたスナップショット辞書。
+    /// - Throws: 復元不能は `.integrityConflict`、それ以外の読取失敗は `.persistenceUnavailable`。
+    nonisolated func snapshots(
+        for sessionIDs: [ConnectionSessionID],
+        accountIdentifier: String
+    ) throws -> [ConnectionSessionID: DrivingEnvironmentSnapshot] {
+        let uniqueKeys = Array(Set(sessionIDs.map { $0.rawValue.uuidString.lowercased() })).sorted()
+        guard !uniqueKeys.isEmpty else { return [:] }
+        return try translatingErrors {
+            try databaseQueue.read { database in
+                var result: [ConnectionSessionID: DrivingEnvironmentSnapshot] = [:]
+                for startIndex in stride(from: 0, to: uniqueKeys.count, by: Self.sessionQueryChunkSize) {
+                    let endIndex = min(startIndex + Self.sessionQueryChunkSize, uniqueKeys.count)
+                    let chunk = Array(uniqueKeys[startIndex..<endIndex])
+                    let chunkSnapshots = try fetchSnapshotChunk(
+                        sessionKeys: chunk,
+                        accountIdentifier: accountIdentifier,
+                        in: database
+                    )
+                    for (sessionID, snapshot) in chunkSnapshots {
+                        result[sessionID] = snapshot
+                    }
+                }
+                return result
+            }
+        }
+    }
+
+    /// チャンク単位のセッション識別子群からスナップショット辞書を復元します。
+    ///
+    /// 責務: 親スナップショット群と対応サンプル群を各 1 クエリで取得し、連番順を保って Domain 集約へ組み立てます。
+    private nonisolated func fetchSnapshotChunk(
+        sessionKeys: [String],
+        accountIdentifier: String,
+        in database: Database
+    ) throws -> [ConnectionSessionID: DrivingEnvironmentSnapshot] {
+        let snapshotRecords = try DrivingEnvironmentSnapshotRecord
+            .filter(Column("accountIdentifier") == accountIdentifier && sessionKeys.contains(Column("sessionID")))
+            .fetchAll(database)
+        guard !snapshotRecords.isEmpty else { return [:] }
+        let matchedKeys = snapshotRecords.map(\.sessionID)
+        let sampleRecords = try DrivingEnvironmentSampleRecord
+            .filter(matchedKeys.contains(Column("sessionID")))
+            .order(Column("sessionID").asc, Column("sequence").asc)
+            .fetchAll(database)
+        let samplesByKey = Dictionary(grouping: sampleRecords, by: \.sessionID)
+        var result: [ConnectionSessionID: DrivingEnvironmentSnapshot] = [:]
+        for record in snapshotRecords {
+            let domainSamples = try (samplesByKey[record.sessionID] ?? []).map { try $0.makeDomainSample() }
+            let snapshot = try record.makeDomainSnapshot(samples: domainSamples)
+            result[snapshot.sessionID] = snapshot
+        }
+        return result
     }
 
     /// 環境スナップショットを保存します。

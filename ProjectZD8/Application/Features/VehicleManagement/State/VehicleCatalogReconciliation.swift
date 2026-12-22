@@ -59,7 +59,7 @@ struct VehicleCatalogReconciliation: Equatable {
             byID[vehicle.id] = mergeCandidate(current: byID[vehicle.id], incoming: vehicle)
         }
         return byID.values
-            .map(clearingPhotoIfDeleted)
+            .map(clearingTombstonePayloadsIfDeleted)
             .sorted { lhs, rhs in
                 if lhs.updatedAt == rhs.updatedAt {
                     return lhs.id.rawValue.uuidString < rhs.id.rawValue.uuidString
@@ -84,13 +84,15 @@ struct VehicleCatalogReconciliation: Equatable {
         return current
     }
 
-    /// 削除済み墓石から写真データを除去して返します。
+    /// 削除済み墓石から写真データおよび解析専用設定を除去して返します。
     ///
-    /// 責務: 削除墓石が不要な画像バイナリを保持し続けないようにします。
-    private static func clearingPhotoIfDeleted(_ vehicle: VehicleProfile) -> VehicleProfile {
-        guard vehicle.deletedAt != nil, vehicle.photoData != nil else { return vehicle }
+    /// 責務: 削除墓石が不要な画像バイナリや解析設定を保持し続けないようにします。
+    private static func clearingTombstonePayloadsIfDeleted(_ vehicle: VehicleProfile) -> VehicleProfile {
+        guard vehicle.deletedAt != nil,
+              vehicle.photoData != nil || vehicle.analysisPreferences != nil else { return vehicle }
         var copy = vehicle
         copy.photoData = nil
+        copy.analysisPreferences = nil
         return copy
     }
 }

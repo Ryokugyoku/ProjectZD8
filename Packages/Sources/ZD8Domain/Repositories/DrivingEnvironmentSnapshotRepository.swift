@@ -11,6 +11,18 @@ nonisolated public protocol DrivingEnvironmentSnapshotRepository: Sendable {
     /// - Returns: 保存済みスナップショット。無ければ `nil`。
     func snapshot(for sessionID: ConnectionSessionID, accountIdentifier: String) throws -> DrivingEnvironmentSnapshot?
 
+    /// 複数セッションの環境スナップショットを一括で返します。
+    ///
+    /// 責務: 指定アカウントに属する複数セッションの環境スナップショットと配下サンプルを一括復元します。
+    /// - Parameters:
+    ///   - sessionIDs: 取得対象の接続セッション識別子配列。
+    ///   - accountIdentifier: 所有アカウント識別子。
+    /// - Returns: セッション識別子をキーとした保存済みスナップショット辞書（未保存セッションは含みません）。
+    nonisolated func snapshots(
+        for sessionIDs: [ConnectionSessionID],
+        accountIdentifier: String
+    ) throws -> [ConnectionSessionID: DrivingEnvironmentSnapshot]
+
     /// 環境スナップショットを保存します。
     ///
     /// 責務: スナップショットと配下のサンプルを原子的に保存し、リモートアップロード保留状態を記録します。

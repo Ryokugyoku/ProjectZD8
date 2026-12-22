@@ -4,6 +4,40 @@ import ZD8Domain
 
 /// GRDB/SQLiteへ接続セッションの位置サンプルと位置記録事象を保存します。
 nonisolated final class GRDBConnectionSessionLocationRepository: ConnectionSessionLocationRepository {
+    /// 勾配・距離・速度解析向けに最小列だけを投影取得する行モデルです。
+    private struct ElevationSpeedProjectionRow: FetchableRecord, Decodable {
+        let sessionID: String
+        let sequence: Int64
+        let observedAtMicroseconds: Int64
+        let latitude: Double
+        let longitude: Double
+        let altitudeMeters: Double?
+        let verticalAccuracyMeters: Double?
+        let speedMetersPerSecond: Double?
+
+        /// 行データを検証し、セッション識別子と軽量サンプルへ変換します。
+        ///
+        /// 責務: 保存値の UUID・連番・座標・標高と垂直精度ペア・速度の不変条件を検証します。
+        func makeDomainEntry() throws -> (ConnectionSessionID, SessionElevationSpeedSample) {
+            guard let uuid = UUID(uuidString: sessionID),
+                  let sample = SessionElevationSpeedSample(
+                      sequence: sequence,
+                      observedAt: ConnectionSessionMicrosecondTimestamp.date(fromMicroseconds: observedAtMicroseconds),
+                      latitude: latitude,
+                      longitude: longitude,
+                      altitudeMeters: altitudeMeters,
+                      verticalAccuracyMeters: verticalAccuracyMeters,
+                      speedMetersPerSecond: speedMetersPerSecond
+                  ) else {
+                throw ConnectionSessionRepositoryError.integrityConflict
+            }
+            return (ConnectionSessionID(rawValue: uuid), sample)
+        }
+    }
+
+    /// SQLite バインド変数上限を考慮した 1 クエリあたりのセッション ID チャンク上限です。
+    private static let sessionQueryChunkSize = 400
+
     /// SQLiteの直列化された読書き境界です。
     private let databaseQueue: DatabaseQueue
     /// GRDBの失敗をRepositoryの失敗理由へ変換します。
@@ -59,6 +93,48 @@ nonisolated final class GRDBConnectionSessionLocationRepository: ConnectionSessi
                     .order(Column("sequence"))
                     .fetchAll(database)
                     .map { try $0.makeDomainSample() }
+            }
+        } catch {
+            throw errorTranslator.repositoryError(for: error)
+        }
+    }
+
+    /// 複数セッションの標高・距離・速度解析用サンプル列を一括投影取得します。
+    ///
+    /// 責務: 400 件単位のチャンク `IN (...)` クエリで必要列のみを取得し、連番昇順の軽量サンプル辞書を返します。
+    /// - Parameter sessionIDs: 読取対象の接続セッション識別子配列。
+    /// - Returns: セッション識別子をキーとし、`sequence` 昇順のサンプル配列を値とする辞書。
+    /// - Throws: 復元できない保存値は `.integrityConflict`、それ以外の読取失敗は `.unavailable`。
+    nonisolated func altitudeAndSpeedSummaries(
+        for sessionIDs: [ConnectionSessionID]
+    ) throws -> [ConnectionSessionID: [SessionElevationSpeedSample]] {
+        let uniqueKeys = Array(Set(sessionIDs.map { $0.rawValue.uuidString.lowercased() })).sorted()
+        guard !uniqueKeys.isEmpty else { return [:] }
+        do {
+            return try databaseQueue.read { database in
+                var result: [ConnectionSessionID: [SessionElevationSpeedSample]] = [:]
+                for startIndex in stride(from: 0, to: uniqueKeys.count, by: Self.sessionQueryChunkSize) {
+                    let endIndex = min(startIndex + Self.sessionQueryChunkSize, uniqueKeys.count)
+                    let chunk = Array(uniqueKeys[startIndex..<endIndex])
+                    let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+                    let sql = """
+                        SELECT sessionID, sequence, observedAtMicroseconds, latitude, longitude,
+                               altitudeMeters, verticalAccuracyMeters, speedMetersPerSecond
+                        FROM \(ConnectionSessionLocationSampleRecord.databaseTableName)
+                        WHERE sessionID IN (\(placeholders))
+                        ORDER BY sessionID ASC, sequence ASC
+                        """
+                    let rows = try ElevationSpeedProjectionRow.fetchAll(
+                        database,
+                        sql: sql,
+                        arguments: StatementArguments(chunk)
+                    )
+                    for row in rows {
+                        let (sessionID, sample) = try row.makeDomainEntry()
+                        result[sessionID, default: []].append(sample)
+                    }
+                }
+                return result
             }
         } catch {
             throw errorTranslator.repositoryError(for: error)

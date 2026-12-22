@@ -163,4 +163,142 @@ final class VehicleCatalogReconciliationTests: XCTestCase {
         XCTAssertEqual(resolvedLocalTomb?.deletedAt, deletedAtSameTime.deletedAt)
         XCTAssertNil(resolvedLocalTomb?.photoData)
     }
+
+    /// `merge(local:remote:)` が削除墓石で `photoData` と `analysisPreferences` を確実に消去し、生存採用時は保持することを検証します。
+    ///
+    /// 責務: 墓石優先マージおよび単独墓石サニタイズで解析専用設定が残留せず、未削除勝者の設定は保持されることを確認します。
+    func testStaticMergeClearsAnalysisPreferencesOnTombstoneAndPreservesOnActiveWinner() {
+        let prefs = VehicleAnalysisPreferences(
+            oilThermalProfile: OilThermalThresholdProfile.preset(for: .heavyDuty),
+            transmissionProfile: TransmissionAnalysisProfile(
+                mode: .stepped,
+                finalDriveRatio: 4.3,
+                gearRatios: [3.626, 2.188, 1.541, 1.213, 1.0, 0.767],
+                tireCircumferenceMeters: 1.97,
+                presetCode: "ZN8-MT"
+            )
+        )
+        let tombID = VehicleID()
+        let activeID = VehicleID()
+        let sameTime = base.addingTimeInterval(20)
+
+        let liveCandidate = VehicleProfile(
+            id: tombID,
+            vin: "VIN-TOMB",
+            name: "Live",
+            photoData: Data([0x01]),
+            updatedAt: sameTime,
+            deletedAt: nil,
+            analysisPreferences: prefs
+        )
+        let tombstoneCandidate = VehicleProfile(
+            id: tombID,
+            vin: "VIN-TOMB",
+            name: "Tomb",
+            photoData: Data([0x02]),
+            updatedAt: sameTime,
+            deletedAt: sameTime,
+            analysisPreferences: prefs
+        )
+        let activeWinner = VehicleProfile(
+            id: activeID,
+            vin: "VIN-ACTIVE",
+            name: "Active",
+            updatedAt: base.addingTimeInterval(30),
+            deletedAt: nil,
+            analysisPreferences: prefs
+        )
+        let activeOlder = VehicleProfile(
+            id: activeID,
+            vin: "VIN-ACTIVE",
+            name: "Older",
+            updatedAt: base.addingTimeInterval(10),
+            deletedAt: nil,
+            analysisPreferences: nil
+        )
+
+        let remoteTombMerged = VehicleCatalogReconciliation.merge(
+            local: [liveCandidate, activeWinner],
+            remote: [tombstoneCandidate, activeOlder]
+        )
+        let resolvedRemoteTomb = remoteTombMerged.first { $0.id == tombID }
+        XCTAssertNotNil(resolvedRemoteTomb?.deletedAt)
+        XCTAssertNil(resolvedRemoteTomb?.photoData)
+        XCTAssertNil(resolvedRemoteTomb?.analysisPreferences)
+
+        let resolvedActive = remoteTombMerged.first { $0.id == activeID }
+        XCTAssertNil(resolvedActive?.deletedAt)
+        XCTAssertEqual(resolvedActive?.analysisPreferences, prefs)
+
+        let localTombMerged = VehicleCatalogReconciliation.merge(
+            local: [tombstoneCandidate],
+            remote: [liveCandidate]
+        )
+        let resolvedLocalTomb = localTombMerged.first { $0.id == tombID }
+        XCTAssertNotNil(resolvedLocalTomb?.deletedAt)
+        XCTAssertNil(resolvedLocalTomb?.photoData)
+        XCTAssertNil(resolvedLocalTomb?.analysisPreferences)
+    }
+
+    /// 単独墓石のサニタイズと、設定を `nil` へクリアして更新日時を進めた場合に古い設定で復活しないことを検証します。
+    ///
+    /// 責務: 競合なしの単独墓石から `analysisPreferences` が除去され、また有効車両の `nil` リセットが勝つことを確認します。
+    func testStaticMergeSanitizesStandaloneTombstoneAndPreservesNilResetWinner() {
+        let prefs = VehicleAnalysisPreferences(
+            oilThermalProfile: OilThermalThresholdProfile.preset(for: .lowViscosity),
+            transmissionProfile: TransmissionAnalysisProfile(
+                mode: .cvt,
+                tireCircumferenceMeters: 2.01,
+                presetCode: "VN5-CVT"
+            )
+        )
+        let standaloneID = VehicleID()
+        let standaloneTomb = VehicleProfile(
+            id: standaloneID,
+            vin: "VIN-ALONE",
+            name: "Standalone",
+            photoData: Data([0xAA]),
+            updatedAt: base.addingTimeInterval(15),
+            deletedAt: base.addingTimeInterval(15),
+            analysisPreferences: prefs
+        )
+
+        let localOnly = VehicleCatalogReconciliation.merge(local: [standaloneTomb], remote: [])
+        XCTAssertEqual(localOnly.count, 1)
+        XCTAssertNotNil(localOnly.first?.deletedAt)
+        XCTAssertNil(localOnly.first?.photoData)
+        XCTAssertNil(localOnly.first?.analysisPreferences)
+
+        let remoteOnly = VehicleCatalogReconciliation.merge(local: [], remote: [standaloneTomb])
+        XCTAssertEqual(remoteOnly.count, 1)
+        XCTAssertNotNil(remoteOnly.first?.deletedAt)
+        XCTAssertNil(remoteOnly.first?.photoData)
+        XCTAssertNil(remoteOnly.first?.analysisPreferences)
+
+        let resetID = VehicleID()
+        let olderWithPrefs = VehicleProfile(
+            id: resetID,
+            vin: "VIN-RESET",
+            name: "ResetVehicle",
+            updatedAt: base.addingTimeInterval(10),
+            analysisPreferences: prefs
+        )
+        let newerCleared = VehicleProfile(
+            id: resetID,
+            vin: "VIN-RESET",
+            name: "ResetVehicle",
+            updatedAt: base.addingTimeInterval(50),
+            analysisPreferences: nil
+        )
+
+        let localResetWins = VehicleCatalogReconciliation.merge(local: [newerCleared], remote: [olderWithPrefs])
+        XCTAssertEqual(localResetWins.count, 1)
+        XCTAssertEqual(localResetWins.first?.updatedAt, newerCleared.updatedAt)
+        XCTAssertNil(localResetWins.first?.analysisPreferences)
+
+        let remoteResetWins = VehicleCatalogReconciliation.merge(local: [olderWithPrefs], remote: [newerCleared])
+        XCTAssertEqual(remoteResetWins.count, 1)
+        XCTAssertEqual(remoteResetWins.first?.updatedAt, newerCleared.updatedAt)
+        XCTAssertNil(remoteResetWins.first?.analysisPreferences)
+    }
 }

@@ -22,6 +22,16 @@ nonisolated public protocol ConnectionSessionLocationRepository: Sendable {
     /// - Throws: 復元不能は `ConnectionSessionRepositoryError.integrityConflict`、それ以外は `.unavailable`。
     func samples(for sessionID: ConnectionSessionID) throws -> [ConnectionSessionLocationSample]
 
+    /// 複数セッションの標高・距離・速度解析用サンプル列を一括で返します。
+    ///
+    /// 責務: 指定セッション群から勾配・累積距離・速度解析に必要な最小列のみを連番昇順で一括復元します。
+    /// - Parameter sessionIDs: 読取対象の接続セッション識別子配列。
+    /// - Returns: セッション識別子をキーとし、`sequence` 昇順の軽量サンプル列を値とする辞書。
+    /// - Throws: 復元不能は `ConnectionSessionRepositoryError.integrityConflict`、それ以外は `.unavailable`。
+    nonisolated func altitudeAndSpeedSummaries(
+        for sessionIDs: [ConnectionSessionID]
+    ) throws -> [ConnectionSessionID: [SessionElevationSpeedSample]]
+
     /// 位置記録の状態変化を1件追記します。
     ///
     /// 責務: 同じ書込みの中で `ordinal` を採番して状態変化を追加します。

@@ -86,6 +86,25 @@ nonisolated final class DrivingEnvironmentSnapshotRepositoryFake: DrivingEnviron
         }
     }
 
+    /// 複数セッションの保存済みスナップショットを一括で返します。
+    ///
+    /// 責務: 照会エラーが設定されていれば投げ、そうでなければ存在するセッション分だけを辞書で返します。
+    func snapshots(
+        for sessionIDs: [ConnectionSessionID],
+        accountIdentifier: String
+    ) throws -> [ConnectionSessionID: DrivingEnvironmentSnapshot] {
+        try lock.withLock {
+            if let snapshotLookupError { throw snapshotLookupError }
+            var result: [ConnectionSessionID: DrivingEnvironmentSnapshot] = [:]
+            for sessionID in sessionIDs {
+                if let snapshot = storage[Key(accountIdentifier: accountIdentifier, sessionID: sessionID)]?.snapshot {
+                    result[sessionID] = snapshot
+                }
+            }
+            return result
+        }
+    }
+
     /// 環境スナップショットを保存します。
     ///
     /// 責務: 保存前フック実行後に記録し、エラーがなければインメモリへ保存します。

@@ -281,7 +281,8 @@ struct MacOSVehicleEditorView: View {
             photoData: draft.photoData,
             isDefault: draft.isDefault,
             updatedAt: draft.updatedAt,
-            deletedAt: draft.deletedAt
+            deletedAt: draft.deletedAt,
+            analysisPreferences: draft.analysisPreferences
         )
         send(.vehicleSaved(profile))
     }

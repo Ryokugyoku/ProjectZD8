@@ -13,6 +13,14 @@ nonisolated final class RoadRegulationFailingLocationRepository: ConnectionSessi
         throw ConnectionSessionRepositoryError.unavailable
     }
 
+    /// 責務: 複数セッションの標高・速度一括読み出しを失敗させます。
+    /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
+    func altitudeAndSpeedSummaries(
+        for sessionIDs: [ConnectionSessionID]
+    ) throws -> [ConnectionSessionID: [SessionElevationSpeedSample]] {
+        throw ConnectionSessionRepositoryError.unavailable
+    }
+
     /// 責務: このテストでは使わない状態変化の追記を受け流します。
     func appendEvent(_ kind: ConnectionSessionLocationEventKind, occurredAt: Date, for sessionID: ConnectionSessionID) throws {}
 
