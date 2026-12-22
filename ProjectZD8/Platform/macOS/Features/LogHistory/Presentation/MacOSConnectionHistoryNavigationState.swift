@@ -8,8 +8,6 @@ enum MacOSConnectionHistoryRoute: Hashable {
     case vehicleSessions(ConnectionHistoryVehicleGroupID)
     /// 指定セッションの詳細です。
     case sessionDetail(ConnectionSessionID)
-    /// 指定車両のコンディション・性能総括画面です。
-    case vehicleCondition(VehicleID)
 }
 
 /// macOS接続履歴の 2 ペイン選択状態と一時的な階層遷移経路を管理します。
@@ -18,16 +16,6 @@ struct MacOSConnectionHistoryNavigationState: Equatable {
     var path: [MacOSConnectionHistoryRoute] = []
     /// 2 ペイン右側詳細に表示する選択中セッション識別子です。
     var selectedSessionID: ConnectionSessionID?
-
-    /// 現在の遷移経路に含まれる車両コンディション・性能総括の対象車両識別子です。
-    var activeVehicleConditionID: VehicleID? {
-        for route in path {
-            if case let .vehicleCondition(vehicleID) = route {
-                return vehicleID
-            }
-        }
-        return nil
-    }
 
     /// 車両別アーカイブまで遷移経路を戻します。
     ///
@@ -109,8 +97,6 @@ struct MacOSConnectionHistoryNavigationState: Equatable {
             availableGroupIDs.contains(groupID)
         case let .sessionDetail(sessionID):
             availableSessionIDs.contains(sessionID)
-        case let .vehicleCondition(vehicleID):
-            availableGroupIDs.contains(.registered(vehicleID))
         }
     }
 

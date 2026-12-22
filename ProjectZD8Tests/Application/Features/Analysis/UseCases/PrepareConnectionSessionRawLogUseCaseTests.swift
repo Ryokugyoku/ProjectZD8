@@ -263,6 +263,115 @@ final class PrepareConnectionSessionRawLogUseCaseTests: XCTestCase {
         XCTAssertEqual(model.state.downloadProgress, 0)
         XCTAssertNil(model.state.downloadPrompt)
     }
+
+    /// 既にローカルにRawログが存在する場合はCloudKitダウンロードをスキップして閲覧日時だけを更新します。
+    ///
+    /// 責務: `.available` セッションに対して不要な転送を行わず最終閲覧日時のみ記録することを確認します。
+    func testSkipsDownloadWhenRawIsAlreadyAvailable() async throws {
+        let local = try GRDBConnectionSessionRepository(databaseQueue: DatabaseQueue())
+        var session = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        session.endedAt = Date(timeIntervalSince1970: 110)
+        session.endReason = .userDisconnected
+        try local.save(session)
+        let entry = ConnectionSessionRawLogEntry(
+            sequence: 0,
+            observedAt: Date(timeIntervalSince1970: 105),
+            batchElapsedNanoseconds: 1,
+            service: 0x01,
+            pid: 0x0C,
+            payload: [0x1A, 0xF8]
+        )
+        let transfer = VerifiedConnectionSessionTransfer(
+            package: ConnectionSessionTransferPackage(session: session, entries: [entry]),
+            manifestDigest: "manifest"
+        )
+        try local.importVerifiedTransfer(transfer)
+        let cloud = RawDownloadTransferRepository(transfer: transfer)
+        let accessedAt = Date(timeIntervalSince1970: 500)
+        let useCase = PrepareConnectionSessionRawLogUseCase(
+            sessionRepository: local,
+            rawLogRepository: local,
+            transferRepository: cloud,
+            now: { accessedAt }
+        )
+
+        try await useCase.execute(session: session)
+
+        XCTAssertTrue(cloud.downloadedSessionIDs.isEmpty)
+        let updated = try XCTUnwrap(local.sessions(for: "account").first)
+        XCTAssertEqual(updated.rawLogSummary.lastAccessedAt, accessedAt)
+    }
+
+    /// ローカルDBにセッションが存在しない場合は `.invalidState` を送出します。
+    ///
+    /// 責務: 削除済みまたは未保存セッションの要求を明示的エラーへ変換することを確認します。
+    func testThrowsInvalidStateWhenSessionIsMissing() async throws {
+        let local = try GRDBConnectionSessionRepository(databaseQueue: DatabaseQueue())
+        let session = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        let transfer = VerifiedConnectionSessionTransfer(
+            package: ConnectionSessionTransferPackage(session: session, entries: []),
+            manifestDigest: "manifest"
+        )
+        let useCase = PrepareConnectionSessionRawLogUseCase(
+            sessionRepository: local,
+            rawLogRepository: local,
+            transferRepository: RawDownloadTransferRepository(transfer: transfer)
+        )
+
+        do {
+            try await useCase.execute(session: session)
+            XCTFail("存在しないセッションに対して成功してしまいました。")
+        } catch let error as ConnectionSessionRepositoryError {
+            XCTAssertEqual(error, .invalidState)
+        }
+    }
+
+    /// 取得した転送のアカウントまたはセッションIDが一致しない場合は `.integrityConflict` を送出します。
+    ///
+    /// 責務: 整合性検証で不一致の転送を拒否しローカルDBを汚染しないことを確認します。
+    func testThrowsIntegrityConflictWhenDownloadedTransferAccountMismatches() async throws {
+        let local = try GRDBConnectionSessionRepository(databaseQueue: DatabaseQueue())
+        var session = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        session.endedAt = Date(timeIntervalSince1970: 110)
+        session.endReason = .userDisconnected
+        session.rawLogSummary = ConnectionSessionRawLogSummary(
+            recordCount: 1,
+            byteCount: 2,
+            localState: .removed,
+            cloudState: .uploaded,
+            manifestDigest: "manifest",
+            macImportReceipt: nil
+        )
+        try local.importCloudMetadata(
+            ConnectionSessionCloudMetadata(session: session, manifestDigest: "manifest")
+        )
+        var mismatchedSession = session
+        mismatchedSession = ConnectionSession(
+            id: session.id,
+            accountIdentifier: "other-account",
+            startedAt: session.startedAt
+        )
+        mismatchedSession.endedAt = session.endedAt
+        mismatchedSession.endReason = session.endReason
+        let transfer = VerifiedConnectionSessionTransfer(
+            package: ConnectionSessionTransferPackage(session: mismatchedSession, entries: []),
+            manifestDigest: "manifest"
+        )
+        let useCase = PrepareConnectionSessionRawLogUseCase(
+            sessionRepository: local,
+            rawLogRepository: local,
+            transferRepository: RawDownloadTransferRepository(transfer: transfer)
+        )
+
+        do {
+            try await useCase.execute(session: session)
+            XCTFail("アカウント不一致の転送を受け入れてしまいました。")
+        } catch let error as ConnectionSessionRepositoryError {
+            XCTAssertEqual(error, .integrityConflict)
+        }
+        let persisted = try XCTUnwrap(local.sessions(for: "account").first)
+        XCTAssertEqual(persisted.rawLogSummary.localState, .removed)
+    }
 }
 
 /// 解析状態テストへ空のPID定義一覧を提供します。

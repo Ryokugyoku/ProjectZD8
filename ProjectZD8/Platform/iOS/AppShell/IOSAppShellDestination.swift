@@ -6,6 +6,9 @@ enum IOSAppShellDestination: String, CaseIterable, Identifiable {
     /// 接続とリアルタイム表示をまとめたホーム画面を選択します。
     case home
 
+    /// 車両全体の解析ハブ画面を選択します。
+    case analysis
+
     /// 接続セッション履歴画面を選択します。
     case history
 
@@ -15,9 +18,6 @@ enum IOSAppShellDestination: String, CaseIterable, Identifiable {
     /// 登録車両のGarage画面を選択します。
     case garage
 
-    /// 設定画面を選択します。
-    case settings
-
     /// 選択状態とアクセシビリティ参照に使う安定識別子です。
     var id: String { rawValue }
 
@@ -26,14 +26,14 @@ enum IOSAppShellDestination: String, CaseIterable, Identifiable {
         switch self {
         case .home:
             "ios.navigation.home"
+        case .analysis:
+            "ios.navigation.analysis"
         case .history:
             "ios.navigation.history"
         case .maintenance:
             "ios.navigation.maintenance"
         case .garage:
             "sidebar.garage"
-        case .settings:
-            "ios.navigation.settings"
         }
     }
 
@@ -42,14 +42,14 @@ enum IOSAppShellDestination: String, CaseIterable, Identifiable {
         switch self {
         case .home:
             "house.fill"
+        case .analysis:
+            "chart.xyaxis.line"
         case .history:
             "clock.arrow.circlepath"
         case .maintenance:
             "wrench.and.screwdriver.fill"
         case .garage:
             "car.side.fill"
-        case .settings:
-            "slider.horizontal.3"
         }
     }
 }

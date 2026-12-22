@@ -21,6 +21,8 @@ struct ApplicationRootModels {
     let sessionLogAnalysis: SessionLogAnalysisModel
     /// 車両コンディション・性能総括のモデルです。
     let vehicleConditionSummary: VehicleConditionSummaryModel
+    /// 刷新された全体解析ハブ＋5 系統解析ワークスペースのモデルです。
+    let analysisWorkspace: AnalysisWorkspaceModel
     /// セッション詳細の走行ルート(地図)のモデルです。
     let drivingRouteDetail: DrivingRouteDetailModel
     /// セッション詳細の走行KPIのモデルです。
@@ -43,6 +45,10 @@ struct ApplicationRootModels {
     let resumePlatformBackgroundTransfers: @MainActor () -> Void
     /// アカウント解除やサインアウト時に走行環境のインフライト作業を停止する処理です。
     let cancelDrivingEnvironmentWork: @MainActor () async -> Void
+    /// アカウント解除・切替時に解析ワークスペースのインフライト一括ダウンロードや集計を同期キャンセルするフックです。
+    let cancelAnalysisWorkspaceWork: @MainActor () -> Void
+    /// アカウント削除・遠隔失効時に解析ワークスペースのインフライト処理完了を待つ非同期待機フックです。
+    let waitForAnalysisWorkspaceDrain: @MainActor () async -> Void
 
     /// 共通モデル一式とバックグラウンド転送制御境界を固定して生成します。
     ///
@@ -57,6 +63,7 @@ struct ApplicationRootModels {
         connectionHistory: ConnectionHistoryModel,
         sessionLogAnalysis: SessionLogAnalysisModel,
         vehicleConditionSummary: VehicleConditionSummaryModel? = nil,
+        analysisWorkspace: AnalysisWorkspaceModel? = nil,
         drivingRouteDetail: DrivingRouteDetailModel,
         connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel? = nil,
         routeAnalysis: RouteAnalysisModel,
@@ -67,8 +74,11 @@ struct ApplicationRootModels {
         beginPlatformBackgroundTransferDrain: @escaping @MainActor () -> Void = {},
         waitForPlatformBackgroundTransferDrain: @escaping @MainActor () async -> Void = {},
         resumePlatformBackgroundTransfers: @escaping @MainActor () -> Void = {},
-        cancelDrivingEnvironmentWork: @escaping @MainActor () async -> Void = {}
+        cancelDrivingEnvironmentWork: @escaping @MainActor () async -> Void = {},
+        cancelAnalysisWorkspaceWork: (@MainActor () -> Void)? = nil,
+        waitForAnalysisWorkspaceDrain: (@MainActor () async -> Void)? = nil
     ) {
+        let resolvedAnalysisWorkspace = analysisWorkspace ?? Self.makeFallbackAnalysisWorkspace()
         self.authentication = authentication
         self.accountSettings = accountSettings
         self.vehicleManagement = vehicleManagement
@@ -78,6 +88,7 @@ struct ApplicationRootModels {
         self.connectionHistory = connectionHistory
         self.sessionLogAnalysis = sessionLogAnalysis
         self.vehicleConditionSummary = vehicleConditionSummary ?? Self.makeFallbackVehicleConditionSummary()
+        self.analysisWorkspace = resolvedAnalysisWorkspace
         self.drivingRouteDetail = drivingRouteDetail
         self.connectionSessionDrivingKPI = connectionSessionDrivingKPI ?? Self.makeFallbackConnectionSessionDrivingKPI()
         self.routeAnalysis = routeAnalysis
@@ -89,6 +100,16 @@ struct ApplicationRootModels {
         self.waitForPlatformBackgroundTransferDrain = waitForPlatformBackgroundTransferDrain
         self.resumePlatformBackgroundTransfers = resumePlatformBackgroundTransfers
         self.cancelDrivingEnvironmentWork = cancelDrivingEnvironmentWork
+        self.cancelAnalysisWorkspaceWork = {
+            resolvedAnalysisWorkspace.cancelAllWork()
+            cancelAnalysisWorkspaceWork?()
+        }
+        self.waitForAnalysisWorkspaceDrain = {
+            await resolvedAnalysisWorkspace.waitUntilIdle()
+            if let waitForAnalysisWorkspaceDrain {
+                await waitForAnalysisWorkspaceDrain()
+            }
+        }
     }
 }
 
@@ -104,7 +125,7 @@ extension ApplicationRootModels {
             connectionHistory: connectionHistory,
             vehicleManagement: vehicleManagement,
             maintenance: maintenance,
-            vehicleConditionSummary: vehicleConditionSummary
+            analysisWorkspace: analysisWorkspace
         )
     }
 
@@ -174,6 +195,8 @@ extension ApplicationRootModels {
         connectionSessionLifecycle.send(.accountIdentifierChanged(userIdentifier))
         sessionLogAnalysis.send(.accountIdentifierChanged(userIdentifier))
         vehicleConditionSummary.send(.accountIdentifierChanged(userIdentifier))
+        analysisWorkspace.send(.accountIdentifierChanged(userIdentifier))
+        analysisWorkspace.send(.vehiclesChanged(vehicleManagement.state.vehicles))
         drivingRouteDetail.send(.accountIdentifierChanged(userIdentifier))
         connectionSessionDrivingKPI.send(.accountIdentifierChanged(userIdentifier))
         routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
@@ -185,11 +208,13 @@ extension ApplicationRootModels {
     /// 責務: 進行中セッション管理を先頭に、全アカウントスコープ付きモデルの識別子を `nil` へ戻します。
     private func detachCommonAccountScope() {
         Task { await cancelDrivingEnvironmentWork() }
+        cancelAnalysisWorkspaceWork()
         connectionSessionLifecycle.cancelPendingDrivingKPIComputations()
         connectionSessionLifecycle.send(.accountIdentifierChanged(nil))
         connectionHistory.send(.accountIdentifierChanged(nil))
         sessionLogAnalysis.send(.accountIdentifierChanged(nil))
         vehicleConditionSummary.send(.accountIdentifierChanged(nil))
+        analysisWorkspace.send(.accountIdentifierChanged(nil))
         drivingRouteDetail.send(.accountIdentifierChanged(nil))
         connectionSessionDrivingKPI.send(.accountIdentifierChanged(nil))
         routeAnalysis.send(.accountIdentifierChanged(nil))
@@ -210,7 +235,6 @@ extension ApplicationRootModels {
         connectionHistory.send(.refreshRequested)
         maintenance.send(.refreshRequested)
         vehicleManagement.send(.refreshRequested)
-        vehicleConditionSummary.send(.dataChanged(nil))
     }
 
     /// 既存テスト互換の未注入時に使用する利用不能境界ベースのフォールバックモデルを生成します。
@@ -243,5 +267,29 @@ extension ApplicationRootModels {
         return ConnectionSessionDrivingKPIModel(
             computeKPI: { session in try await useCase.execute(for: session) }
         )
+    }
+
+    /// 既存テスト互換の未注入時に使用する利用不能境界ベースのフォールバック解析ワークスペースを生成します。
+    ///
+    /// 責務: 引数省略時も非オプショナルの `analysisWorkspace` 契約とドレインフックを安全に満たします。
+    private static func makeFallbackAnalysisWorkspace() -> AnalysisWorkspaceModel {
+        let unavailableSessionRepo = UnavailableConnectionSessionRepository()
+        let roadRegulationPort = AnalysisRoadRegulationSummaryAdapter(
+            evaluate: { _ in .noRegulationData },
+            listActiveDatasets: { try UnavailableRoadRegulationDatasetRepository().activeDatasets() }
+        )
+        let maintenancePort = AnalysisMaintenanceReadAdapter(repository: UnavailableMaintenanceRecordRepository())
+        let loadUseCase = LoadAnalysisWorkspaceDataUseCase(
+            vehicleRepository: UnavailableVehicleRepository(),
+            sessionRepository: unavailableSessionRepo,
+            rawLogRepository: unavailableSessionRepo,
+            definitionRepository: UnavailableOBDPIDDefinitionRepository(),
+            capabilityRepository: UnavailableVehiclePIDCapabilityRepository(),
+            environmentRepository: UnavailableDrivingEnvironmentSnapshotRepository(),
+            locationRepository: UnavailableConnectionSessionLocationRepository(),
+            maintenanceReadPort: maintenancePort,
+            roadRegulationPort: roadRegulationPort
+        )
+        return AnalysisWorkspaceModel(loadWorkspace: loadUseCase)
     }
 }

@@ -1,10 +1,17 @@
 #if os(iOS)
 import SwiftUI
+import ZD8Domain
 
 /// iOSアプリケーション専用のルートレイアウトを描画します。
 struct IOSAppShellView: View {
     /// iOSシェルが現在表示している遷移先です。
     @State private var selectedDestination: IOSAppShellDestination = .home
+
+    /// 設定シートの表示状態です。
+    @State private var isSettingsPresented = false
+
+    /// AppShell 全体で共有する選択中車両 ID です。
+    @State private var selectedVehicleID: VehicleID?
 
     /// 接続履歴タブの階層遷移を管理する状態です。
     @State private var historyNavigationState = IOSConnectionHistoryNavigationState()
@@ -38,9 +45,6 @@ struct IOSAppShellView: View {
 
     /// 保存済みPID時系列解析を提供するモデルです。
     let sessionLogAnalysisModel: SessionLogAnalysisModel
-
-    /// 車両コンディション・性能総括を提供するモデルです。
-    let vehicleConditionSummaryModel: VehicleConditionSummaryModel
 
     /// セッション詳細の走行ルート(地図)を提供するモデルです。
     let drivingRouteDetailModel: DrivingRouteDetailModel
@@ -98,7 +102,6 @@ struct IOSAppShellView: View {
     ///   - connectionHistoryModel: アカウント単位の接続履歴を提供するモデル。
     ///   - connectionSessionLifecycleModel: 記録中の接続セッションを提供するモデル。
     ///   - sessionLogAnalysisModel: 保存済みPID時系列解析を提供するモデル。
-    ///   - vehicleConditionSummaryModel: 車両コンディション・性能総括を提供するモデル。
     ///   - drivingRouteDetailModel: セッション詳細の走行ルート(地図)を提供するモデル。
     ///   - connectionSessionDrivingKPIModel: セッション詳細の走行KPIを提供するモデル。未配線時は `nil`。
     ///   - routeAnalysisModel: 解析画面の走行ルート(色分けとグラフ連動)を提供するモデル。
@@ -124,7 +127,6 @@ struct IOSAppShellView: View {
         connectionHistoryModel: ConnectionHistoryModel,
         connectionSessionLifecycleModel: ConnectionSessionLifecycleModel,
         sessionLogAnalysisModel: SessionLogAnalysisModel,
-        vehicleConditionSummaryModel: VehicleConditionSummaryModel,
         drivingRouteDetailModel: DrivingRouteDetailModel,
         connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel? = nil,
         routeAnalysisModel: RouteAnalysisModel,
@@ -150,7 +152,6 @@ struct IOSAppShellView: View {
         self.connectionHistoryModel = connectionHistoryModel
         self.connectionSessionLifecycleModel = connectionSessionLifecycleModel
         self.sessionLogAnalysisModel = sessionLogAnalysisModel
-        self.vehicleConditionSummaryModel = vehicleConditionSummaryModel
         self.drivingRouteDetailModel = drivingRouteDetailModel
         self.connectionSessionDrivingKPIModel = connectionSessionDrivingKPIModel
         self.routeAnalysisModel = routeAnalysisModel
@@ -198,8 +199,21 @@ struct IOSAppShellView: View {
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-app-shell")
+        .onAppear { reconcileVehicleSelection() }
+        .onChange(of: vehicleManagementModel.state.vehicles) { _, _ in
+            reconcileVehicleSelection()
+        }
+        .onChange(of: activeConnectionVehicleID) { _, _ in
+            reconcileVehicleSelection()
+        }
+        .onChange(of: accountDeletionPhase) { _, _ in
+            reconcileVehicleSelection()
+        }
         .onChange(of: selectedDestination) { _, destination in
             handleDestinationSelection(destination)
+        }
+        .sheet(isPresented: $isSettingsPresented) {
+            settingsSheetContent
         }
         .modifier(
             IOSAppShellSheetPresentation(
@@ -209,6 +223,58 @@ struct IOSAppShellView: View {
                 localeIdentifier: accountSettingsModel.settings.language.localeIdentifier
             )
         )
+    }
+
+    /// 接続中セッションから確定している車両 ID です。
+    private var activeConnectionVehicleID: VehicleID? {
+        connectionSessionLifecycleModel.activeSession?.vehicle?.id
+    }
+
+    /// 歯車ボタンおよびアダプター設定誘導から開く設定シートです。
+    @ViewBuilder
+    private var settingsSheetContent: some View {
+        let baseSheet = NavigationStack {
+            IOSSettingsView(
+                state: settingsModel.state,
+                accountSettings: accountSettingsModel.settings,
+                send: settingsModel.send,
+                sendAccountSettingsAction: accountSettingsModel.send,
+                automaticRecordingSection: automaticRecordingModel.state.settingsSection,
+                sendAutomaticRecordingAction: automaticRecordingModel.send,
+                routeRecordingSection: routeRecordingSettingsModel.section,
+                sendRouteRecordingAction: routeRecordingSettingsModel.send,
+                vehicleOffSection: vehicleOffDelayModel.section,
+                sendVehicleOffAction: vehicleOffDelayModel.send,
+                accountDeletionPhase: accountDeletionPhase,
+                accountDeletionFailure: accountDeletionFailure,
+                sendAuthenticationAction: sendAuthenticationAction,
+                roadRegulationState: roadRegulationSettingsModel.state,
+                sendRoadRegulationAction: roadRegulationSettingsModel.send,
+                supervisionState: supervisionState,
+                linkState: linkState
+            )
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        isSettingsPresented = false
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel(Text("common.close"))
+                    .accessibilityIdentifier("ios-settings-close")
+                }
+            }
+        }
+        .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
+
+        switch accountSettingsModel.settings.appearance {
+        case .system:
+            baseSheet
+        case .light:
+            baseSheet.preferredColorScheme(.light)
+        case .dark:
+            baseSheet.preferredColorScheme(.dark)
+        }
     }
 
     /// 未登録車両の警告と車両不明ログの警告を読み込み直させます。
@@ -237,38 +303,26 @@ struct IOSAppShellView: View {
             activeConnectionSession: connectionSessionLifecycleModel.activeSession,
             connectionHistoryState: connectionHistoryModel.state,
             sessionLogAnalysisState: sessionLogAnalysisModel.state,
-            vehicleConditionSummaryState: vehicleConditionSummaryModel.state,
             drivingRouteDetailState: drivingRouteDetailModel.state,
             routeAnalysisState: routeAnalysisModel.state,
-            roadRegulationSettingsState: roadRegulationSettingsModel.state,
             sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
             sendHomeAction: handleHomeAction,
-            sendSettingsAction: settingsModel.send,
-            sendAccountSettingsAction: accountSettingsModel.send,
             sendVehicleManagementAction: vehicleManagementModel.send,
             sendMaintenanceAction: maintenanceModel.send,
             sendLiveTelemetryAction: liveTelemetryModel.send,
             sendConnectionHistoryAction: connectionHistoryModel.send,
             sendSessionLogAnalysisAction: sessionLogAnalysisModel.send,
-            sendVehicleConditionSummaryAction: vehicleConditionSummaryModel.send,
             sendDrivingRouteDetailAction: drivingRouteDetailModel.send,
             sendRouteAnalysisAction: routeAnalysisModel.send,
-            sendRoadRegulationSettingsAction: roadRegulationSettingsModel.send,
             sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
-            automaticRecordingSection: automaticRecordingModel.state.settingsSection,
-            sendAutomaticRecordingAction: automaticRecordingModel.send,
-            routeRecordingSection: routeRecordingSettingsModel.section,
-            sendRouteRecordingAction: routeRecordingSettingsModel.send,
-            vehicleOffSection: vehicleOffDelayModel.section,
-            sendVehicleOffAction: vehicleOffDelayModel.send,
             unassignedVINWarning: unassignedVINWarningModel.warning,
             sendUnassignedVINWarningAction: handleUnassignedVINWarningAction,
             vehicleUnknownSessionWarning: vehicleUnknownSessionModel.warning,
             sendVehicleUnknownSessionWarningAction: { vehicleUnknownSessionModel.send(.warningActionSelected($0)) },
-            accountDeletionPhase: accountDeletionPhase,
-            accountDeletionFailure: accountDeletionFailure,
-            sendAuthenticationAction: sendAuthenticationAction,
             historyNavigationState: $historyNavigationState,
+            selectedVehicleID: $selectedVehicleID,
+            openSettings: { isSettingsPresented = true },
+            openAnalysisHub: openAnalysisHub(for:),
             drivingKPIState: connectionSessionDrivingKPIModel?.state ?? ConnectionSessionDrivingKPIState(),
             sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) }
         )
@@ -280,6 +334,8 @@ struct IOSAppShellView: View {
     /// - Parameter destination: ユーザーまたは画面操作が選択した遷移先。
     private func handleDestinationSelection(_ destination: IOSAppShellDestination) {
         switch destination {
+        case .analysis:
+            reconcileVehicleSelection()
         case .history:
             connectionHistoryModel.send(.refreshRequested)
             vehicleUnknownSessionModel.send(.refreshRequested)
@@ -288,9 +344,35 @@ struct IOSAppShellView: View {
             refreshWarnings()
         case .home:
             refreshWarnings()
-        case .maintenance, .settings:
+        case .maintenance:
             break
         }
+    }
+
+    /// 登録車両・接続中車両・アカウント削除段階の変化に合わせて共通選択車両 ID を再解決します。
+    ///
+    /// 責務: 選択中の車両 ID が無効になった場合のフォールバックとアカウント削除時のクリアを一貫管理します。
+    private func reconcileVehicleSelection() {
+        let resolved = IOSAppShellVehicleSelectionResolver.resolveSelectedVehicleID(
+            currentSelectedVehicleID: selectedVehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            activeConnectionVehicleID: activeConnectionVehicleID,
+            accountDeletionPhase: accountDeletionPhase
+        )
+        if selectedVehicleID != resolved {
+            selectedVehicleID = resolved
+        }
+    }
+
+    /// 履歴・ガレージからの導線経由で対象車両を選択し、全体解析ハブタブへ切り替えます。
+    ///
+    /// 責務: 選択中車両 ID を対象車両へ更新し、下部タブを `.analysis` へ遷移させます。
+    /// - Parameter vehicleID: 解析対象として開く登録車両の ID。
+    private func openAnalysisHub(for vehicleID: VehicleID) {
+        guard accountDeletionPhase == .idle else { return }
+        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
+        selectedVehicleID = vehicleID
+        selectedDestination = .analysis
     }
 
     /// 未登録車両の警告から受け取った主要操作を車両登録または再照会へ反映します。
@@ -308,12 +390,12 @@ struct IOSAppShellView: View {
 
     /// HOMEから受け取った1件の操作をiOSナビゲーションへ反映します。
     ///
-    /// 責務: HOMEのアダプター設定要求を設定タブへの遷移と注目要求へ変換します。
+    /// 責務: HOMEのアダプター設定要求を設定シートの提示と注目要求へ変換します。
     /// - Parameter action: HOMEから通知された型付き操作。
     private func handleHomeAction(_ action: IOSHomeAction) {
         switch action {
         case .adapterSetupRequested:
-            selectedDestination = .settings
+            isSettingsPresented = true
             settingsModel.send(.adapterAttentionRequested)
         case let .vehicleConnectionRequested(endpoint):
             startVehicleConnection.execute(endpoint: endpoint)

@@ -95,24 +95,140 @@ final class ApplicationRootModelsDeletionDrainTests: XCTestCase {
         XCTAssertTrue(harness.models.connectionHistory.state.automaticUploadEnabled)
     }
 
+    /// 同期 `detachCommonAccountScope()` が解析ワークスペースを同期キャンセルし、非同期ドレイン待機は `connectAccountDeletionDrain()` 側で順序保証されることを検証します。
+    ///
+    /// 責務: 同期キャンセルと非同期ドレインの分離（C3）、および消去前の `suspendAndDrain()`・一括 DL 完了待機順序を確認します。
+    func testConnectAccountDeletionDrainSeparatesSyncCancelFromAsyncAnalysisAndCoordinatorDrain() async throws {
+        var events: [String] = []
+        let coordinatorGate = ConnectionHistoryQueuePauseBox<String, Void>()
+        let analysisDrainGate = ConnectionHistoryQueuePauseBox<String, Void>()
+        let harness = try makeHarness(
+            initialAuthState: AuthenticationState(
+                phase: .signedIn,
+                session: AppleAccountSession(userIdentifier: "user-analysis-drain")
+            ),
+            storedAccountSettings: ["user-analysis-drain": AccountSettings(automaticSessionUploadEnabled: true)],
+            beginPlatformDrain: { events.append("beginPlatform") },
+            waitForPlatformDrain: { events.append("waitPlatform") },
+            cancelAnalysisWorkspaceWork: { events.append("cancelAnalysisSync") },
+            waitForAnalysisWorkspaceDrain: {
+                events.append("waitAnalysisStart")
+                try? await analysisDrainGate.pause(for: "analysis")
+                events.append("waitAnalysisEnd")
+            }
+        )
+        harness.models.connectAccountDeletionDrain()
+        harness.driver.launch()
+        await waitUntil { harness.models.connectionHistory.state.automaticUploadEnabled }
+        events.removeAll()
+
+        let activeCoordinatorTask = Task { @MainActor in
+            try await harness.coordinator.perform { try await coordinatorGate.pause(for: "active") }
+        }
+        await waitUntil { coordinatorGate.isWaiting(for: "active") }
+
+        let drainTask = Task { @MainActor in
+            try await harness.authentication.acquisitionDrain?.endAcquisitionAndWaitUntilSaved()
+            events.append("drainCompleted")
+        }
+        await waitUntil { analysisDrainGate.isWaiting(for: "analysis") }
+
+        XCTAssertEqual(events, ["cancelAnalysisSync", "beginPlatform", "waitAnalysisStart"])
+        XCTAssertTrue(harness.coordinator.isSuspended)
+
+        analysisDrainGate.resume(for: "analysis", returning: ())
+        try await drainTask.value
+        _ = try? await activeCoordinatorTask.value
+
+        XCTAssertEqual(
+            events,
+            ["cancelAnalysisSync", "beginPlatform", "waitAnalysisStart", "waitAnalysisEnd", "waitPlatform", "drainCompleted"]
+        )
+        XCTAssertFalse(harness.coordinator.isActive)
+
+        events.removeAll()
+        harness.authentication.state.phase = .deletingAccount
+        await waitUntil { !events.isEmpty }
+        XCTAssertEqual(events, ["cancelAnalysisSync"])
+    }
+
+    /// 実 `AnalysisWorkspaceModel` を接続した `ApplicationRootModels` が、進行中ロード完了まで
+    /// `endAcquisitionAndWaitUntilSaved()` で実際にドレイン待機することを検証します。
+    ///
+    /// 責務: テスト用フックではなく実 `resolvedAnalysisWorkspace.cancelAllWork()` / `waitUntilIdle()` 貫通を保証します。
+    func testConnectAccountDeletionDrainWaitsForRealAnalysisWorkspaceInflightTask() async throws {
+        let account = "user-real-analysis-drain"
+        let vehicle = VehicleProfile(vin: "JF1ZD8DRAIN000001", name: "Drain BRZ")
+        let vehicleRepo = AnalysisWorkspaceVehicleRepositoryFake()
+        vehicleRepo.vehiclesByAccount[account] = [vehicle]
+        vehicleRepo.holdsLoad = true
+        let loadUseCase = LoadAnalysisWorkspaceDataUseCase(
+            vehicleRepository: vehicleRepo,
+            sessionRepository: MutableConnectionSessionRepositoryFake(),
+            rawLogRepository: ScriptedSessionLogRawRepository(),
+            definitionRepository: StaticSessionLogDefinitionRepository(definitionsList: []),
+            capabilityRepository: AnalysisCapabilityRepositoryFake(),
+            environmentRepository: AnalysisEnvironmentRepositoryFake(),
+            locationRepository: AnalysisLocationRepositoryFake(),
+            maintenanceReadPort: AnalysisMaintenanceReadPortFake(),
+            roadRegulationPort: AnalysisRoadRegulationSummaryPortFake(),
+            deletedSessionIDsProvider: { _ in [] }
+        )
+        let workspace = AnalysisWorkspaceModel(loadWorkspace: loadUseCase)
+        let harness = try makeHarness(
+            initialAuthState: AuthenticationState(phase: .signedIn, session: AppleAccountSession(userIdentifier: account)),
+            storedAccountSettings: [account: AccountSettings()],
+            analysisWorkspace: workspace
+        )
+        harness.models.connectAccountDeletionDrain()
+        harness.driver.launch()
+        await waitUntil { harness.models.analysisWorkspace.accountIdentifier == account }
+
+        workspace.send(.vehicleSelected(vehicle.id))
+        await waitUntil { vehicleRepo.waitingCount == 1 }
+        XCTAssertEqual(workspace.state.phase, .loading)
+
+        var drainCompleted = false
+        let drainTask = Task { @MainActor in
+            try await harness.authentication.acquisitionDrain?.endAcquisitionAndWaitUntilSaved()
+            drainCompleted = true
+        }
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        XCTAssertEqual(workspace.state, AnalysisWorkspaceState())
+        XCTAssertFalse(drainCompleted, "実 AnalysisWorkspaceModel が完了するまで待機し続けるべきです")
+
+        vehicleRepo.holdsLoad = false
+        vehicleRepo.resumeAll(with: .success([vehicle]))
+        try await drainTask.value
+        XCTAssertTrue(drainCompleted)
+    }
+
     /// 結合テスト用のモデル・ターゲット束・ドライバーを構築します。
     ///
     /// 責務: 共有コーディネータ・インメモリDB・Fake で `ApplicationRootModels` と `AccountScopeDriver` を組み立てます。
     private func makeHarness(
         initialAuthState: AuthenticationState,
         storedAccountSettings: [String: AccountSettings],
+        analysisWorkspace: AnalysisWorkspaceModel? = nil,
         beginPlatformDrain: @escaping @MainActor () -> Void = {},
         waitForPlatformDrain: @escaping @MainActor () async -> Void = {},
         resumePlatformTransfers: @escaping @MainActor () -> Void = {},
-        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void = {}
+        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void = {},
+        cancelAnalysisWorkspaceWork: @escaping @MainActor () -> Void = {},
+        waitForAnalysisWorkspaceDrain: @escaping @MainActor () async -> Void = {}
     ) throws -> ApplicationRootModelsDeletionDrainHarness {
         let harness = try ApplicationRootModelsDeletionDrainHarness(
             initialAuthState: initialAuthState,
             storedAccountSettings: storedAccountSettings,
+            analysisWorkspace: analysisWorkspace,
             beginPlatformDrain: beginPlatformDrain,
             waitForPlatformDrain: waitForPlatformDrain,
             resumePlatformTransfers: resumePlatformTransfers,
-            onFetchDeletedSessionIDs: onFetchDeletedSessionIDs
+            onFetchDeletedSessionIDs: onFetchDeletedSessionIDs,
+            cancelAnalysisWorkspaceWork: cancelAnalysisWorkspaceWork,
+            waitForAnalysisWorkspaceDrain: waitForAnalysisWorkspaceDrain
         )
         let targets = harness.models.makeAccountScopeTargets(
             vehicleOffDelay: harness.vehicleOffDelay,

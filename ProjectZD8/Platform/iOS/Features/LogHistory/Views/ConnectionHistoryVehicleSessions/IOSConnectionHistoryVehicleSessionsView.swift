@@ -12,6 +12,8 @@ struct IOSConnectionHistoryVehicleSessionsView: View {
     let state: ConnectionHistoryState
     /// 履歴の型付き操作をApplicationへ通知します。
     let send: (ConnectionHistoryAction) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    var onOpenAnalysisHub: (VehicleID) -> Void = { _ in }
 
     /// 車両グループ名を整形します。
     private var textFormatter: ConnectionHistorySessionTextFormatter {
@@ -54,11 +56,13 @@ struct IOSConnectionHistoryVehicleSessionsView: View {
         .toolbar {
             if case let .registered(vehicleID) = groupID {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(value: IOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
-                        Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+                    Button {
+                        onOpenAnalysisHub(vehicleID)
+                    } label: {
+                        Label("analysis.hub.entry.button", systemImage: "chart.xyaxis.line")
                     }
                     .tint(DesignColorTokens.accentCyan)
-                    .accessibilityIdentifier("ios-history-sessions-condition-\(vehicleID.rawValue.uuidString)")
+                    .accessibilityIdentifier("ios-history-sessions-analysis-\(vehicleID.rawValue.uuidString)")
                 }
             }
         }

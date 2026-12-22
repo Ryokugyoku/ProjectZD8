@@ -7,34 +7,12 @@ enum IOSConnectionHistoryRoute: Hashable, Sendable {
     case vehicleSessions(ConnectionHistoryVehicleGroupID)
     /// 指定セッションの詳細画面です。
     case sessionDetail(ConnectionSessionID)
-    /// 指定車両のコンディション・性能総括画面です。
-    case vehicleCondition(VehicleID)
 }
 
 /// iPhone の接続履歴タブにおける `NavigationStack` 遷移経路を管理します。
 struct IOSConnectionHistoryNavigationState: Equatable, Sendable {
     /// 現在のナビゲーションパスです。
     var path: [IOSConnectionHistoryRoute] = []
-
-    /// 現在の遷移経路に含まれる車両コンディション・性能総括の対象車両識別子です。
-    var activeVehicleConditionID: VehicleID? {
-        for route in path {
-            if case let .vehicleCondition(vehicleID) = route {
-                return vehicleID
-            }
-        }
-        return nil
-    }
-
-    /// 指定車両のコンディション・性能総括画面を重複なく遷移経路へ追加します。
-    ///
-    /// 責務: 同一ルートが末尾に連続追加されないよう制御して総括画面へ遷移します。
-    /// - Parameter vehicleID: 総括対象の登録車両識別子。
-    mutating func openVehicleCondition(for vehicleID: VehicleID) {
-        let route = IOSConnectionHistoryRoute.vehicleCondition(vehicleID)
-        guard path.last != route else { return }
-        path.append(route)
-    }
 
     /// 最新のセッション集合と車両グループ集合に基づき、無効になった遷移先を安全にポップします。
     ///
@@ -71,8 +49,6 @@ struct IOSConnectionHistoryNavigationState: Equatable, Sendable {
             availableGroupIDs.contains(groupID)
         case let .sessionDetail(sessionID):
             availableSessionIDs.contains(sessionID)
-        case let .vehicleCondition(vehicleID):
-            availableGroupIDs.contains(.registered(vehicleID))
         }
     }
 }

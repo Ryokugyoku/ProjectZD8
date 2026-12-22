@@ -40,9 +40,6 @@ struct MacOSAppShellView: View {
     /// 保存済みPID時系列解析を提供するモデルです。
     let sessionLogAnalysisModel: SessionLogAnalysisModel
 
-    /// 車両コンディション・性能総括を提供するモデルです。
-    let vehicleConditionSummaryModel: VehicleConditionSummaryModel
-
     /// セッション詳細の走行ルート(地図)を提供するモデルです。
     let drivingRouteDetailModel: DrivingRouteDetailModel
 
@@ -85,7 +82,6 @@ struct MacOSAppShellView: View {
     ///   - connectionHistoryModel: アカウント単位の接続履歴を提供するモデル。
     ///   - connectionSessionLifecycleModel: 記録中の接続セッションを提供するモデル。
     ///   - sessionLogAnalysisModel: 保存済みPID時系列解析を提供するモデル。
-    ///   - vehicleConditionSummaryModel: 車両コンディション・性能総括を提供するモデル。
     ///   - drivingRouteDetailModel: セッション詳細の走行ルート(地図)を提供するモデル。
     ///   - connectionSessionDrivingKPIModel: セッション詳細の走行KPIを提供するモデル。
     ///   - routeAnalysisModel: 解析画面の走行ルート(色分けとグラフ連動)を提供するモデル。
@@ -105,7 +101,6 @@ struct MacOSAppShellView: View {
         connectionHistoryModel: ConnectionHistoryModel,
         connectionSessionLifecycleModel: ConnectionSessionLifecycleModel,
         sessionLogAnalysisModel: SessionLogAnalysisModel,
-        vehicleConditionSummaryModel: VehicleConditionSummaryModel,
         drivingRouteDetailModel: DrivingRouteDetailModel,
         connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel,
         routeAnalysisModel: RouteAnalysisModel,
@@ -126,7 +121,6 @@ struct MacOSAppShellView: View {
         self.connectionHistoryModel = connectionHistoryModel
         self.connectionSessionLifecycleModel = connectionSessionLifecycleModel
         self.sessionLogAnalysisModel = sessionLogAnalysisModel
-        self.vehicleConditionSummaryModel = vehicleConditionSummaryModel
         self.drivingRouteDetailModel = drivingRouteDetailModel
         self.connectionSessionDrivingKPIModel = connectionSessionDrivingKPIModel
         self.routeAnalysisModel = routeAnalysisModel
@@ -238,7 +232,6 @@ struct MacOSAppShellView: View {
             activeConnectionSession: connectionSessionLifecycleModel.activeSession,
             connectionHistoryState: connectionHistoryModel.state,
             sessionLogAnalysisState: sessionLogAnalysisModel.state,
-            vehicleConditionSummaryState: vehicleConditionSummaryModel.state,
             drivingRouteDetailState: drivingRouteDetailModel.state,
             connectionSessionDrivingKPIState: connectionSessionDrivingKPIModel.state,
             routeAnalysisState: routeAnalysisModel.state,
@@ -252,7 +245,6 @@ struct MacOSAppShellView: View {
             sendLiveTelemetryAction: liveTelemetryModel.send,
             sendConnectionHistoryAction: connectionHistoryModel.send,
             sendSessionLogAnalysisAction: sessionLogAnalysisModel.send,
-            sendVehicleConditionSummaryAction: vehicleConditionSummaryModel.send,
             sendDrivingRouteDetailAction: drivingRouteDetailModel.send,
             sendConnectionSessionDrivingKPIAction: connectionSessionDrivingKPIModel.send,
             sendRouteAnalysisAction: routeAnalysisModel.send,
@@ -268,11 +260,12 @@ struct MacOSAppShellView: View {
                     selectVehicleFromWorkspace(vehicleID)
                 }
             },
+            openAnalysisHub: openAnalysisHub(for:),
             sendAuthenticationAction: sendAuthenticationAction
         )
     }
 
-    /// ⌘1〜⌘5の遷移ショートカットをウインドウレベルで受け付ける隠しボタン群です。
+    /// ⌘1〜⌘6の遷移ショートカットをウインドウレベルで受け付ける隠しボタン群です。
     private var keyboardShortcutTriggers: some View {
         HStack(spacing: 0) {
             ForEach(MacOSSidebarDestination.allCases) { destination in
@@ -348,6 +341,15 @@ struct MacOSAppShellView: View {
         guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
         selectedVehicleID = vehicleID
         syncMaintenanceSelectionIfAllowed()
+    }
+
+    /// 履歴・ガレージからの導線経由で対象車両を選択し、全体解析ハブ画面へ遷移します。
+    ///
+    /// 責務: 選択中車両 ID を対象車両へ更新した上で、サイドバー遷移先を `.analysis` へ切り替えます。
+    /// - Parameter vehicleID: 解析対象として開く登録車両の ID。
+    private func openAnalysisHub(for vehicleID: VehicleID) {
+        selectVehicleFromWorkspace(vehicleID)
+        selectedDestination = .analysis
     }
 
     /// 車両一覧・接続セッション・アカウント削除段階の変化に合わせて選択車両を再解決します。

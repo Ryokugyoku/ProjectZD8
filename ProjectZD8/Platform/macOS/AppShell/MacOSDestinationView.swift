@@ -34,9 +34,6 @@ struct MacOSDestinationView: View {
     /// 接続履歴内のPID解析画面へ渡す状態です。
     let sessionLogAnalysisState: SessionLogAnalysisState
 
-    /// 車両コンディション・性能総括画面へ渡す状態です。
-    let vehicleConditionSummaryState: VehicleConditionSummaryState
-
     /// 接続履歴内のセッション詳細の走行ルート(地図)へ渡す状態です。
     let drivingRouteDetailState: DrivingRouteDetailState
 
@@ -76,9 +73,6 @@ struct MacOSDestinationView: View {
     /// PID解析操作をAnalysisへ通知します。
     let sendSessionLogAnalysisAction: (SessionLogAnalysisAction) -> Void
 
-    /// 車両コンディション・性能総括操作をAnalysisへ通知します。
-    let sendVehicleConditionSummaryAction: (VehicleConditionSummaryAction) -> Void
-
     /// 走行ルートの操作をLogHistoryへ通知します。
     let sendDrivingRouteDetailAction: (DrivingRouteDetailAction) -> Void
 
@@ -112,6 +106,9 @@ struct MacOSDestinationView: View {
     /// 車両選択が変わったときに AppShell へ通知するクロージャです。
     let onSelectVehicle: (VehicleID?) -> Void
 
+    /// 指定車両の全体解析ハブへ遷移するクロージャです。
+    let openAnalysisHub: (VehicleID) -> Void
+
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -129,14 +126,17 @@ struct MacOSDestinationView: View {
         switch destination {
         case .home:
             homeContent
+        case .analysis:
+            MacOSAnalysisHubPlaceholderView(
+                selectedVehicleID: selectedVehicleID,
+                vehicles: vehicleManagementState.vehicles
+            )
         case .history:
             MacOSConnectionHistoryView(
                 state: connectionHistoryState,
                 send: sendConnectionHistoryAction,
                 analysisState: sessionLogAnalysisState,
                 sendAnalysis: sendSessionLogAnalysisAction,
-                vehicleConditionSummaryState: vehicleConditionSummaryState,
-                sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
                 drivingRouteState: drivingRouteDetailState,
                 sendDrivingRoute: sendDrivingRouteDetailAction,
                 drivingKPIState: connectionSessionDrivingKPIState,
@@ -145,6 +145,7 @@ struct MacOSDestinationView: View {
                 sendRouteAnalysis: sendRouteAnalysisAction,
                 roadRegulationReviewState: sessionRoadRegulationReviewState,
                 sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
+                openAnalysisHub: openAnalysisHub,
                 metrics: metrics
             )
         case .maintenance:
@@ -153,8 +154,7 @@ struct MacOSDestinationView: View {
             MacOSGarageView(
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
-                vehicleConditionSummaryState: vehicleConditionSummaryState,
-                sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
+                onOpenAnalysisHub: openAnalysisHub,
                 externalSelectedVehicleID: selectedVehicleID,
                 onSelectVehicle: onSelectVehicle
             )

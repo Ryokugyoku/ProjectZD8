@@ -10,8 +10,8 @@ struct IOSConnectionHistoryVehicleSection: View {
     let group: ConnectionHistoryVehicleGroup
     /// 検索クエリが入力中かどうかを示します。
     let isSearching: Bool
-    /// 登録車両のコンディション・性能総括画面を開くコールバックです。
-    let onOpenVehicleCondition: (VehicleID) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let onOpenAnalysisHub: (VehicleID) -> Void
 
     /// 車両名とグループ識別子を整形します。
     private var textFormatter: ConnectionHistorySessionTextFormatter {
@@ -62,16 +62,16 @@ struct IOSConnectionHistoryVehicleSection: View {
             }
             if case let .registered(vehicleID) = group.id {
                 Button {
-                    onOpenVehicleCondition(vehicleID)
+                    onOpenAnalysisHub(vehicleID)
                 } label: {
-                    Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+                    Label("analysis.hub.entry.button", systemImage: "chart.xyaxis.line")
                         .font(DesignTypographyTokens.caption.weight(.semibold))
                         .foregroundStyle(DesignColorTokens.accentCyan)
                         .lineLimit(1)
                 }
                 .buttonStyle(.plain)
                 .fixedSize(horizontal: true, vertical: false)
-                .accessibilityIdentifier("ios-history-vehicle-condition-\(vehicleID.rawValue.uuidString)")
+                .accessibilityIdentifier("ios-history-vehicle-analysis-\(vehicleID.rawValue.uuidString)")
             }
         }
         .textCase(nil)

@@ -18,7 +18,7 @@ final class MacOSAppShellUITests: XCTestCase {
 
     /// macOSサイドバーが要求されたすべての遷移先を公開することを検証します。
     ///
-    /// 責務: macOS AppShellが履歴・整備・Garageを含む5件のナビゲーション操作を表示し、統合で削除したリアルタイム表示がないことを確認します。
+    /// 責務: macOS AppShellが解析・履歴・整備・Garageを含む6件のナビゲーション操作を表示し、統合で削除したリアルタイム表示がないことを確認します。
     @MainActor
     func testSidebarShowsEveryRequestedDestination() {
         let application = XCUIApplication.authenticatedProjectZD8()
@@ -26,10 +26,26 @@ final class MacOSAppShellUITests: XCTestCase {
 
         XCTAssertTrue(application.buttons["macos-sidebar-home"].waitForExistence(timeout: 5))
         XCTAssertFalse(application.buttons["macos-sidebar-liveLog"].exists)
+        XCTAssertTrue(application.buttons["macos-sidebar-analysis"].exists)
         XCTAssertTrue(application.buttons["macos-sidebar-history"].exists)
         XCTAssertTrue(application.buttons["macos-sidebar-maintenance"].exists)
         XCTAssertTrue(application.buttons["macos-sidebar-garage"].exists)
         XCTAssertTrue(application.buttons["macos-sidebar-settings"].exists)
+    }
+
+    /// 解析のサイドバー操作で全体解析ハブプレースホルダーへ遷移することを検証します。
+    ///
+    /// 責務: 解析選択がmacOS専用解析ハブ画面を描画することを確認します。
+    @MainActor
+    func testAnalysisSidebarShowsAnalysisHubScreen() {
+        let application = XCUIApplication.authenticatedProjectZD8()
+        application.launch()
+
+        let analysisButton = application.buttons["macos-sidebar-analysis"]
+        XCTAssertTrue(analysisButton.waitForExistence(timeout: 5))
+        analysisButton.click()
+
+        XCTAssertTrue(application.descendants(matching: .any)["macos-analysis-hub"].waitForExistence(timeout: 3))
     }
 
     /// 整備のサイドバー操作が車両別整備画面へ遷移することを検証します。

@@ -35,13 +35,17 @@ struct IOSApplicationRoot {
     static func make() -> IOSApplicationRoot {
         let postSessionProcessing = IOSPostSessionProcessingComposition()
         let accountSettings = IOSApplicationComposition.makeAccountSettingsModel()
+        weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = ApplicationRootAssembly.makeFoundation(
             IOSApplicationComposition.self,
             synchronizationCoordinator: postSessionProcessing.synchronizationCoordinator,
             narrativeLocaleProvider: { [weak accountSettings] in
                 accountSettings?.currentLocale ?? .autoupdatingCurrent
             },
-            sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) }
+            sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) },
+            analysisDataDidChange: {
+                weakAnalysisWorkspace?.send(.dataChanged(nil))
+            }
         )
         let authentication = IOSApplicationComposition.makeAuthenticationSessionModel(
             database: foundation.database,
@@ -65,9 +69,22 @@ struct IOSApplicationRoot {
             foundation: foundation,
             coordinator: coordinator,
             liveTelemetry: liveTelemetry,
-            maintenance: maintenance
+            maintenance: maintenance,
+            analysisDataDidChange: {
+                weakAnalysisWorkspace?.send(.dataChanged(nil))
+            }
         )
         weakVehicleManagement = vehicleManagement
+        let analysisWorkspace = AnalysisWorkspaceComposition.makeModel(
+            database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
+            sessionStorage: foundation.storage.sessions,
+            definitionRepository: foundation.definitionRepository,
+            vehicleManagement: vehicleManagement,
+            history: foundation.history,
+            synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
+        )
+        weakAnalysisWorkspace = analysisWorkspace
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
         registerSessionActivityStop(liveTelemetry: liveTelemetry)
         postSessionProcessing.registerLaunchHandler(
@@ -76,15 +93,28 @@ struct IOSApplicationRoot {
             authentication: authentication
         )
         let models = makeApplicationRootModels(
-            foundation: foundation,
-            authentication: authentication,
-            accountSettings: accountSettings,
-            maintenance: maintenance,
-            liveTelemetry: liveTelemetry,
-            vehicleManagement: vehicleManagement,
-            postSessionProcessing: postSessionProcessing
+            foundation: foundation, authentication: authentication, accountSettings: accountSettings,
+            maintenance: maintenance, liveTelemetry: liveTelemetry, vehicleManagement: vehicleManagement,
+            analysisWorkspace: analysisWorkspace, postSessionProcessing: postSessionProcessing
         )
-        return IOSApplicationRoot(
+        return buildRoot(
+            models: models, foundation: foundation, coordinator: coordinator,
+            authentication: authentication, liveTelemetry: liveTelemetry, vehicleManagement: vehicleManagement
+        )
+    }
+
+    /// 共通モデル一式と iOS 固有ドライバーを束ねた `IOSApplicationRoot` を構築します。
+    ///
+    /// 責務: `make()` の初期化長を抑制しつつ iOS 専用モデル・常駐リンク・Live Activity ドライバーを組み立てます。
+    private static func buildRoot(
+        models: ApplicationRootModels,
+        foundation: ApplicationRootFoundation,
+        coordinator: VehicleRecordingCoordinator,
+        authentication: AuthenticationSessionModel,
+        liveTelemetry: LiveTelemetryModel,
+        vehicleManagement: VehicleManagementModel
+    ) -> IOSApplicationRoot {
+        IOSApplicationRoot(
             models: models,
             automaticRecording: IOSApplicationComposition.makeAutomaticRecordingPreferenceModel(),
             unassignedVINWarning: IOSApplicationComposition.makeUnassignedObservedVINWarningModel(
@@ -126,6 +156,7 @@ struct IOSApplicationRoot {
         maintenance: MaintenanceModel,
         liveTelemetry: LiveTelemetryModel,
         vehicleManagement: VehicleManagementModel,
+        analysisWorkspace: AnalysisWorkspaceModel,
         postSessionProcessing: IOSPostSessionProcessingComposition
     ) -> ApplicationRootModels {
         ApplicationRootModels(
@@ -138,6 +169,7 @@ struct IOSApplicationRoot {
             connectionHistory: foundation.history,
             sessionLogAnalysis: foundation.analysis,
             vehicleConditionSummary: foundation.vehicleConditionSummary,
+            analysisWorkspace: analysisWorkspace,
             drivingRouteDetail: foundation.drivingRouteDetail,
             connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
             routeAnalysis: foundation.routeAnalysis,
@@ -277,7 +309,8 @@ struct IOSApplicationRoot {
         foundation: ApplicationRootFoundation,
         coordinator: VehicleRecordingCoordinator,
         liveTelemetry: LiveTelemetryModel,
-        maintenance: MaintenanceModel
+        maintenance: MaintenanceModel,
+        analysisDataDidChange: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
         let history = foundation.history
         let lifecycle = foundation.lifecycle
@@ -293,8 +326,14 @@ struct IOSApplicationRoot {
             performSynchronizedHistoryOperation: {
                 try await foundation.logHistorySynchronizationCoordinator.perform($0)
             },
-            vehicleSessionsDidDelete: { [weak history] in history?.send(.refreshRequested) },
-            vehicleMaintenanceDidDelete: { maintenance.send(.refreshRequested) },
+            vehicleSessionsDidDelete: { [weak history] in
+                history?.send(.refreshRequested)
+                analysisDataDidChange()
+            },
+            vehicleMaintenanceDidDelete: {
+                maintenance.send(.refreshRequested)
+                analysisDataDidChange()
+            },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 coordinator.startManualRecording(
                     .manualConnection(vehicle: vehicle, endpoint: endpoint, identification: identification)

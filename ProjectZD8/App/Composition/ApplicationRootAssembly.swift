@@ -15,10 +15,14 @@ enum ApplicationRootAssembly {
     /// - Returns: ルートが保持するモデル一式。
     static func makeModels<Platform: ApplicationPlatformComposing>(_ platform: Platform.Type) -> ApplicationRootModels {
         let accountSettings = Platform.makeAccountSettingsModel()
+        weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = makeFoundation(
             platform,
             narrativeLocaleProvider: { [weak accountSettings] in
                 accountSettings?.currentLocale ?? .autoupdatingCurrent
+            },
+            analysisDataDidChange: {
+                weakAnalysisWorkspace?.send(.dataChanged(nil))
             }
         )
         let repository = foundation.storage.sessions
@@ -39,8 +43,21 @@ enum ApplicationRootAssembly {
             maintenance: maintenance,
             lifecycle: foundation.lifecycle,
             liveTelemetry: liveTelemetry,
+            synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
+            analysisDataDidChange: {
+                weakAnalysisWorkspace?.send(.dataChanged(nil))
+            }
+        )
+        let analysisWorkspace = AnalysisWorkspaceComposition.makeModel(
+            database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
+            sessionStorage: repository,
+            definitionRepository: foundation.definitionRepository,
+            vehicleManagement: vehicleManagement,
+            history: foundation.history,
             synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
         )
+        weakAnalysisWorkspace = analysisWorkspace
         liveTelemetry.sessionWillRestartForVehicleUpdate = { [lifecycle = foundation.lifecycle, weak vehicleManagement] vehicleContext, endedAt in
             VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
                 vehicleContext,
@@ -65,6 +82,7 @@ enum ApplicationRootAssembly {
             connectionHistory: foundation.history,
             sessionLogAnalysis: foundation.analysis,
             vehicleConditionSummary: foundation.vehicleConditionSummary,
+            analysisWorkspace: analysisWorkspace,
             drivingRouteDetail: foundation.drivingRouteDetail,
             connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
             routeAnalysis: foundation.routeAnalysis,
@@ -102,7 +120,8 @@ enum ApplicationRootAssembly {
         _ platform: Platform.Type,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
         narrativeLocaleProvider: @escaping @Sendable () -> Locale = { .autoupdatingCurrent },
-        sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in }
+        sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in },
+        analysisDataDidChange: @escaping @MainActor () -> Void = {}
     ) -> ApplicationRootFoundation {
         let performanceEvents = Platform.makeAcquisitionPerformanceEventPort()
         let database = ApplicationDatabaseConnection()
@@ -131,9 +150,7 @@ enum ApplicationRootAssembly {
             repository: storage.sessions,
             synchronizationCoordinator: synchronizationCoordinator,
             sessionEnvironmentWeather: sessionEnvironmentWeather,
-            drivingEnvironmentDidSync: { [weak vehicleConditionSummary] in
-                vehicleConditionSummary?.send(.dataChanged(nil))
-            }
+            drivingEnvironmentDidSync: analysisDataDidChange
         )
         let analysis = makeSessionLogAnalysisModel(
             definitionRepository: definitionRepository,
@@ -141,40 +158,28 @@ enum ApplicationRootAssembly {
             vehicleRepository: vehicleRepository,
             environmentPort: sessionEnvironmentWeather,
             narrativePort: narrativeGenerator,
-            rawLogRestored: { [weak history] in history?.send(.localDataChanged) }
+            rawLogRestored: { [weak history] in history?.send(.localDataChanged) },
+            performSynchronized: { try await synchronizationCoordinator.perform($0) }
         )
         let drivingKPI = makeConnectionSessionDrivingKPI(repository: storage.sessions, definitionRepository: definitionRepository, history: history)
         let lifecycle = makeLifecycleModel(
-            platform,
-            storage: storage,
-            history: history,
-            computeDrivingKPI: drivingKPI.useCase,
-            sessionEndPersisted: sessionEndPersisted
+            platform, storage: storage, history: history, computeDrivingKPI: drivingKPI.useCase, sessionEndPersisted: sessionEndPersisted
         )
         let sessionLocation = SessionLocationRecordingAssembly.make(
-            components: Platform.makeSessionLocationPlatformComponents(),
-            lifecycle: lifecycle,
-            database: database
+            components: Platform.makeSessionLocationPlatformComponents(), lifecycle: lifecycle, database: database
         )
-        let roadRegulation = makeRoadRegulationModels(database: database, rawLogs: storage.sessions)
+        let roadRegulation = makeRoadRegulationModels(database: database, rawLogs: storage.sessions, datasetsDidChange: analysisDataDidChange)
         return ApplicationRootFoundation(
-            performanceEvents: performanceEvents,
-            database: database,
-            vehicleRepository: vehicleRepository,
-            storage: storage,
-            history: history,
-            logHistorySynchronizationCoordinator: synchronizationCoordinator,
-            analysis: analysis,
+            performanceEvents: performanceEvents, database: database, vehicleRepository: vehicleRepository,
+            definitionRepository: definitionRepository, storage: storage, history: history,
+            logHistorySynchronizationCoordinator: synchronizationCoordinator, analysis: analysis,
             vehicleConditionSummary: vehicleConditionSummary,
             drivingRouteDetail: DrivingRouteComposition.makeDetailModel(database: database),
             connectionSessionDrivingKPI: drivingKPI.model,
             routeAnalysis: RouteAnalysisComposition.makeModel(database: database, environmentPort: sessionEnvironmentWeather),
-            sessionEnvironmentWeather: sessionEnvironmentWeather,
-            lifecycle: lifecycle,
-            sessionLocationRecording: sessionLocation.driver,
-            routeRecordingSettings: sessionLocation.settings,
-            roadRegulationSettings: roadRegulation.settings,
-            sessionRoadRegulationReview: roadRegulation.review
+            sessionEnvironmentWeather: sessionEnvironmentWeather, lifecycle: lifecycle,
+            sessionLocationRecording: sessionLocation.driver, routeRecordingSettings: sessionLocation.settings,
+            roadRegulationSettings: roadRegulation.settings, sessionRoadRegulationReview: roadRegulation.review
         )
     }
 
@@ -183,12 +188,16 @@ enum ApplicationRootAssembly {
     /// 責務: 交通規制データセット変更時に解析照合モデルへ再読込を通知する配線を組み立てます。
     private static func makeRoadRegulationModels(
         database: ApplicationDatabaseConnection,
-        rawLogs: any ConnectionSessionRawLogRepository
+        rawLogs: any ConnectionSessionRawLogRepository,
+        datasetsDidChange: @escaping @MainActor () -> Void = {}
     ) -> (settings: RoadRegulationSettingsModel, review: SessionRoadRegulationReviewModel) {
         let review = SessionRoadRegulationReviewComposition.makeModel(database: database, rawLogs: rawLogs)
         let settings = RoadRegulationAssembly.makeSettingsModel(
             database: database,
-            datasetsDidChange: { [weak review] in review?.send(.regulationDatasetsChanged) }
+            datasetsDidChange: { [weak review] in
+                review?.send(.regulationDatasetsChanged)
+                datasetsDidChange()
+            }
         )
         return (settings, review)
     }
@@ -289,6 +298,7 @@ enum ApplicationRootAssembly {
     ///   - environmentPort: 保存済み走行環境データ取得ポート。
     ///   - narrativePort: オンデバイスAIサマリー生成ポート。
     ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に発火する通知クロージャ。
+    ///   - performSynchronized: 履歴同期・削除処理と直列化してオンデマンド取得を実行するクロージャ。
     /// - Returns: 保存済みPIDログ解析のモデル。
     private static func makeSessionLogAnalysisModel(
         definitionRepository: any OBDPIDDefinitionRepository,
@@ -296,7 +306,8 @@ enum ApplicationRootAssembly {
         vehicleRepository: any VehicleRepository,
         environmentPort: any SessionEnvironmentWeatherPort,
         narrativePort: any SessionAnalysisNarrativePort,
-        rawLogRestored: @escaping @MainActor () -> Void = {}
+        rawLogRestored: @escaping @MainActor () -> Void = {},
+        performSynchronized: @escaping PrepareConnectionSessionRawLogUseCase.PerformSynchronized = { try await $0() }
     ) -> SessionLogAnalysisModel {
         SessionLogAnalysisModel(
             state: .init(),
@@ -307,7 +318,8 @@ enum ApplicationRootAssembly {
             prepareRawLog: PrepareConnectionSessionRawLogUseCase(
                 sessionRepository: repository,
                 rawLogRepository: repository,
-                transferRepository: CloudKitConnectionSessionTransferRepository()
+                transferRepository: CloudKitConnectionSessionTransferRepository(),
+                performSynchronized: performSynchronized
             ),
             rawLogRestored: rawLogRestored,
             narrativePort: narrativePort,
@@ -401,7 +413,8 @@ enum ApplicationRootAssembly {
         maintenance: MaintenanceModel,
         lifecycle: ConnectionSessionLifecycleModel,
         liveTelemetry: LiveTelemetryModel,
-        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
+        synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
+        analysisDataDidChange: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
         let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
             repository: repository,
@@ -413,8 +426,14 @@ enum ApplicationRootAssembly {
             vehicleRepository: vehicleRepository,
             connectionSessionRepository: repository,
             performSynchronizedHistoryOperation: { try await synchronizationCoordinator.perform($0) },
-            vehicleSessionsDidDelete: { history.send(.refreshRequested) },
-            vehicleMaintenanceDidDelete: { maintenance.send(.refreshRequested) },
+            vehicleSessionsDidDelete: {
+                history.send(.refreshRequested)
+                analysisDataDidChange()
+            },
+            vehicleMaintenanceDidDelete: {
+                maintenance.send(.refreshRequested)
+                analysisDataDidChange()
+            },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
                 VehicleConnectionStartWiring.startRegistered(
                     vehicle,

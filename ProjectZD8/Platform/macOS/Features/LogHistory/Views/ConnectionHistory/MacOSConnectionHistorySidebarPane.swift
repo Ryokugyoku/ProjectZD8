@@ -20,6 +20,8 @@ struct MacOSConnectionHistorySidebarPane: View {
     let send: (ConnectionHistoryAction) -> Void
     /// セッション選択時の操作です。
     let onSelectSession: (ConnectionSessionID) -> Void
+    /// 指定車両の全体解析ハブを開く操作です。
+    let onOpenAnalysisHub: (VehicleID) -> Void
 
     /// 車両名称と識別子の整形器です。
     private var textFormatter: ConnectionHistorySessionTextFormatter {
@@ -144,15 +146,17 @@ struct MacOSConnectionHistorySidebarPane: View {
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textTertiary)
                 if case let .registered(vehicleID) = group.id {
-                    NavigationLink(value: MacOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
+                    Button {
+                        onOpenAnalysisHub(vehicleID)
+                    } label: {
                         Image(systemName: "chart.xyaxis.line")
                             .font(DesignTypographyTokens.footnote)
                             .foregroundStyle(DesignColorTokens.accentCyan)
                     }
                     .buttonStyle(.plain)
-                    .help("analysis.condition.entry.button")
-                    .accessibilityLabel(Text("analysis.condition.entry.button"))
-                    .accessibilityIdentifier("macos-history-vehicle-condition-\(vehicleID.rawValue.uuidString)")
+                    .help("analysis.hub.entry.button")
+                    .accessibilityLabel(Text("analysis.hub.entry.button"))
+                    .accessibilityIdentifier("macos-history-vehicle-analysis-\(vehicleID.rawValue.uuidString)")
                 }
                 NavigationLink(value: MacOSConnectionHistoryRoute.vehicleSessions(group.id)) {
                     Image(systemName: "line.3.horizontal.decrease.circle")

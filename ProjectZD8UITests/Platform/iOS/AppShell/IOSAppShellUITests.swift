@@ -22,7 +22,7 @@ final class IOSAppShellUITests: XCTestCase {
 
     /// iOS下部ナビゲーションが5件の遷移先すべてを、その他一覧を介さずタブに直接並べることを検証します。
     ///
-    /// 責務: ホーム・履歴・整備・Garage・設定の5件のタブが直接押せ、統合で削除したリアルタイム表示のタブがないことを確認します。
+    /// 責務: ホーム・解析・履歴・整備・Garageの5件のタブが直接押せ、旧リアルタイム表示や旧設定タブがないことを確認します。
     @MainActor
     func testTabBarShowsEveryRequestedDestination() {
         let application = XCUIApplication.authenticatedProjectZD8()
@@ -32,12 +32,39 @@ final class IOSAppShellUITests: XCTestCase {
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         XCTAssertTrue(tabBar.isHittable)
         XCTAssertEqual(tabBar.buttons.count, 5)
-        for destination in ["home", "history", "maintenance", "garage", "settings"] {
+        for destination in ["home", "analysis", "history", "maintenance", "garage"] {
             let tab = application.buttons["ios-tab-\(destination)"]
             XCTAssertTrue(tab.waitForExistence(timeout: 2), destination)
             XCTAssertTrue(tab.isHittable, destination)
         }
         XCTAssertFalse(application.buttons["ios-tab-liveLog"].exists)
+        XCTAssertFalse(application.buttons["ios-tab-settings"].exists)
+    }
+
+    /// 下部ナビゲーションの解析操作でiOS向け全体解析ハブプレースホルダーと設定導線へ切り替わることを検証します。
+    ///
+    /// 責務: 解析タブの選択で解析ハブ画面が表示され、上部歯車ボタンから設定シートを開閉できることを確認します。
+    @MainActor
+    func testAnalysisTabShowsIOSAnalysisHubAndSettingsButton() {
+        let application = XCUIApplication.authenticatedProjectZD8()
+        application.launch()
+
+        XCTAssertTrue(application.selectAppShellTab(
+            identifier: "ios-tab-analysis",
+            labels: ["解析", "Analysis", "Análisis"]
+        ))
+
+        XCTAssertTrue(application.descendants(matching: .any)["ios-analysis-hub"].waitForExistence(timeout: 3))
+        let settingsButton = application.buttons["ios-analysis-settings-button"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 2))
+        settingsButton.tap()
+
+        XCTAssertTrue(application.descendants(matching: .any)["ios-settings-screen"].waitForExistence(timeout: 2))
+        let closeButton = application.buttons["ios-settings-close"]
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 2))
+        closeButton.tap()
+        XCTAssertFalse(application.descendants(matching: .any)["ios-settings-screen"].waitForExistence(timeout: 1))
+        XCTAssertTrue(application.descendants(matching: .any)["ios-analysis-hub"].waitForExistence(timeout: 2))
     }
 
     /// 下部ナビゲーションの整備操作でiPhone専用整備画面へ切り替わることを検証します。
@@ -123,23 +150,16 @@ final class IOSAppShellUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-home",
-            labels: ["ホーム", "Home", "Inicio"]
-        ))
+        let closeButton = application.buttons["ios-settings-close"]
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 2))
+        closeButton.tap()
         XCTAssertTrue(application.descendants(matching: .any)["ios-home-screen"].waitForExistence(timeout: 2))
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
 
-        XCTAssertTrue(application.descendants(matching: .any)["ios-settings-screen"].waitForExistence(timeout: 2))
+        XCTAssertTrue(application.openSettingsFromHome())
         XCTAssertTrue(application.descendants(matching: .any)["ios-settings-adapter-card"].exists)
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 2))
+        closeButton.tap()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-home",
-            labels: ["ホーム", "Home", "Inicio"]
-        ))
         let secondSetupButton = application.buttons["ios-home-setup-adapter"]
         XCTAssertTrue(secondSetupButton.waitForExistence(timeout: 2))
         secondSetupButton.tap()
@@ -148,18 +168,15 @@ final class IOSAppShellUITests: XCTestCase {
         XCTAssertTrue(application.descendants(matching: .any)["ios-settings-adapter-card"].exists)
     }
 
-    /// 下部ナビゲーションの設定操作でiOS設定画面へ切り替わることを検証します。
+    /// ホーム上部歯車操作でiOS設定シートが開くことを検証します。
     ///
-    /// 責務: 設定タブの選択に対応するiOS設定画面が描画されることを確認します。
+    /// 責務: ホームの設定歯車ボタン押下に対応するiOS設定画面が描画されることを確認します。
     @MainActor
     func testSettingsTabShowsSettingsScreen() {
         let application = XCUIApplication.authenticatedProjectZD8()
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         XCTAssertTrue(application.descendants(matching: .any)["ios-settings-screen"].waitForExistence(timeout: 2))
         XCTAssertTrue(application.descendants(matching: .any)["ios-settings-language"].exists)
@@ -180,10 +197,7 @@ final class IOSAppShellUITests: XCTestCase {
         application.launchArguments += ["-AppleInterfaceStyle", "Dark"]
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         let lightAppearance = application.buttons["ios-settings-appearance-light"]
         XCTAssertTrue(lightAppearance.waitForExistence(timeout: 2))
@@ -208,10 +222,7 @@ final class IOSAppShellUITests: XCTestCase {
         let application = XCUIApplication.authenticatedProjectZD8()
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         let spanishLanguage = application.buttons["Español"]
         XCTAssertTrue(spanishLanguage.waitForExistence(timeout: 2))
@@ -236,10 +247,7 @@ final class IOSAppShellUITests: XCTestCase {
         let application = XCUIApplication.authenticatedProjectZD8()
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         let deleteStart = application.buttons["ios-account-delete-start"]
         for _ in 0..<4 where !deleteStart.exists {
@@ -262,10 +270,7 @@ final class IOSAppShellUITests: XCTestCase {
         let application = XCUIApplication.authenticatedProjectZD8()
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         let deleteStart = application.buttons["ios-account-delete-start"]
         for _ in 0..<4 where !deleteStart.exists {
@@ -304,10 +309,7 @@ final class IOSAppShellUITests: XCTestCase {
         }
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
 
         let primaryAdapter = application.buttons["ios-settings-adapter-primary"]
         XCTAssertTrue(primaryAdapter.waitForExistence(timeout: 2))
@@ -353,10 +355,7 @@ final class IOSAppShellUITests: XCTestCase {
         }
         application.launch()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-settings",
-            labels: ["設定", "Settings", "Ajustes"]
-        ))
+        XCTAssertTrue(application.openSettingsFromHome())
         let primaryAdapter = application.buttons["ios-settings-adapter-primary"]
         XCTAssertTrue(primaryAdapter.waitForExistence(timeout: 5))
         primaryAdapter.tap()
@@ -370,10 +369,9 @@ final class IOSAppShellUITests: XCTestCase {
         XCTAssertTrue(confirmButton.waitForExistence(timeout: 2))
         confirmButton.tap()
 
-        XCTAssertTrue(application.selectAppShellTab(
-            identifier: "ios-tab-home",
-            labels: ["ホーム", "Home", "Inicio"]
-        ))
+        let closeButton = application.buttons["ios-settings-close"]
+        XCTAssertTrue(closeButton.waitForExistence(timeout: 2))
+        closeButton.tap()
 
         let connectButton = application.buttons["ios-home-connect"]
         XCTAssertTrue(connectButton.waitForExistence(timeout: 3))
@@ -386,6 +384,18 @@ final class IOSAppShellUITests: XCTestCase {
 
 /// iOS AppShell UIテスト用の認証済み起動構成を生成します。
 private extension XCUIApplication {
+    /// ホーム上部の設定歯車ボタンから設定シートを開きます。
+    ///
+    /// 責務: ホーム画面左上の歯車ボタンを押下して設定画面の描画を待機します。
+    /// - Returns: 設定画面が開いた場合は `true`。
+    @MainActor
+    func openSettingsFromHome() -> Bool {
+        let settingsButton = buttons["ios-home-settings-button"]
+        guard settingsButton.waitForExistence(timeout: 3) else { return false }
+        settingsButton.tap()
+        return descendants(matching: .any)["ios-settings-screen"].waitForExistence(timeout: 2)
+    }
+
     /// 指定されたAppShellタブを直接または標準のその他一覧から選択します。
     ///
     /// 責務: iPhoneの標準タブ上限に応じた1件の遷移先選択をUIテストへ提供します。

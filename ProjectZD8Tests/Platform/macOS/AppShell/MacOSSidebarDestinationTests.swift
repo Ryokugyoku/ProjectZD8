@@ -3,14 +3,17 @@ import SwiftUI
 import XCTest
 @testable import ProjectZD8
 
-/// macOSサイドバーの遷移先が、ホームへ統合したリアルタイム表示を含まない5件で、⌘1〜⌘5を重複なく持つことを検証します。
+/// macOSサイドバーの遷移先が、ホームへ統合したリアルタイム表示を含まない6件で、⌘1〜⌘6を重複なく持つことを検証します。
 @MainActor
 final class MacOSSidebarDestinationTests: XCTestCase {
-    /// 遷移先は home・history・maintenance・garage・settings の5件をこの順で持ちます。
+    /// 遷移先は home・analysis・history・maintenance・garage・settings の6件をこの順で持ちます。
     ///
     /// 責務: `allCases` の件数と順序を確かめます。
-    func testAllCasesAreFiveDestinationsInOrder() {
-        XCTAssertEqual(MacOSSidebarDestination.allCases, [.home, .history, .maintenance, .garage, .settings])
+    func testAllCasesAreSixDestinationsInOrder() {
+        XCTAssertEqual(
+            MacOSSidebarDestination.allCases,
+            [.home, .analysis, .history, .maintenance, .garage, .settings]
+        )
     }
 
     /// 削除したリアルタイム表示の遷移先は rawValue から生成できません。
@@ -26,6 +29,7 @@ final class MacOSSidebarDestinationTests: XCTestCase {
     func testRawValuesAndIDsAreStable() {
         let expected: [MacOSSidebarDestination: String] = [
             .home: "home",
+            .analysis: "analysis",
             .history: "history",
             .maintenance: "maintenance",
             .garage: "garage",
@@ -40,16 +44,17 @@ final class MacOSSidebarDestinationTests: XCTestCase {
         }
     }
 
-    /// ショートカットは home ⌘1、history ⌘2、maintenance ⌘3、garage ⌘4、settings ⌘5 です。
+    /// ショートカットは home ⌘1、analysis ⌘2、history ⌘3、maintenance ⌘4、garage ⌘5、settings ⌘6 です。
     ///
     /// 責務: 全遷移先の `shortcut` の対応を確かめます。
-    func testShortcutsAreCommandOneThroughFive() {
+    func testShortcutsAreCommandOneThroughSix() {
         let expected: [MacOSSidebarDestination: Character] = [
             .home: "1",
-            .history: "2",
-            .maintenance: "3",
-            .garage: "4",
-            .settings: "5"
+            .analysis: "2",
+            .history: "3",
+            .maintenance: "4",
+            .garage: "5",
+            .settings: "6"
         ]
 
         XCTAssertEqual(expected.count, MacOSSidebarDestination.allCases.count)
@@ -73,6 +78,7 @@ final class MacOSSidebarDestinationTests: XCTestCase {
     func testTitleKeys() {
         let expected: [MacOSSidebarDestination: LocalizedStringKey] = [
             .home: "sidebar.home",
+            .analysis: "sidebar.analysis",
             .history: "sidebar.connection_history",
             .maintenance: "sidebar.maintenance",
             .garage: "sidebar.garage",
@@ -91,6 +97,7 @@ final class MacOSSidebarDestinationTests: XCTestCase {
     func testSystemImages() {
         let expected: [MacOSSidebarDestination: String] = [
             .home: "house.fill",
+            .analysis: "chart.xyaxis.line",
             .history: "clock.arrow.circlepath",
             .maintenance: "wrench.adjustable.fill",
             .garage: "car.2.fill",

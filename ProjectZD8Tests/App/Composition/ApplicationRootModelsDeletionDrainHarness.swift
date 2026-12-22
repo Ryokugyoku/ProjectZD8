@@ -38,10 +38,13 @@ final class ApplicationRootModelsDeletionDrainHarness {
     init(
         initialAuthState: AuthenticationState,
         storedAccountSettings: [String: AccountSettings],
+        analysisWorkspace: AnalysisWorkspaceModel? = nil,
         beginPlatformDrain: @escaping @MainActor () -> Void,
         waitForPlatformDrain: @escaping @MainActor () async -> Void,
         resumePlatformTransfers: @escaping @MainActor () -> Void,
-        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void
+        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void,
+        cancelAnalysisWorkspaceWork: @escaping @MainActor () -> Void = {},
+        waitForAnalysisWorkspaceDrain: @escaping @MainActor () async -> Void = {}
     ) throws {
         roadRegulationHarness = try RoadRegulationSettingsModelHarness()
         let delayPort = VehicleOffDetectionDelayPreferencePortFake(initial: .seconds30)
@@ -53,6 +56,7 @@ final class ApplicationRootModelsDeletionDrainHarness {
         models = try Self.makeModels(
             authentication: auth,
             storedAccountSettings: storedAccountSettings,
+            analysisWorkspace: analysisWorkspace,
             liveTelemetry: liveTelemetryFixture.model,
             locationUseCase: locationHarness.useCase,
             roadRegulationModel: roadRegulationHarness.makeModel(),
@@ -61,7 +65,9 @@ final class ApplicationRootModelsDeletionDrainHarness {
             beginPlatformDrain: beginPlatformDrain,
             waitForPlatformDrain: waitForPlatformDrain,
             resumePlatformTransfers: resumePlatformTransfers,
-            onFetchDeletedSessionIDs: onFetchDeletedSessionIDs
+            onFetchDeletedSessionIDs: onFetchDeletedSessionIDs,
+            cancelAnalysisWorkspaceWork: cancelAnalysisWorkspaceWork,
+            waitForAnalysisWorkspaceDrain: waitForAnalysisWorkspaceDrain
         )
     }
 
@@ -98,6 +104,7 @@ final class ApplicationRootModelsDeletionDrainHarness {
     private static func makeModels(
         authentication: AuthenticationSessionModel,
         storedAccountSettings: [String: AccountSettings],
+        analysisWorkspace: AnalysisWorkspaceModel?,
         liveTelemetry: LiveTelemetryModel,
         locationUseCase: SessionLocationRecordingUseCase,
         roadRegulationModel: RoadRegulationSettingsModel,
@@ -106,7 +113,9 @@ final class ApplicationRootModelsDeletionDrainHarness {
         beginPlatformDrain: @escaping @MainActor () -> Void,
         waitForPlatformDrain: @escaping @MainActor () async -> Void,
         resumePlatformTransfers: @escaping @MainActor () -> Void,
-        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void
+        onFetchDeletedSessionIDs: @escaping @MainActor () -> Void,
+        cancelAnalysisWorkspaceWork: @escaping @MainActor () -> Void,
+        waitForAnalysisWorkspaceDrain: @escaping @MainActor () async -> Void
     ) throws -> ApplicationRootModels {
         let sessionRepository = ReadCountingConnectionSessionRepositoryFake()
         let sessionLogRepo = try GRDBConnectionSessionRepository(databaseQueue: DatabaseQueue())
@@ -149,6 +158,8 @@ final class ApplicationRootModelsDeletionDrainHarness {
                     transferRepository: ScriptedSessionLogTransferRepository()
                 )
             ),
+            vehicleConditionSummary: nil,
+            analysisWorkspace: analysisWorkspace,
             drivingRouteDetail: DrivingRouteDetailModelHarness().model,
             routeAnalysis: RouteAnalysisModelHarness().model,
             sessionLocationRecording: locationDriver,
@@ -157,7 +168,9 @@ final class ApplicationRootModelsDeletionDrainHarness {
             logHistorySynchronizationCoordinator: coordinator,
             beginPlatformBackgroundTransferDrain: beginPlatformDrain,
             waitForPlatformBackgroundTransferDrain: waitForPlatformDrain,
-            resumePlatformBackgroundTransfers: resumePlatformTransfers
+            resumePlatformBackgroundTransfers: resumePlatformTransfers,
+            cancelAnalysisWorkspaceWork: cancelAnalysisWorkspaceWork,
+            waitForAnalysisWorkspaceDrain: waitForAnalysisWorkspaceDrain
         )
     }
 

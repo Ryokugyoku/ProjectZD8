@@ -19,10 +19,8 @@ struct IOSConnectionHistoryView: View {
     let analysisState: SessionLogAnalysisState
     /// PID時系列解析操作をApplicationへ通知します。
     let sendAnalysis: (SessionLogAnalysisAction) -> Void
-    /// 車両コンディション・性能総括の公開状態です。
-    let vehicleConditionSummaryState: VehicleConditionSummaryState
-    /// 車両コンディション・性能総括操作をApplicationへ通知します。
-    let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let openAnalysisHub: (VehicleID) -> Void
     /// セッション詳細の走行ルート(地図)の表示状態です。
     let drivingRouteState: DrivingRouteDetailState
     /// 走行ルートの操作をApplicationへ通知します。
@@ -123,7 +121,7 @@ struct IOSConnectionHistoryView: View {
                 IOSConnectionHistoryVehicleSection(
                     group: group,
                     isSearching: isSearching,
-                    onOpenVehicleCondition: { navigationState.openVehicleCondition(for: $0) }
+                    onOpenAnalysisHub: openAnalysisHub
                 )
             }
         }
@@ -157,22 +155,21 @@ struct IOSConnectionHistoryView: View {
 
     /// `IOSConnectionHistoryRoute` に対応する遷移先画面を返します。
     ///
-    /// 責務: 車両別絞り込み一覧、セッション詳細、車両コンディション総括の遷移先を解決します。
+    /// 責務: 車両別絞り込み一覧およびセッション詳細の遷移先を解決します。
     /// - Parameter route: 選択された履歴遷移ルート。
     /// - Returns: 対応する遷移先ビュー。
     @ViewBuilder
     private func destinationView(for route: IOSConnectionHistoryRoute) -> some View {
         switch route {
         case let .vehicleSessions(groupID):
-            IOSConnectionHistoryVehicleSessionsView(groupID: groupID, state: state, send: send)
+            IOSConnectionHistoryVehicleSessionsView(
+                groupID: groupID,
+                state: state,
+                send: send,
+                onOpenAnalysisHub: openAnalysisHub
+            )
         case let .sessionDetail(sessionID):
             sessionDetail(sessionID)
-        case let .vehicleCondition(vehicleID):
-            IOSVehicleConditionSummaryView(
-                vehicleID: vehicleID,
-                state: vehicleConditionSummaryState,
-                send: sendVehicleConditionSummary
-            )
         }
     }
 
@@ -204,18 +201,12 @@ struct IOSConnectionHistoryView: View {
 
     /// 最新のセッション集合と車両グループ集合へナビゲーションパスを整合させます。
     ///
-    /// 責務: 削除や車両変更によって存在しなくなった遷移先を安全にポップし、総括画面が閉じた場合は `.dismissed` を送出します。
+    /// 責務: 削除や車両変更によって存在しなくなった遷移先を安全にポップします。
     private func reconcileNavigation() {
-        let previousConditionVehicleID = navigationState.activeVehicleConditionID
         navigationState.reconcile(
             availableSessionIDs: Set(state.sessions.map(\.id)),
             availableGroupIDs: Set(state.vehicleGroups.map(\.id))
         )
-        if let previousConditionVehicleID,
-           navigationState.activeVehicleConditionID != previousConditionVehicleID,
-           vehicleConditionSummaryState.selectedVehicleID == previousConditionVehicleID {
-            sendVehicleConditionSummary(.dismissed)
-        }
     }
 
     /// alert 本文の表示元を `Text` へ変換します。

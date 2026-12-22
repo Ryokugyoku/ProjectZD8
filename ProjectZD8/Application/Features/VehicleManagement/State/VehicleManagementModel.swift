@@ -9,17 +9,17 @@ final class VehicleManagementModel {
     /// Platform が描画する現在状態です。
     var state: VehicleManagementState
     /// 車両の読込、保存、削除を行う永続化境界です。
-    @ObservationIgnored private let repository: any VehicleRepository
+    @ObservationIgnored let repository: any VehicleRepository
     /// 接続操作を同種の車両識別子照合へ変換するユースケースです。
     @ObservationIgnored private let identifyForConnection: IdentifyVehicleForConnectionUseCase
     /// ユーザーが選択した画像を読み込む境界です。
     @ObservationIgnored private let photoImporter: any VehiclePhotoImportPort
     /// 車両別対応 PID 収集設定と車種専用 PID 登録状態を状態へ反映する処理です。
-    @ObservationIgnored private let pidSettings: VehiclePIDSettingsFlow
+    @ObservationIgnored let pidSettings: VehiclePIDSettingsFlow
     /// 新規登録・編集の入力開始と終了を状態へ反映する処理です。
     @ObservationIgnored private let profileEditing = VehicleProfileEditingFlow()
     /// 同期・保存・削除・途中登録判定を担う補助です。
-    @ObservationIgnored private let persistenceFlow: VehiclePersistenceFlow
+    @ObservationIgnored let persistenceFlow: VehiclePersistenceFlow
     /// 接続履歴を車両別の軽量集計へ変換するユースケースです。
     @ObservationIgnored private let loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase?
     /// 車両関連セッション削除後に履歴表示へ再読込を通知する処理です。
@@ -41,18 +41,19 @@ final class VehicleManagementModel {
     /// 識別した車両が未登録のとき、車両なしで接続を始めるよう通知する処理です。
     @ObservationIgnored private let unregisteredConnectionDidStart: @MainActor (OBDConnectionEndpoint, VehicleIdentificationSnapshot) -> Void
     /// 現在の車両を所有する Apple アカウント識別子です。
-    @ObservationIgnored private var accountIdentifier: String?
+    @ObservationIgnored var accountIdentifier: String?
     /// アカウント切替ごとに更新し、古い世代の非同期結果を破棄するための世代番号です。
-    @ObservationIgnored private var accountGeneration: UInt = 0
+    @ObservationIgnored var accountGeneration: UInt = 0
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var uploadTargetsTask: Task<Void, Never>?
+    @ObservationIgnored var uploadTargetsTask: Task<Void, Never>?
     @ObservationIgnored private var identificationTask: Task<Void, Never>?
     @ObservationIgnored private var persistenceTask: Task<Void, Never>?
     @ObservationIgnored private var photoImportTask: Task<Void, Never>?
+    @ObservationIgnored var analysisPreferencesTasks: [UUID: Task<Void, Never>] = [:]
     /// アカウント単位で読込・保存・削除タスクを直列待機するための最後尾タスクです。
-    @ObservationIgnored private var storageTasksByAccount: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var storageTasksByAccount: [String: Task<Void, Never>] = [:]
     /// アカウント単位でバックグラウンドアップロードタスクを待機するための参照です。
-    @ObservationIgnored private var uploadTasksByAccount: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var uploadTasksByAccount: [String: Task<Void, Never>] = [:]
     /// 手動接続のための車両識別によるアダプター占有を通知中かどうかを示します。
     @ObservationIgnored private var isConnectionIdentificationActive = false
 
@@ -108,6 +109,7 @@ final class VehicleManagementModel {
         identificationTask?.cancel()
         persistenceTask?.cancel()
         photoImportTask?.cancel()
+        analysisPreferencesTasks.values.forEach { $0.cancel() }
         if isConnectionIdentificationActive { connectionIdentificationDidEnd() }
     }
 
@@ -127,15 +129,7 @@ final class VehicleManagementModel {
         case .registrationCancelled, .editCancelled: cancelEditingAndIdentification(for: action)
         case .pidSettingsRequested, .pidCollectionChanged, .pidSettingsClosed: pidSettings.apply(action, to: &state)
         case .vehicleSaved, .photoSelected, .vehicleDeleted, .refreshRequested: startPersistenceWorkflow(for: action)
-        case let .connectionSessionActivityChanged(isSessionActive):
-            loadActivitySummaries(for: accountIdentifier)
-            persistenceFlow.applySessionActivityChanged(
-                isSessionActive: isSessionActive,
-                accountIdentifier: accountIdentifier,
-                to: &state
-            )
-        case let .unregisteredSessionIdentificationChanged(snapshot):
-            state.activeUnregisteredIdentification = snapshot
+        default: handleAuxiliaryAction(action)
         }
     }
 
@@ -274,6 +268,7 @@ final class VehicleManagementModel {
         identificationTask?.cancel(); identificationTask = nil
         persistenceTask?.cancel(); persistenceTask = nil
         photoImportTask?.cancel(); photoImportTask = nil
+        analysisPreferencesTasks.values.forEach { $0.cancel() }; analysisPreferencesTasks.removeAll()
         setConnectionIdentificationActive(false)
         accountIdentifier = normalized
         accountGeneration &+= 1
@@ -288,7 +283,7 @@ final class VehicleManagementModel {
     /// 現在のアカウント識別子と世代番号が開始時点と一致し、未キャンセルであるかを返します。
     ///
     /// 責務: 非同期処理の前後でアカウント切替やタスク取消が発生していないかを判定します。
-    private func isCurrentAccount(_ expectedAccount: String, generation expectedGeneration: UInt) -> Bool {
+    func isCurrentAccount(_ expectedAccount: String, generation expectedGeneration: UInt) -> Bool {
         !Task.isCancelled && accountGeneration == expectedGeneration && accountIdentifier == expectedAccount
     }
 
@@ -328,7 +323,7 @@ final class VehicleManagementModel {
     /// 現在アカウントの接続履歴を Garage 用の車両別集計へ読み込みます。
     ///
     /// 責務: 1件のアカウント識別子へ対応する車両別ログ集計を現在状態へ反映します。
-    private func loadActivitySummaries(for accountIdentifier: String?) {
+    func loadActivitySummaries(for accountIdentifier: String?) {
         guard let accountIdentifier, let loadVehicleActivitySummaries else { return }
         state.activityByVehicleID = (try? loadVehicleActivitySummaries.execute(accountIdentifier: accountIdentifier)) ?? [:]
     }

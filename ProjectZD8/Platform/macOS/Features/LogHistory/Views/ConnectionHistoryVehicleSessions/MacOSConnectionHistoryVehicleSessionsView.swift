@@ -12,6 +12,8 @@ struct MacOSConnectionHistoryVehicleSessionsView: View {
     let send: (ConnectionHistoryAction) -> Void
     /// 車両別アーカイブへ戻る操作です。
     let back: () -> Void
+    /// 指定車両の全体解析ハブを開く操作です。
+    let onOpenAnalysisHub: (VehicleID) -> Void
 
     /// 容量解放の表示条件です。手動アップロードの表示条件は `state.isManualUploadAvailable` に従います。
     private let actionPolicy = ConnectionHistorySessionActionPolicy()
@@ -23,7 +25,11 @@ struct MacOSConnectionHistoryVehicleSessionsView: View {
         let group = state.vehicleGroups.first(where: { $0.id == groupID })
         let sessions = state.filteredSessions(for: groupID)
         VStack(alignment: .leading, spacing: 0) {
-            MacOSConnectionHistoryVehicleSessionsHeader(group: group, back: back)
+            MacOSConnectionHistoryVehicleSessionsHeader(
+                group: group,
+                back: back,
+                onOpenAnalysisHub: onOpenAnalysisHub
+            )
                 .padding([.horizontal, .top], DesignSpacingTokens.xl)
                 .padding(.bottom, DesignSpacingTokens.lg)
             scrollContent(sessions)

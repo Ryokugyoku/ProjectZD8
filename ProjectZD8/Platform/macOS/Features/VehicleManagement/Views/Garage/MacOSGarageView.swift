@@ -16,10 +16,8 @@ struct MacOSGarageView: View {
     let state: VehicleManagementState
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
-    /// 車両コンディション・性能総括の公開状態です。
-    let vehicleConditionSummaryState: VehicleConditionSummaryState
-    /// 車両コンディション・性能総括の操作通知先です。
-    let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let onOpenAnalysisHub: (VehicleID) -> Void
     /// AppShell サイドバーから引き継ぐ外部選択車両 ID です。
     let externalSelectedVehicleID: VehicleID?
     /// Garage 内でユーザーが明示的に車両を選択したときに AppShell へ通知するクロージャです。
@@ -27,19 +25,17 @@ struct MacOSGarageView: View {
 
     /// 車両管理状態と外部車両選択同期を受け取って macOS Garage 画面を生成します。
     ///
-    /// 責務: 必須依存と AppShell との任意双方向選択同期コールバックを初期化します。
+    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との任意双方向選択同期コールバックを初期化します。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
-        vehicleConditionSummaryState: VehicleConditionSummaryState,
-        sendVehicleConditionSummary: @escaping (VehicleConditionSummaryAction) -> Void,
+        onOpenAnalysisHub: @escaping (VehicleID) -> Void,
         externalSelectedVehicleID: VehicleID? = nil,
         onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in }
     ) {
         self.state = state
         self.send = send
-        self.vehicleConditionSummaryState = vehicleConditionSummaryState
-        self.sendVehicleConditionSummary = sendVehicleConditionSummary
+        self.onOpenAnalysisHub = onOpenAnalysisHub
         self.externalSelectedVehicleID = externalSelectedVehicleID
         self.onSelectVehicle = onSelectVehicle
     }
@@ -66,7 +62,6 @@ struct MacOSGarageView: View {
             .toolbar {
                 garageToolbar(selected: selected)
             }
-            .navigationDestination(for: MacOSGarageRoute.self, destination: garageDestination)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("macos-garage-screen")
         }
@@ -141,7 +136,7 @@ struct MacOSGarageView: View {
                 selectedVehicle: selected,
                 send: send,
                 onDelete: { deletionCandidate = $0 },
-                onOpenConditionSummary: { navigationState.openVehicleCondition(for: $0) }
+                onOpenAnalysisHub: onOpenAnalysisHub
             )
         }
     }
@@ -231,40 +226,18 @@ struct MacOSGarageView: View {
         )
     }
 
-    /// Garage 内の遷移先画面を解決します。
-    ///
-    /// 責務: `MacOSGarageRoute` を対応する macOS 遷移先ビューへ変換します。
-    /// - Parameter route: 表示する遷移ルート。
-    /// - Returns: 遷移先の画面ビュー。
-    @ViewBuilder
-    private func garageDestination(_ route: MacOSGarageRoute) -> some View {
-        switch route {
-        case let .vehicleCondition(vehicleID):
-            MacOSVehicleConditionSummaryView(
-                vehicleID: vehicleID,
-                state: vehicleConditionSummaryState,
-                send: sendVehicleConditionSummary
-            )
-        }
-    }
-
     /// 車両削除や画面段階切替に応じて Garage ナビゲーション経路を整合させます。
     ///
-    /// 責務: 対象車両が消滅した場合や編集移行時に総括画面を安全にポップし、必要に応じて `.dismissed` を送出します。
+    /// 責務: 遷移不要になったスタックを整理します。
     /// - Parameters:
     ///   - vehicles: 最新の登録車両配列。
     ///   - phase: 現在の車両管理段階。
     private func reconcileNavigation(vehicles: [VehicleProfile], phase: VehicleManagementState.Phase) {
         let dismissesAllRoutes = phase == .confirmingIdentification || phase == .registering || phase == .editing
-        guard let dismissedVehicleID = navigationState.reconcile(
+        navigationState.reconcile(
             availableVehicleIDs: Set(vehicles.map(\.id)),
             dismissesAllRoutes: dismissesAllRoutes
-        ) else {
-            return
-        }
-        if vehicleConditionSummaryState.selectedVehicleID == dismissedVehicleID {
-            sendVehicleConditionSummary(.dismissed)
-        }
+        )
     }
 
     /// 画面表示時に AppShell 側の選択車両を初期反映し、一覧再取得を要求します。

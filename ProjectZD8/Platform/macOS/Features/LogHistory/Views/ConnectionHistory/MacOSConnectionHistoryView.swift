@@ -17,10 +17,6 @@ struct MacOSConnectionHistoryView: View {
     let analysisState: SessionLogAnalysisState
     /// PID 時系列解析操作を Application へ通知します。
     let sendAnalysis: (SessionLogAnalysisAction) -> Void
-    /// 車両コンディション・性能総括の公開状態です。
-    let vehicleConditionSummaryState: VehicleConditionSummaryState
-    /// 車両コンディション・性能総括操作を Application へ通知します。
-    let sendVehicleConditionSummary: (VehicleConditionSummaryAction) -> Void
     /// セッション詳細の走行ルート（地図）の表示状態です。
     let drivingRouteState: DrivingRouteDetailState
     /// 走行ルートの操作を Application へ通知します。
@@ -35,8 +31,10 @@ struct MacOSConnectionHistoryView: View {
     let sendRouteAnalysis: (RouteAnalysisAction) -> Void
     /// PID 解析画面の交通規制の照合の表示状態です。
     let roadRegulationReviewState: SessionRoadRegulationReviewState
-    /// 解析画面の交通規制の照合の操作を Application へ通知します。
+    /// PID 解析画面の交通規制の照合の操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let openAnalysisHub: (VehicleID) -> Void
     /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
 
@@ -109,7 +107,8 @@ struct MacOSConnectionHistoryView: View {
                 selectedSessionID: selectedSession?.id,
                 searchQuery: $searchQuery,
                 send: send,
-                onSelectSession: { navigationState.selectSession($0) }
+                onSelectSession: { navigationState.selectSession($0) },
+                onOpenAnalysisHub: openAnalysisHub
             )
             .frame(
                 minWidth: MacOSConnectionHistoryMetrics.sidebarMinWidth,
@@ -163,8 +162,7 @@ struct MacOSConnectionHistoryView: View {
 
     /// 現在の表示中セッション列と存在 ID 集合に基づいて選択状態と遷移スタックを同期します。
     ///
-    /// 責務: 絞り込み結果と最新のセッション・車両グループ集合を `navigationState.reconcile` へ渡して状態を整合させ、
-    /// ポップにより閉じた総括画面があれば `.dismissed` を送出します。
+    /// 責務: 絞り込み結果と最新のセッション・車両グループ集合を `navigationState.reconcile` へ渡して状態を整合させます。
     private func synchronizeSelection() {
         let activeSessions = MacOSConnectionHistoryNavigationState.filteredActiveSessions(
             in: state,
@@ -178,22 +176,16 @@ struct MacOSConnectionHistoryView: View {
             activeSessions: activeSessions,
             vehicleGroups: vehicleGroups
         ).map(\.id)
-        let previousConditionVehicleID = navigationState.activeVehicleConditionID
         navigationState.reconcile(
             visibleSessionIDs: visibleIDs,
             availableSessionIDs: Set(state.sessions.map(\.id)),
             availableGroupIDs: Set(state.vehicleGroups.map(\.id))
         )
-        if let previousConditionVehicleID,
-           navigationState.activeVehicleConditionID != previousConditionVehicleID,
-           vehicleConditionSummaryState.selectedVehicleID == previousConditionVehicleID {
-            sendVehicleConditionSummary(.dismissed)
-        }
     }
 
     /// 接続履歴内の遷移先画面を返します。
     ///
-    /// 責務: 1 件の遷移経路を車両別セッション一覧・セッション詳細・車両コンディション総括の画面へ変換します。
+    /// 責務: 1 件の遷移経路を車両別セッション一覧またはセッション詳細の画面へ変換します。
     /// - Parameter route: 表示する遷移経路。
     /// - Returns: 遷移先の画面。対象セッションが見つからない場合は空。
     @ViewBuilder
@@ -204,7 +196,8 @@ struct MacOSConnectionHistoryView: View {
                 groupID: id,
                 state: state,
                 send: send,
-                back: { navigationState.returnToVehicleArchive() }
+                back: { navigationState.returnToVehicleArchive() },
+                onOpenAnalysisHub: openAnalysisHub
             )
         case let .sessionDetail(id):
             if let session = state.sessions.first(where: { $0.id == id }) {
@@ -229,12 +222,6 @@ struct MacOSConnectionHistoryView: View {
                 // 押し込み表示のときだけ詳細タイトルにし、2 ペイン表示ではウインドウタイトルを「接続履歴」のまま保つ。
                 .navigationTitle("history.detail.title")
             }
-        case let .vehicleCondition(vehicleID):
-            MacOSVehicleConditionSummaryView(
-                vehicleID: vehicleID,
-                state: vehicleConditionSummaryState,
-                send: sendVehicleConditionSummary
-            )
         }
     }
 

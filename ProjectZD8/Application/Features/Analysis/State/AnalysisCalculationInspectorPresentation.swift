@@ -1,0 +1,101 @@
+import Foundation
+import ZD8Domain
+
+/// 算出根拠 `ⓘ` インスペクターをドメイン型非依存の汎用 UI 部品へ渡す純粋プレゼンテーションモデルです（C2 準拠）。
+nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable {
+    /// 算出に使用した OBD-II PID 1 件のプリミティブ表示項目です。
+    nonisolated struct PIDItem: Equatable, Identifiable, Sendable {
+        /// `Identifiable` 用の一意識別子です。
+        let id: String
+        /// `01/5C` 形式の 16 進コード文字列です。
+        let hexCode: String
+        /// PID 名称のローカライズキーまたは識別ラベルです。
+        let labelKey: String
+    }
+
+    /// 参考しきい値 1 件のプリミティブ表示項目です。
+    nonisolated struct ReferenceThresholdItem: Equatable, Identifiable, Sendable {
+        /// `Identifiable` 用の一意識別子です。
+        let id: String
+        /// しきい値の項目名です。
+        let label: String
+        /// 単位付きの基準値表記です。
+        let valueText: String
+    }
+
+    /// インスペクター見出しのローカライズキーまたはタイトルです。
+    let titleKey: String
+    /// 使用 OBD-II PID のプリミティブ表示項目一覧です。
+    let pidItems: [PIDItem]
+    /// 使用 WeatherKit 気象項目のローカライズキー一覧です。
+    let weatherMetricKeys: [String]
+    /// データ抽出条件の説明一覧です。
+    let extractionConditions: [String]
+    /// 等幅フォント表示用の算出式文字列です。
+    let formulaExpression: String
+    /// 参考しきい値の表示項目一覧です。
+    let referenceThresholds: [ReferenceThresholdItem]
+    /// 算出に使用した実測サンプル数（`n`）です。
+    let sampleCount: Int
+    /// `"n = 123"` 形式の実測サンプル数文字列です。
+    let sampleCountText: String
+    /// 物理推定上の限界・未考慮事項一覧です。
+    let limitations: [String]
+
+    /// 使用 PID 項目が 1 件以上存在するかを示します。
+    var hasPIDs: Bool { !pidItems.isEmpty }
+    /// 使用気象項目が 1 件以上存在するかを示します。
+    var hasWeatherMetrics: Bool { !weatherMetricKeys.isEmpty }
+    /// 抽出条件が 1 件以上存在するかを示します。
+    var hasExtractionConditions: Bool { !extractionConditions.isEmpty }
+    /// 参考しきい値が 1 件以上存在するかを示します。
+    var hasReferenceThresholds: Bool { !referenceThresholds.isEmpty }
+    /// 限界・未考慮事項が 1 件以上存在するかを示します。
+    var hasLimitations: Bool { !limitations.isEmpty }
+
+    /// `CalculationEvidenceDescriptor` から汎用 UI 部品向けのプリミティブ項目群を構築します。
+    ///
+    /// 責務: `ZD8Domain` 固有型を露出しない純粋表示値へ写像し、Phase 4 汎用インスペクターの C2 境界を守ります。
+    /// - Parameter descriptor: ドメイン層で生成された算出根拠記述子。
+    /// - Returns: 汎用 UI コンポーネントへ直接渡せるプリミティブ表現。
+    static func build(from descriptor: CalculationEvidenceDescriptor) -> AnalysisCalculationInspectorPresentation {
+        let pids = descriptor.usedPIDs.enumerated().map { index, ref in
+            PIDItem(
+                id: "\(index):\(ref.hexCode)",
+                hexCode: ref.hexCode,
+                labelKey: ref.label
+            )
+        }
+        let weatherKeys = descriptor.usedWeatherMetrics.map(\.localizationKey)
+        let thresholds = descriptor.referenceThresholds.enumerated().map { index, item in
+            ReferenceThresholdItem(
+                id: "\(index):\(item.label)",
+                label: item.label,
+                valueText: item.valueText
+            )
+        }
+        let safeSampleCount = max(0, descriptor.sampleCount)
+        return AnalysisCalculationInspectorPresentation(
+            titleKey: descriptor.title,
+            pidItems: pids,
+            weatherMetricKeys: weatherKeys,
+            extractionConditions: descriptor.extractionConditions,
+            formulaExpression: descriptor.formulaExpression,
+            referenceThresholds: thresholds,
+            sampleCount: safeSampleCount,
+            sampleCountText: "n = \(safeSampleCount)",
+            limitations: descriptor.limitations
+        )
+    }
+
+    /// 安全表現検証（`SessionAnalysisSafetyValidator`）対象となる全テキストを収集します。
+    ///
+    /// 責務: 抽出条件・しきい値説明・限界事項に禁止表現が含まれないかテスト検証できるようにします。
+    func collectValidationTexts() -> [String] {
+        var texts: [String] = []
+        texts.append(contentsOf: extractionConditions)
+        texts.append(contentsOf: referenceThresholds.flatMap { [$0.label, $0.valueText] })
+        texts.append(contentsOf: limitations)
+        return texts
+    }
+}

@@ -14,8 +14,8 @@ struct IOSGarageVehicleCard: View {
     let send: (VehicleManagementAction) -> Void
     /// 削除確認の要求コールバックです。
     let onDelete: (VehicleProfile) -> Void
-    /// コンディション・性能総括画面を開くコールバックです。
-    let onOpenConditionSummary: (VehicleProfile) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let onOpenAnalysisHub: (VehicleProfile) -> Void
     /// 表示書式・時間表記に追従する環境のロケールです。
     @Environment(\.locale) private var locale
 
@@ -158,14 +158,14 @@ struct IOSGarageVehicleCard: View {
     private var actionRowsSection: some View {
         VStack(spacing: 0) {
             listActionRow(
-                titleKey: "analysis.condition.entry.button",
+                titleKey: "analysis.hub.entry.button",
                 systemImage: "chart.xyaxis.line",
                 tint: DesignColorTokens.textPrimary,
                 showsChevron: true
             ) {
-                onOpenConditionSummary(vehicle)
+                onOpenAnalysisHub(vehicle)
             }
-            .accessibilityIdentifier("ios-garage-condition-summary-\(vehicle.id.rawValue.uuidString)")
+            .accessibilityIdentifier("ios-garage-analysis-hub-\(vehicle.id.rawValue.uuidString)")
             hairlineDivider.padding(.leading, DesignSpacingTokens.lg)
             listActionRow(
                 titleKey: "garage.pid_settings.open",

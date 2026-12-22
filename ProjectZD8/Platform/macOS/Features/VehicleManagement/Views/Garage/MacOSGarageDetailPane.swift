@@ -12,8 +12,8 @@ struct MacOSGarageDetailPane: View {
     let send: (VehicleManagementAction) -> Void
     /// 削除確認の要求コールバックです。
     let onDelete: (VehicleProfile) -> Void
-    /// コンディション・性能総括画面を開くコールバックです。
-    let onOpenConditionSummary: (VehicleID) -> Void
+    /// 指定車両の全体解析ハブを開くコールバックです。
+    let onOpenAnalysisHub: (VehicleID) -> Void
     /// 日時・数値・時間表記に追従する環境のロケールです。
     @Environment(\.locale) private var locale
 
@@ -206,22 +206,22 @@ struct MacOSGarageDetailPane: View {
         }
     }
 
-    /// 車両のコンディション総括・編集・削除操作セクションを構築します。
+    /// 車両の全体解析ハブ・編集・削除操作セクションを構築します。
     ///
-    /// 責務: 詳細ペイン末尾にコンディション・性能総括ボタン、編集ボタン、破壊的削除ボタンを配置します。
+    /// 責務: 詳細ペイン末尾に全体解析ハブボタン、編集ボタン、破壊的削除ボタンを配置します。
     /// - Parameter vehicle: 対象の車両プロフィール。
     /// - Returns: 操作セクション。
     private func actionsSection(for vehicle: VehicleProfile) -> some View {
         sectionGroup(titleKey: "garage.detail.actions") {
             HStack(spacing: DesignSpacingTokens.md) {
                 Button {
-                    onOpenConditionSummary(vehicle.id)
+                    onOpenAnalysisHub(vehicle.id)
                 } label: {
-                    Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+                    Label("analysis.hub.entry.button", systemImage: "chart.xyaxis.line")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(DesignColorTokens.accentCyan)
-                .accessibilityIdentifier("macos-garage-condition-summary-\(vehicle.id.rawValue.uuidString)")
+                .accessibilityIdentifier("macos-garage-analysis-hub-\(vehicle.id.rawValue.uuidString)")
 
                 Button {
                     send(.editRequested(vehicle.id))

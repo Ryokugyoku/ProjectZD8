@@ -6,6 +6,9 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
     /// 接続準備とリアルタイム表示をまとめたホーム画面を選択します。
     case home
 
+    /// 車両全体の解析ハブ画面を選択します。
+    case analysis
+
     /// 接続セッション履歴画面を選択します。
     case history
 
@@ -26,6 +29,8 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
         switch self {
         case .home:
             "sidebar.home"
+        case .analysis:
+            "sidebar.analysis"
         case .history:
             "sidebar.connection_history"
         case .maintenance:
@@ -42,6 +47,8 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
         switch self {
         case .home:
             "house.fill"
+        case .analysis:
+            "chart.xyaxis.line"
         case .history:
             "clock.arrow.circlepath"
         case .maintenance:
@@ -58,14 +65,16 @@ enum MacOSSidebarDestination: String, CaseIterable, Identifiable {
         switch self {
         case .home:
             "1"
-        case .history:
+        case .analysis:
             "2"
-        case .maintenance:
+        case .history:
             "3"
-        case .garage:
+        case .maintenance:
             "4"
-        case .settings:
+        case .garage:
             "5"
+        case .settings:
+            "6"
         }
     }
 }

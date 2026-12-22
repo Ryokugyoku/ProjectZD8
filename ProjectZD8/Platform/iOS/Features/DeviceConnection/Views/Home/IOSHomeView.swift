@@ -9,6 +9,8 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
     let state: IOSHomeState
     /// ホームの操作を AppShell へ通知するクロージャです。
     let send: (IOSHomeAction) -> Void
+    /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
+    let openSettings: () -> Void
     /// AppShell が差し込むリアルタイム表示パネルです。
     private let liveTelemetryPanel: LiveTelemetryPanel
 
@@ -21,14 +23,17 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
     /// - Parameters:
     ///   - state: ホームに表示する状態。
     ///   - send: ホームの操作の通知先。
+    ///   - openSettings: 上部設定歯車ボタン押下時に設定シートを開くクロージャ。
     ///   - liveTelemetryPanel: 未接続・接続中のどちらの配置にも出すリアルタイム表示パネル。
     init(
         state: IOSHomeState,
         send: @escaping (IOSHomeAction) -> Void,
+        openSettings: @escaping () -> Void = {},
         @ViewBuilder liveTelemetryPanel: () -> LiveTelemetryPanel
     ) {
         self.state = state
         self.send = send
+        self.openSettings = openSettings
         self.liveTelemetryPanel = liveTelemetryPanel()
     }
 
@@ -54,6 +59,16 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
         .navigationTitle(LocalizedStringKey("home.nav.title"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .tint(DesignColorTokens.accentCyan)
+                .accessibilityLabel(Text("ios.navigation.settings"))
+                .accessibilityIdentifier("ios-home-settings-button")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 toolbarActionButton
             }

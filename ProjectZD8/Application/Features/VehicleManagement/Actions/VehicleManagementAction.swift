@@ -23,6 +23,12 @@ enum VehicleManagementAction {
     case registrationCancelled
     /// 新規または既存プロフィールを保存します。
     case vehicleSaved(VehicleProfile)
+    /// 解析画面からの専用設定パッチ保存（編集ドラフト非破壊）を要求します。
+    case analysisPreferencesUpdated(
+        vehicleID: VehicleID,
+        preferences: VehicleAnalysisPreferences,
+        completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)? = nil
+    )
     /// 指定車両の編集を開始します。
     case editRequested(VehicleID)
     /// プロフィール編集を終了します。

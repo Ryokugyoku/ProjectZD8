@@ -8,6 +8,8 @@ struct MacOSConnectionHistoryVehicleSessionsHeader: View {
     let group: ConnectionHistoryVehicleGroup?
     /// 車両別アーカイブへ戻る操作です。
     let back: () -> Void
+    /// 指定車両の全体解析ハブを開く操作です。
+    let onOpenAnalysisHub: (VehicleID) -> Void
 
     /// 幅に応じて横一列または 2 段の配置を選びます。
     ///
@@ -51,16 +53,18 @@ struct MacOSConnectionHistoryVehicleSessionsHeader: View {
         )
     }
 
-    /// 登録車両の履歴グループ時のみ表示するコンディション・性能総括への遷移ボタンです。
+    /// 登録車両の履歴グループ時のみ表示する全体解析ハブへの遷移ボタンです。
     @ViewBuilder
     private var conditionSummaryButton: some View {
         if case let .registered(vehicleID) = group?.id {
-            NavigationLink(value: MacOSConnectionHistoryRoute.vehicleCondition(vehicleID)) {
-                Label("analysis.condition.entry.button", systemImage: "chart.xyaxis.line")
+            Button {
+                onOpenAnalysisHub(vehicleID)
+            } label: {
+                Label("analysis.hub.entry.button", systemImage: "chart.xyaxis.line")
             }
             .buttonStyle(.bordered)
             .tint(DesignColorTokens.accentCyan)
-            .accessibilityIdentifier("macos-history-sessions-condition-\(vehicleID.rawValue.uuidString)")
+            .accessibilityIdentifier("macos-history-sessions-analysis-\(vehicleID.rawValue.uuidString)")
         }
     }
 }

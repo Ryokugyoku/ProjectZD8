@@ -23,6 +23,8 @@ final class ApplicationModelObservationDriver {
         let maintenance: MaintenanceModel
         /// 車両コンディション・性能総括モデルです（未指定時は通知しません）。
         let vehicleConditionSummary: VehicleConditionSummaryModel?
+        /// 刷新された全体解析ワークスペースモデルです（未指定時は通知しません）。
+        let analysisWorkspace: AnalysisWorkspaceModel?
 
         /// 共通観測ターゲットを初期化します。
         ///
@@ -33,7 +35,8 @@ final class ApplicationModelObservationDriver {
             connectionHistory: ConnectionHistoryModel,
             vehicleManagement: VehicleManagementModel,
             maintenance: MaintenanceModel,
-            vehicleConditionSummary: VehicleConditionSummaryModel? = nil
+            vehicleConditionSummary: VehicleConditionSummaryModel? = nil,
+            analysisWorkspace: AnalysisWorkspaceModel? = nil
         ) {
             self.accountSettings = accountSettings
             self.connectionSessionLifecycle = connectionSessionLifecycle
@@ -41,6 +44,7 @@ final class ApplicationModelObservationDriver {
             self.vehicleManagement = vehicleManagement
             self.maintenance = maintenance
             self.vehicleConditionSummary = vehicleConditionSummary
+            self.analysisWorkspace = analysisWorkspace
         }
     }
 
@@ -137,11 +141,11 @@ final class ApplicationModelObservationDriver {
         observeAutomaticUpload()
         observeVehicles()
         observeOdometerReadings()
-        if warnings != nil || common.vehicleConditionSummary != nil {
+        if warnings != nil || common.analysisWorkspace != nil {
             lastHistorySessions = common.connectionHistory.state.sessions
             observeHistorySessions()
         }
-        if common.vehicleConditionSummary != nil {
+        if common.analysisWorkspace != nil {
             lastMaintenanceRecords = common.maintenance.state.records
             observeMaintenanceRecords()
         }
@@ -193,7 +197,7 @@ final class ApplicationModelObservationDriver {
         lastVehicles = current
         common.maintenance.send(.vehiclesChanged(current))
         warnings?.unassignedVINWarning.send(.refreshRequested)
-        common.vehicleConditionSummary?.send(.dataChanged(nil))
+        common.analysisWorkspace?.send(.vehiclesChanged(current))
     }
 
     /// 車両別集計の次の変化を観測し、走行距離に差分がある場合のみ整備へ伝えます。
@@ -223,12 +227,12 @@ final class ApplicationModelObservationDriver {
         lastHistorySessions = current
         warnings?.unassignedVINWarning.send(.refreshRequested)
         warnings?.vehicleUnknownSessions.send(.refreshRequested)
-        common.vehicleConditionSummary?.send(.dataChanged(nil))
+        common.analysisWorkspace?.send(.dataChanged(nil))
     }
 
-    /// 整備記録一覧の次の変化を観測し、レコード配列に差分がある場合のみ車両コンディション総括へ通知します。
+    /// 整備記録一覧の次の変化を観測し、差分がある場合のみ解析ワークスペースへ再集計を通知します。
     ///
-    /// 責務: `MaintenanceState.records` の `Equatable` 比較により不要な再集計を防ぎつつキャッシュ陳腐化を防止します。
+    /// 責務: `MaintenanceState.records` の `Equatable` 比較により不要な再集計を抑止します。
     private func observeMaintenanceRecords() {
         let current = withObservationTracking {
             common.maintenance.state.records
@@ -237,7 +241,7 @@ final class ApplicationModelObservationDriver {
         }
         guard current != lastMaintenanceRecords else { return }
         lastMaintenanceRecords = current
-        common.vehicleConditionSummary?.send(.dataChanged(nil))
+        common.analysisWorkspace?.send(.dataChanged(nil))
     }
 
     #if os(iOS)

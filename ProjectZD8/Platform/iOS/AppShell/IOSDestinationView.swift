@@ -37,29 +37,17 @@ struct IOSDestinationView: View {
     /// 接続履歴内のPID解析画面へ渡す状態です。
     let sessionLogAnalysisState: SessionLogAnalysisState
 
-    /// 車両コンディション・性能総括画面へ渡す状態です。
-    let vehicleConditionSummaryState: VehicleConditionSummaryState
-
     /// 接続履歴内のセッション詳細の走行ルート(地図)へ渡す状態です。
     let drivingRouteDetailState: DrivingRouteDetailState
 
     /// 接続履歴内のPID解析画面の走行ルート(色分けとグラフ連動)へ渡す状態です。
     let routeAnalysisState: RouteAnalysisState
 
-    /// 設定画面の交通規制データのカードと管理画面へ渡す状態です。
-    let roadRegulationSettingsState: RoadRegulationSettingsState
-
     /// 接続履歴内のPID解析画面の交通規制の照合へ渡す状態です。
     let sessionRoadRegulationReviewState: SessionRoadRegulationReviewState
 
     /// HOMEの操作をAppShellへ通知するクロージャです。
     let sendHomeAction: (IOSHomeAction) -> Void
-
-    /// 設定画面の操作をAppShellへ通知するクロージャです。
-    let sendSettingsAction: (IOSSettingsAction) -> Void
-
-    /// アカウント同期対象の設定操作を通知するクロージャです。
-    let sendAccountSettingsAction: (AccountSettingsAction) -> Void
 
     /// 車両登録・編集操作をVehicleManagementへ通知します。
     let sendVehicleManagementAction: (VehicleManagementAction) -> Void
@@ -76,38 +64,14 @@ struct IOSDestinationView: View {
     /// PID解析操作をAnalysisへ通知します。
     let sendSessionLogAnalysisAction: (SessionLogAnalysisAction) -> Void
 
-    /// 車両コンディション・性能総括操作をAnalysisへ通知します。
-    let sendVehicleConditionSummaryAction: (VehicleConditionSummaryAction) -> Void
-
     /// 走行ルートの操作をLogHistoryへ通知します。
     let sendDrivingRouteDetailAction: (DrivingRouteDetailAction) -> Void
 
     /// 解析画面の走行ルートの操作をAnalysisへ通知します。
     let sendRouteAnalysisAction: (RouteAnalysisAction) -> Void
 
-    /// 交通規制データの管理画面の操作をRoadRegulationへ通知します。
-    let sendRoadRegulationSettingsAction: (RoadRegulationSettingsAction) -> Void
-
     /// 解析画面の交通規制の照合の操作をAnalysisへ通知します。
     let sendSessionRoadRegulationReviewAction: (SessionRoadRegulationReviewAction) -> Void
-
-    /// 設定画面の「車両検知時の記録開始」区画に表示する内容です。
-    let automaticRecordingSection: AutomaticRecordingSettingsSection
-
-    /// 記録開始方法の操作を自動記録設定モデルへ通知するクロージャです。
-    let sendAutomaticRecordingAction: (AutomaticRecordingPreferenceAction) -> Void
-
-    /// 設定画面の「走行ルートを記録」区画に表示する内容です。
-    let routeRecordingSection: RouteRecordingSettingsSection
-
-    /// 「走行ルートを記録」の操作を設定モデルへ通知するクロージャです。
-    let sendRouteRecordingAction: (RouteRecordingSettingsAction) -> Void
-
-    /// 設定画面の「エンジン停止とみなす時間」区画に表示する内容です。
-    let vehicleOffSection: VehicleOffDetectionSettingsSection
-
-    /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
-    let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
     /// ホームと車両画面に表示する未登録車両の警告です。
     let unassignedVINWarning: UnassignedObservedVINWarning
@@ -121,17 +85,17 @@ struct IOSDestinationView: View {
     /// 車両不明ログの警告の主要操作をAppShellへ通知するクロージャです。
     let sendVehicleUnknownSessionWarningAction: (VehicleUnknownSessionWarningPrimaryAction) -> Void
 
-    /// Authenticationが管理するアカウント削除の現在段階です。
-    let accountDeletionPhase: AccountDeletionPhase
-
-    /// Authenticationが保持する直近のアカウント削除失敗です。
-    let accountDeletionFailure: AccountDeletionFailure?
-
-    /// アカウント削除の型付き操作をAuthenticationへ通知します。
-    let sendAuthenticationAction: (AuthenticationAction) -> Void
-
     /// 接続履歴タブの階層遷移パスを保持します。
     @Binding var historyNavigationState: IOSConnectionHistoryNavigationState
+
+    /// AppShell 全体で共有する選択中車両 ID のバインディングです。
+    @Binding var selectedVehicleID: VehicleID?
+
+    /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
+    let openSettings: () -> Void
+
+    /// 指定車両を選択して全体解析ハブタブへ切り替えるクロージャです。
+    let openAnalysisHub: (VehicleID) -> Void
 
     /// 接続履歴内のセッション詳細の走行KPIへ渡す状態です。
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
@@ -160,6 +124,12 @@ struct IOSDestinationView: View {
         switch destination {
         case .home:
             homeContent
+        case .analysis:
+            IOSAnalysisHubPlaceholderView(
+                selectedVehicleID: $selectedVehicleID,
+                vehicles: vehicleManagementState.vehicles,
+                openSettings: openSettings
+            )
         case .history:
             historyContent
         case .maintenance:
@@ -168,12 +138,9 @@ struct IOSDestinationView: View {
             IOSGarageView(
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
-                vehicleConditionSummaryState: vehicleConditionSummaryState,
-                sendVehicleConditionSummary: sendVehicleConditionSummaryAction
+                onOpenAnalysisHub: openAnalysisHub
             )
                 .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
-        case .settings:
-            settingsContent
         }
     }
 
@@ -187,8 +154,7 @@ struct IOSDestinationView: View {
             sendVehicleUnknownSessionWarningAction: sendVehicleUnknownSessionWarningAction,
             analysisState: sessionLogAnalysisState,
             sendAnalysis: sendSessionLogAnalysisAction,
-            vehicleConditionSummaryState: vehicleConditionSummaryState,
-            sendVehicleConditionSummary: sendVehicleConditionSummaryAction,
+            openAnalysisHub: openAnalysisHub,
             drivingRouteState: drivingRouteDetailState,
             sendDrivingRoute: sendDrivingRouteDetailAction,
             routeAnalysisState: routeAnalysisState,
@@ -218,35 +184,13 @@ struct IOSDestinationView: View {
                     supervisionState: supervisionState,
                     linkState: linkState
                 ),
-                send: sendHomeAction
+                send: sendHomeAction,
+                openSettings: openSettings
             ) {
                 IOSLiveTelemetryPanel(state: liveTelemetryState, send: sendLiveTelemetryAction)
             }
             .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }
-    }
-
-    /// 設定の遷移先の画面です。
-    private var settingsContent: some View {
-        IOSSettingsView(
-            state: settingsState,
-            accountSettings: accountSettings,
-            send: sendSettingsAction,
-            sendAccountSettingsAction: sendAccountSettingsAction,
-            automaticRecordingSection: automaticRecordingSection,
-            sendAutomaticRecordingAction: sendAutomaticRecordingAction,
-            routeRecordingSection: routeRecordingSection,
-            sendRouteRecordingAction: sendRouteRecordingAction,
-            vehicleOffSection: vehicleOffSection,
-            sendVehicleOffAction: sendVehicleOffAction,
-            accountDeletionPhase: accountDeletionPhase,
-            accountDeletionFailure: accountDeletionFailure,
-            sendAuthenticationAction: sendAuthenticationAction,
-            roadRegulationState: roadRegulationSettingsState,
-            sendRoadRegulationAction: sendRoadRegulationSettingsAction,
-            supervisionState: supervisionState,
-            linkState: linkState
-        )
     }
 
     /// ホームと車両画面の上端に重ねる未登録車両の警告と、車両を特定できなかったログの警告(別枠)です。
