@@ -61,6 +61,9 @@ struct IOSAppShellView: View {
     /// 解析画面の交通規制の照合の状態を提供するモデルです。
     let sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel
 
+    /// 全体解析ハブおよび5詳細画面を統括するワークスペースモデルです。
+    let analysisWorkspaceModel: AnalysisWorkspaceModel
+
     /// HOME接続要求をApplicationワークフローへ通知するユースケースです。
     let startVehicleConnection: StartVehicleConnectionUseCase
 
@@ -107,6 +110,7 @@ struct IOSAppShellView: View {
     ///   - routeAnalysisModel: 解析画面の走行ルート(色分けとグラフ連動)を提供するモデル。
     ///   - roadRegulationSettingsModel: 交通規制データの管理画面の状態を提供するモデル。
     ///   - sessionRoadRegulationReviewModel: 解析画面の交通規制の照合の状態を提供するモデル。
+    ///   - analysisWorkspaceModel: 全体解析ワークスペースの状態と操作を統括するモデル。
     ///   - startVehicleConnection: HOME接続要求を車両識別とPID取得へ展開するユースケース。
     ///   - automaticRecordingModel: 自動記録設定と記録開始方法の選択画面の状態を提供するモデル。
     ///   - routeRecordingSettingsModel: 「走行ルートを記録」の設定と許可の状態を提供するモデル。
@@ -132,6 +136,7 @@ struct IOSAppShellView: View {
         routeAnalysisModel: RouteAnalysisModel,
         roadRegulationSettingsModel: RoadRegulationSettingsModel,
         sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel,
+        analysisWorkspaceModel: AnalysisWorkspaceModel,
         startVehicleConnection: StartVehicleConnectionUseCase,
         automaticRecordingModel: AutomaticRecordingPreferenceModel,
         routeRecordingSettingsModel: RouteRecordingSettingsModel,
@@ -157,6 +162,7 @@ struct IOSAppShellView: View {
         self.routeAnalysisModel = routeAnalysisModel
         self.roadRegulationSettingsModel = roadRegulationSettingsModel
         self.sessionRoadRegulationReviewModel = sessionRoadRegulationReviewModel
+        self.analysisWorkspaceModel = analysisWorkspaceModel
         self.startVehicleConnection = startVehicleConnection
         self.automaticRecordingModel = automaticRecordingModel
         self.routeRecordingSettingsModel = routeRecordingSettingsModel
@@ -211,6 +217,9 @@ struct IOSAppShellView: View {
         }
         .onChange(of: selectedDestination) { _, destination in
             handleDestinationSelection(destination)
+        }
+        .onChange(of: selectedVehicleID) { _, newValue in
+            analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
         }
         .sheet(isPresented: $isSettingsPresented) {
             settingsSheetContent
@@ -306,6 +315,7 @@ struct IOSAppShellView: View {
             drivingRouteDetailState: drivingRouteDetailModel.state,
             routeAnalysisState: routeAnalysisModel.state,
             sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
+            analysisWorkspaceState: analysisWorkspaceModel.state,
             sendHomeAction: handleHomeAction,
             sendVehicleManagementAction: vehicleManagementModel.send,
             sendMaintenanceAction: maintenanceModel.send,
@@ -315,6 +325,7 @@ struct IOSAppShellView: View {
             sendDrivingRouteDetailAction: drivingRouteDetailModel.send,
             sendRouteAnalysisAction: routeAnalysisModel.send,
             sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
+            sendAnalysisWorkspaceAction: { analysisWorkspaceModel.send($0) },
             unassignedVINWarning: unassignedVINWarningModel.warning,
             sendUnassignedVINWarningAction: handleUnassignedVINWarningAction,
             vehicleUnknownSessionWarning: vehicleUnknownSessionModel.warning,
@@ -336,6 +347,7 @@ struct IOSAppShellView: View {
         switch destination {
         case .analysis:
             reconcileVehicleSelection()
+            analysisWorkspaceModel.syncVehicleSelection(selectedVehicleID, refreshIfLoaded: true)
         case .history:
             connectionHistoryModel.send(.refreshRequested)
             vehicleUnknownSessionModel.send(.refreshRequested)
@@ -362,6 +374,7 @@ struct IOSAppShellView: View {
         if selectedVehicleID != resolved {
             selectedVehicleID = resolved
         }
+        analysisWorkspaceModel.syncVehicleSelection(resolved, refreshIfLoaded: false)
     }
 
     /// 履歴・ガレージからの導線経由で対象車両を選択し、全体解析ハブタブへ切り替えます。
@@ -372,6 +385,7 @@ struct IOSAppShellView: View {
         guard accountDeletionPhase == .idle else { return }
         guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
         selectedVehicleID = vehicleID
+        analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: true)
         selectedDestination = .analysis
     }
 

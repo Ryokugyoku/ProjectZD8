@@ -46,6 +46,9 @@ struct IOSDestinationView: View {
     /// 接続履歴内のPID解析画面の交通規制の照合へ渡す状態です。
     let sessionRoadRegulationReviewState: SessionRoadRegulationReviewState
 
+    /// 全体解析ワークスペースへ渡す統合状態です。
+    let analysisWorkspaceState: AnalysisWorkspaceState
+
     /// HOMEの操作をAppShellへ通知するクロージャです。
     let sendHomeAction: (IOSHomeAction) -> Void
 
@@ -72,6 +75,9 @@ struct IOSDestinationView: View {
 
     /// 解析画面の交通規制の照合の操作をAnalysisへ通知します。
     let sendSessionRoadRegulationReviewAction: (SessionRoadRegulationReviewAction) -> Void
+
+    /// 全体解析ワークスペースの操作を通知します。
+    let sendAnalysisWorkspaceAction: (AnalysisWorkspaceAction) -> Void
 
     /// ホームと車両画面に表示する未登録車両の警告です。
     let unassignedVINWarning: UnassignedObservedVINWarning
@@ -125,9 +131,11 @@ struct IOSDestinationView: View {
         case .home:
             homeContent
         case .analysis:
-            IOSAnalysisHubPlaceholderView(
+            IOSAnalysisHubView(
+                state: analysisWorkspaceState,
                 selectedVehicleID: $selectedVehicleID,
                 vehicles: vehicleManagementState.vehicles,
+                send: sendAnalysisWorkspaceAction,
                 openSettings: openSettings
             )
         case .history:

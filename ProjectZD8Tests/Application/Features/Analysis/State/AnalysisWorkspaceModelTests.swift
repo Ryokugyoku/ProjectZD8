@@ -10,7 +10,9 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
     private static let account = "workspace-model-account"
     private let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// 車両切替による古い世代結果の破棄と、共通フィルタ変更時の DB 不要再集計を検証します。
+    /// 車両切替による古い世代結果の決定的な破棄と、共通フィルタ変更時の DB 不要再集計を検証します。
+    ///
+    /// 責務: `vehicleB` 完了後の `vehicleA` 遅延返却でも状態が汚染されないこと、および 45 日前セッションの期間絞込を確かめます。
     func testGenerationProtectionOnVehicleSwitchAndFilterRecomputeWithoutDBReload() async throws {
         let vehicleA = VehicleProfile(vin: "JF1ZD8MODEL000001", name: "Car A")
         let vehicleB = VehicleProfile(vin: "JF1ZD8MODEL000002", name: "Car B")
@@ -18,34 +20,33 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         vehicleRepo.vehiclesByAccount[Self.account] = [vehicleA, vehicleB]
         let sessionRepo = MutableConnectionSessionRepositoryFake()
         let rawRepo = ScriptedSessionLogRawRepository()
+        let sessionA = makeAvailableSession(vehicle: vehicleA, offset: 50)
         let sessionB = makeAvailableSession(vehicle: vehicleB, offset: 100)
-        try sessionRepo.save(sessionB)
-        rawRepo.entriesBySession[sessionB.id] = [
-            ConnectionSessionRawLogEntry(
-                sequence: 1,
-                observedAt: baseDate.addingTimeInterval(101),
-                batchElapsedNanoseconds: 1,
-                service: 0x01,
-                pid: 0x07,
-                payload: [0x88]
-            )
-        ]
+        let sessionOldB = makeAvailableSession(vehicle: vehicleB, offset: -45 * 86_400)
+        for session in [sessionA, sessionB, sessionOldB] {
+            try sessionRepo.save(session)
+            rawRepo.entriesBySession[session.id] = [makeLTFTEntry(offset: session.startedAt.timeIntervalSince(baseDate) + 1)]
+        }
 
-        let envRepo = makeClearEnvironmentRepo(for: sessionB.id)
+        let envRepo = makeClearEnvironmentRepo(for: [sessionA.id, sessionB.id, sessionOldB.id])
         let model = makeModel(vehicleRepo: vehicleRepo, sessionRepo: sessionRepo, rawRepo: rawRepo, envRepo: envRepo)
         model.send(.accountIdentifierChanged(Self.account))
         vehicleRepo.holdsLoad = true
         model.send(.vehicleSelected(vehicleA.id))
         await LocationRecordingBoundedWaiter.waitUntil("vehicleA 待機") { vehicleRepo.waitingCount == 1 }
-
         model.send(.vehicleSelected(vehicleB.id))
         await LocationRecordingBoundedWaiter.waitUntil("vehicleB 待機") { vehicleRepo.waitingCount == 2 }
         vehicleRepo.holdsLoad = false
-        vehicleRepo.resumeAll(with: .success([vehicleA, vehicleB]))
+        vehicleRepo.resumeContinuation(at: 1, with: .success([vehicleA, vehicleB]))
+        await LocationRecordingBoundedWaiter.waitUntil("vehicleB 完了待機") { model.state.phase == .loaded }
+        XCTAssertEqual(vehicleRepo.waitingCount, 1)
+        vehicleRepo.resumeContinuation(at: 0, with: .success([vehicleA, vehicleB]))
         await model.waitUntilIdle()
 
         XCTAssertEqual(model.state.phase, .loaded)
         XCTAssertEqual(model.state.selectedVehicleID, vehicleB.id)
+        XCTAssertEqual(model.state.snapshot?.totalVehicleSessionCount, 2)
+        XCTAssertEqual(model.state.snapshot?.filteredSessionCount, 2)
         XCTAssertTrue(model.state.snapshot?.engineCombustion.ltftAirDensity.isWeatherCorrected ?? false)
 
         let loadCountBeforeFilter = vehicleRepo.loadCallCount
@@ -59,9 +60,21 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         XCTAssertEqual(vehicleRepo.loadCallCount, loadCountBeforeFilter)
         XCTAssertEqual(model.state.snapshot?.filteredSessionCount, 0)
 
+        model.send(.weatherFilterChanged(.all))
+        await model.waitUntilIdle()
+        XCTAssertEqual(model.state.snapshot?.filteredSessionCount, 2)
+
         model.send(.periodFilterChanged(.last30Days))
         await model.waitUntilIdle()
         XCTAssertEqual(vehicleRepo.loadCallCount, loadCountBeforeFilter)
+        XCTAssertEqual(model.state.snapshot?.appliedFilter.period, .last30Days)
+        XCTAssertEqual(model.state.snapshot?.filteredSessionCount, 1)
+
+        model.send(.periodFilterChanged(.last90Days))
+        await model.waitUntilIdle()
+        XCTAssertEqual(vehicleRepo.loadCallCount, loadCountBeforeFilter)
+        XCTAssertEqual(model.state.snapshot?.appliedFilter.period, .last90Days)
+        XCTAssertEqual(model.state.snapshot?.filteredSessionCount, 2)
     }
 
     /// 一括ダウンロードの確認アラート見積 → 承認実行 → 部分失敗 → 再集計を検証します。
@@ -74,18 +87,10 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         let grdbSessions = try GRDBConnectionSessionRepository(databaseQueue: queue)
 
         let s1 = try BatchDownloadTestFixture.insertRemovedSession(
-            in: grdbSessions,
-            vehicleID: vehicle.id,
-            accountIdentifier: Self.account,
-            startedAt: baseDate.timeIntervalSince1970 + 10,
-            byteCount: 1_000
+            in: grdbSessions, vehicleID: vehicle.id, accountIdentifier: Self.account, startedAt: baseDate.timeIntervalSince1970 + 10, byteCount: 1_000
         )
         let s2 = try BatchDownloadTestFixture.insertRemovedSession(
-            in: grdbSessions,
-            vehicleID: vehicle.id,
-            accountIdentifier: Self.account,
-            startedAt: baseDate.timeIntervalSince1970 + 20,
-            byteCount: 2_000
+            in: grdbSessions, vehicleID: vehicle.id, accountIdentifier: Self.account, startedAt: baseDate.timeIntervalSince1970 + 20, byteCount: 2_000
         )
         let t1 = BatchDownloadTestFixture.makeTransfer(for: s1)
 
@@ -135,11 +140,7 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         let grdbSessions = try GRDBConnectionSessionRepository(databaseQueue: queue)
 
         _ = try BatchDownloadTestFixture.insertRemovedSession(
-            in: grdbSessions,
-            vehicleID: vehicle.id,
-            accountIdentifier: Self.account,
-            startedAt: baseDate.timeIntervalSince1970 + 10,
-            byteCount: 1_000
+            in: grdbSessions, vehicleID: vehicle.id, accountIdentifier: Self.account, startedAt: baseDate.timeIntervalSince1970 + 10, byteCount: 1_000
         )
 
         let gate = ConnectionHistoryQueuePauseBox<String, Void>()
@@ -166,15 +167,16 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         XCTAssertNil(model.state.batchDownloadFailureKey)
     }
 
-    /// 設定更新成功時の即時再解析、失敗時の UI 先行更新禁止、および `cancelAllWork()` + `waitUntilIdle()` ドレインを検証します。
+    /// 設定更新成功時の即時再解析、保存中二重送信抑止、失敗時非先行更新、およびドレインを検証します。
+    ///
+    /// 責務: 失敗時非破壊、保存中 `isSavingPreferences` ガード、成功時反映、`cancelAllWork()` + `waitUntilIdle()` を確かめます。
     func testPreferencesUpdateSuccessFailureAndCancelAllWorkDrain() async throws {
         let vehicle = VehicleProfile(vin: "JF1ZD8MODEL000004", name: "Car D")
         let vehicleRepo = AnalysisWorkspaceVehicleRepositoryFake()
         vehicleRepo.vehiclesByAccount[Self.account] = [vehicle]
+        let pauseBox = ConnectionHistoryQueuePauseBox<String, Void>()
         let prefsPort = WorkspacePreferencesPortFake(vehicle: vehicle)
-        let updateUseCase = UpdateVehicleAnalysisPreferencesUseCase(preferencesPort: prefsPort)
-
-        let model = makeModel(vehicleRepo: vehicleRepo, updatePreferences: updateUseCase)
+        let model = makeModel(vehicleRepo: vehicleRepo, updatePreferences: UpdateVehicleAnalysisPreferencesUseCase(preferencesPort: prefsPort))
         model.send(.accountIdentifierChanged(Self.account))
         model.send(.vehicleSelected(vehicle.id))
         await model.waitUntilIdle()
@@ -187,16 +189,24 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         XCTAssertNil(model.state.vehicleProfile?.analysisPreferences)
         XCTAssertEqual(model.state.snapshot?.thermalManagement.appliedProfile, .standard)
         XCTAssertEqual(model.state.preferencesFailureKey, "analysis.preferences.error.save_failed")
-
         model.send(.preferencesErrorDismissed)
         XCTAssertNil(model.state.preferencesFailureKey)
 
         prefsPort.error = nil
+        prefsPort.pauseBox = pauseBox
         let goodOil = OilThermalThresholdProfile.preset(for: .highViscosity)
         model.send(.oilThermalProfileUpdated(goodOil))
+        await LocationRecordingBoundedWaiter.waitUntil("保存待機") { pauseBox.isWaiting(for: "save") }
+        XCTAssertTrue(model.state.isSavingPreferences)
+        model.send(.oilThermalProfileUpdated(OilThermalThresholdProfile.preset(for: .heavyDuty)))
+        model.send(.transmissionProfileUpdated(TransmissionAnalysisProfile(mode: .stepped, finalDriveRatio: 4.1, gearRatios: [3.6])))
+        XCTAssertEqual(prefsPort.updateCallCount, 2)
+        pauseBox.resume(for: "save", returning: ())
         await model.waitUntilIdle()
+        XCTAssertFalse(model.state.isSavingPreferences)
         XCTAssertEqual(model.state.vehicleProfile?.analysisPreferences?.oilThermalProfile, goodOil)
         XCTAssertEqual(model.state.snapshot?.thermalManagement.appliedProfile, goodOil)
+        XCTAssertNil(model.state.vehicleProfile?.analysisPreferences?.transmissionProfile)
 
         vehicleRepo.holdsLoad = true
         model.send(.refreshRequested)
@@ -207,19 +217,18 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
             await model.waitUntilIdle()
             drained = true
         }
-        for _ in 0..<20 {
-            await Task.yield()
-        }
+        for _ in 0..<20 { await Task.yield() }
         XCTAssertFalse(drained, "実行中タスクが残っている間は waitUntilIdle() がブロック待機すべきです")
         vehicleRepo.holdsLoad = false
         vehicleRepo.resumeAll(with: .success([vehicle]))
         await drainTask.value
         XCTAssertTrue(drained)
-
         XCTAssertEqual(model.state, AnalysisWorkspaceState())
     }
 
-    /// `vehiclesChanged` によるメモリ再集計・`.idle` 時の自動ロード、およびロード完了前フィルタ変更追従を検証します。
+    /// `vehiclesChanged` によるメモリ再集計・`.idle` 自動ロード・ロード完了前フィルタ変更追従を検証します。
+    ///
+    /// 責務: サインイン済み `.idle` 状態での自動ロード開始とキャッシュ再集計を確認します。
     func testVehiclesChangedRecomputesFromMemoryAndFilterChangeDuringLoadApplies() async throws {
         var vehicle = VehicleProfile(vin: "JF1ZD8MODEL000014", name: "Car 14")
         let vehicleRepo = AnalysisWorkspaceVehicleRepositoryFake()
@@ -228,16 +237,19 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         let rawRepo = ScriptedSessionLogRawRepository()
         let session = makeAvailableSession(vehicle: vehicle, offset: 100)
         try sessionRepo.save(session)
-        rawRepo.entriesBySession[session.id] = [
-            ConnectionSessionRawLogEntry(
-                sequence: 1, observedAt: baseDate.addingTimeInterval(101),
-                batchElapsedNanoseconds: 1, service: 0x01, pid: 0x07, payload: [0x88]
-            )
-        ]
-        let model = makeModel(vehicleRepo: vehicleRepo, sessionRepo: sessionRepo, rawRepo: rawRepo, envRepo: makeClearEnvironmentRepo(for: session.id))
+        rawRepo.entriesBySession[session.id] = [makeLTFTEntry(offset: 101)]
+        let model = makeModel(vehicleRepo: vehicleRepo, sessionRepo: sessionRepo, rawRepo: rawRepo, envRepo: makeClearEnvironmentRepo(for: [session.id]))
         model.send(.accountIdentifierChanged(Self.account))
+
+        // `.idle && accountIdentifier != nil` で車両プロフィールが届いた場合に自動ロードを開始する
+        model.state.selectedVehicleID = vehicle.id
+        model.send(.vehiclesChanged([vehicle]))
+        await model.waitUntilIdle()
+        XCTAssertEqual(model.state.phase, .loaded)
+        XCTAssertEqual(model.state.vehicleProfile, vehicle)
+
         vehicleRepo.holdsLoad = true
-        model.send(.vehicleSelected(vehicle.id))
+        model.send(.refreshRequested)
         await LocationRecordingBoundedWaiter.waitUntil("初回ロード待機") { vehicleRepo.waitingCount == 1 }
         model.send(.weatherCorrectionToggled(false))
         vehicleRepo.holdsLoad = false
@@ -254,7 +266,9 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         XCTAssertEqual(model.state.snapshot?.thermalManagement.appliedProfile, newOil)
     }
 
-    /// 同一車両再選択・`dataChanged` 選別・車両一覧変更フォールバック・`nil` 選択解除を検証します。
+    /// 同一車両再選択・`dataChanged` 選別・車両一覧変更フォールバック（空一覧含む）・`nil` 選択解除を検証します。
+    ///
+    /// 責務: 全車両削除による `vehiclesChanged([])` での `.idle` 復帰まで確かめます。
     func testVehicleSelectionDataChangedAndVehiclesFallback() async throws {
         let vehicleA = VehicleProfile(vin: "JF1ZD8MODEL000010", name: "Car 10")
         let vehicleB = VehicleProfile(vin: "JF1ZD8MODEL000011", name: "Car 11")
@@ -288,6 +302,16 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         await model.waitUntilIdle()
         XCTAssertEqual(model.state.selectedVehicleID, vehicleB.id)
 
+        model.send(.vehiclesChanged([]))
+        await model.waitUntilIdle()
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.selectedVehicleID)
+        XCTAssertNil(model.state.vehicleProfile)
+        XCTAssertNil(model.state.snapshot)
+        XCTAssertTrue(model.state.availableVehicles.isEmpty)
+
+        model.send(.vehicleSelected(vehicleB.id))
+        await model.waitUntilIdle()
         model.send(.vehicleSelected(nil))
         XCTAssertEqual(model.state.phase, .idle)
         XCTAssertNil(model.state.selectedVehicleID)
@@ -302,11 +326,7 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
         let grdbSessions = try GRDBConnectionSessionRepository(databaseQueue: queue)
         let s1 = try BatchDownloadTestFixture.insertRemovedSession(
-            in: grdbSessions,
-            vehicleID: vehicle.id,
-            accountIdentifier: Self.account,
-            startedAt: baseDate.timeIntervalSince1970 + 10,
-            byteCount: 1_000
+            in: grdbSessions, vehicleID: vehicle.id, accountIdentifier: Self.account, startedAt: baseDate.timeIntervalSince1970 + 10, byteCount: 1_000
         )
         let batchUseCase = BatchDownloadConnectionSessionRawLogsUseCase(
             sessionRepository: grdbSessions,
@@ -355,11 +375,7 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
         let grdbSessions = try GRDBConnectionSessionRepository(databaseQueue: queue)
         _ = try BatchDownloadTestFixture.insertRemovedSession(
-            in: grdbSessions,
-            vehicleID: vehicle.id,
-            accountIdentifier: Self.account,
-            startedAt: baseDate.timeIntervalSince1970 + 10,
-            byteCount: 512
+            in: grdbSessions, vehicleID: vehicle.id, accountIdentifier: Self.account, startedAt: baseDate.timeIntervalSince1970 + 10, byteCount: 512
         )
         let gate = ConnectionHistoryQueuePauseBox<String, Void>()
         let gatedBatch = BatchDownloadConnectionSessionRawLogsUseCase(
@@ -394,7 +410,14 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         XCTAssertEqual(model.state.failureKey, "analysis.workspace.error.load_failed")
     }
 
-    private func makeClearEnvironmentRepo(for sessionID: ConnectionSessionID) -> AnalysisEnvironmentRepositoryFake {
+    private func makeLTFTEntry(offset: TimeInterval) -> ConnectionSessionRawLogEntry {
+        ConnectionSessionRawLogEntry(
+            sequence: 1, observedAt: baseDate.addingTimeInterval(offset),
+            batchElapsedNanoseconds: 1, service: 0x01, pid: 0x07, payload: [0x88]
+        )
+    }
+
+    private func makeClearEnvironmentRepo(for sessionIDs: [ConnectionSessionID]) -> AnalysisEnvironmentRepositoryFake {
         let envRepo = AnalysisEnvironmentRepositoryFake()
         let sample = DrivingEnvironmentSample(
             sequence: 0, coordinate: GeoCoordinate(latitude: 35.0, longitude: 139.0)!,
@@ -403,10 +426,12 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
             precipitationIntensityMillimetersPerHour: 0.0, windSpeedMetersPerSecond: 1.0,
             windDirectionDegrees: 0.0, conditionCode: "clear", symbolName: "sun.max"
         )
-        envRepo.snapshotsBySessionID[sessionID] = DrivingEnvironmentSnapshot(
-            sessionID: sessionID, accountIdentifier: Self.account, fetchedAt: baseDate,
-            samplingStrategy: .everyFiveKilometers, totalDistanceMeters: 1_000, samples: [sample]
-        )!
+        for sessionID in sessionIDs {
+            envRepo.snapshotsBySessionID[sessionID] = DrivingEnvironmentSnapshot(
+                sessionID: sessionID, accountIdentifier: Self.account, fetchedAt: baseDate,
+                samplingStrategy: .everyFiveKilometers, totalDistanceMeters: 1_000, samples: [sample]
+            )!
+        }
         return envRepo
     }
 
@@ -422,52 +447,28 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
         let resolvedRawRepo = rawRepo ?? ScriptedSessionLogRawRepository()
         let definitions = [
             OBDPIDDefinition(
-                service: 0x01,
-                pid: 0x07,
-                nameKey: "obd.pid.01.07.name",
-                requiredByteCount: 1,
-                formula: "(A-128)*100/128",
-                unit: "%",
-                minimumValue: -100,
-                maximumValue: 99.22,
-                sourceURI: "t://ltft",
-                revision: 1
+                service: 0x01, pid: 0x07, nameKey: "obd.pid.01.07.name", requiredByteCount: 1,
+                formula: "(A-128)*100/128", unit: "%", minimumValue: -100, maximumValue: 99.22, sourceURI: "t://ltft", revision: 1
             )
         ]
         let loadUseCase = LoadAnalysisWorkspaceDataUseCase(
-            vehicleRepository: vehicleRepo,
-            sessionRepository: resolvedSessionRepo,
-            rawLogRepository: resolvedRawRepo,
+            vehicleRepository: vehicleRepo, sessionRepository: resolvedSessionRepo, rawLogRepository: resolvedRawRepo,
             definitionRepository: StaticSessionLogDefinitionRepository(definitionsList: definitions),
-            capabilityRepository: AnalysisCapabilityRepositoryFake(),
-            environmentRepository: envRepo,
-            locationRepository: AnalysisLocationRepositoryFake(),
-            maintenanceReadPort: AnalysisMaintenanceReadPortFake(),
-            roadRegulationPort: AnalysisRoadRegulationSummaryPortFake(),
-            now: { [baseDate] in baseDate.addingTimeInterval(200) }
+            capabilityRepository: AnalysisCapabilityRepositoryFake(), environmentRepository: envRepo,
+            locationRepository: AnalysisLocationRepositoryFake(), maintenanceReadPort: AnalysisMaintenanceReadPortFake(),
+            roadRegulationPort: AnalysisRoadRegulationSummaryPortFake(), now: { [baseDate] in baseDate.addingTimeInterval(200) }
         )
-        return AnalysisWorkspaceModel(
-            loadWorkspace: loadUseCase,
-            batchDownload: batchDownload,
-            updatePreferences: updatePreferences
-        )
+        return AnalysisWorkspaceModel(loadWorkspace: loadUseCase, batchDownload: batchDownload, updatePreferences: updatePreferences)
     }
 
     private func makeAvailableSession(vehicle: VehicleProfile, offset: TimeInterval) -> ConnectionSession {
         var session = ConnectionSession(
-            accountIdentifier: Self.account,
-            startedAt: baseDate.addingTimeInterval(offset),
-            vehicle: ConnectionSessionVehicle(profile: vehicle)
+            accountIdentifier: Self.account, startedAt: baseDate.addingTimeInterval(offset), vehicle: ConnectionSessionVehicle(profile: vehicle)
         )
         session.endedAt = baseDate.addingTimeInterval(offset + 30)
         session.endReason = .userDisconnected
         session.rawLogSummary = ConnectionSessionRawLogSummary(
-            recordCount: 1,
-            byteCount: 512,
-            localState: .available,
-            cloudState: .uploaded,
-            manifestDigest: nil,
-            macImportReceipt: nil
+            recordCount: 1, byteCount: 512, localState: .available, cloudState: .uploaded, manifestDigest: nil, macImportReceipt: nil
         )
         return session
     }
@@ -477,15 +478,20 @@ final class AnalysisWorkspaceModelTests: XCTestCase {
 private final class WorkspacePreferencesPortFake: AnalysisVehiclePreferencesPort {
     var vehicle: VehicleProfile
     var error: Error?
+    var pauseBox: ConnectionHistoryQueuePauseBox<String, Void>?
+    private(set) var updateCallCount = 0
 
-    init(vehicle: VehicleProfile) {
+    init(vehicle: VehicleProfile, pauseBox: ConnectionHistoryQueuePauseBox<String, Void>? = nil) {
         self.vehicle = vehicle
+        self.pauseBox = pauseBox
     }
 
     func updatePreferences(
         _ preferences: VehicleAnalysisPreferences,
         for vehicleID: VehicleID
     ) async throws -> VehicleProfile {
+        updateCallCount += 1
+        if let pauseBox { try await pauseBox.pause(for: "save") }
         if let error { throw error }
         vehicle.analysisPreferences = preferences
         vehicle.updatedAt = vehicle.updatedAt.addingTimeInterval(10)

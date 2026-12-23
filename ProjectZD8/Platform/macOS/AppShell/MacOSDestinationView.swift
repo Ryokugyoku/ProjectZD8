@@ -49,6 +49,9 @@ struct MacOSDestinationView: View {
     /// 接続履歴内のPID解析画面の交通規制の照合へ渡す状態です。
     let sessionRoadRegulationReviewState: SessionRoadRegulationReviewState
 
+    /// 全体解析ワークスペースへ渡す統合状態です。
+    let analysisWorkspaceState: AnalysisWorkspaceState
+
     /// HOMEの操作をAppShellへ通知するクロージャです。
     let sendHomeAction: (MacOSHomeAction) -> Void
 
@@ -87,6 +90,9 @@ struct MacOSDestinationView: View {
 
     /// 解析画面の交通規制の照合の操作をAnalysisへ通知します。
     let sendSessionRoadRegulationReviewAction: (SessionRoadRegulationReviewAction) -> Void
+
+    /// 全体解析ワークスペースの操作を通知します。
+    let sendAnalysisWorkspaceAction: (AnalysisWorkspaceAction) -> Void
 
     /// Authenticationが管理するアカウント削除の現在段階です。
     let accountDeletionPhase: AccountDeletionPhase
@@ -127,9 +133,10 @@ struct MacOSDestinationView: View {
         case .home:
             homeContent
         case .analysis:
-            MacOSAnalysisHubPlaceholderView(
-                selectedVehicleID: selectedVehicleID,
-                vehicles: vehicleManagementState.vehicles
+            MacOSAnalysisHubView(
+                state: analysisWorkspaceState,
+                send: sendAnalysisWorkspaceAction,
+                onSelectVehicle: onSelectVehicle
             )
         case .history:
             MacOSConnectionHistoryView(

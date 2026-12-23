@@ -17,11 +17,19 @@ final class AnalysisWorkspaceVehicleRepositoryFake: VehicleRepository {
 
     func resumeAll(with result: Result<[VehicleProfile], any Error>) {
         while !continuations.isEmpty {
-            let continuation = continuations.removeFirst()
-            switch result {
-            case let .success(vehicles): continuation.resume(returning: vehicles)
-            case let .failure(error): continuation.resume(throwing: error)
-            }
+            resumeContinuation(at: 0, with: result)
+        }
+    }
+
+    /// 待機中の指定位置にある continuation のみを再開します。
+    ///
+    /// 責務: 車両切替競合テストで後発リクエストを先行完了させ、遅延返却の順序を決定論的に制御します。
+    func resumeContinuation(at index: Int, with result: Result<[VehicleProfile], any Error>) {
+        guard continuations.indices.contains(index) else { return }
+        let continuation = continuations.remove(at: index)
+        switch result {
+        case let .success(vehicles): continuation.resume(returning: vehicles)
+        case let .failure(error): continuation.resume(throwing: error)
         }
     }
 

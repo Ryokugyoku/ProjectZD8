@@ -33,8 +33,11 @@ struct ProjectZD8App: App {
     /// セッション詳細の走行ルート(地図)の読み込み状態を保持するモデルです。
     @State private var drivingRouteDetailModel: DrivingRouteDetailModel
 
-    /// セッション詳細の走行KPIの読み込み・遅延集計状態を保持するモデルです。
+    /// 接続セッション詳細の走行KPIの読み込み・遅延集計状態を保持するモデルです。
     @State private var connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel
+
+    /// 第1層ハブ・第2層5詳細画面を統括する解析ワークスペースモデルです。
+    @State private var analysisWorkspaceModel: AnalysisWorkspaceModel
 
     /// 解析画面の走行ルート(色分けとグラフ連動)の状態を保持するモデルです。
     @State private var routeAnalysisModel: RouteAnalysisModel
@@ -114,6 +117,7 @@ struct ProjectZD8App: App {
         _sessionLogAnalysisModel = State(initialValue: models.sessionLogAnalysis)
         _drivingRouteDetailModel = State(initialValue: models.drivingRouteDetail)
         _connectionSessionDrivingKPIModel = State(initialValue: models.connectionSessionDrivingKPI)
+        _analysisWorkspaceModel = State(initialValue: models.analysisWorkspace)
         _routeAnalysisModel = State(initialValue: models.routeAnalysis)
         _roadRegulationSettingsModel = State(initialValue: models.roadRegulationSettings)
         _sessionRoadRegulationReviewModel = State(initialValue: models.sessionRoadRegulationReview)
@@ -219,6 +223,7 @@ struct ProjectZD8App: App {
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,
+            analysisWorkspaceModel: analysisWorkspaceModel,
             startVehicleConnection: startVehicleConnection,
             automaticRecordingModel: automaticRecordingModel,
             routeRecordingSettingsModel: routeRecordingSettingsModel,
@@ -249,6 +254,7 @@ struct ProjectZD8App: App {
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,
+            analysisWorkspaceModel: analysisWorkspaceModel,
             startVehicleConnection: startVehicleConnection,
             vehicleOffDelayModel: vehicleOffDelayModel,
             accountDeletionPhase: authenticationModel.state.accountDeletionPhase,

@@ -139,7 +139,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
     ///
     /// 責務: 連続的な比変化で `.cvt` 高信頼判定となり、単一狭帯域では設定ギア有無で分岐することを確認します。
     func testAutoModeDetectsCVTContinuousDistributionAndNarrowFallback() {
-        let continuousPairs = (0..<30).map { (rpm: 2000.0, speed: 20.0 + Double($0) * 2.0) }
+        let continuousPairs: [(rpm: Double, speed: Double)] = (0..<30).map { (rpm: 2000.0, speed: 20.0 + Double($0) * 2.0) }
         let cvtResult = policy.analyze(sessions: [DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: continuousPairs))])
         XCTAssertEqual(cvtResult.effectiveTransmissionKind, .cvt)
         XCTAssertTrue(cvtResult.isClassificationConfident)
@@ -164,7 +164,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
         // 1. 2 ピークあり・集中率 >= 0.55 だが谷浅 (valley/lowerPeak = 0.714 >= 0.55)
         let shallowRatios = Array(repeating: 14.9, count: 6) + Array(repeating: 15.5, count: 3)
             + Array(repeating: 16.2, count: 3) + Array(repeating: 16.8, count: 3) + Array(repeating: 17.5, count: 6)
-        let shallowPairs = shallowRatios.map { (rpm: 2000.0, speed: $0 * 2.0) }
+        let shallowPairs: [(rpm: Double, speed: Double)] = shallowRatios.map { (rpm: 2000.0, speed: $0 * 2.0) }
         let shallowRes = policy.analyze(
             sessions: [DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: shallowPairs))]
         )
@@ -173,9 +173,9 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
         XCTAssertNotNil(shallowRes.cvtResult)
 
         // 2. 2 ピークあり・谷ありだが広域分散により集中率不足 (8/24 = 0.333 < 0.55)
-        let lowConcRatios = Array(repeating: 10.0, count: 4) + Array(repeating: 35.0, count: 4)
-            + (0..<16).map { 12.0 + Double($0) * 1.2 }
-        let lowConcPairs = lowConcRatios.map { (rpm: 2000.0, speed: $0 * 2.0) }
+        let lowConcRamp: [Double] = (0..<16).map { 12.0 + Double($0) * 1.2 }
+        let lowConcRatios: [Double] = Array(repeating: 10.0, count: 4) + Array(repeating: 35.0, count: 4) + lowConcRamp
+        let lowConcPairs: [(rpm: Double, speed: Double)] = lowConcRatios.map { (rpm: 2000.0, speed: $0 * 2.0) }
         let lowConcRes = policy.analyze(
             sessions: [DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: lowConcPairs))]
         )
@@ -188,7 +188,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
     ///
     /// 責務: 分布に関わらず手動選択が優先適用されること、およびプロファイル欠損キー復号を確認します。
     func testManualModesOverrideDistributionAndProfileCodable() throws {
-        let continuousPairs = (0..<30).map { (rpm: 2000.0, speed: 20.0 + Double($0) * 2.0) }
+        let continuousPairs: [(rpm: Double, speed: Double)] = (0..<30).map { (rpm: 2000.0, speed: 20.0 + Double($0) * 2.0) }
         let continuousSession = DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: continuousPairs))
         let forcedStepped = policy.analyze(sessions: [continuousSession], profile: TransmissionAnalysisProfile(mode: .stepped))
         XCTAssertEqual(forcedStepped.requestedMode, .stepped)
@@ -278,7 +278,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
     func testCVTRatioRangeStickingAndUnitKind() {
         // 22 windows at constant ratio (40 km/h @ 2000 rpm -> 20.0) + 8 windows varied
         let stuck = Array(repeating: (rpm: 2000.0, speed: 40.0), count: 22)
-        let varied = (0..<8).map { idx in (rpm: 2000.0, speed: 50.0 + Double(idx) * 5.0) } // 25..42.5
+        let varied: [(rpm: Double, speed: Double)] = (0..<8).map { (rpm: 2000.0, speed: 50.0 + Double($0) * 5.0) } // 25..42.5
         let session = DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: stuck + varied))
 
         let withoutGeometry = policy.analyze(sessions: [session], profile: TransmissionAnalysisProfile(mode: .cvt))
@@ -310,9 +310,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
         let sessionA = DrivetrainAnalysisSessionInput(sessionID: idA, startedAt: baseDate, samples: makeWindowSamples(pairs: pairsA))
 
         // セッションB（後続タイブレーク）: 60 km/h 帯で 2000 -> 2230 rpm へ上昇（計 12 秒 >= 10 秒）
-        let densePairsB = (0..<24).map { idx in
-            (rpm: 2000.0 + Double(idx) * 10.0, speed: 60.0)
-        }
+        let densePairsB: [(rpm: Double, speed: Double)] = (0..<24).map { (rpm: 2000.0 + Double($0) * 10.0, speed: 60.0) }
         let sessionB = DrivetrainAnalysisSessionInput(
             sessionID: idB,
             startedAt: baseDate,
@@ -348,8 +346,9 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
     ///
     /// 責務: 巡航区間不足時の `cruiseRPMDrift == nil` と限界事項追記を確認します。
     func testCVTInsufficientCruiseSamplesOmitsCruiseDrift() {
-        let pairs = (0..<22).map { idx in
-            (rpm: 2000.0 + Double(idx) * 50.0, speed: 15.0 + Double(idx) * 3.0) // 速度差 3 km/h > 2 km/h
+        let pairs: [(rpm: Double, speed: Double)] = (0..<22).map { idx in
+            let index = Double(idx)
+            return (rpm: 2000.0 + index * 50.0, speed: 15.0 + index * 3.0) // 速度差 3 km/h > 2 km/h
         }
         let session = DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: makeWindowSamples(pairs: pairs))
         let result = policy.analyze(sessions: [session], profile: TransmissionAnalysisProfile(mode: .cvt))

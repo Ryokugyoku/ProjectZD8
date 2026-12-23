@@ -29,6 +29,28 @@ nonisolated enum AnalysisMaintenanceCarePresentation {
         let differenceTextJA: String
         /// 英語表示用の単純差テキストです（診断・寿命予測表現を除外）。
         let differenceTextEN: String
+
+        /// 指定したロケールとバンドルを用いて設定目安との単純差文字列を解決します。
+        ///
+        /// 責務: `differenceSummaryKey` と距離・日数の絶対値から全対応言語の客観差表現を生成します。
+        /// - Parameters:
+        ///   - locale: 解決対象のロケール。
+        ///   - bundle: ローカライズ文字列を取得する基準バンドル。
+        /// - Returns: 解決済みの単純差文字列。
+        func localizedDifferenceText(
+            locale: Locale = .autoupdatingCurrent,
+            bundle: Bundle = .main
+        ) -> String {
+            let targetBundle = SessionLogAnalysisTextFormatter.resolvedBundle(for: locale, baseBundle: bundle)
+            let format = targetBundle.localizedString(forKey: differenceSummaryKey, value: nil, table: nil)
+            if let km = remainingKilometers, km.isFinite {
+                return String(format: format, locale: locale, Int64(abs(km).rounded()))
+            }
+            if let days = remainingDays {
+                return String(format: format, locale: locale, Int64(abs(days)))
+            }
+            return format
+        }
     }
 
     /// 完了済み整備作業明細 1 件の表示行モデルです。

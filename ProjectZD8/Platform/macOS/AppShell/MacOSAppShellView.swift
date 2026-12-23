@@ -55,6 +55,9 @@ struct MacOSAppShellView: View {
     /// 解析画面の交通規制の照合の状態を提供するモデルです。
     let sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel
 
+    /// 全体解析ハブおよび5詳細画面を統括するワークスペースモデルです。
+    let analysisWorkspaceModel: AnalysisWorkspaceModel
+
     /// HOME接続要求をApplicationワークフローへ通知するユースケースです。
     let startVehicleConnection: StartVehicleConnectionUseCase
 
@@ -87,6 +90,7 @@ struct MacOSAppShellView: View {
     ///   - routeAnalysisModel: 解析画面の走行ルート(色分けとグラフ連動)を提供するモデル。
     ///   - roadRegulationSettingsModel: 交通規制データの管理画面の状態を提供するモデル。
     ///   - sessionRoadRegulationReviewModel: 解析画面の交通規制の照合の状態を提供するモデル。
+    ///   - analysisWorkspaceModel: 全体解析ワークスペースの状態と操作を統括するモデル。
     ///   - startVehicleConnection: HOME接続要求を車両識別とPID取得へ展開するユースケース。
     ///   - vehicleOffDelayModel: 「エンジン停止とみなす時間」の設定を提供するモデル。
     ///   - accountDeletionPhase: アカウント削除の現在段階。
@@ -106,6 +110,7 @@ struct MacOSAppShellView: View {
         routeAnalysisModel: RouteAnalysisModel,
         roadRegulationSettingsModel: RoadRegulationSettingsModel,
         sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel,
+        analysisWorkspaceModel: AnalysisWorkspaceModel,
         startVehicleConnection: StartVehicleConnectionUseCase,
         vehicleOffDelayModel: VehicleOffDetectionDelayModel,
         accountDeletionPhase: AccountDeletionPhase,
@@ -126,6 +131,7 @@ struct MacOSAppShellView: View {
         self.routeAnalysisModel = routeAnalysisModel
         self.roadRegulationSettingsModel = roadRegulationSettingsModel
         self.sessionRoadRegulationReviewModel = sessionRoadRegulationReviewModel
+        self.analysisWorkspaceModel = analysisWorkspaceModel
         self.startVehicleConnection = startVehicleConnection
         self.accountDeletionPhase = accountDeletionPhase
         self.accountDeletionFailure = accountDeletionFailure
@@ -179,6 +185,12 @@ struct MacOSAppShellView: View {
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .onChange(of: vehicleManagementModel.state.phase) { _, phase in
             handleVehicleManagementPhase(phase)
+        }
+        .onChange(of: selectedVehicleID) { _, newValue in
+            analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
+        }
+        .onChange(of: selectedDestination) { _, destination in
+            if destination == .analysis { analysisWorkspaceModel.syncVehicleSelection(selectedVehicleID, refreshIfLoaded: true) }
         }
         .modifier(
             VehicleSyncObserverModifier(
@@ -237,6 +249,7 @@ struct MacOSAppShellView: View {
             routeAnalysisState: routeAnalysisModel.state,
             roadRegulationSettingsState: roadRegulationSettingsModel.state,
             sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
+            analysisWorkspaceState: analysisWorkspaceModel.state,
             sendHomeAction: handleHomeAction,
             sendSettingsAction: settingsModel.send,
             sendAccountSettingsAction: accountSettingsModel.send,
@@ -250,6 +263,7 @@ struct MacOSAppShellView: View {
             sendRouteAnalysisAction: routeAnalysisModel.send,
             sendRoadRegulationSettingsAction: roadRegulationSettingsModel.send,
             sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
+            sendAnalysisWorkspaceAction: { analysisWorkspaceModel.send($0) },
             accountDeletionPhase: accountDeletionPhase,
             accountDeletionFailure: accountDeletionFailure,
             vehicleOffSection: vehicleOffDelayModel.section,
@@ -341,6 +355,7 @@ struct MacOSAppShellView: View {
         guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
         selectedVehicleID = vehicleID
         syncMaintenanceSelectionIfAllowed()
+        analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: false)
     }
 
     /// 履歴・ガレージからの導線経由で対象車両を選択し、全体解析ハブ画面へ遷移します。
@@ -349,6 +364,7 @@ struct MacOSAppShellView: View {
     /// - Parameter vehicleID: 解析対象として開く登録車両の ID。
     private func openAnalysisHub(for vehicleID: VehicleID) {
         selectVehicleFromWorkspace(vehicleID)
+        analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: true)
         selectedDestination = .analysis
     }
 
@@ -368,6 +384,7 @@ struct MacOSAppShellView: View {
             selectedVehicleID = resolved
         }
         syncMaintenanceSelectionIfAllowed()
+        analysisWorkspaceModel.syncVehicleSelection(resolved, refreshIfLoaded: false)
     }
 
     /// 編集・保存・確認アラート中でない場合のみ、AppShell の選択車両を Maintenance へ同期します。

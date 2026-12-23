@@ -85,8 +85,10 @@ final class AnalysisHubPresentationTests: XCTestCase {
         )
         let downloading = AnalysisHubPresentation.build(from: downloadingState)
         XCTAssertNil(downloading.engineModelDisplay)
+        XCTAssertEqual(downloading.batchDownloadBanner.mode, .downloading(overallFraction: 0.375, completedCount: 1, totalCount: 4, failedCount: 0))
         XCTAssertTrue(downloading.batchDownloadBanner.shouldShowCancelButton)
         XCTAssertFalse(downloading.batchDownloadBanner.shouldShowDownloadButton)
+        XCTAssertFalse(downloading.batchDownloadBanner.shouldShowRetryButton)
 
         let partialState = AnalysisWorkspaceState(
             phase: .loaded,
@@ -98,24 +100,38 @@ final class AnalysisHubPresentationTests: XCTestCase {
             batchDownloadFailureKey: "analysis.batch_download.error.partial"
         )
         let partial = AnalysisHubPresentation.build(from: partialState)
+        XCTAssertEqual(partial.batchDownloadBanner.mode, .partialFailure(restoredCount: 2, failedCount: 1, remainingCount: 1))
+        XCTAssertFalse(partial.batchDownloadBanner.shouldShowDownloadButton)
         XCTAssertTrue(partial.batchDownloadBanner.shouldShowRetryButton)
         XCTAssertFalse(partial.batchDownloadBanner.shouldShowCancelButton)
         XCTAssertEqual(partial.batchDownloadBanner.failureKey, "analysis.batch_download.error.partial")
 
-        let phases: [AnalysisBatchDownloadPhase] = [
-            .estimating,
-            .completed(restoredCount: 2, skippedCount: 1),
-            .failed
+        let cases: [(
+            phase: AnalysisBatchDownloadPhase,
+            estimate: BatchRawDownloadEstimate,
+            expectedMode: AnalysisHubPresentation.BatchDownloadBanner.Mode,
+            showCancel: Bool,
+            showRetry: Bool
+        )] = [
+            (.estimating, .empty, .estimating, true, false),
+            (.completed(restoredCount: 2, skippedCount: 1), .empty, .completed(restoredCount: 2, skippedCount: 1), false, false),
+            (.failed, .empty, .failed, false, false),
+            (.failed, BatchRawDownloadEstimate(targetSessionIDs: [ConnectionSessionID()], totalEstimatedBytes: 512), .failed, false, true)
         ]
-        for phase in phases {
+        for testCase in cases {
             let phaseState = AnalysisWorkspaceState(
                 phase: .loaded,
                 selectedVehicleID: vehicle.id,
                 vehicleProfile: vehicle,
                 snapshot: snapshot,
-                batchDownloadPhase: phase
+                batchDownloadPhase: testCase.phase,
+                pendingDownloadEstimate: testCase.estimate
             )
             let p = AnalysisHubPresentation.build(from: phaseState)
+            XCTAssertEqual(p.batchDownloadBanner.mode, testCase.expectedMode)
+            XCTAssertFalse(p.batchDownloadBanner.shouldShowDownloadButton)
+            XCTAssertEqual(p.batchDownloadBanner.shouldShowCancelButton, testCase.showCancel)
+            XCTAssertEqual(p.batchDownloadBanner.shouldShowRetryButton, testCase.showRetry)
             XCTAssertNotNil(AnalysisPresentationTextCatalog.text(for: p.batchDownloadBanner.titleKey, language: .ja))
             XCTAssertNotNil(AnalysisPresentationTextCatalog.text(for: p.batchDownloadBanner.detailKey, language: .en))
         }
