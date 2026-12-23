@@ -314,4 +314,24 @@ final class VehicleDocumentPIIFilterTests: XCTestCase {
         XCTAssertFalse(result.contains("1234567"))
         XCTAssertTrue(result.contains("3BA-ZD8-[REDACTED_SERIAL]"))
     }
+
+    /// Unicode 行区切り（`U+2028`）および段落区切り（`U+2029`）が改行へ正規化され PII 除去と型式保持が両立することを検証します。
+    ///
+    /// 責務: 非 ASCII 改行文字を用いた単独ラベル後続行や行境界のすり抜けを防ぎ、型式行を非破壊で残すことを確認します。
+    func testLineSeparatorAndParagraphSeparatorNormalization() {
+        let standaloneLabelInput = "所有者の氏名:\u{2028}山田 太郎\u{2029}型式: 3BA-ZD8"
+        let standaloneResult = filter.sanitize(standaloneLabelInput)
+        XCTAssertFalse(standaloneResult.contains("山田 太郎"))
+        XCTAssertFalse(standaloneResult.contains("\u{2028}"))
+        XCTAssertFalse(standaloneResult.contains("\u{2029}"))
+        XCTAssertTrue(standaloneResult.contains("[REDACTED_PII]"))
+        XCTAssertTrue(standaloneResult.contains("型式: 3BA-ZD8"))
+
+        let inlineLabelInput = "所有者の氏名: 山田 太郎\u{2028}住所: 東京都港区\u{2029}車名: スバル BRZ"
+        let inlineResult = filter.sanitize(inlineLabelInput)
+        XCTAssertEqual(
+            inlineResult,
+            "所有者の氏名: [REDACTED_PII]\n住所: [REDACTED_PII]\n車名: スバル BRZ"
+        )
+    }
 }

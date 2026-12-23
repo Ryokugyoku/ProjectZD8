@@ -208,7 +208,7 @@ nonisolated struct FoundationModelsVehicleSpecExtractor: VehicleSpecificationExt
 
         let resolvedSourceURL: URL? = (sourceKind == .documentOCRLLM || sourceKind == .documentOCRRules)
             ? nil
-            : sourceURL
+            : Self.validatedWebSourceURL(sourceURL)
         let suggestion = VehicleSpecificationSuggestion(
             manufacturer: manufacturer,
             name: name,
@@ -453,5 +453,21 @@ nonisolated struct FoundationModelsVehicleSpecExtractor: VehicleSpecificationExt
             return String(text[captureRange])
         }
         return nil
+    }
+
+    /// Web 抽出時に呼び出し元から渡された出典 URL が安全な HTTPS URL かを検証します。
+    ///
+    /// 責務: 非 HTTPS・空ホスト・認証情報埋め込み・443 以外のポートを持つ URL を拒否します。
+    private static func validatedWebSourceURL(_ url: URL?) -> URL? {
+        guard let url,
+              url.scheme?.lowercased() == "https",
+              let host = url.host,
+              !host.isEmpty,
+              url.user == nil,
+              url.password == nil,
+              url.port == nil || url.port == 443 else {
+            return nil
+        }
+        return url
     }
 }

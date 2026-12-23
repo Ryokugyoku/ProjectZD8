@@ -16,6 +16,7 @@ extension VehicleManagementModel {
             state.editorFailureKey = nil
             photoImportTask?.cancel(); photoImportTask = nil
             cancelSpecificationLookupTasks()
+            state.specificationLookup.phase = .idle
             enqueueStorageTask(for: expectedAccount, isLoad: false) { [weak self] in
                 await self?.save(vehicle, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
             }

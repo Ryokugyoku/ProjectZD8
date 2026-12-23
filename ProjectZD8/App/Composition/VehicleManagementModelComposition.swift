@@ -1,12 +1,12 @@
 import Foundation
 import ZD8Domain
 
-/// iOS と macOS で共有する `VehicleManagementModel` および PR2 補完アダプター群の組み立て手順です。
+/// iOS と macOS で共有する `VehicleManagementModel` および PR2/PR3 補完アダプター群の組み立て手順です。
 @MainActor
 enum VehicleManagementModelComposition {
-    /// 車両管理モデルとローカル同期・カスケード削除・PR2 諸元補完ポートを組み立てます。
+    /// 車両管理モデルとローカル同期・カスケード削除・諸元補完ポート（RAG/NHTSA/Web 取得含む）を組み立てます。
     ///
-    /// 責務: iOS / macOS 共通でオフライン辞書・Vision OCR・Foundation Models 抽出と `localeProvider` を漏れなく注入します。
+    /// 責務: iOS / macOS 共通で統合諸元検索・Vision OCR・Foundation Models 抽出・安全 Web 取得と `localeProvider` を漏れなく注入します。
     static func makeModel(
         database: ApplicationDatabaseConnection,
         vehicleRepository: any VehicleRepository,
@@ -35,39 +35,29 @@ enum VehicleManagementModelComposition {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void,
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void
     ) -> VehicleManagementModel {
-        let factory = ProductDatabaseRepositoryFactory()
         let synchronizeVehicles = SynchronizeVehiclesUseCase(
             localRepository: vehicleRepository,
             remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
             legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
             accountDeletionCheck: AccountDeletionMarkerComposition.check
         )
-        let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
-            localRepository: factory.makeMaintenanceRecordRepository(database: database),
-            remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
-        )
-        let deleteVehicleWithSessions = DeleteVehicleWithSessionsUseCase(
-            sessionRepository: connectionSessionRepository,
-            localSessionErasureRepository: connectionSessionRepository,
-            sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
+        let deleteVehicleWithSessions = makeDeleteVehicleWithSessionsUseCase(
+            database: database,
             vehicleRepository: vehicleRepository,
-            maintenanceCascadeDeletion: maintenanceCascadeDeletion,
-            pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(
-                repository: pidCapabilityRepository
-            ),
+            connectionSessionRepository: connectionSessionRepository,
+            pidCapabilityRepository: pidCapabilityRepository,
             synchronizeVehicles: synchronizeVehicles,
-            performSynchronized: performSynchronizedHistoryOperation
+            performSynchronizedHistoryOperation: performSynchronizedHistoryOperation
         )
         return VehicleManagementModel(
             state: VehicleManagementState(),
             repository: vehicleRepository,
             identifyForConnection: identifyForConnection,
             photoImporter: VehiclePhotoFileImporter(),
-            specificationLookupPort: OfflineVehicleSpecificationCatalog(),
+            specificationLookupPort: CompositeVehicleSpecificationLookupAdapter(),
             documentOCRPort: VisionVehicleDocumentOCRAdapter(),
             specificationExtractionPort: makeSpecificationExtractionPort(),
+            webPageTextFetchPort: SafeHTTPWebPageTextFetcher(),
             localeProvider: localeProvider,
             pidCapabilityRepository: pidCapabilityRepository,
             pidDefinitionRepository: pidDefinitionRepository,
@@ -85,6 +75,40 @@ enum VehicleManagementModelComposition {
             vehicleDidRegister: vehicleDidRegister,
             connectionIdentificationWillBegin: connectionIdentificationWillBegin,
             connectionIdentificationDidEnd: connectionIdentificationDidEnd
+        )
+    }
+
+    /// 車両削除と関連セッション・整備記録・PID 能力カスケード削除ユースケースを生成します。
+    ///
+    /// 責務: `makeModel` の関数長を抑えつつ同期付きカスケード削除境界を組み立てます。
+    private static func makeDeleteVehicleWithSessionsUseCase(
+        database: ApplicationDatabaseConnection,
+        vehicleRepository: any VehicleRepository,
+        connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
+        pidCapabilityRepository: any VehiclePIDCapabilityRepository & AccountVehiclePIDCapabilityErasureRepository,
+        synchronizeVehicles: SynchronizeVehiclesUseCase,
+        performSynchronizedHistoryOperation: @escaping @MainActor (
+            @escaping @MainActor () async throws -> Void
+        ) async throws -> Void
+    ) -> DeleteVehicleWithSessionsUseCase {
+        let factory = ProductDatabaseRepositoryFactory()
+        let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
+            localRepository: factory.makeMaintenanceRecordRepository(database: database),
+            remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
+            photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
+            accountDeletionCheck: AccountDeletionMarkerComposition.check
+        )
+        return DeleteVehicleWithSessionsUseCase(
+            sessionRepository: connectionSessionRepository,
+            localSessionErasureRepository: connectionSessionRepository,
+            sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
+            vehicleRepository: vehicleRepository,
+            maintenanceCascadeDeletion: maintenanceCascadeDeletion,
+            pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(
+                repository: pidCapabilityRepository
+            ),
+            synchronizeVehicles: synchronizeVehicles,
+            performSynchronized: performSynchronizedHistoryOperation
         )
     }
 

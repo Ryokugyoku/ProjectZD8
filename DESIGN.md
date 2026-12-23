@@ -76,12 +76,12 @@
 | 15 | 駆動・ミッション解析（Telemetry Workstation） | `b8d356c7a2624f9aae05c512102a8fd5` | `f05d468eaa50440f98ed3713240a83c6` | 合意済（実装予定） |
 | 16 | 走行・ドライビング解析（Telemetry Workstation） | `d457cc54f5934bcdabea62dced873fd5` | `d0425b6a0e5842209424730a2ab60f78` | 合意済（実装予定） |
 | 17 | 電装・ヘルス解析（Telemetry Workstation） | `7e9d27a42e344a3aa5ae0fb10ef6b006` | `d74d0e18dcaa444facf14b95b2dcf7c3` | 合意済（実装予定） |
-| 18 | ガレージ一覧・詳細（法定検査期限警告付・Issue #53） | `10a8055b1e0c4b5b87e5e093773b35db` | `bbe405559be4478bacf487ebf3904396` | 合意済（PR1 実装予定） |
-| 19 | 車両エディタ（型式・検査期限・補完/OCR 入口・Issue #53） | `0ff1572805514a9a8819eabd5e200852` | `ec276bea2bca4243b5fb2767e9c64fc0` | 合意済（PR1/PR2 実装予定） |
-| 20 | 車両諸元自動補完＆RAG/OCR シート（Issue #53） | `3d50e6eaacc94b0bb2b984b27f08cf0a` | `30f2fe480bd94875b12e87be84766c03` | 合意済（PR2/PR3 実装予定） |
-| 21 | 確認・差分プレビュー画面（Issue #53） | `6ed5080cefb74591a693b408983c660a` | `07c1851602a84a7082e1b64405b6f273` | 合意済（PR2 実装予定） |
-| 22 | Safari 補助連携（手動貼付抽出・Issue #53） | `222a8894945d41518f740467c79cf018` | `9d3e98bedba24fc585acd43cc26bc053` | 合意済（PR3 実装予定） |
-| 23 | 未登録 OBD 識別→既存未紐づけ車両マージ選択（Issue #53） | `6e931053330e460d88ebc28ddb307d46` | `8ec57eced6224900bd675f561a9d4da9` | 合意済（PR1 実装予定） |
+| 18 | ガレージ一覧・詳細（法定検査期限警告付・Issue #53） | `10a8055b1e0c4b5b87e5e093773b35db` | `bbe405559be4478bacf487ebf3904396` | Issue #53 実装済 |
+| 19 | 車両エディタ（型式・検査期限・補完/OCR 入口・Issue #53） | `0ff1572805514a9a8819eabd5e200852` | `ec276bea2bca4243b5fb2767e9c64fc0` | Issue #53 実装済 |
+| 20 | 車両諸元自動補完＆RAG/OCR シート（Issue #53） | `3d50e6eaacc94b0bb2b984b27f08cf0a` | `30f2fe480bd94875b12e87be84766c03` | Issue #53 実装済 |
+| 21 | 確認・差分プレビュー画面（Issue #53） | `6ed5080cefb74591a693b408983c660a` | `07c1851602a84a7082e1b64405b6f273` | Issue #53 実装済 |
+| 22 | Safari 補助連携（手動貼付抽出・Issue #53） | `222a8894945d41518f740467c79cf018` | `9d3e98bedba24fc585acd43cc26bc053` | Issue #53 実装済 |
+| 23 | 未登録 OBD 識別→既存未紐づけ車両マージ選択（Issue #53） | `6e931053330e460d88ebc28ddb307d46` | `8ec57eced6224900bd675f561a9d4da9` | Issue #53 実装済 |
 
 ### 解析画面刷新の確定 UI ルール（#12〜#17 共通）
 - **グラフ描画**: ネイティブ **Swift Charts（iOS 26 / macOS 26）＋ SwiftUI `Canvas`** を採用（`WKWebView` は不使用）。

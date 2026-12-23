@@ -42,9 +42,9 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
         XCTAssertEqual(extractionPort.recordedCalls[1].localeIdentifier, "en_US")
     }
 
-    /// `VehicleManagementModelComposition.makeModel` が実 PR2 ポート群と `localeProvider` を接続することを検証します。
+    /// `VehicleManagementModelComposition.makeModel` が実 PR2/PR3 ポート群と `localeProvider` を接続することを検証します。
     ///
-    /// 責務: `OfflineVehicleSpecificationCatalog` / `VisionVehicleDocumentOCRAdapter` / 抽出ポートおよび `localeProvider` 結線を保証します。
+    /// 責務: `CompositeVehicleSpecificationLookupAdapter` / `VisionVehicleDocumentOCRAdapter` / `SafeHTTPWebPageTextFetcher` / 抽出ポートと `localeProvider` 結線を保証します。
     func testCompositionWiresPR2PortsAndDynamicLocaleProvider() async throws {
         let queue = try DatabaseQueue()
         let database = ApplicationDatabaseConnection(openDatabaseQueue: { queue })
@@ -77,9 +77,10 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
             connectionIdentificationDidEnd: {}
         )
 
-        XCTAssertTrue(model.specificationLookupPort is OfflineVehicleSpecificationCatalog)
+        XCTAssertTrue(model.specificationLookupPort is CompositeVehicleSpecificationLookupAdapter)
         XCTAssertTrue(model.documentOCRPort is VisionVehicleDocumentOCRAdapter)
         XCTAssertTrue(model.specificationExtractionPort is FoundationModelsVehicleSpecExtractor)
+        XCTAssertTrue(model.webPageTextFetchPort is SafeHTTPWebPageTextFetcher)
         XCTAssertEqual(model.localeProvider(), Locale(identifier: "ja_JP"))
 
         localeBox.current = Locale(identifier: "en_US")
@@ -88,14 +89,15 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
         model.send(.manualRegistrationRequested)
         model.send(
             .specificationCatalogSearchRequested(
-                query: VehicleSpecificationQuery(modelCode: "ZD8", manufacturer: "Subaru", name: "BRZ"),
-                currentProfile: VehicleProfile(vin: "", name: "BRZ", modelCode: "ZD8")
+                query: VehicleSpecificationQuery(vin: "JF1ZD8A10N9000123"),
+                currentProfile: VehicleProfile(vin: "JF1ZD8A10N9000123", name: "")
             )
         )
         _ = await VehicleSpecificationLookupTestSupport.assertWaitUntil {
             model.state.specificationLookup.hasSearchedCatalog
         }
-        XCTAssertEqual(model.state.specificationLookup.diffPreview?.suggestion.engineModel, "FA24")
+        XCTAssertEqual(model.state.specificationLookup.diffPreview?.suggestion.manufacturer, "Subaru")
+        XCTAssertEqual(model.state.specificationLookup.diffPreview?.suggestion.sourceKind, .vinDecoded)
     }
 
     #if os(macOS)
@@ -116,9 +118,10 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
             localeProvider: { localeBox.current }
         )
 
-        XCTAssertTrue(model.specificationLookupPort is OfflineVehicleSpecificationCatalog)
+        XCTAssertTrue(model.specificationLookupPort is CompositeVehicleSpecificationLookupAdapter)
         XCTAssertTrue(model.documentOCRPort is VisionVehicleDocumentOCRAdapter)
         XCTAssertTrue(model.specificationExtractionPort is FoundationModelsVehicleSpecExtractor)
+        XCTAssertTrue(model.webPageTextFetchPort is SafeHTTPWebPageTextFetcher)
         XCTAssertEqual(model.localeProvider(), Locale(identifier: "ja_JP"))
         localeBox.current = Locale(identifier: "es_ES")
         XCTAssertEqual(model.localeProvider(), Locale(identifier: "es_ES"))
@@ -126,7 +129,7 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
     #endif
 
     #if os(iOS)
-    /// `IOSApplicationComposition.makeVehicleManagementModel` が PR2 ポート群と `localeProvider` を注入することを検証します。
+    /// `IOSApplicationComposition.makeVehicleManagementModel` が PR2/PR3 ポート群と `localeProvider` を注入することを検証します。
     ///
     /// 責務: iOS 側 Composition 経路の `localeProvider` と諸元補完ポート対称性を確認します。
     func testIOSCompositionMakeVehicleManagementModelWiresPR2PortsAndLocaleProvider() throws {
@@ -143,9 +146,10 @@ final class VehicleManagementModelCompositionTests: XCTestCase {
             localeProvider: { localeBox.current }
         )
 
-        XCTAssertTrue(model.specificationLookupPort is OfflineVehicleSpecificationCatalog)
+        XCTAssertTrue(model.specificationLookupPort is CompositeVehicleSpecificationLookupAdapter)
         XCTAssertTrue(model.documentOCRPort is VisionVehicleDocumentOCRAdapter)
         XCTAssertTrue(model.specificationExtractionPort is FoundationModelsVehicleSpecExtractor)
+        XCTAssertTrue(model.webPageTextFetchPort is SafeHTTPWebPageTextFetcher)
         XCTAssertEqual(model.localeProvider(), Locale(identifier: "ja_JP"))
         localeBox.current = Locale(identifier: "es_ES")
         XCTAssertEqual(model.localeProvider(), Locale(identifier: "es_ES"))

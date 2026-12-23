@@ -10,10 +10,14 @@ final class VehicleSpecificationLookupPresentationTests: XCTestCase {
     /// 責務: タブ順序と翻訳キーの対応を固定します。
     func testLookupTabCasesAndKeys() {
         let tabs = VehicleSpecificationLookupPresentation.LookupTab.allCases
-        XCTAssertEqual(tabs, [.catalog, .documentOCR])
-        XCTAssertEqual(tabs.map(\.id), ["catalog", "documentOCR"])
+        XCTAssertEqual(tabs, [.catalog, .documentOCR, .browserAssist])
+        XCTAssertEqual(tabs.map(\.id), ["catalog", "documentOCR", "browserAssist"])
         XCTAssertEqual(VehicleSpecificationLookupPresentation.LookupTab.catalog.labelKey, "garage.spec_lookup.tab.catalog")
         XCTAssertEqual(VehicleSpecificationLookupPresentation.LookupTab.documentOCR.labelKey, "garage.spec_lookup.tab.ocr")
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.LookupTab.browserAssist.labelKey,
+            "garage.spec_lookup.tab.browser_assist"
+        )
     }
 
     /// `CatalogSearchForm` の初期値引き継ぎ・検索可否境界・年式パース・安全クエリ生成を検証します。
@@ -97,6 +101,14 @@ final class VehicleSpecificationLookupPresentationTests: XCTestCase {
         XCTAssertEqual(
             VehicleSpecificationLookupPresentation.phaseStatusKey(for: .searchingCatalog),
             "garage.spec_lookup.status.searching_catalog"
+        )
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.phaseStatusKey(for: .searchingNHTSAVIN),
+            "garage.spec_lookup.status.searching_nhtsa"
+        )
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.phaseStatusKey(for: .fetchingWebPage),
+            "garage.spec_lookup.status.fetching_web"
         )
         XCTAssertEqual(
             VehicleSpecificationLookupPresentation.phaseStatusKey(for: .runningOCR),
@@ -200,6 +212,13 @@ final class VehicleSpecificationLookupPresentationTests: XCTestCase {
             "45.6 L"
         )
         XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.formattedFieldValue(
+                .tankCapacityLiters(45.56),
+                locale: Locale(identifier: "es_ES")
+            ),
+            "45,6 L"
+        )
+        XCTAssertEqual(
             VehicleSpecificationLookupPresentation.formattedFieldValue(.modelYear(2025), locale: locale),
             "2025"
         )
@@ -272,10 +291,27 @@ final class VehicleSpecificationLookupPresentationTests: XCTestCase {
             VehicleSpecificationLookupPresentation.sourceLabelKey(for: .webTextRules),
             "garage.spec_lookup.source.web_text_rules"
         )
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.sourceLabelKey(for: .nhtsaVPIC),
+            "garage.spec_lookup.source.nhtsa_vpic"
+        )
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.sourceLabelKey(for: .wikidata),
+            "garage.spec_lookup.source.wikidata"
+        )
+        XCTAssertEqual(
+            VehicleSpecificationLookupPresentation.sourceLabelKey(for: .wikipedia),
+            "garage.spec_lookup.source.wikipedia"
+        )
 
         let httpsURL = URL(string: "https://example.com/spec")
+        let explicit443URL = URL(string: "https://example.com:443/spec")
         XCTAssertEqual(VehicleSpecificationLookupPresentation.validatedSourceURL(httpsURL), httpsURL)
+        XCTAssertEqual(VehicleSpecificationLookupPresentation.validatedSourceURL(explicit443URL), explicit443URL)
         XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "http://example.com/spec")))
+        XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "https://user:pass@example.com/spec")))
+        XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "https://user@example.com/spec")))
+        XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "https://example.com:8443/spec")))
         XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "javascript:alert(1)")))
         XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(URL(string: "https://")))
         XCTAssertNil(VehicleSpecificationLookupPresentation.validatedSourceURL(nil))

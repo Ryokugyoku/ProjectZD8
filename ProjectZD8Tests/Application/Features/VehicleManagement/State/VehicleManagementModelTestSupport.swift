@@ -44,6 +44,7 @@ extension VehicleManagementModel {
             specificationLookupPort: StubVehicleSpecificationLookupPort(),
             documentOCRPort: StubVehicleDocumentOCRPort(),
             specificationExtractionPort: StubVehicleSpecificationExtractionPort(),
+            webPageTextFetchPort: StubVehicleWebPageTextFetchPort(),
             localeProvider: { Locale(identifier: "en_US") },
             pidCapabilityRepository: pidCapabilityRepository,
             pidDefinitionRepository: pidDefinitionRepository,
@@ -89,5 +90,13 @@ nonisolated struct StubVehicleSpecificationExtractionPort: VehicleSpecificationE
         locale: Locale
     ) async throws -> VehicleSpecificationSuggestion? {
         nil
+    }
+}
+
+/// 既存テスト向けのスタブ Web テキスト取得ポートです。
+nonisolated struct StubVehicleWebPageTextFetchPort: VehicleWebPageTextFetchPort {
+    /// 常にネットワーク失敗エラーを返します。
+    func fetchVisibleText(from url: URL) async throws -> VehicleWebPageTextFetchResult {
+        throw VehicleWebPageTextFetchError.networkFailed
     }
 }

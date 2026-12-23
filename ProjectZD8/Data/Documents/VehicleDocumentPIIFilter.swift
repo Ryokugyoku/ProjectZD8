@@ -157,6 +157,8 @@ nonisolated struct VehicleDocumentPIIFilter: Sendable {
         let normalizedNewlines = text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
         var result = ""
         result.reserveCapacity(normalizedNewlines.count)
         for scalar in normalizedNewlines.unicodeScalars {

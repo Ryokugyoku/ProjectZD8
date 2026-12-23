@@ -50,35 +50,55 @@ nonisolated struct VehicleLookupHTTPTransport: Sendable {
         do {
             let request = makeRequest(for: validatedURL)
             let (asyncBytes, response) = try await session.bytes(for: request, delegate: redirectDelegate)
-            guard let http = response as? HTTPURLResponse else {
-                throw SafeHTTPWebPageFetchError.networkFailed
-            }
-            if isRedirectStatus(http.statusCode) {
-                return .redirect(
-                    statusCode: http.statusCode,
-                    location: http.value(forHTTPHeaderField: "Location")
-                )
-            }
-            let rawContentType = http.value(forHTTPHeaderField: "Content-Type")
-            let mimeType = Self.extractMimeType(from: rawContentType)
-            guard (200..<300).contains(http.statusCode) else {
-                return .response(statusCode: http.statusCode, rawContentType: rawContentType, mimeType: mimeType, body: Data())
-            }
-            if let allowedMimeTypes {
-                guard let mimeType, allowedMimeTypes.contains(mimeType) else {
-                    throw SafeHTTPWebPageFetchError.unsupportedContentType
-                }
-            }
-            let body = try await readLimitedBytes(from: asyncBytes, maxBytes: maxBytes)
-            return .response(statusCode: http.statusCode, rawContentType: rawContentType, mimeType: mimeType, body: body)
+            return try await processSingleHopResponse(
+                asyncBytes: asyncBytes,
+                response: response,
+                maxBytes: maxBytes,
+                allowedMimeTypes: allowedMimeTypes
+            )
         } catch let error as SafeHTTPWebPageFetchError {
             throw error
         } catch is CancellationError {
             throw CancellationError()
+        } catch let urlError as URLError where urlError.code == .timedOut {
+            try Task.checkCancellation()
+            throw SafeHTTPWebPageFetchError.timedOut
         } catch {
             try Task.checkCancellation()
             throw SafeHTTPWebPageFetchError.networkFailed
         }
+    }
+
+    /// 単一ホップの HTTP 応答ヘッダ・ステータス・MIME 検証と本文ストリーム読取を実行します。
+    ///
+    /// 責務: `sendSingleHop` の複雑度を抑えつつリダイレクト・許可 MIME・受信サイズ制限を強制します。
+    private func processSingleHopResponse(
+        asyncBytes: URLSession.AsyncBytes,
+        response: URLResponse,
+        maxBytes: Int,
+        allowedMimeTypes: Set<String>?
+    ) async throws -> SingleHopOutcome {
+        guard let http = response as? HTTPURLResponse else {
+            throw SafeHTTPWebPageFetchError.networkFailed
+        }
+        if isRedirectStatus(http.statusCode) {
+            return .redirect(
+                statusCode: http.statusCode,
+                location: http.value(forHTTPHeaderField: "Location")
+            )
+        }
+        let rawContentType = http.value(forHTTPHeaderField: "Content-Type")
+        let mimeType = Self.extractMimeType(from: rawContentType)
+        guard (200..<300).contains(http.statusCode) else {
+            return .response(statusCode: http.statusCode, rawContentType: rawContentType, mimeType: mimeType, body: Data())
+        }
+        if let allowedMimeTypes {
+            guard let mimeType, allowedMimeTypes.contains(mimeType) else {
+                throw SafeHTTPWebPageFetchError.unsupportedContentType
+            }
+        }
+        let body = try await readLimitedBytes(from: asyncBytes, maxBytes: maxBytes)
+        return .response(statusCode: http.statusCode, rawContentType: rawContentType, mimeType: mimeType, body: body)
     }
 
     /// JSON API 等向けに検証付きリダイレクト追従を行って 2xx 応答を取得します。

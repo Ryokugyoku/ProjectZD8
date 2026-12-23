@@ -59,9 +59,25 @@ enum VehicleManagementAction {
     case specificationLookupSheetPresented(currentProfile: VehicleProfile? = nil)
     /// 車両諸元自動補完・書類 OCR シートを閉じ、進行中の補完タスクを中止します。
     case specificationLookupSheetDismissed
-    /// オフライン車種辞書・VIN 判定による諸元検索を実行します。
+    /// オフライン車種辞書・非 PII 外部ナレッジ検索による諸元検索を実行します。
     case specificationCatalogSearchRequested(
         query: VehicleSpecificationQuery? = nil,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// 明示同意に基づき 17 桁 VIN を米国 NHTSA vPIC へ送信して諸元を照会します。
+    case nhtsaVINLookupRequested(
+        vin: String,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// ユーザーが貼付した HTTPS URL の本文を取得し、諸元候補を構造化抽出します。
+    case webPageURLSpecificationExtractionRequested(
+        urlText: String,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// ユーザーが貼付した選択テキスト（および任意の参照元 URL）から諸元候補を構造化抽出します。
+    case pastedTextSpecificationExtractionRequested(
+        text: String,
+        sourceURLText: String? = nil,
         currentProfile: VehicleProfile? = nil
     )
     /// 書類画像または PDF から OCR・構造化抽出による諸元補完を実行します。

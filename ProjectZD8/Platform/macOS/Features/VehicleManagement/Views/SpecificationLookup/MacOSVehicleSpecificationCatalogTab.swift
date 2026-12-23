@@ -6,6 +6,8 @@ import ZD8Domain
 struct MacOSVehicleSpecificationCatalogTab: View {
     /// 検索フォームの現在入力です。
     @Binding var form: VehicleSpecificationLookupPresentation.CatalogSearchForm
+    /// 明示同意 NHTSA 照会用の 17 桁 VIN 入力です。
+    @Binding var nhtsaVIN: String
     /// 検索実行の基準となる編集中プロフィールです。
     let currentProfile: VehicleProfile
     /// 補完一時状態です。
@@ -15,14 +17,20 @@ struct MacOSVehicleSpecificationCatalogTab: View {
     /// ロケール依存ラベル解決に使う環境ロケールです。
     @Environment(\.locale) private var locale
 
-    /// 検索フォーム・検索ボタン・結果候補一覧を描画します。
+    /// 検索フォーム・検索ボタン・NHTSA 明示照会・結果候補一覧を描画します。
     ///
-    /// 責務: 外部通信や VIN 送信を行わないオフライン検索 UI と候補選択導線を提供します。
+    /// 責務: 非 PII 車種検索（内蔵辞書＋Wikidata/Wikipedia）と明示同意 NHTSA VIN 照会を視覚的に分離して提供します。
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
                 searchFormCard
-                if lookupState.hasSearchedCatalog || !lookupState.suggestions.isEmpty {
+                MacOSVehicleSpecificationNHTSACard(
+                    vin: $nhtsaVIN,
+                    currentProfile: currentProfile,
+                    isBusy: lookupState.phase.isBusy,
+                    send: send
+                )
+                if lookupState.hasSearchedCatalog || lookupState.hasSearchedNHTSA || !lookupState.suggestions.isEmpty {
                     resultsSection
                 }
             }
@@ -45,7 +53,7 @@ struct MacOSVehicleSpecificationCatalogTab: View {
                 inputRow(titleKey: "garage.field.vin", text: $form.vin, usesMonospaced: true)
             }
 
-            Text("garage.spec_lookup.catalog.offline_vin_note")
+            Text("garage.spec_lookup.catalog.non_pii_note")
                 .font(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textSecondary)
 
@@ -122,9 +130,17 @@ struct MacOSVehicleSpecificationCatalogTab: View {
                             .designNumericFont(DesignTypographyTokens.subheadline)
                             .foregroundStyle(DesignColorTokens.textSecondary)
                     }
-                    Text(LocalizedStringKey(sourceLabelKey))
-                        .font(DesignTypographyTokens.caption)
-                        .foregroundStyle(DesignColorTokens.accentCyan)
+                    HStack(spacing: DesignSpacingTokens.xs) {
+                        Text(LocalizedStringKey(sourceLabelKey))
+                            .font(DesignTypographyTokens.caption)
+                            .foregroundStyle(DesignColorTokens.accentCyan)
+                        if let sourceHost = VehicleSpecificationLookupPresentation.validatedSourceURL(suggestion.sourceURL)?.host {
+                            Text(verbatim: "• \(sourceHost)")
+                                .font(DesignTypographyTokens.caption)
+                                .foregroundStyle(DesignColorTokens.textTertiary)
+                                .lineLimit(1)
+                        }
+                    }
                 }
                 Spacer(minLength: DesignSpacingTokens.sm)
                 Image(systemName: "chevron.right")

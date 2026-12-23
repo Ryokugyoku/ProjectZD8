@@ -17,6 +17,12 @@ nonisolated struct VehicleSpecificationSuggestion: Equatable, Sendable {
         case webTextLLM
         /// 外部 Web ページテキストを決定論的ルールで抽出した結果です。
         case webTextRules
+        /// 米国 NHTSA vPIC API による VIN 照会結果です。
+        case nhtsaVPIC
+        /// Wikidata 車両知識検索による候補です。
+        case wikidata
+        /// Wikipedia 車両知識検索による候補です。
+        case wikipedia
     }
 
     /// 提案内容の確からしさを表す信頼度区分です。
@@ -115,5 +121,28 @@ nonisolated struct VehicleSpecificationSuggestion: Equatable, Sendable {
         self.confidence = confidence
         self.requiresConfirmation = requiresConfirmation
         self.isAIGenerated = isAIGenerated
+    }
+
+    /// 検証済み出典 URL と確認必須フラグを強制設定したコピーを返します。
+    ///
+    /// 責務: 抽出結果や外部候補に対してアプリ側の検証済み URL を強制復元し、ユーザー確認必須を保証します。
+    /// - Parameter enforcedURL: アプリ側で検証した安全な HTTPS URL（不要時は `nil`）。
+    /// - Returns: `sourceURL` と `requiresConfirmation = true` を強制した候補。
+    func withEnforcedSourceURL(_ enforcedURL: URL?) -> VehicleSpecificationSuggestion {
+        VehicleSpecificationSuggestion(
+            manufacturer: manufacturer,
+            name: name,
+            modelCode: modelCode,
+            engineModel: engineModel,
+            powertrain: powertrain,
+            energySources: energySources,
+            tankCapacityLiters: tankCapacityLiters,
+            modelYear: modelYear,
+            sourceKind: sourceKind,
+            sourceURL: enforcedURL,
+            confidence: confidence,
+            requiresConfirmation: true,
+            isAIGenerated: isAIGenerated
+        )
     }
 }

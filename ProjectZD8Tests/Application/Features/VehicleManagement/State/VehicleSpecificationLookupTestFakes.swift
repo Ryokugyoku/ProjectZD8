@@ -194,6 +194,58 @@ nonisolated final class ControllableVehicleSpecificationExtractionPort: VehicleS
     }
 }
 
+/// Web ページテキスト取得ポートの呼び出し URL・遅延・キャンセルをテストから制御できる Fake です。
+nonisolated final class ControllableVehicleWebPageTextFetchPort: VehicleWebPageTextFetchPort, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _holds = false
+    private var _nextResult: Result<VehicleWebPageTextFetchResult, Error> = .failure(VehicleWebPageTextFetchError.networkFailed)
+    private var _recordedURLs: [URL] = []
+    private var _cancellationCount = 0
+    private var continuations: [CheckedContinuation<VehicleWebPageTextFetchResult, Error>] = []
+
+    var holds: Bool {
+        get { lock.withLock { _holds } }
+        set { lock.withLock { _holds = newValue } }
+    }
+
+    var nextResult: Result<VehicleWebPageTextFetchResult, Error> {
+        get { lock.withLock { _nextResult } }
+        set { lock.withLock { _nextResult = newValue } }
+    }
+
+    var recordedURLs: [URL] { lock.withLock { _recordedURLs } }
+    var cancellationCount: Int { lock.withLock { _cancellationCount } }
+    var pendingCount: Int { lock.withLock { continuations.count } }
+
+    /// 保留中の最も古い Web テキスト取得要求を指定結果で再開します。
+    ///
+    /// 責務: 取得中のキャンセル・セッション世代交代・エラー境界の検証を制御します。
+    func resumeOldest(with result: Result<VehicleWebPageTextFetchResult, Error>) {
+        let continuation = lock.withLock {
+            continuations.isEmpty ? nil : continuations.removeFirst()
+        }
+        continuation?.resume(with: result)
+    }
+
+    func fetchVisibleText(from url: URL) async throws -> VehicleWebPageTextFetchResult {
+        let shouldHold: Bool = lock.withLock {
+            _recordedURLs.append(url)
+            return _holds
+        }
+        if shouldHold {
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    lock.withLock { continuations.append(continuation) }
+                }
+            } onCancel: {
+                self.lock.withLock { self._cancellationCount += 1 }
+            }
+        }
+        try Task.checkCancellation()
+        return try nextResult.get()
+    }
+}
+
 /// `VehicleManagementModel` の諸元補完テスト向け依存生成と非同期待機補助を提供します。
 @MainActor
 enum VehicleSpecificationLookupTestSupport {
@@ -207,6 +259,7 @@ enum VehicleSpecificationLookupTestSupport {
         lookupPort: ControllableVehicleSpecificationLookupPort? = nil,
         ocrPort: ControllableVehicleDocumentOCRPort? = nil,
         extractionPort: ControllableVehicleSpecificationExtractionPort? = nil,
+        webPageTextFetchPort: ControllableVehicleWebPageTextFetchPort? = nil,
         photoImporter: (any VehiclePhotoImportPort)? = nil,
         localeProvider: @escaping @Sendable () -> Locale = { Locale(identifier: "ja_JP") }
     ) -> VehicleManagementModel {
@@ -220,6 +273,7 @@ enum VehicleSpecificationLookupTestSupport {
             specificationLookupPort: lookupPort ?? ControllableVehicleSpecificationLookupPort(),
             documentOCRPort: ocrPort ?? ControllableVehicleDocumentOCRPort(),
             specificationExtractionPort: extractionPort ?? ControllableVehicleSpecificationExtractionPort(),
+            webPageTextFetchPort: webPageTextFetchPort ?? ControllableVehicleWebPageTextFetchPort(),
             localeProvider: localeProvider
         )
     }

@@ -161,40 +161,54 @@ final class WikidataWikipediaVehicleLookupClientTests: XCTestCase {
         let exactResult = try await exactClient.search(request)
         XCTAssertEqual(exactResult.candidates.count, 1)
 
-        // Wikidata のみ成功し Wikipedia が HTTP 500
+        // Wikidata のみ成功し Wikipedia が HTTP 500 の場合、Wikidata 候補が活かされる
         VehicleLookupStubbedNetwork.shared.reset()
-        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("{\"search\":[]}".utf8)))
+        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: exactWikidataPayload))
+        VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 500))
+        let wdOnlyResult = try await client.search(request)
+        XCTAssertEqual(wdOnlyResult.candidates.count, 1)
+        XCTAssertEqual(wdOnlyResult.candidates.first?.source, .wikidata)
+
+        // Wikidata が HTTP 500 でも Wikipedia が成功した場合、Wikipedia 候補が活かされる
+        VehicleLookupStubbedNetwork.shared.reset()
+        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 500))
+        VehicleLookupStubbedNetwork.shared.stub(
+            wikipediaURL,
+            .response(
+                status: 200,
+                body: Data("{\"query\":{\"search\":[{\"pageid\":10,\"title\":\"BRZ\"}]}}".utf8)
+            )
+        )
+        let wpOnlyResult = try await client.search(request)
+        XCTAssertEqual(wpOnlyResult.candidates.count, 1)
+        XCTAssertEqual(wpOnlyResult.candidates.first?.source, .wikipedia)
+
+        // 両系とも HTTP 500 ならエラー
+        VehicleLookupStubbedNetwork.shared.reset()
+        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 500))
         VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 500))
         await assertSearchError(client: client, request: request, expected: .httpStatusError(500))
 
-        // Wikidata が不正 JSON
+        // 両系とも不正 JSON / キー欠落なら decodingFailed
         VehicleLookupStubbedNetwork.shared.reset()
         VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("not-json".utf8)))
-        await assertSearchError(client: client, request: request, expected: .decodingFailed)
-
-        // Wikidata が search キー欠落
-        VehicleLookupStubbedNetwork.shared.reset()
-        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("{}".utf8)))
-        await assertSearchError(client: client, request: request, expected: .decodingFailed)
-
-        // Wikipedia が query.search キー欠落 & 不正 JSON
-        VehicleLookupStubbedNetwork.shared.reset()
-        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("{\"search\":[]}".utf8)))
-        VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 200, body: Data("{}".utf8)))
-        await assertSearchError(client: client, request: request, expected: .decodingFailed)
-
-        VehicleLookupStubbedNetwork.shared.reset()
-        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("{\"search\":[]}".utf8)))
         VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 200, body: Data("{bad".utf8)))
         await assertSearchError(client: client, request: request, expected: .decodingFailed)
 
-        // サイズ超過・ネットワークエラー・SSRF 拒否
+        VehicleLookupStubbedNetwork.shared.reset()
+        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data("{}".utf8)))
+        VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 200, body: Data("{}".utf8)))
+        await assertSearchError(client: client, request: request, expected: .decodingFailed)
+
+        // サイズ超過・ネットワークエラー・SSRF 拒否（両系失敗）
         VehicleLookupStubbedNetwork.shared.reset()
         VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 200, body: Data(repeating: 0x20, count: 65)))
+        VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .response(status: 200, body: Data(repeating: 0x20, count: 65)))
         await assertSearchError(client: client, request: request, expected: .responseTooLarge)
 
         VehicleLookupStubbedNetwork.shared.reset()
         VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .failure(.timedOut))
+        VehicleLookupStubbedNetwork.shared.stub(wikipediaURL, .failure(.timedOut))
         await assertSearchError(client: client, request: request, expected: .networkFailed)
 
         let ssrfClient = WikidataWikipediaVehicleLookupClient(
@@ -205,12 +219,63 @@ final class WikidataWikipediaVehicleLookupClientTests: XCTestCase {
         await assertSearchError(client: ssrfClient, request: request, expected: .urlValidationFailed(.insecureScheme))
     }
 
+    /// Wikidata が HTTP 500 で失敗し、Wikipedia が URL/IP 検証失敗で両系失敗した場合に SSRF 検証エラーを優先することを検証します。
+    ///
+    /// 責務: `mergeSourceOutcomes` が Wikipedia 側の `urlValidationFailed` を非検証エラーより優先して上位へ返すことを確認します。
+    func testWikipediaURLValidationFailureIsPrioritizedOverWikidataHTTPError() async throws {
+        let mixedDNS = VehicleLookupStubDNSResolver(
+            responses: [
+                "www.wikidata.org": .success(["93.184.216.34"]),
+                "ja.loopback.example": .success(["127.0.0.1"])
+            ]
+        )
+        let client = WikidataWikipediaVehicleLookupClient(
+            wikipediaHostDomain: "loopback.example",
+            dnsResolver: mixedDNS,
+            sessionConfiguration: VehicleLookupStubbedNetwork.makeSessionConfiguration()
+        )
+        let wikidataURL = "https://www.wikidata.org/w/api.php?action=wbsearchentities"
+            + "&search=BRZ&language=ja&uselang=ja&format=json&limit=5"
+        VehicleLookupStubbedNetwork.shared.stub(wikidataURL, .response(status: 500))
+
+        await assertSearchError(
+            client: client,
+            request: WikidataWikipediaVehicleLookupRequest(query: "BRZ"),
+            expected: .urlValidationFailed(.disallowedIPAddress)
+        )
+    }
+
+    /// DNS 待機中のタスクキャンセル時に片系障害として捕捉せず `CancellationError` を伝播することを検証します。
+    ///
+    /// 責務: 開始シグナル待機後のキャンセルにより `fetchSourceResult` が失敗 `Result` へ握り潰さないことを決定論的に確認します。
+    func testSearchPropagatesCancellationError() async throws {
+        let gate = ClientCancellationDNSGate()
+        let client = makeClient(
+            dnsResolver: VehicleLookupStubDNSResolver { _ in try await gate.awaitDNSOrCancel() }
+        )
+        let task = Task<WikidataWikipediaVehicleLookupResult, Error> {
+            try await client.search(WikidataWikipediaVehicleLookupRequest(query: "BRZ"))
+        }
+        await gate.waitUntilStarted()
+        task.cancel()
+
+        do {
+            _ = try await task.value
+            XCTFail("CancellationError を期待したが成功")
+        } catch is CancellationError {
+            XCTAssertTrue(VehicleLookupStubbedNetwork.shared.requests.isEmpty)
+        } catch {
+            XCTFail("CancellationError 以外のエラー: \(error)")
+        }
+    }
+
     /// テスト用 `WikidataWikipediaVehicleLookupClient` を構築します。
     private func makeClient(
+        dnsResolver: (any VehicleLookupDNSResolver)? = nil,
         maxResponseBytes: Int = WikidataWikipediaVehicleLookupClient.defaultMaxResponseBytes
     ) -> WikidataWikipediaVehicleLookupClient {
         WikidataWikipediaVehicleLookupClient(
-            dnsResolver: publicDNS,
+            dnsResolver: dnsResolver ?? publicDNS,
             sessionConfiguration: VehicleLookupStubbedNetwork.makeSessionConfiguration(),
             maxResponseBytes: maxResponseBytes
         )
@@ -237,5 +302,63 @@ final class WikidataWikipediaVehicleLookupClientTests: XCTestCase {
         } catch {
             XCTFail("想定外エラー型: \(error)", file: file, line: line)
         }
+    }
+}
+
+/// DNS 解決開始を通知し、タスクキャンセルまで決定論的に待機するテスト用ゲートです。
+private nonisolated final class ClientCancellationDNSGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var startedContinuation: CheckedContinuation<Void, Never>?
+    private var hasStarted = false
+    private var waitContinuation: CheckedContinuation<[String], Error>?
+    private var isCancelled = false
+
+    /// DNS リゾルバが呼び出されるまで待機します。
+    func waitUntilStarted() async {
+        await withCheckedContinuation { continuation in
+            let resumeImmediately: Bool = lock.withLock {
+                if hasStarted { return true }
+                startedContinuation = continuation
+                return false
+            }
+            if resumeImmediately { continuation.resume() }
+        }
+    }
+
+    /// 開始通知を送り、キャンセルされるまで待機して `CancellationError` を送出します。
+    func awaitDNSOrCancel() async throws -> [String] {
+        signalStarted()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let cancelNow: Bool = lock.withLock {
+                    if isCancelled { return true }
+                    waitContinuation = continuation
+                    return false
+                }
+                if cancelNow { continuation.resume(throwing: CancellationError()) }
+            }
+        } onCancel: {
+            cancelPendingWait()
+        }
+    }
+
+    private func signalStarted() {
+        let cont: CheckedContinuation<Void, Never>? = lock.withLock {
+            hasStarted = true
+            let pending = startedContinuation
+            startedContinuation = nil
+            return pending
+        }
+        cont?.resume()
+    }
+
+    private func cancelPendingWait() {
+        let cont: CheckedContinuation<[String], Error>? = lock.withLock {
+            isCancelled = true
+            let pending = waitContinuation
+            waitContinuation = nil
+            return pending
+        }
+        cont?.resume(throwing: CancellationError())
     }
 }

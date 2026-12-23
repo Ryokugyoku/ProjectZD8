@@ -6,10 +6,12 @@ import ZD8Domain
 enum VehicleSpecificationLookupPresentation {
     /// 車両諸元自動補完シート内で切り替える入力方法タブです。
     enum LookupTab: String, CaseIterable, Identifiable, Sendable {
-        /// 内蔵オフライン車種辞書およびオフライン VIN 判定検索です。
+        /// 内蔵オフライン車種辞書・外部ナレッジ検索および明示 NHTSA VIN 照会です。
         case catalog
         /// 端末内書類画像・PDF の OCR 抽出です。
         case documentOCR
+        /// ブラウザ／Safari 補助による URL・選択テキスト抽出です。
+        case browserAssist
 
         /// 一意識別子を返します。
         var id: String { rawValue }
@@ -19,6 +21,7 @@ enum VehicleSpecificationLookupPresentation {
             switch self {
             case .catalog: return "garage.spec_lookup.tab.catalog"
             case .documentOCR: return "garage.spec_lookup.tab.ocr"
+            case .browserAssist: return "garage.spec_lookup.tab.browser_assist"
             }
         }
     }
@@ -100,19 +103,25 @@ enum VehicleSpecificationLookupPresentation {
         case .documentOCRRules: return "garage.spec_lookup.source.document_ocr_rules"
         case .webTextLLM: return "garage.spec_lookup.source.web_text_llm"
         case .webTextRules: return "garage.spec_lookup.source.web_text_rules"
+        case .nhtsaVPIC: return "garage.spec_lookup.source.nhtsa_vpic"
+        case .wikidata: return "garage.spec_lookup.source.wikidata"
+        case .wikipedia: return "garage.spec_lookup.source.wikipedia"
         }
     }
 
     /// UI 上でリンク表示を許可できる安全な HTTPS 出典 URL だけを返します。
     ///
-    /// 責務: 非 HTTPS スキームや空ホストを持つ外部リンクの画面露出を防ぎます。
+    /// 責務: 非 HTTPS スキーム、空ホスト、URL 内認証情報、443 以外の非標準ポートを持つ外部リンクを拒否します。
     /// - Parameter url: 候補に含まれる参照元 URL。
-    /// - Returns: `https` スキームと有効ホストを持つ URL。非該当なら `nil`。
+    /// - Returns: 安全制約を満たす `https` URL。非該当なら `nil`。
     static func validatedSourceURL(_ url: URL?) -> URL? {
         guard let url,
               url.scheme?.lowercased() == "https",
               let host = url.host,
-              !host.isEmpty else {
+              !host.isEmpty,
+              url.user == nil,
+              url.password == nil,
+              url.port == nil || url.port == 443 else {
             return nil
         }
         return url
@@ -140,6 +149,8 @@ enum VehicleSpecificationLookupPresentation {
         switch phase {
         case .idle: return nil
         case .searchingCatalog: return "garage.spec_lookup.status.searching_catalog"
+        case .searchingNHTSAVIN: return "garage.spec_lookup.status.searching_nhtsa"
+        case .fetchingWebPage: return "garage.spec_lookup.status.fetching_web"
         case .runningOCR: return "garage.spec_lookup.status.running_ocr"
         case .extractingSpecification: return "garage.spec_lookup.status.extracting"
         }
@@ -194,7 +205,7 @@ enum VehicleSpecificationLookupPresentation {
             parts.append(localizedString(forKey: GaragePresentationContent.powertrainLabelKey(for: powertrain), locale: locale))
         }
         if let liters = suggestion.tankCapacityLiters {
-            parts.append(formattedTankCapacity(liters))
+            parts.append(formattedTankCapacity(liters, locale: locale))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " • ")
     }
@@ -221,7 +232,7 @@ enum VehicleSpecificationLookupPresentation {
             }
             return labels.isEmpty ? "—" : labels.joined(separator: " / ")
         case let .tankCapacityLiters(liters):
-            return formattedTankCapacity(liters)
+            return formattedTankCapacity(liters, locale: locale)
         case let .modelYear(year):
             return String(year)
         }
@@ -254,15 +265,15 @@ enum VehicleSpecificationLookupPresentation {
         return nil
     }
 
-    /// タンク容量（L）を見やすい等幅数値向け文字列へ整形します。
+    /// タンク容量（L）を指定ロケールの小数点表記で等幅数値向けに整形します。
     ///
-    /// 責務: 整数に近い値は小数点なし、端数がある値は小数第 1 位表記へ揃えます。
-    private static func formattedTankCapacity(_ liters: Double) -> String {
+    /// 責務: 整数に近い値は小数点なし、端数がある値は指定ロケールで小数第 1 位表記へ揃えます。
+    private static func formattedTankCapacity(_ liters: Double, locale: Locale) -> String {
         let rounded = (liters * 10).rounded() / 10
         if abs(rounded.rounded() - rounded) < 0.01 {
             return "\(Int(rounded.rounded())) L"
         }
-        return String(format: "%.1f L", rounded)
+        return String(format: "%.1f L", locale: locale, rounded)
     }
 
     /// 指定キーを `GaragePresentationContent.resolvedBundle(for:)` 経由で解決します。

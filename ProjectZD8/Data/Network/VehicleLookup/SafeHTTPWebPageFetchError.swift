@@ -20,6 +20,8 @@ nonisolated enum SafeHTTPWebPageFetchError: Error, Sendable, Equatable {
     case responseTooLarge
     /// 応答ボディをテキストとしてデコードできませんでした。
     case unreadableTextEncoding
-    /// 通信またはタイムアウトにより取得に失敗しました。
+    /// 通信がタイムアウトしました。
+    case timedOut
+    /// 通信またはタイムアウト以外のネットワーク失敗により取得できませんでした。
     case networkFailed
 }
