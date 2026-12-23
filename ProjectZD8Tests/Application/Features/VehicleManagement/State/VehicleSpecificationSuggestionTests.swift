@@ -111,10 +111,28 @@ final class VehicleSpecificationSuggestionTests: XCTestCase {
             .documentOCRRules,
             .webTextLLM,
             .webTextRules,
+            .nhtsaVPIC,
+            .wikidata,
+            .wikipedia,
         ]
         XCTAssertEqual(
             sourceKinds.map(\.rawValue),
-            ["offlineCatalog", "vinDecoded", "documentOCRLLM", "documentOCRRules", "webTextLLM", "webTextRules"]
+            [
+                "offlineCatalog",
+                "vinDecoded",
+                "documentOCRLLM",
+                "documentOCRRules",
+                "webTextLLM",
+                "webTextRules",
+                "nhtsaVPIC",
+                "wikidata",
+                "wikipedia",
+            ]
         )
+
+        let forcedURL = try XCTUnwrap(URL(string: "https://vpic.nhtsa.dot.gov/api/"))
+        let enforced = different.withEnforcedSourceURL(forcedURL)
+        XCTAssertEqual(enforced.sourceURL, forcedURL)
+        XCTAssertTrue(enforced.requiresConfirmation)
     }
 }

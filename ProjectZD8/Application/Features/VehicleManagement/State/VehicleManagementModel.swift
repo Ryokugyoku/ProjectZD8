@@ -20,6 +20,8 @@ final class VehicleManagementModel {
     @ObservationIgnored let documentOCRPort: any VehicleDocumentOCRPort
     /// 非 PII テキストから車両諸元候補を構造化抽出する境界です。
     @ObservationIgnored let specificationExtractionPort: any VehicleSpecificationExtractionPort
+    /// 検証済み HTTPS Web ページ本文を取得する境界です。
+    @ObservationIgnored let webPageTextFetchPort: any VehicleWebPageTextFetchPort
     /// 現在のアカウント設定言語に対応するロケール提供クロージャです。
     @ObservationIgnored let localeProvider: @Sendable () -> Locale
     /// 車両別対応 PID 収集設定と車種専用 PID 登録状態を状態へ反映する処理です。
@@ -66,6 +68,7 @@ final class VehicleManagementModel {
     @ObservationIgnored var photoImportTask: Task<Void, Never>?
     @ObservationIgnored var specificationLookupTask: Task<Void, Never>?
     @ObservationIgnored var documentOCRTask: Task<Void, Never>?
+    @ObservationIgnored var webSpecificationLookupTask: Task<Void, Never>?
     @ObservationIgnored var analysisPreferencesTasks: [UUID: Task<Void, Never>] = [:]
     /// アカウント単位で読込・保存・削除タスクを直列待機するための最後尾タスクです。
     @ObservationIgnored var storageTasksByAccount: [String: Task<Void, Never>] = [:]
@@ -85,6 +88,7 @@ final class VehicleManagementModel {
         specificationLookupPort: any VehicleSpecificationLookupPort,
         documentOCRPort: any VehicleDocumentOCRPort,
         specificationExtractionPort: any VehicleSpecificationExtractionPort,
+        webPageTextFetchPort: any VehicleWebPageTextFetchPort,
         localeProvider: @escaping @Sendable () -> Locale,
         pidCapabilityRepository: (any VehiclePIDCapabilityRepository)? = nil,
         pidDefinitionRepository: (any OBDPIDDefinitionRepository)? = nil,
@@ -115,6 +119,7 @@ final class VehicleManagementModel {
         self.specificationLookupPort = specificationLookupPort
         self.documentOCRPort = documentOCRPort
         self.specificationExtractionPort = specificationExtractionPort
+        self.webPageTextFetchPort = webPageTextFetchPort
         self.localeProvider = localeProvider
         self.pidSettings = VehiclePIDSettingsFlow(
             pidCapabilityRepository: pidCapabilityRepository,
@@ -146,6 +151,7 @@ final class VehicleManagementModel {
         photoImportTask?.cancel()
         specificationLookupTask?.cancel()
         documentOCRTask?.cancel()
+        webSpecificationLookupTask?.cancel()
         analysisPreferencesTasks.values.forEach { $0.cancel() }
         if isConnectionIdentificationActive { connectionIdentificationDidEnd() }
     }

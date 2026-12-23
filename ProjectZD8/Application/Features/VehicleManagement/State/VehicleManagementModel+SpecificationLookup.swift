@@ -44,11 +44,11 @@ extension VehicleManagementModel {
         case .specificationDiffReturned:
             state.specificationLookup.diffPreview = nil
         default:
-            break
+            handleWebSpecificationLookupAction(action)
         }
     }
 
-    /// 進行中の諸元検索および書類 OCR タスクをすべて取り消します。
+    /// 進行中の諸元検索・書類 OCR・Web 抽出タスクをすべて取り消します。
     ///
     /// 責務: アカウント切替・編集終了・新規検索開始時に古い非同期タスクを確実に停止します。
     func cancelSpecificationLookupTasks() {
@@ -56,6 +56,8 @@ extension VehicleManagementModel {
         specificationLookupTask = nil
         documentOCRTask?.cancel()
         documentOCRTask = nil
+        webSpecificationLookupTask?.cancel()
+        webSpecificationLookupTask = nil
     }
 
     /// 進行中の検索・OCR タスクだけを停止し、補完シートと入力中フォームを維持したまま待機状態へ戻します。
@@ -129,9 +131,11 @@ extension VehicleManagementModel {
         state.specificationLookup.isSheetPresented = true
         state.specificationLookup.phase = .searchingCatalog
         state.specificationLookup.failureKey = nil
+        state.specificationLookup.warningKey = nil
         state.specificationLookup.diffPreview = nil
         state.specificationLookup.suggestions = []
         state.specificationLookup.hasSearchedCatalog = false
+        state.specificationLookup.hasSearchedNHTSA = false
 
         specificationLookupTask = Task { [weak self] in
             do {
@@ -223,9 +227,11 @@ extension VehicleManagementModel {
 
         state.specificationLookup.phase = .runningOCR
         state.specificationLookup.failureKey = nil
+        state.specificationLookup.warningKey = nil
         state.specificationLookup.diffPreview = nil
         state.specificationLookup.suggestions = []
         state.specificationLookup.hasSearchedCatalog = false
+        state.specificationLookup.hasSearchedNHTSA = false
 
         documentOCRTask = Task { [weak self] in
             do {
@@ -271,10 +277,10 @@ extension VehicleManagementModel {
         }
     }
 
-    /// OCR 完了後にセッション整合を検証し、構造化抽出フェーズへ遷移して現在ロケールを返します。
+    /// OCR または Web 取得完了後にセッション整合を検証し、構造化抽出フェーズへ遷移して現在ロケールを返します。
     ///
     /// 責務: 抽出 `await` の前に `self` 強参照を残さずフェーズ遷移とロケール取得だけを同期実行します。
-    private func prepareSpecificationExtractionPhase(
+    func prepareSpecificationExtractionPhase(
         expectedAccount: String?,
         expectedGeneration: UInt,
         expectedEditingSessionID: UUID

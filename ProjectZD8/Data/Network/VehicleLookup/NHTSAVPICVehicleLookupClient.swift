@@ -164,7 +164,7 @@ nonisolated struct NHTSAVPICVehicleLookupClient: Sendable {
             return .httpStatusError(code)
         case .responseTooLarge:
             return .responseTooLarge
-        case .tooManyRedirects, .invalidRedirect, .networkFailed,
+        case .tooManyRedirects, .invalidRedirect, .timedOut, .networkFailed,
              .robotsTxtUnavailable, .disallowedByRobotsTxt,
              .unsupportedContentType, .unreadableTextEncoding:
             return .networkFailed

@@ -12,6 +12,8 @@ final class VehicleSpecificationLookupStateTests: XCTestCase {
     func testPhaseIsBusyReflectsAsyncExecutionStates() {
         XCTAssertFalse(VehicleSpecificationLookupState.Phase.idle.isBusy)
         XCTAssertTrue(VehicleSpecificationLookupState.Phase.searchingCatalog.isBusy)
+        XCTAssertTrue(VehicleSpecificationLookupState.Phase.searchingNHTSAVIN.isBusy)
+        XCTAssertTrue(VehicleSpecificationLookupState.Phase.fetchingWebPage.isBusy)
         XCTAssertTrue(VehicleSpecificationLookupState.Phase.runningOCR.isBusy)
         XCTAssertTrue(VehicleSpecificationLookupState.Phase.extractingSpecification.isBusy)
     }

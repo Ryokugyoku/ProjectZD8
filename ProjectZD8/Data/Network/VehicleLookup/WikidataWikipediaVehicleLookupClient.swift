@@ -61,9 +61,9 @@ nonisolated struct WikidataWikipediaVehicleLookupClient: Sendable {
         self.maxResponseBytes = maxResponseBytes
     }
 
-    /// 検索クエリから PII を除去し、Wikidata と Wikipedia の両方から候補を取得します。
+    /// 検索クエリから PII を除去し、Wikidata と Wikipedia から候補を取得します。
     ///
-    /// 責務: `VehicleLookupQueryPIIFilter` で安全化したクエリが空でない場合のみ外部 API を照会し、出典 URL 付きの候補を返します。
+    /// 責務: `VehicleLookupQueryPIIFilter` で安全化したクエリが空でない場合のみ外部 API を照会し、片系失敗時ももう片系の有効候補を返します（両系失敗時のみエラー）。
     /// - Parameter request: 検索クエリ・言語コード・件数上限を含むリクエスト DTO。
     /// - Returns: サニタイズ済みクエリと出典 URL 付き候補配列。
     func search(_ request: WikidataWikipediaVehicleLookupRequest) async throws -> WikidataWikipediaVehicleLookupResult {
@@ -74,20 +74,64 @@ nonisolated struct WikidataWikipediaVehicleLookupClient: Sendable {
         }
         let clampedLimit = min(max(request.limit, 1), 10)
 
-        let wikidataCandidates = try await fetchWikidataCandidates(
-            query: sanitized,
-            language: language,
-            limit: clampedLimit
-        )
-        let wikipediaCandidates = try await fetchWikipediaCandidates(
-            query: sanitized,
-            language: language,
-            limit: clampedLimit
-        )
-        return WikidataWikipediaVehicleLookupResult(
+        let wikidataOutcome = try await fetchSourceResult {
+            try await fetchWikidataCandidates(query: sanitized, language: language, limit: clampedLimit)
+        }
+        let wikipediaOutcome = try await fetchSourceResult {
+            try await fetchWikipediaCandidates(query: sanitized, language: language, limit: clampedLimit)
+        }
+        return try Self.mergeSourceOutcomes(
             sanitizedQuery: sanitized,
-            candidates: wikidataCandidates + wikipediaCandidates
+            wikidata: wikidataOutcome,
+            wikipedia: wikipediaOutcome
         )
+    }
+
+    /// 単一ソースの検索処理を実行し、キャンセル以外のエラーを `Result` へ包みます。
+    ///
+    /// 責務: 片系障害時に他のソースの取得結果を破棄せず保持できるよう失敗を値として捕捉します。
+    private func fetchSourceResult(
+        _ operation: () async throws -> [WikidataWikipediaVehicleCandidate]
+    ) async throws -> Result<[WikidataWikipediaVehicleCandidate], any Error> {
+        do {
+            return .success(try await operation())
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if Task.isCancelled {
+                throw CancellationError()
+            }
+            return .failure(error)
+        }
+    }
+
+    /// Wikidata と Wikipedia の取得結果を統合し、両系失敗時のみエラーを送出します。
+    ///
+    /// 責務: 片系成功時は有効候補を返し、両系失敗時は SSRF 検証失敗を優先して上位へ伝播します。
+    private static func mergeSourceOutcomes(
+        sanitizedQuery: String,
+        wikidata: Result<[WikidataWikipediaVehicleCandidate], any Error>,
+        wikipedia: Result<[WikidataWikipediaVehicleCandidate], any Error>
+    ) throws -> WikidataWikipediaVehicleLookupResult {
+        switch (wikidata, wikipedia) {
+        case (.success(let wdCandidates), .success(let wpCandidates)):
+            return WikidataWikipediaVehicleLookupResult(
+                sanitizedQuery: sanitizedQuery,
+                candidates: wdCandidates + wpCandidates
+            )
+        case (.success(let wdCandidates), .failure):
+            return WikidataWikipediaVehicleLookupResult(sanitizedQuery: sanitizedQuery, candidates: wdCandidates)
+        case (.failure, .success(let wpCandidates)):
+            return WikidataWikipediaVehicleLookupResult(sanitizedQuery: sanitizedQuery, candidates: wpCandidates)
+        case (.failure(let wdError), .failure(let wpError)):
+            if case WikidataWikipediaVehicleLookupError.urlValidationFailed = wdError {
+                throw wdError
+            }
+            if case WikidataWikipediaVehicleLookupError.urlValidationFailed = wpError {
+                throw wpError
+            }
+            throw wdError
+        }
     }
 
     /// Wikidata `wbsearchentities` API から候補を取得します。
@@ -281,7 +325,7 @@ nonisolated struct WikidataWikipediaVehicleLookupClient: Sendable {
             return .httpStatusError(code)
         case .responseTooLarge:
             return .responseTooLarge
-        case .tooManyRedirects, .invalidRedirect, .networkFailed,
+        case .tooManyRedirects, .invalidRedirect, .timedOut, .networkFailed,
              .robotsTxtUnavailable, .disallowedByRobotsTxt,
              .unsupportedContentType, .unreadableTextEncoding:
             return .networkFailed

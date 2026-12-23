@@ -47,6 +47,16 @@ nonisolated struct VehicleSpecificationQuery: Equatable, Sendable {
     }
 }
 
+/// 車両諸元検索ポートで発生しうる、機微情報を含まない型付き失敗理由です。
+nonisolated enum VehicleSpecificationLookupError: Error, Equatable, Sendable {
+    /// VIN が 17 桁形式（`I`/`O`/`Q` 除外）に一致しません。
+    case invalidVINFormat
+    /// 外部照会サービスに対象車両が見つかりませんでした。
+    case noResultFound
+    /// 外部照会サービスの通信・解析に失敗しました。
+    case externalLookupFailed
+}
+
 /// 車両諸元候補をカタログや VIN 判定等から照会するポートです。
 nonisolated protocol VehicleSpecificationLookupPort: Sendable {
     /// 条件に一致する車両諸元候補を検索します。

@@ -17,12 +17,16 @@ struct MacOSVehicleSpecificationLookupSheet: View {
     @State private var selectedTab: VehicleSpecificationLookupPresentation.LookupTab
     /// オフライン辞書検索フォーム入力です。
     @State private var searchForm: VehicleSpecificationLookupPresentation.CatalogSearchForm
+    /// NHTSA 明示照会用の 17 桁 VIN 入力です。
+    @State private var nhtsaVIN: String
+    /// ブラウザ補助タブの入力フォームです。
+    @State private var browserAssistForm: VehicleSpecificationBrowserAssistSupport.Form
     /// 入力検証等のローカルエラーキーです。
     @State private var localFailureKey: String?
 
     /// 初期タブと編集中プロフィールで macOS 補完シートを初期化します。
     ///
-    /// 責務: エディタで入力中の現在値を検索フォームの初期値として引き継ぎます。
+    /// 責務: エディタで入力中の現在値を検索フォーム・NHTSA VIN・ブラウザ補助フォームの初期値として引き継ぎます。
     init(
         currentProfile: VehicleProfile,
         initialTab: VehicleSpecificationLookupPresentation.LookupTab,
@@ -35,6 +39,8 @@ struct MacOSVehicleSpecificationLookupSheet: View {
         self.send = send
         _selectedTab = State(initialValue: initialTab)
         _searchForm = State(initialValue: VehicleSpecificationLookupPresentation.CatalogSearchForm(from: currentProfile))
+        _nhtsaVIN = State(initialValue: currentProfile.vin)
+        _browserAssistForm = State(initialValue: VehicleSpecificationBrowserAssistSupport.Form(from: currentProfile))
     }
 
     /// 検索・OCR タブまたは確認・差分プレビューを描画します。
@@ -94,9 +100,26 @@ struct MacOSVehicleSpecificationLookupSheet: View {
             .disabled(lookupState.phase.isBusy)
 
             if let activeErrorKey = lookupState.failureKey ?? localFailureKey {
-                errorBanner(key: activeErrorKey)
-                    .padding(.horizontal, DesignSpacingTokens.lg)
-                    .padding(.top, DesignSpacingTokens.md)
+                statusBanner(
+                    key: activeErrorKey,
+                    systemImage: "exclamationmark.triangle.fill",
+                    tint: DesignColorTokens.destructiveRed,
+                    allowsDismiss: true
+                )
+                .padding(.horizontal, DesignSpacingTokens.lg)
+                .padding(.top, DesignSpacingTokens.md)
+            }
+
+            if let warningKey = lookupState.warningKey {
+                statusBanner(
+                    key: warningKey,
+                    systemImage: "exclamationmark.circle.fill",
+                    tint: DesignColorTokens.warningPeakOrange,
+                    allowsDismiss: false
+                )
+                .padding(.horizontal, DesignSpacingTokens.lg)
+                .padding(.top, DesignSpacingTokens.md)
+                .accessibilityIdentifier("macos-spec-lookup-warning-banner")
             }
 
             if let statusKey = VehicleSpecificationLookupPresentation.phaseStatusKey(for: lookupState.phase) {
@@ -139,6 +162,7 @@ struct MacOSVehicleSpecificationLookupSheet: View {
         case .catalog:
             MacOSVehicleSpecificationCatalogTab(
                 form: $searchForm,
+                nhtsaVIN: $nhtsaVIN,
                 currentProfile: currentProfile,
                 lookupState: lookupState,
                 send: send
@@ -147,10 +171,28 @@ struct MacOSVehicleSpecificationLookupSheet: View {
             MacOSVehicleSpecificationDocumentOCRTab(
                 currentProfile: currentProfile,
                 isBusy: lookupState.phase.isBusy,
-                onLocalFailure: { localFailureKey = $0 },
+                onLocalFailure: handleLocalFailure,
+                send: send
+            )
+        case .browserAssist:
+            MacOSBrowserSpecificationAssistView(
+                form: $browserAssistForm,
+                currentProfile: currentProfile,
+                isBusy: lookupState.phase.isBusy,
+                onLocalFailure: handleLocalFailure,
                 send: send
             )
         }
+    }
+
+    /// 子タブからのローカルエラー通知を反映し、既存の Model エラーが残っている場合はクリアします。
+    ///
+    /// 責務: `lookupState.failureKey` が新しいローカルエラー表示をマスクしないように優先度を同期します。
+    private func handleLocalFailure(_ errorKey: String?) {
+        if errorKey != nil, lookupState.failureKey != nil {
+            send(.specificationLookupErrorCleared)
+        }
+        localFailureKey = errorKey
     }
 
     /// 処理中インジケータとキャンセルボタンを表示します。
@@ -180,33 +222,41 @@ struct MacOSVehicleSpecificationLookupSheet: View {
         }
     }
 
-    /// エラーメッセージと消去ボタンを表示します（ドラフト保持を保証）。
+    /// エラーまたは非破壊警告バナーを表示します（ドラフト保持を保証）。
     ///
-    /// 責務: 静的ローカライズキーに基づくエラー表示と手動クリア操作を提供します。
-    private func errorBanner(key: String) -> some View {
+    /// 責務: 静的ローカライズキーに基づくエラー／警告バナーを共通レイアウトで描画します。
+    private func statusBanner(
+        key: String,
+        systemImage: String,
+        tint: Color,
+        allowsDismiss: Bool
+    ) -> some View {
         let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
-        return HStack(spacing: DesignSpacingTokens.sm) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(DesignColorTokens.destructiveRed)
+        return HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(key))
                 .font(DesignTypographyTokens.subheadline)
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: DesignSpacingTokens.xs)
-            Button {
-                localFailureKey = nil
-                send(.specificationLookupErrorCleared)
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(DesignColorTokens.textSecondary)
+            if allowsDismiss {
+                Button {
+                    localFailureKey = nil
+                    send(.specificationLookupErrorCleared)
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("garage.spec_lookup.dismiss_error")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("garage.spec_lookup.dismiss_error")
         }
         .padding(DesignSpacingTokens.md)
-        .background(DesignColorTokens.destructiveRed.opacity(0.10), in: shape)
+        .background(tint.opacity(0.10), in: shape)
         .overlay {
-            shape.strokeBorder(DesignColorTokens.destructiveRed.opacity(0.35), lineWidth: 1)
+            shape.strokeBorder(tint.opacity(0.35), lineWidth: 1)
         }
     }
 }

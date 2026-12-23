@@ -7,8 +7,12 @@ struct VehicleSpecificationLookupState: Equatable, Sendable {
     enum Phase: Equatable, Sendable {
         /// 待機中または候補・プレビュー表示中です。
         case idle
-        /// オフライン車種辞書・VIN 判定を検索中です。
+        /// オフライン車種辞書・外部ナレッジ検索を実行中です。
         case searchingCatalog
+        /// 明示同意に基づく NHTSA vPIC VIN 照会を実行中です。
+        case searchingNHTSAVIN
+        /// 検証済み HTTPS Web ページ本文を取得中です。
+        case fetchingWebPage
         /// 書類画像または PDF のテキスト認識を実行中です。
         case runningOCR
         /// 非 PII テキストから車両諸元を構造化抽出中です。
@@ -30,8 +34,12 @@ struct VehicleSpecificationLookupState: Equatable, Sendable {
     var diffPreview: VehicleSpecificationDiffPreview?
     /// 補完処理失敗時のローカライズキーです（エディタ保存失敗とは独立）。
     var failureKey: String?
-    /// オフライン辞書検索を少なくとも 1 回実行済みかどうかです。
+    /// 部分成功時の補助警告ローカライズキーです。
+    var warningKey: String?
+    /// オフライン辞書・RAG 検索を少なくとも 1 回実行済みかどうかです。
     var hasSearchedCatalog = false
+    /// 明示同意による NHTSA vPIC 照会を少なくとも 1 回実行済みかどうかです。
+    var hasSearchedNHTSA = false
     /// 差分比較基準として捕捉した最新の編集中ドラフトプロフィールです。
     var targetDraftProfile: VehicleProfile?
     /// 差分適用をエディタ `@State draft` へ安全に通知するための単調増加世代番号です。
@@ -48,7 +56,9 @@ struct VehicleSpecificationLookupState: Equatable, Sendable {
         suggestions = []
         diffPreview = nil
         failureKey = nil
+        warningKey = nil
         hasSearchedCatalog = false
+        hasSearchedNHTSA = false
         targetDraftProfile = nil
     }
 

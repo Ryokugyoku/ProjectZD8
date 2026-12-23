@@ -165,6 +165,58 @@ final class FoundationModelsVehicleSpecExtractorSecurityTests: XCTestCase {
         XCTAssertEqual(fallbackResult.modelCode, "3BA-ZD8")
     }
 
+    /// LLM 出力内の BiDi 制御文字・ASCII 制御文字除去と Web 非 HTTPS/認証付き URL 拒否を検証します。
+    ///
+    /// 責務: 出力文字列の BiDi スカラー（`U+202A`〜`U+202E`, `U+2066`〜`U+2069`, `U+200E`, `U+200F`, `U+061C`）除去と URL 境界検証を確認します。
+    func testOutputStripsBiDiControlsAndRejectsUnsafeWebURL() async throws {
+        let client = MockFoundationModelsVehicleSpecClient { _, _ in
+            VehicleSpecificationExtractionOutput(
+                manufacturer: "Sub\u{202A}aru\u{202E}\u{2066}X\u{2069}\u{200E}\u{200F}\u{061C}",
+                name: "B\u{0007}RZ\u{001B}",
+                modelCode: "3BA-ZD8"
+            )
+        }
+        let extractor = makeExtractor(client: client)
+        let unsafeURL = try XCTUnwrap(URL(string: "https://user:pass@example.com/spec"))
+        let result = try await extractor.extractSpecification(
+            from: "Subaru BRZ 3BA-ZD8",
+            sourceKind: .webText,
+            sourceURL: unsafeURL,
+            locale: jaLocale
+        )
+        let suggestion = try XCTUnwrap(result)
+        XCTAssertEqual(suggestion.manufacturer, "SubaruX")
+        XCTAssertEqual(suggestion.name, "BRZ")
+        XCTAssertNil(suggestion.sourceURL)
+
+        let httpURL = try XCTUnwrap(URL(string: "http://example.com/spec"))
+        let httpResult = try await extractor.extractSpecification(
+            from: "Subaru BRZ 3BA-ZD8",
+            sourceKind: .webText,
+            sourceURL: httpURL,
+            locale: jaLocale
+        )
+        XCTAssertNil(httpResult?.sourceURL)
+
+        let nonStandardPortURL = try XCTUnwrap(URL(string: "https://example.com:8443/spec"))
+        let nonStandardPortResult = try await extractor.extractSpecification(
+            from: "Subaru BRZ 3BA-ZD8",
+            sourceKind: .webText,
+            sourceURL: nonStandardPortURL,
+            locale: jaLocale
+        )
+        XCTAssertNil(nonStandardPortResult?.sourceURL)
+
+        let standardPortURL = try XCTUnwrap(URL(string: "https://example.com:443/spec"))
+        let standardPortResult = try await extractor.extractSpecification(
+            from: "Subaru BRZ 3BA-ZD8",
+            sourceKind: .webText,
+            sourceURL: standardPortURL,
+            locale: jaLocale
+        )
+        XCTAssertEqual(standardPortResult?.sourceURL, standardPortURL)
+    }
+
     /// テスト用 `FoundationModelsVehicleSpecExtractor` を固定年式で生成します。
     ///
     /// 責務: 年式範囲検証が現在年次に左右されない決定論的インスタンスを返します。
