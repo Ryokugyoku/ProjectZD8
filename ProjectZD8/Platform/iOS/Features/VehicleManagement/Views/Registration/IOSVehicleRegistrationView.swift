@@ -18,7 +18,13 @@ struct IOSVehicleRegistrationView: View {
                 identifyingView
             case .confirmingIdentification:
                 if let snapshot = state.pendingIdentification {
-                    IOSVehicleIdentificationConfirmationView(snapshot: snapshot, send: send)
+                    IOSVehicleIdentificationConfirmationView(
+                        snapshot: snapshot,
+                        unlinkedCandidates: VehicleProfileMergeFlow().unlinkedCandidateVehicles(in: state.vehicles),
+                        isPersistenceBusy: state.isPersistenceBusy,
+                        failureKey: state.failureKey,
+                        send: send
+                    )
                 }
             case .registering, .editing:
                 if let vehicle = state.editingVehicle {

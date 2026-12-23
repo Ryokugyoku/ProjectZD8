@@ -238,4 +238,33 @@ final class GRDBVehicleRepositoryTests: XCTestCase {
         XCTAssertEqual(restored.note, "旧形式レコード")
         XCTAssertNil(restored.analysisPreferences)
     }
+
+    /// `modelCode` と `inspectionDueDate` の往復保存および `deleteVehicle` 墓石化時のクリアを検証します。
+    ///
+    /// 責務: 型式コードと法定検査期限が SQLite へ保持され、削除墓石構築時に `nil` へ消去されることを確認します。
+    func testSaveLoadRoundTripsModelCodeAndInspectionDueDateAndDeleteClearsThem() async throws {
+        let deleteDate = Date(timeIntervalSince1970: 950)
+        let repository = try GRDBVehicleRepository(databaseQueue: DatabaseQueue(), now: { deleteDate })
+        let dueDate = Date(timeIntervalSince1970: 1_798_761_600)
+        let vehicle = VehicleProfile(
+            id: VehicleID(),
+            vin: "JF1ZC6A11G9000123",
+            name: "BRZ ZC6",
+            updatedAt: Date(timeIntervalSince1970: 500),
+            modelCode: "ZC6",
+            inspectionDueDate: dueDate
+        )
+
+        try await repository.saveVehicle(vehicle, for: "account-a")
+        let loaded = try await repository.loadVehicles(for: "account-a")
+        XCTAssertEqual(loaded.first?.modelCode, "ZC6")
+        XCTAssertEqual(loaded.first?.inspectionDueDate, dueDate)
+
+        try await repository.deleteVehicle(id: vehicle.id, for: "account-a")
+        let allStored = try await repository.allVehiclesIncludingDeleted(for: "account-a")
+        let tombstone = try XCTUnwrap(allStored.first)
+        XCTAssertEqual(tombstone.deletedAt, deleteDate)
+        XCTAssertNil(tombstone.modelCode)
+        XCTAssertNil(tombstone.inspectionDueDate)
+    }
 }

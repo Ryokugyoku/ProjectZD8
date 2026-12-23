@@ -57,10 +57,10 @@ struct VehiclePersistenceFlow {
     /// 識別子正規化と照合規則です。
     private let matchingPolicy = VehicleConnectionMatchingPolicy()
 
-    /// 保存前に VIN 正規化・未登録非 VIN 接続時の OBD 識別子引継・更新日時設定を行います。
+    /// 保存前に VIN 正規化・未登録非 VIN 接続時の OBD 識別子引継・型式コード正規化・更新日時設定を行います。
     ///
     /// 責務: 入力値の前後空白除去と大文字正規化を行い、非 VIN 未登録接続中に VIN 空で手動追加した場合は
-    /// 進行中の `obdIdentifier` を引き継いで保存可能な `VehicleProfile` へ整えます。
+    /// 進行中の `obdIdentifier` を引き継ぎつつ、`modelCode`（空白正規化）および `inspectionDueDate` を欠落なく保存可能な `VehicleProfile` へ整えます。
     /// - Parameters:
     ///   - vehicle: ユーザー入力済みの車両プロフィール。
     ///   - isRegistration: 新規登録かどうか。
@@ -101,8 +101,21 @@ struct VehiclePersistenceFlow {
             isDefault: vehicle.isDefault,
             updatedAt: updatedAt,
             deletedAt: vehicle.deletedAt,
-            analysisPreferences: vehicle.analysisPreferences
+            analysisPreferences: vehicle.analysisPreferences,
+            modelCode: normalizedOptionalText(vehicle.modelCode),
+            inspectionDueDate: vehicle.inspectionDueDate
         )
+    }
+
+    /// 任意文字列の前後空白・改行を除去し、空文字なら `nil` を返します。
+    ///
+    /// 責務: `modelCode` などの任意テキスト入力を空白のみの文字列として保存しないよう正規化します。
+    private func normalizedOptionalText(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
     }
 
     /// 未登録接続中の新規保存に対する途中登録通知方針を判定します。

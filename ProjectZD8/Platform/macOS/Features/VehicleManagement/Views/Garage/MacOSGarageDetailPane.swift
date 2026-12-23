@@ -16,6 +16,8 @@ struct MacOSGarageDetailPane: View {
     let onOpenAnalysisHub: (VehicleID) -> Void
     /// 日時・数値・時間表記に追従する環境のロケールです。
     @Environment(\.locale) private var locale
+    /// 法定検査期限の当日判定に追従する環境のカレンダーです。
+    @Environment(\.calendar) private var calendar
 
     /// ステータスバナーと選択車両の詳細セクション群を中央寄せ最大幅レイアウトで描画します。
     ///
@@ -68,6 +70,12 @@ struct MacOSGarageDetailPane: View {
         let energyKey = vehicle.energySources.first.map {
             GaragePresentationContent.energyLabelKey(for: $0)
         }
+        let modelCode = GaragePresentationContent.displayModelCode(for: vehicle)
+        let inspectionPresentation = GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            calendar: calendar,
+            locale: locale
+        )
         return sectionGroup(titleKey: "garage.section.identity") {
             detailRow(
                 labelKey: LocalizedStringKey(identifierKey),
@@ -80,6 +88,10 @@ struct MacOSGarageDetailPane: View {
                 valueKey: vehicle.manufacturer.isEmpty ? "garage.unknown_manufacturer" : nil,
                 value: vehicle.manufacturer.isEmpty ? nil : vehicle.manufacturer
             )
+            if let modelCode {
+                hairlineDivider
+                detailRow(labelKey: "garage.field.model_code", value: modelCode, isNumeric: true)
+            }
             hairlineDivider
             detailRow(
                 labelKey: "garage.field.engine_model",
@@ -106,6 +118,10 @@ struct MacOSGarageDetailPane: View {
                     isNumeric: true
                 )
             }
+            if let inspectionPresentation {
+                hairlineDivider
+                inspectionDetailRow(presentation: inspectionPresentation)
+            }
             if !vehicle.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 hairlineDivider
                 detailRow(labelKey: "garage.field.note", value: vehicle.note)
@@ -113,6 +129,23 @@ struct MacOSGarageDetailPane: View {
             hairlineDivider
             dateDetailRow(labelKey: "garage.field.updated_at", date: vehicle.updatedAt)
         }
+    }
+
+    /// 法定検査期限の満了日と 4 段階ステータスバッジを 1 行に表示する詳細行です。
+    ///
+    /// 責務: ロケールに応じた検査名を左端に、満了日・残日数バッジを右端に等幅数字で表示します。
+    private func inspectionDetailRow(
+        presentation: GaragePresentationContent.InspectionDeadlinePresentation
+    ) -> some View {
+        HStack(alignment: .center, spacing: DesignSpacingTokens.md) {
+            Text(LocalizedStringKey(presentation.labelKey))
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer(minLength: DesignSpacingTokens.md)
+            MacOSVehicleInspectionBadge(presentation: presentation)
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
     }
 
     /// セクション 2「OBD 接続・ログ実績」を構築します。

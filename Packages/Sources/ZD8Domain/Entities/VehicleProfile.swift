@@ -34,6 +34,10 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
     public var deletedAt: Date?
     /// 車両ごとの解析専用設定（オイル熱負荷しきい値・トランスミッション設定）です。
     public var analysisPreferences: VehicleAnalysisPreferences?
+    /// ユーザー入力または確認済みの車両型式コードです（例: `ZC6`, `ZD8`, `ZN8`）。
+    public var modelCode: String?
+    /// 法定検査・車検の満了年月日（UTC 00:00 正規化保持）です。
+    public var inspectionDueDate: Date?
 
     /// 符号化・復号に使うキーです。
     private enum CodingKeys: String, CodingKey {
@@ -53,6 +57,8 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         case updatedAt
         case deletedAt
         case analysisPreferences
+        case modelCode
+        case inspectionDueDate
     }
 
     /// VINとOBD由来識別子を混同せず表示用の代表値を返します。
@@ -79,7 +85,9 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         isDefault: Bool = false,
         updatedAt: Date = Date(),
         deletedAt: Date? = nil,
-        analysisPreferences: VehicleAnalysisPreferences? = nil
+        analysisPreferences: VehicleAnalysisPreferences? = nil,
+        modelCode: String? = nil,
+        inspectionDueDate: Date? = nil
     ) {
         self.id = id
         self.vin = vin
@@ -97,11 +105,13 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
         self.analysisPreferences = analysisPreferences
+        self.modelCode = modelCode
+        self.inspectionDueDate = inspectionDueDate
     }
 
     /// デコーダから車両プロフィールを復元します。
     ///
-    /// 責務: 既存必須フィールドの厳格復号を維持しつつ、`analysisPreferences` 欠落 JSON を `nil` として後方互換復号します。
+    /// 責務: 既存必須フィールドの厳格復号を維持しつつ、後方互換用任意キー欠落 JSON を `nil` として復号します。
     /// - Parameter decoder: デコーダ。
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -124,11 +134,13 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
             VehicleAnalysisPreferences.self,
             forKey: .analysisPreferences
         )
+        modelCode = try container.decodeIfPresent(String.self, forKey: .modelCode)
+        inspectionDueDate = try container.decodeIfPresent(Date.self, forKey: .inspectionDueDate)
     }
 
     /// エンコーダへ車両プロフィールを書き出します。
     ///
-    /// 責務: 全車両プロフィール項目および設定済みの `analysisPreferences` を符号化します。
+    /// 責務: 全車両プロフィール項目および設定済みの任意属性を符号化します。
     /// - Parameter encoder: エンコーダ。
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -148,5 +160,99 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encodeIfPresent(deletedAt, forKey: .deletedAt)
         try container.encodeIfPresent(analysisPreferences, forKey: .analysisPreferences)
+        try container.encodeIfPresent(modelCode, forKey: .modelCode)
+        try container.encodeIfPresent(inspectionDueDate, forKey: .inspectionDueDate)
+    }
+
+    /// 既存の登録車両へ観測した VIN または OBD 識別子を安全に紐づけた新しいプロフィールを返します。
+    ///
+    /// 責務: 削除済み車両や既存識別子と矛盾する上書きを拒否し、`id` と全プロフィール項目を保持したまま
+    /// 空だった識別子だけを正規化して補完します。
+    /// - Parameters:
+    ///   - vin: 観測した VIN。未観測時は `nil`。
+    ///   - obdIdentifier: 観測した非 VIN の OBD 識別子。未観測時は `nil`。
+    ///   - updatedAt: 紐づけ適用時の更新日時。
+    /// - Returns: 識別子と更新日時を更新した新しい `VehicleProfile`。
+    /// - Throws: `VehicleProfileIdentifierLinkingError`。
+    public func linkingIdentifiers(
+        vin: String?,
+        obdIdentifier: String?,
+        updatedAt: Date = Date()
+    ) throws -> VehicleProfile {
+        guard deletedAt == nil else {
+            throw VehicleProfileIdentifierLinkingError.deletedVehicle
+        }
+        let policy = VehicleConnectionMatchingPolicy()
+        let incomingVIN = policy.normalizedIdentifier(vin)
+        let incomingOBD = policy.normalizedIdentifier(obdIdentifier)
+        guard incomingVIN != nil || incomingOBD != nil else {
+            throw VehicleProfileIdentifierLinkingError.missingIdentifiers
+        }
+        let resolvedVIN = try Self.resolvedLinkedVIN(
+            existing: self.vin,
+            incoming: incomingVIN,
+            policy: policy
+        )
+        let resolvedOBD = try Self.resolvedLinkedOBDIdentifier(
+            existing: self.obdIdentifier,
+            incoming: incomingOBD,
+            policy: policy
+        )
+        return VehicleProfile(
+            id: id,
+            vin: resolvedVIN,
+            obdIdentifier: resolvedOBD,
+            name: name,
+            manufacturer: manufacturer,
+            engineModel: engineModel,
+            powertrain: powertrain,
+            energySources: energySources,
+            tankCapacityLiters: tankCapacityLiters,
+            modelYear: modelYear,
+            note: note,
+            photoData: photoData,
+            isDefault: isDefault,
+            updatedAt: max(updatedAt, self.updatedAt),
+            deletedAt: deletedAt,
+            analysisPreferences: analysisPreferences,
+            modelCode: modelCode,
+            inspectionDueDate: inspectionDueDate
+        )
+    }
+
+    /// 既存 VIN と観測 VIN を照合し、矛盾がなければ保存用 VIN を返します。
+    ///
+    /// 責務: 既存 VIN が非空かつ観測 VIN と異なる場合に拒否し、空→非空または一致時は正規化済み値を採用します。
+    private static func resolvedLinkedVIN(
+        existing: String,
+        incoming: String?,
+        policy: VehicleConnectionMatchingPolicy
+    ) throws -> String {
+        let normalizedExisting = policy.normalizedIdentifier(existing)
+        guard let incoming else {
+            return normalizedExisting ?? ""
+        }
+        if let normalizedExisting, normalizedExisting != incoming {
+            throw VehicleProfileIdentifierLinkingError.conflictingVIN
+        }
+        return incoming
+    }
+
+    /// 既存 OBD 識別子と観測 OBD 識別子を照合し、矛盾がなければ保存用 OBD 識別子を返します。
+    ///
+    /// 責務: 既存 OBD 識別子が非空かつ観測値と異なる場合に拒否し、空→非空または一致時は正規化済み値を採用します。
+    private static func resolvedLinkedOBDIdentifier(
+        existing: String?,
+        incoming: String?,
+        policy: VehicleConnectionMatchingPolicy
+    ) throws -> String? {
+        let normalizedExisting = policy.normalizedIdentifier(existing)
+        guard let incoming else {
+            return normalizedExisting
+        }
+        if let normalizedExisting, normalizedExisting != incoming {
+            throw VehicleProfileIdentifierLinkingError.conflictingOBDIdentifier
+        }
+        return incoming
     }
 }

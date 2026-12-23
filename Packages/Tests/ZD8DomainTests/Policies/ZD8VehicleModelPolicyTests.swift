@@ -25,5 +25,6 @@ final class ZD8VehicleModelPolicyTests: XCTestCase {
         XCTAssertTrue(policy.matches(VehicleProfile(vin: "JF1ZD8A11P9000001", name: "VIN Match")))
         XCTAssertTrue(policy.matches(VehicleProfile(vin: "", obdIdentifier: "zd8-001", name: "OBD Match")))
         XCTAssertFalse(policy.matches(VehicleProfile(vin: "ZN8-0001", obdIdentifier: "ZN8-ECU", name: "Other")))
+        XCTAssertFalse(policy.matches(VehicleProfile(vin: "ZN8-0001", obdIdentifier: nil, name: "UserInput", modelCode: "ZD8")))
     }
 }

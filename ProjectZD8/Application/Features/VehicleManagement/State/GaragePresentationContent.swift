@@ -41,6 +41,18 @@ struct GaragePresentationContent {
         let identifier: String?
     }
 
+    /// 車両一覧・詳細画面に表示する法定検査期限の表示情報です。
+    struct InspectionDeadlinePresentation: Equatable, Sendable {
+        /// ロケール地域に応じた検査名（車検・MOT・TÜV / HU 等）のローカライズキーです。
+        let labelKey: String
+        /// ロケールに応じて整形された満了年月日文字列です。
+        let formattedDate: String
+        /// 残日数に基づく 4 段階期限ステータスです。
+        let status: VehicleInspectionDeadlineStatus
+        /// 期限ステータスを現在ロケールで整形した文言です。
+        let statusText: String
+    }
+
     /// 動力区分ごとのローカライズキー対応表です。
     private static let powertrainKeys: [VehiclePowertrainKind: String] = [
         .combustion: "garage.powertrain.combustion",
@@ -180,7 +192,7 @@ struct GaragePresentationContent {
 
     /// 検索クエリに一致する車両一覧へ絞り込みます。
     ///
-    /// 責務: 車両名・メーカー・エンジン型式・VIN・OBD 識別子を対象に大文字小文字を区別せず検索します。
+    /// 責務: 車両名・メーカー・エンジン型式・型式コード・VIN・OBD 識別子を対象に大文字小文字を区別せず検索します。
     /// - Parameters:
     ///   - vehicles: 検索元の車両一覧。
     ///   - query: ユーザー入力の検索語。
@@ -193,6 +205,7 @@ struct GaragePresentationContent {
                 vehicle.name,
                 vehicle.manufacturer,
                 vehicle.engineModel,
+                vehicle.modelCode ?? "",
                 vehicle.vin,
                 vehicle.obdIdentifier ?? ""
             ]
@@ -237,6 +250,19 @@ struct GaragePresentationContent {
     static func displayIdentifierText(for vehicle: VehicleProfile) -> String {
         let trimmed = vehicle.displayIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "—" : trimmed
+    }
+
+    /// 車両プロフィールに設定された型式コードの表示用文字列を返します。
+    ///
+    /// 責務: 前後空白を除去して非空の場合のみ型式コードを返し、未設定・空白のみなら `nil` を返します。
+    /// - Parameter vehicle: 表示対象の車両プロフィール。
+    /// - Returns: 正規化済みの型式コード。未設定時は `nil`。
+    static func displayModelCode(for vehicle: VehicleProfile) -> String? {
+        guard let trimmed = vehicle.modelCode?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
     }
 
     /// エディタのプレビュー表示に使う車両識別子文字列を返します。
@@ -325,5 +351,90 @@ struct GaragePresentationContent {
     /// - Returns: 保存ボタンを有効にする場合は `true`。
     static func canSaveProfile(name: String, isSaving: Bool) -> Bool {
         !isSaving && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 車両の法定検査満了日から一覧・詳細表示向けの検査期限情報を生成します。
+    ///
+    /// 責務: 検査満了日が設定されている場合のみ、地域別検査名キー・満了日文字列・4 段階ステータス・残日数文言を返します。
+    /// - Parameters:
+    ///   - vehicle: 表示対象の車両プロフィール。
+    ///   - referenceDate: 残日数計算の基準日時。既定は `Date()` です。
+    ///   - calendar: 基準日の当日判定に用いるカレンダー。既定は `.autoupdatingCurrent` です。
+    ///   - locale: 表示ラベルおよび日付・残日数文言の整形ロケール。既定は `.autoupdatingCurrent` です。
+    /// - Returns: 検査期限表示情報。満了日が未設定なら `nil`。
+    static func inspectionDeadlinePresentation(
+        for vehicle: VehicleProfile,
+        referenceDate: Date = Date(),
+        calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent
+    ) -> InspectionDeadlinePresentation? {
+        guard let dueDate = vehicle.inspectionDueDate else { return nil }
+        let status = VehicleInspectionDeadlineStatus(
+            dueDate: dueDate,
+            referenceDate: referenceDate,
+            calendar: calendar
+        )
+        return InspectionDeadlinePresentation(
+            labelKey: VehicleInspectionDeadlineStatus.inspectionLabelKey(for: locale),
+            formattedDate: inspectionDueDateText(dueDate, locale: locale),
+            status: status,
+            statusText: inspectionStatusText(for: status, locale: locale)
+        )
+    }
+
+    /// UTC 00:00 正規化済みの検査満了日をタイムゾーンずれなくロケール書式の日付文字列へ整形します。
+    ///
+    /// 責務: UTC 暦年月日を基準ロケールの中間長日付表記へ変換します。
+    /// - Parameters:
+    ///   - dueDate: UTC 00:00 正規化済みの満了日。
+    ///   - locale: 整形に用いるロケール。既定は `.autoupdatingCurrent` です。
+    /// - Returns: 整形済みの年月日文字列。
+    static func inspectionDueDateText(_ dueDate: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        var utcCalendar = locale.calendar
+        let utcTimeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        utcCalendar.timeZone = utcTimeZone
+        let formatter = DateFormatter()
+        formatter.calendar = utcCalendar
+        formatter.timeZone = utcTimeZone
+        formatter.locale = locale
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: dueDate)
+    }
+
+    /// 法定検査期限ステータスを現在ロケールに応じた残日数・超過文言へ整形します。
+    ///
+    /// 責務: `resolvedBundle(for:)` を用いて超過・当日・残日数のローカライズ済み表現を返します。
+    /// - Parameters:
+    ///   - status: 判定済みの検査期限ステータス。
+    ///   - locale: 整形に用いるロケール。既定は `.autoupdatingCurrent` です。
+    /// - Returns: ロケール対応の期限ステータス文字列。
+    static func inspectionStatusText(
+        for status: VehicleInspectionDeadlineStatus,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        let bundle = resolvedBundle(for: locale)
+        switch status {
+        case let .overdue(days):
+            let format = bundle.localizedString(
+                forKey: "garage.inspection.status.overdue %lld",
+                value: nil,
+                table: nil
+            )
+            return String(format: format, locale: locale, Int64(days))
+        case let .dueSoon(days) where days == 0:
+            return bundle.localizedString(
+                forKey: "garage.inspection.status.due_today",
+                value: nil,
+                table: nil
+            )
+        case let .dueSoon(days), let .upcoming(days), let .scheduled(days):
+            let format = bundle.localizedString(
+                forKey: "garage.inspection.status.remaining %lld",
+                value: nil,
+                table: nil
+            )
+            return String(format: format, locale: locale, Int64(days))
+        }
     }
 }

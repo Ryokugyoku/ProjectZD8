@@ -5,9 +5,7 @@ import ZD8Domain
 /// macOS 車両エディタの右側入力セクション群（基本情報・動力・諸元）を描画します。
 struct MacOSVehicleEditorFormSections: View {
     /// 車両プロフィールの編集ドラフトバインディングです。
-    @Binding var draft: VehicleProfile
-    /// 手動追加時に編集する VIN 文字列です。
-    @Binding var vinInput: String
+    @Binding var draft: VehicleEditorDraft
     /// VIN 入力を許可するかどうかです。
     let isVINEditable: Bool
     /// 動力区分のバインディングです。
@@ -16,6 +14,8 @@ struct MacOSVehicleEditorFormSections: View {
     let energySource: Binding<VehicleEnergySource>
     /// 利用可能なエネルギー種別一覧です。
     let availableEnergySources: [VehicleEnergySource]
+    /// 国別法定検査名称の解決に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
 
     /// 基本情報・動力/エネルギー・諸元の 3 セクションカードを縦に並べます。
     ///
@@ -28,24 +28,42 @@ struct MacOSVehicleEditorFormSections: View {
         }
     }
 
-    /// 基本情報セクション（車両名称・メーカー・エンジン型式・VIN）です。
+    /// 基本情報セクション（車両名称・メーカー・型式・エンジン型式・VIN）です。
     private var identitySection: some View {
         let identifierKey = GaragePresentationContent.identifierFieldLabelKey(
-            for: draft,
+            for: draft.profile,
             isVINEditable: isVINEditable
         )
         return sectionGroup(
             titleKey: "garage.section.identity",
             footerKey: isVINEditable ? "garage.field.vin.manual_hint" : nil
         ) {
-            textFieldRow(titleKey: "garage.field.name", text: $draft.name)
+            textFieldRow(titleKey: "garage.field.name", text: $draft.profile.name)
             hairlineDivider
-            textFieldRow(titleKey: "garage.field.manufacturer", text: $draft.manufacturer)
+            textFieldRow(titleKey: "garage.field.manufacturer", text: $draft.profile.manufacturer)
             hairlineDivider
-            textFieldRow(titleKey: "garage.field.engine_model", text: $draft.engineModel)
+            modelCodeRow
+            hairlineDivider
+            textFieldRow(titleKey: "garage.field.engine_model", text: $draft.profile.engineModel)
             hairlineDivider
             identifierRow(labelKey: LocalizedStringKey(identifierKey))
         }
+    }
+
+    /// 車両型式コードの入力行です。
+    private var modelCodeRow: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Text("garage.field.model_code")
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .frame(width: 130, alignment: .leading)
+            TextField("garage.field.model_code.placeholder", text: $draft.modelCodeInput)
+                .textFieldStyle(.roundedBorder)
+                .designNumericFont(DesignTypographyTokens.body.monospaced())
+                .accessibilityIdentifier("macos-vehicle-editor-model-code")
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
     }
 
     /// 動力・エネルギーセクションです。
@@ -89,60 +107,114 @@ struct MacOSVehicleEditorFormSections: View {
         }
     }
 
-    /// 年式・タンク容量・メモセクションです。
+    /// 年式・タンク容量・法定検査期限・メモセクションです。
     private var specificationsSection: some View {
         sectionGroup(titleKey: "garage.section.other") {
-            HStack {
-                Text("garage.field.model_year")
-                    .font(DesignTypographyTokens.body)
-                    .foregroundStyle(DesignColorTokens.textPrimary)
-                Spacer()
-                TextField(
-                    "garage.field.model_year",
-                    value: $draft.modelYear,
-                    format: .number.grouping(.never)
-                )
-                .textFieldStyle(.roundedBorder)
-                .designNumericFont()
-                .multilineTextAlignment(.trailing)
-                .frame(width: 140)
-            }
-            .padding(.horizontal, DesignSpacingTokens.lg)
-            .padding(.vertical, DesignSpacingTokens.md)
-
+            modelYearRow
             hairlineDivider
-
-            HStack {
-                Text("garage.field.tank")
-                    .font(DesignTypographyTokens.body)
-                    .foregroundStyle(DesignColorTokens.textPrimary)
-                Spacer()
-                TextField(
-                    "garage.field.tank",
-                    value: $draft.tankCapacityLiters,
-                    format: .number.precision(.fractionLength(0...1))
-                )
-                .textFieldStyle(.roundedBorder)
-                .designNumericFont()
-                .multilineTextAlignment(.trailing)
-                .frame(width: 140)
-            }
-            .padding(.horizontal, DesignSpacingTokens.lg)
-            .padding(.vertical, DesignSpacingTokens.md)
-
+            tankCapacityRow
             hairlineDivider
-
-            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                Text("garage.field.note")
-                    .font(DesignTypographyTokens.footnote)
-                    .foregroundStyle(DesignColorTokens.textSecondary)
-                TextField("garage.field.note", text: $draft.note, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(3...7)
+            inspectionToggleRow
+            if draft.hasInspectionDueDate {
+                hairlineDivider
+                inspectionDatePickerRow
             }
-            .padding(.horizontal, DesignSpacingTokens.lg)
-            .padding(.vertical, DesignSpacingTokens.md)
+            hairlineDivider
+            noteRow
         }
+    }
+
+    /// 年式入力行です。
+    private var modelYearRow: some View {
+        HStack {
+            Text("garage.field.model_year")
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer()
+            TextField(
+                "garage.field.model_year",
+                value: $draft.profile.modelYear,
+                format: .number.grouping(.never)
+            )
+            .textFieldStyle(.roundedBorder)
+            .designNumericFont()
+            .multilineTextAlignment(.trailing)
+            .frame(width: 140)
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+    }
+
+    /// タンク容量入力行です。
+    private var tankCapacityRow: some View {
+        HStack {
+            Text("garage.field.tank")
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer()
+            TextField(
+                "garage.field.tank",
+                value: $draft.profile.tankCapacityLiters,
+                format: .number.precision(.fractionLength(0...1))
+            )
+            .textFieldStyle(.roundedBorder)
+            .designNumericFont()
+            .multilineTextAlignment(.trailing)
+            .frame(width: 140)
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+    }
+
+    /// 法定検査期限の設定有無を切り替える行です。
+    private var inspectionToggleRow: some View {
+        let inspectionLabelKey = VehicleInspectionDeadlineStatus.inspectionLabelKey(for: locale)
+        return HStack {
+            Text(LocalizedStringKey(inspectionLabelKey))
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer()
+            Toggle(LocalizedStringKey(inspectionLabelKey), isOn: $draft.hasInspectionDueDate)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(DesignColorTokens.accentCyan)
+                .accessibilityIdentifier("macos-vehicle-editor-inspection-toggle")
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+    }
+
+    /// 法定検査満了日を選択する日付ピッカー行です。
+    private var inspectionDatePickerRow: some View {
+        HStack {
+            Text("garage.field.inspection_due_date")
+                .font(DesignTypographyTokens.body)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer()
+            DatePicker(
+                "garage.field.inspection_due_date",
+                selection: $draft.inspectionPickerDate,
+                displayedComponents: .date
+            )
+            .labelsHidden()
+            .accessibilityIdentifier("macos-vehicle-editor-inspection-picker")
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+    }
+
+    /// メモ入力行です。
+    private var noteRow: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            Text("garage.field.note")
+                .font(DesignTypographyTokens.footnote)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            TextField("garage.field.note", text: $draft.profile.note, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .lineLimit(3...7)
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
     }
 
     /// 1 行分の文字列テキスト入力を構築します。
@@ -178,12 +250,12 @@ struct MacOSVehicleEditorFormSections: View {
                 .foregroundStyle(DesignColorTokens.textPrimary)
                 .frame(width: 130, alignment: .leading)
             if isVINEditable {
-                TextField("garage.field.vin.placeholder", text: $vinInput)
+                TextField("garage.field.vin.placeholder", text: $draft.vinInput)
                     .textFieldStyle(.roundedBorder)
                     .designNumericFont(DesignTypographyTokens.body.monospaced())
             } else {
                 Spacer(minLength: 0)
-                Text(GaragePresentationContent.displayIdentifierText(for: draft))
+                Text(GaragePresentationContent.displayIdentifierText(for: draft.profile))
                     .designNumericFont(DesignTypographyTokens.callout.monospaced())
                     .foregroundStyle(DesignColorTokens.textSecondary)
                     .textSelection(.enabled)

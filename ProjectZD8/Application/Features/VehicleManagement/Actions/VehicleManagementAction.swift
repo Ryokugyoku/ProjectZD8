@@ -11,6 +11,8 @@ enum VehicleManagementAction {
     case identificationRetryRequested
     /// 未登録の車両識別結果を受け入れて編集へ進みます。
     case identificationConfirmed
+    /// 未登録の車両識別結果を未紐づけの既存車両へ紐づけて接続へ進みます。
+    case linkPendingIdentificationToExistingVehicle(VehicleID)
     /// 未登録の車両識別結果を受け入れて、車両を登録せずに接続・記録を始めます。
     case unregisteredConnectionConfirmed
     /// 車両未登録のまま記録したログで観測した VIN から新規プロフィール入力を開始します。

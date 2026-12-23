@@ -66,6 +66,37 @@ final class VehicleProfileCodableTests: XCTestCase {
         XCTAssertEqual(decodedTombstone.deletedAt, Date(timeIntervalSince1970: 555))
     }
 
+    /// `modelCode` と `inspectionDueDate` 欠落 JSON の後方互換復号と設定済み値の往復保持を検証します。
+    ///
+    /// 責務: 新規追加フィールドを持たない旧 JSON から `nil` 復号され、設定済み値が往復一致することを確認します。
+    func testDecodesLegacyJSONWithoutModelCodeAndInspectionDueDateAndRoundTripsValues() throws {
+        let legacyProfile = try makeProfile(obdIdentifier: nil)
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(legacyProfile)) as? [String: Any]
+        )
+        object.removeValue(forKey: "modelCode")
+        object.removeValue(forKey: "inspectionDueDate")
+
+        let decodedLegacy = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONSerialization.data(withJSONObject: object)
+        )
+        XCTAssertNil(decodedLegacy.modelCode)
+        XCTAssertNil(decodedLegacy.inspectionDueDate)
+        XCTAssertEqual(decodedLegacy, legacyProfile)
+
+        var enriched = try makeProfile(obdIdentifier: nil)
+        enriched.modelCode = "ZC6"
+        enriched.inspectionDueDate = Date(timeIntervalSince1970: 1_798_761_600)
+        let decodedEnriched = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONEncoder().encode(enriched)
+        )
+        XCTAssertEqual(decodedEnriched, enriched)
+        XCTAssertEqual(decodedEnriched.modelCode, "ZC6")
+        XCTAssertEqual(decodedEnriched.inspectionDueDate, Date(timeIntervalSince1970: 1_798_761_600))
+    }
+
     /// 固定値の車両プロフィールを生成します。
     ///
     /// 責務: 保存形式テストで比較する1台分の再現可能なプロフィールを生成します。

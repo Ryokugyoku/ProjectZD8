@@ -84,15 +84,20 @@ struct VehicleCatalogReconciliation: Equatable {
         return current
     }
 
-    /// 削除済み墓石から写真データおよび解析専用設定を除去して返します。
+    /// 削除済み墓石から写真データ・解析専用設定・型式コード・検査期限を除去して返します。
     ///
-    /// 責務: 削除墓石が不要な画像バイナリや解析設定を保持し続けないようにします。
+    /// 責務: 削除墓石が不要な画像バイナリや付帯メタデータを保持し続けないようにします。
     private static func clearingTombstonePayloadsIfDeleted(_ vehicle: VehicleProfile) -> VehicleProfile {
         guard vehicle.deletedAt != nil,
-              vehicle.photoData != nil || vehicle.analysisPreferences != nil else { return vehicle }
+              vehicle.photoData != nil
+                || vehicle.analysisPreferences != nil
+                || vehicle.modelCode != nil
+                || vehicle.inspectionDueDate != nil else { return vehicle }
         var copy = vehicle
         copy.photoData = nil
         copy.analysisPreferences = nil
+        copy.modelCode = nil
+        copy.inspectionDueDate = nil
         return copy
     }
 }

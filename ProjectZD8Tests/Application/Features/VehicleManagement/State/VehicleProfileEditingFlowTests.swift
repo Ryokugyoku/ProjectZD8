@@ -111,6 +111,20 @@ final class VehicleProfileEditingFlowTests: XCTestCase {
         XCTAssertEqual(applied(.identificationConfirmed, to: noIdentifier), noIdentifier)
     }
 
+    /// 保存中または削除中の確認待ち状態では、識別確認による登録入力への遷移を無視します。
+    ///
+    /// 責務: `isSaving` または `isDeleting` が立っている間に `.identificationConfirmed` を送っても状態が変わらないことを確認します。
+    func testIdentificationConfirmedIgnoredWhileSavingOrDeleting() {
+        let observed = snapshot(vin: "JF1ZD8A11P9000001", fields: [("manufacturer", "SUBARU")])
+        var saving = confirmingState(observed)
+        saving.isSaving = true
+        XCTAssertEqual(applied(.identificationConfirmed, to: saving), saving)
+
+        var deleting = confirmingState(observed)
+        deleting.isDeleting = true
+        XCTAssertEqual(applied(.identificationConfirmed, to: deleting), deleting)
+    }
+
     /// 操作待ち・接続待ち・失敗の各段階で観測VINを受けると、前後の空白を除いたVINで登録入力へ進みます。
     ///
     /// 責務: 受け付ける3段階で、観測と失敗文言を消し、空欄の新規プロフィールで `.registering` になることを確認します。

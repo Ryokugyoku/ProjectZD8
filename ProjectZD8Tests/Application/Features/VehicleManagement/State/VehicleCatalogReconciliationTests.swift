@@ -301,4 +301,26 @@ final class VehicleCatalogReconciliationTests: XCTestCase {
         XCTAssertEqual(remoteResetWins.first?.updatedAt, newerCleared.updatedAt)
         XCTAssertNil(remoteResetWins.first?.analysisPreferences)
     }
+
+    /// 削除済み墓石が `modelCode` と `inspectionDueDate` を保持していた場合も統合結果でクリアされることを検証します。
+    ///
+    /// 責務: `clearingTombstonePayloadsIfDeleted` が画像・解析設定だけでなく型式コードと検査期限も除去することを確認します。
+    func testMergeClearsModelCodeAndInspectionDueDateOnTombstones() {
+        let base = Date(timeIntervalSince1970: 2_000)
+        let tombstone = VehicleProfile(
+            id: VehicleID(),
+            vin: "JF1ZD8A11P9000999",
+            name: "Deleted BRZ",
+            updatedAt: base,
+            deletedAt: base,
+            modelCode: "ZD8",
+            inspectionDueDate: base.addingTimeInterval(86_400 * 30)
+        )
+
+        let merged = VehicleCatalogReconciliation.merge(local: [tombstone], remote: [])
+        XCTAssertEqual(merged.count, 1)
+        XCTAssertNotNil(merged.first?.deletedAt)
+        XCTAssertNil(merged.first?.modelCode)
+        XCTAssertNil(merged.first?.inspectionDueDate)
+    }
 }

@@ -96,6 +96,25 @@ final class VehiclePIDSettingsFlowSpecialModelTests: XCTestCase {
         XCTAssertEqual(result, [zd8Vehicle.id: "ZD8"])
     }
 
+    /// `modelCode` に `"ZD8"` が設定されていても、VIN と OBD 識別子が非 ZD8 なら専用 PID 対象に含まれないことを検証します。
+    ///
+    /// 責務: `ZD8VehicleModelPolicy` と表示用 `modelCode` の責務分離が `VehiclePIDSettingsFlow` でも保たれることを確認します。
+    func testIgnoresModelCodeZD8WhenVINAndOBDIdentifierAreNotZD8() {
+        let nonZD8WithModelCode = VehicleProfile(
+            vin: "ZN8-000001",
+            obdIdentifier: "OBD-OTHER",
+            name: "Other with ZD8 modelCode",
+            modelCode: "ZD8"
+        )
+        let repository = capabilities([
+            zd8Vehicle.id: [specialRequest],
+            nonZD8WithModelCode.id: [specialRequest]
+        ])
+        let result = flow(repository, definitions()).specialModelCodes(for: [zd8Vehicle, nonZD8WithModelCode])
+        XCTAssertEqual(result, [zd8Vehicle.id: "ZD8"])
+        XCTAssertNil(result?[nonZD8WithModelCode.id])
+    }
+
     /// 標準PIDしか持たないZD8車両や、対応PIDが無いZD8車両は、含まれません。
     ///
     /// 責務: 型式つきの定義に一致する対応PIDが無い場合に、その車両が結果から外れることを確認します。
