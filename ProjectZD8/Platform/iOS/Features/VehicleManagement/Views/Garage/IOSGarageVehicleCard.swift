@@ -18,6 +18,8 @@ struct IOSGarageVehicleCard: View {
     let onOpenAnalysisHub: (VehicleProfile) -> Void
     /// 表示書式・時間表記に追従する環境のロケールです。
     @Environment(\.locale) private var locale
+    /// 法定検査期限の当日判定に追従する環境のカレンダーです。
+    @Environment(\.calendar) private var calendar
 
     /// 上段の車両概要と 1pt 区切り線以下の標準操作リストを 1 枚の `contentCard` へ描画します。
     ///
@@ -33,9 +35,15 @@ struct IOSGarageVehicleCard: View {
         .accessibilityIdentifier("ios-garage-vehicle-\(vehicle.id.rawValue.uuidString)")
     }
 
-    /// 写真サムネイル、車両名称、接続中バッジ、スペック、実績をまとめた上段領域です。
+    /// 写真サムネイル、車両名称、接続中バッジ、スペック、実績、法定検査期限をまとめた上段領域です。
     private var headerSection: some View {
-        HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
+        let modelCode = GaragePresentationContent.displayModelCode(for: vehicle)
+        let inspectionPresentation = GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            calendar: calendar,
+            locale: locale
+        )
+        return HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
             IOSGarageVehicleThumbnail(photoData: vehicle.photoData)
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 titleRow
@@ -45,10 +53,33 @@ struct IOSGarageVehicleCard: View {
                         .foregroundStyle(DesignColorTokens.textSecondary)
                         .lineLimit(2)
                 }
+                if let modelCode {
+                    modelCodeBadge(modelCode)
+                }
                 metadataRow
                 extraActivityRow
+                if let inspectionPresentation {
+                    IOSVehicleInspectionBadge(presentation: inspectionPresentation)
+                        .padding(.top, 2)
+                }
             }
         }
+    }
+
+    /// 車両型式コードを等幅テキストで控えめに表示するバッジです。
+    private func modelCodeBadge(_ modelCode: String) -> some View {
+        HStack(spacing: DesignSpacingTokens.xs) {
+            Text("garage.field.model_code")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            Text(verbatim: modelCode)
+                .designNumericFont(DesignTypographyTokens.caption.monospaced().weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textPrimary)
+        }
+        .padding(.horizontal, DesignSpacingTokens.sm)
+        .padding(.vertical, 2)
+        .background(DesignColorTokens.backgroundSecondary, in: Capsule(style: DesignRadiusTokens.cornerStyle))
+        .accessibilityIdentifier("ios-garage-model-code-\(vehicle.id.rawValue.uuidString)")
     }
 
     /// 車両名、接続状態バッジ、車種専用型式バッジを配置する見出し行です。
@@ -125,7 +156,7 @@ struct IOSGarageVehicleCard: View {
                     HStack(spacing: DesignSpacingTokens.xs) {
                         Image(systemName: "gauge.with.dots.needle.67percent")
                             .foregroundStyle(DesignColorTokens.accentCyan)
-                        Text(odometer, format: .number.precision(.fractionLength(0...1)))
+                        Text(odometer, format: .number.precision(.fractionLength(0...1)).locale(locale))
                             .designNumericFont(DesignTypographyTokens.caption.weight(.medium))
                         Text("km")
                             .font(DesignTypographyTokens.caption)
@@ -136,7 +167,7 @@ struct IOSGarageVehicleCard: View {
                     HStack(spacing: DesignSpacingTokens.xs) {
                         Image(systemName: "clock")
                             .foregroundStyle(DesignColorTokens.textSecondary)
-                        Text(lastLoggedAt, format: .dateTime.month().day().hour().minute())
+                        Text(lastLoggedAt, format: .dateTime.month().day().hour().minute().locale(locale))
                             .designNumericFont(DesignTypographyTokens.caption)
                             .foregroundStyle(DesignColorTokens.textSecondary)
                     }

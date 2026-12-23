@@ -6,18 +6,35 @@ import ZD8Domain
 struct MacOSGarageIdentificationConfirmationView: View {
     /// 確認対象の OBD 識別観測です。
     let snapshot: VehicleIdentificationSnapshot
+    /// マージ候補となる OBD 未紐づけ既存車両一覧です。
+    var unlinkedCandidates: [VehicleProfile] = []
+    /// 永続化・マージ処理の実行中フラグです。
+    var isPersistenceBusy: Bool = false
+    /// マージ失敗などのインラインエラーキーです。
+    var failureKey: String? = nil
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
 
-    /// 観測識別子、取得済み全項目、登録／未登録接続／取消操作を表示します。
+    /// 観測識別子、取得済み全項目、既存車両マージ候補、登録／未登録接続／取消操作を表示します。
     ///
-    /// 責務: 未取得値を推測せず取得項目を明確に表示し、登録要否を選択できるようにします。
+    /// 責務: 未取得値を推測せず取得項目を明確に表示し、既存車両への紐づけや登録要否を選択できるようにします。
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
+                if let failureKey {
+                    failureBannerCard(key: failureKey)
+                }
                 headerCard
                 if !snapshot.fields.isEmpty {
                     fieldsCard
+                }
+                if !unlinkedCandidates.isEmpty {
+                    MacOSExistingVehicleMergeSection(
+                        candidates: unlinkedCandidates,
+                        isPersistenceBusy: isPersistenceBusy
+                    ) { vehicle in
+                        send(.linkPendingIdentificationToExistingVehicle(vehicle.id))
+                    }
                 }
                 actionsBar
             }
@@ -26,6 +43,25 @@ struct MacOSGarageIdentificationConfirmationView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .background(DesignColorTokens.backgroundGrouped)
+    }
+
+    /// 紐づけ失敗などのエラーをシステムレッドで表示するインラインバナーです。
+    ///
+    /// 責務: 画面を閉じずにエラー原因を再試行可能な状態で通知します。
+    /// - Parameter key: エラー文言のローカライズキー。
+    /// - Returns: エラーバナーカード。
+    private func failureBannerCard(key: String) -> some View {
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        return Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle.fill")
+            .font(DesignTypographyTokens.subheadline.weight(.semibold))
+            .foregroundStyle(DesignColorTokens.destructiveRed)
+            .padding(DesignSpacingTokens.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(DesignColorTokens.destructiveRed.opacity(0.10), in: shape)
+            .overlay {
+                shape.strokeBorder(DesignColorTokens.destructiveRed.opacity(0.35), lineWidth: 1)
+            }
+            .accessibilityIdentifier("macos-garage-identification-error")
     }
 
     /// 検出された VIN / OBD 識別子と案内文言をまとめる先頭カードです。
@@ -92,10 +128,12 @@ struct MacOSGarageIdentificationConfirmationView: View {
                 send(.registrationCancelled)
             }
             .buttonStyle(.bordered)
+            .disabled(isPersistenceBusy)
             Button("garage.identification.connect_without_registering") {
                 send(.unregisteredConnectionConfirmed)
             }
             .buttonStyle(.bordered)
+            .disabled(isPersistenceBusy)
             .accessibilityIdentifier("macos-garage-connect-without-registering")
             Spacer()
             Button("garage.identification.confirm") {
@@ -104,6 +142,7 @@ struct MacOSGarageIdentificationConfirmationView: View {
             .buttonStyle(.borderedProminent)
             .tint(DesignColorTokens.accentCyan)
             .keyboardShortcut(.defaultAction)
+            .disabled(isPersistenceBusy)
             .accessibilityIdentifier("macos-garage-identification-confirm")
         }
     }

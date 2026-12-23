@@ -450,4 +450,43 @@ final class VehiclePersistenceFlowTests: XCTestCase {
         let deleteCancelled = await flow.executeDelete(inserted.id, accountIdentifier: "acc")
         if case .cancelled = deleteCancelled {} else { XCTFail("executeDelete は .cancelled を返すべきです") }
     }
+
+    /// `prepareVehicleForSave` が `modelCode`（空白トリム・空文字→`nil`）と `inspectionDueDate` を欠落なく引き継ぐことを検証します。
+    ///
+    /// 責務: 保存準備処理で型式コードと法定検査期限がサイレント消失しないこと、空白のみの型式コードが `nil` になることを確認します。
+    func testPrepareVehicleForSavePreservesModelCodeAndInspectionDueDate() {
+        let flow = makeFlow()
+        let now = Date(timeIntervalSince1970: 1_000)
+        let dueDate = Date(timeIntervalSince1970: 1_800_000_000)
+        let vehicle = VehicleProfile(
+            vin: "JF1ZC6A11G9000001",
+            name: "BRZ",
+            modelCode: "  ZC6 \n",
+            inspectionDueDate: dueDate
+        )
+
+        let prepared = flow.prepareVehicleForSave(
+            vehicle,
+            isRegistration: false,
+            activeUnregistered: nil,
+            updatedAt: now
+        )
+        XCTAssertEqual(prepared.modelCode, "ZC6")
+        XCTAssertEqual(prepared.inspectionDueDate, dueDate)
+
+        let blankModelCode = VehicleProfile(
+            vin: "JF1ZC6A11G9000001",
+            name: "BRZ",
+            modelCode: "   \t  ",
+            inspectionDueDate: nil
+        )
+        let preparedBlank = flow.prepareVehicleForSave(
+            blankModelCode,
+            isRegistration: true,
+            activeUnregistered: nil,
+            updatedAt: now
+        )
+        XCTAssertNil(preparedBlank.modelCode)
+        XCTAssertNil(preparedBlank.inspectionDueDate)
+    }
 }

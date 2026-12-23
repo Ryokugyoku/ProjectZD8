@@ -7,6 +7,8 @@ struct IOSVehicleEditorIdentitySection: View {
     @Binding var name: String
     /// メーカー名のバインディングです。
     @Binding var manufacturer: String
+    /// 車両型式のバインディングです。
+    @Binding var modelCode: String
     /// エンジン型式のバインディングです。
     @Binding var engineModel: String
     /// 手動追加時に編集する VIN 文字列です。
@@ -25,7 +27,13 @@ struct IOSVehicleEditorIdentitySection: View {
         Section {
             labeledTextField(titleKey: "garage.field.name", text: $name, capitalization: .words)
             labeledTextField(titleKey: "garage.field.manufacturer", text: $manufacturer, capitalization: .words)
-            labeledTextField(titleKey: "garage.field.engine_model", text: $engineModel, capitalization: .characters)
+            modelCodeRow
+            labeledTextField(
+                titleKey: "garage.field.engine_model",
+                text: $engineModel,
+                capitalization: .characters,
+                disablesAutocorrection: true
+            )
             identifierRow
         } header: {
             Text("garage.section.identity")
@@ -36,6 +44,22 @@ struct IOSVehicleEditorIdentitySection: View {
         }
     }
 
+    /// 車両型式コードの入力行を構築します。
+    private var modelCodeRow: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Text("garage.field.model_code")
+                .font(DesignTypographyTokens.subheadline)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .frame(minWidth: 100, alignment: .leading)
+            TextField("garage.field.model_code.placeholder", text: $modelCode)
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .designNumericFont(DesignTypographyTokens.body.monospaced())
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier("ios-vehicle-editor-model-code")
+        }
+    }
+
     /// 1 行分のラベル付きテキスト入力を構築します。
     ///
     /// 責務: フィールドラベルと入力値を 1 行に整理して視認性を高めます。
@@ -43,11 +67,13 @@ struct IOSVehicleEditorIdentitySection: View {
     ///   - titleKey: フィールド名のローカライズキー。
     ///   - text: 編集対象の文字列バインディング。
     ///   - capitalization: 自動大文字化設定。
+    ///   - disablesAutocorrection: 自動修正を無効にするかどうか。
     /// - Returns: ラベル付き入力行。
     private func labeledTextField(
         titleKey: LocalizedStringKey,
         text: Binding<String>,
-        capitalization: TextInputAutocapitalization
+        capitalization: TextInputAutocapitalization,
+        disablesAutocorrection: Bool = false
     ) -> some View {
         HStack(spacing: DesignSpacingTokens.md) {
             Text(titleKey)
@@ -56,6 +82,7 @@ struct IOSVehicleEditorIdentitySection: View {
                 .frame(minWidth: 100, alignment: .leading)
             TextField(titleKey, text: text)
                 .textInputAutocapitalization(capitalization)
+                .autocorrectionDisabled(disablesAutocorrection)
                 .multilineTextAlignment(.trailing)
         }
     }

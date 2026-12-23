@@ -122,10 +122,16 @@ final class GaragePresentationContentTests: XCTestCase {
 
     /// `filteredVehicles` が全対象フィールドで大文字小文字を区別せず検索することを検証します。
     ///
-    /// 責務: 空文字全返却と、名称・メーカー・エンジン・VIN・OBD 識別子の一致判定を確認します。
+    /// 責務: 空文字全返却と、名称・メーカー・エンジン・型式コード・VIN・OBD 識別子の一致判定を確認します。
     func testFilteredVehiclesMatchesAllFieldsCaseInsensitively() {
-        let v1 = VehicleProfile(vin: "JF1ZD8A11P9000001", name: "My Car", manufacturer: "Subaru", engineModel: "FA24")
-        let v2 = VehicleProfile(vin: "", obdIdentifier: "OBD-SPECIAL", name: "Track")
+        let v1 = VehicleProfile(
+            vin: "JF1ZD8A11P9000001",
+            name: "My Car",
+            manufacturer: "Subaru",
+            engineModel: "FA24",
+            modelCode: "ZD8-A"
+        )
+        let v2 = VehicleProfile(vin: "", obdIdentifier: "OBD-SPECIAL", name: "Track", modelCode: "ZC6")
         let list = [v1, v2]
 
         XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "   "), list)
@@ -133,6 +139,7 @@ final class GaragePresentationContentTests: XCTestCase {
         XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "SUBARU"), [v1])
         XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "fa24"), [v1])
         XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "zd8a11"), [v1])
+        XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "zc6"), [v2])
         XCTAssertEqual(GaragePresentationContent.filteredVehicles(list, query: "special"), [v2])
         XCTAssertTrue(GaragePresentationContent.filteredVehicles(list, query: "not-found").isEmpty)
     }
@@ -226,5 +233,92 @@ final class GaragePresentationContentTests: XCTestCase {
 
         bannerState.phase = .registering
         XCTAssertNil(GaragePresentationContent.unregisteredConnectionBanner(for: bannerState))
+    }
+
+    /// `inspectionDeadlinePresentation` が未設定時は `nil`、設定時は国別ラベル・UTC年月日・4段階ステータス文言を返すことを検証します。
+    ///
+    /// 責務: ロケール追従バンドル解決・超過/当日/残日数フォーマット・UTC 日付整形の正確性を確認します。
+    func testInspectionDeadlinePresentationFormattingAndLocalization() throws {
+        let withoutDue = VehicleProfile(vin: "V1", name: "No Due")
+        XCTAssertNil(GaragePresentationContent.inspectionDeadlinePresentation(for: withoutDue))
+
+        var utcCalendar = Calendar(identifier: .gregorian)
+        utcCalendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let dueDate = try XCTUnwrap(utcCalendar.date(from: DateComponents(year: 2026, month: 10, day: 15)))
+        let vehicle = VehicleProfile(vin: "V2", name: "BRZ", inspectionDueDate: dueDate)
+
+        var tokyoCalendar = Calendar(identifier: .gregorian)
+        tokyoCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+
+        let todayRef = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2026, month: 10, day: 15, hour: 23)))
+        let jaJP = Locale(identifier: "ja_JP")
+        let dueToday = try XCTUnwrap(GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            referenceDate: todayRef,
+            calendar: tokyoCalendar,
+            locale: jaJP
+        ))
+        XCTAssertEqual(dueToday.labelKey, "garage.inspection.label.jp")
+        XCTAssertEqual(dueToday.status, .dueSoon(days: 0))
+        XCTAssertEqual(dueToday.statusText, "本日期限")
+        XCTAssertEqual(dueToday.formattedDate, "2026/10/15")
+
+        let overdueRef = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2026, month: 10, day: 18, hour: 1)))
+        let enGB = Locale(identifier: "en_GB")
+        let overdue = try XCTUnwrap(GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            referenceDate: overdueRef,
+            calendar: tokyoCalendar,
+            locale: enGB
+        ))
+        XCTAssertEqual(overdue.labelKey, "garage.inspection.label.gb")
+        XCTAssertEqual(overdue.status, .overdue(days: 3))
+        XCTAssertEqual(overdue.statusText, "3 d overdue")
+
+        let upcomingRef = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2026, month: 9, day: 10, hour: 9)))
+        let esES = Locale(identifier: "es_ES")
+        let upcoming = try XCTUnwrap(GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            referenceDate: upcomingRef,
+            calendar: tokyoCalendar,
+            locale: esES
+        ))
+        XCTAssertEqual(upcoming.labelKey, "garage.inspection.label.generic")
+        XCTAssertEqual(upcoming.status, .upcoming(days: 35))
+        XCTAssertEqual(upcoming.statusText, "Faltan 35 días")
+
+        let dueSoonRef = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2026, month: 10, day: 5, hour: 9)))
+        let dueSoon = try XCTUnwrap(GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            referenceDate: dueSoonRef,
+            calendar: tokyoCalendar,
+            locale: Locale(identifier: "de_DE")
+        ))
+        XCTAssertEqual(dueSoon.labelKey, "garage.inspection.label.de")
+        XCTAssertEqual(dueSoon.status, .dueSoon(days: 10))
+        XCTAssertEqual(dueSoon.statusText, "10 days left")
+
+        let scheduledRef = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2026, month: 7, day: 17, hour: 9)))
+        let scheduled = try XCTUnwrap(GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            referenceDate: scheduledRef,
+            calendar: tokyoCalendar,
+            locale: Locale(identifier: "fr_FR")
+        ))
+        XCTAssertEqual(scheduled.labelKey, "garage.inspection.label.fr")
+        XCTAssertEqual(scheduled.status, .scheduled(days: 90))
+        XCTAssertEqual(scheduled.statusText, "90 days left")
+    }
+
+    /// `displayModelCode` が空白正規化と空文字の `nil` 化を行うことを検証します。
+    ///
+    /// 責務: `nil`・空白のみ・前後空白付き型式コードの表示用正規化を確認します。
+    func testDisplayModelCodeNormalization() {
+        XCTAssertNil(GaragePresentationContent.displayModelCode(for: VehicleProfile(vin: "V1", name: "A")))
+        XCTAssertNil(GaragePresentationContent.displayModelCode(for: VehicleProfile(vin: "V1", name: "A", modelCode: "  \n ")))
+        XCTAssertEqual(
+            GaragePresentationContent.displayModelCode(for: VehicleProfile(vin: "V1", name: "A", modelCode: "  ZD8  ")),
+            "ZD8"
+        )
     }
 }

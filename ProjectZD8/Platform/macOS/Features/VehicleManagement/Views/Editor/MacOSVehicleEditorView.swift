@@ -5,12 +5,14 @@ import ZD8Domain
 
 /// macOS で車両プロフィールと写真を編集し、ドラフト保護と保存時インラインエラー再試行を提供します。
 struct MacOSVehicleEditorView: View {
-    /// 保存前の編集値です。
-    @State private var draft: VehicleProfile
-    /// 手動追加時に編集する VIN 文字列です。
-    @State private var vinInput: String
+    /// 保存前の編集ドラフト状態です。
+    @State private var draft: VehicleEditorDraft
     /// 写真ファイル選択ダイアログの表示状態です。
     @State private var isPhotoImporterPresented = false
+    /// タイトル文言解決に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
+    /// 日付ピッカーの暦日に追従する環境のカレンダーです。
+    @Environment(\.calendar) private var calendar
     /// 現在編集中の元プロフィールです。
     let vehicle: VehicleProfile
     /// 現在の編集セッションを一意に識別する ID です。
@@ -41,8 +43,7 @@ struct MacOSVehicleEditorView: View {
         editorFailureKey: String? = nil,
         send: @escaping (VehicleManagementAction) -> Void
     ) {
-        _draft = State(initialValue: vehicle)
-        _vinInput = State(initialValue: vehicle.vin)
+        _draft = State(initialValue: VehicleEditorDraft(vehicle: vehicle))
         self.vehicle = vehicle
         self.editingSessionID = editingSessionID
         self.photoRevision = photoRevision
@@ -61,7 +62,7 @@ struct MacOSVehicleEditorView: View {
             isRegistration: isRegistration,
             registrationOrigin: registrationOrigin
         )
-        let canSave = GaragePresentationContent.canSaveProfile(name: draft.name, isSaving: isSaving)
+        let canSave = GaragePresentationContent.canSaveProfile(name: draft.profile.name, isSaving: isSaving)
 
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
@@ -83,12 +84,11 @@ struct MacOSVehicleEditorView: View {
         }
         .onAppear { prepareEnergySourcesForEditing() }
         .onChange(of: editingSessionID) { _, _ in
-            draft = vehicle
-            vinInput = vehicle.vin
+            draft = VehicleEditorDraft(vehicle: vehicle, calendar: calendar)
             prepareEnergySourcesForEditing()
         }
         .onChange(of: photoRevision) { _, _ in
-            draft.photoData = vehicle.photoData
+            draft.profile.photoData = vehicle.photoData
         }
         .accessibilityIdentifier("macos-vehicle-editor")
     }
@@ -188,20 +188,26 @@ struct MacOSVehicleEditorView: View {
     /// - Parameter isVINEditable: VIN 手動入力モードかどうか。
     /// - Returns: 写真パネルビュー。
     private func photoPanelView(isVINEditable: Bool) -> some View {
-        let resolvedName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title = resolvedName.isEmpty ? String(localized: "garage.editor.title") : resolvedName
+        let resolvedName = draft.profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = resolvedName.isEmpty
+            ? GaragePresentationContent.resolvedBundle(for: locale).localizedString(
+                forKey: "garage.editor.title",
+                value: nil,
+                table: nil
+            )
+            : resolvedName
         return MacOSVehicleEditorPhotoPanel(
-            photoData: draft.photoData,
+            photoData: draft.profile.photoData,
             displayName: title,
             displayIdentifier: GaragePresentationContent.editorPreviewIdentifierText(
-                for: draft,
+                for: draft.profile,
                 isVINEditable: isVINEditable,
-                vinInput: vinInput
+                vinInput: draft.vinInput
             ),
             isSaving: isSaving,
             onChoosePhoto: { isPhotoImporterPresented = true },
             onRemovePhoto: {
-                draft.photoData = nil
+                draft.profile.photoData = nil
                 send(.photoRemoved)
             }
         )
@@ -215,11 +221,10 @@ struct MacOSVehicleEditorView: View {
     private func formSectionsView(isVINEditable: Bool) -> some View {
         MacOSVehicleEditorFormSections(
             draft: $draft,
-            vinInput: $vinInput,
             isVINEditable: isVINEditable,
             powertrain: powertrainSelection,
             energySource: energySourceSelection,
-            availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.powertrain)
+            availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain)
         )
         .frame(maxWidth: .infinity)
     }
@@ -228,23 +233,23 @@ struct MacOSVehicleEditorView: View {
     private var energySourceSelection: Binding<VehicleEnergySource> {
         Binding(
             get: {
-                draft.energySources.first
-                    ?? VehicleEnergySourcePolicy.availableSources(for: draft.powertrain).first
+                draft.profile.energySources.first
+                    ?? VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain).first
                     ?? .other
             },
-            set: { draft.energySources = [$0] }
+            set: { draft.profile.energySources = [$0] }
         )
     }
 
     /// 動力区分の選択をエネルギー源整合化とともに編集プロフィールへ接続します。
     private var powertrainSelection: Binding<VehiclePowertrainKind> {
         Binding(
-            get: { draft.powertrain },
+            get: { draft.profile.powertrain },
             set: { newPowertrain in
-                draft.powertrain = newPowertrain
-                draft.energySources = VehicleEnergySourcePolicy.normalizedSources(
-                    draft.energySources,
-                    for: draft.powertrain
+                draft.profile.powertrain = newPowertrain
+                draft.profile.energySources = VehicleEnergySourcePolicy.normalizedSources(
+                    draft.profile.energySources,
+                    for: draft.profile.powertrain
                 )
             }
         )
@@ -254,36 +259,18 @@ struct MacOSVehicleEditorView: View {
     ///
     /// 責務: 空のエネルギー源だけを現在の動力区分に合う既定値で補完します。
     private func prepareEnergySourcesForEditing() {
-        draft.energySources = VehicleEnergySourcePolicy.sourcesForEditing(
-            draft.energySources,
-            powertrain: draft.powertrain
+        draft.profile.energySources = VehicleEnergySourcePolicy.sourcesForEditing(
+            draft.profile.energySources,
+            powertrain: draft.profile.powertrain
         )
     }
 
-    /// 現在の編集値と手動入力 VIN を統合して保存アクションを送出します。
+    /// 現在の編集値と手動入力 VIN・型式・検査期限を統合して保存アクションを送出します。
     ///
-    /// 責務: `VehicleProfile` の不変 `vin` へ手動入力値を反映した上で保存操作を通知します。
+    /// 責務: `VehicleEditorDraft.makeProfile` 経由で `VehicleProfile` 全項目を欠落なく引き継ぎ保存操作を通知します。
     /// - Parameter isVINEditable: 手動入力 VIN を採用するかどうか。
     private func submitSave(isVINEditable: Bool) {
-        let resolvedVIN = isVINEditable ? vinInput : draft.vin
-        let profile = VehicleProfile(
-            id: draft.id,
-            vin: resolvedVIN,
-            obdIdentifier: draft.obdIdentifier,
-            name: draft.name,
-            manufacturer: draft.manufacturer,
-            engineModel: draft.engineModel,
-            powertrain: draft.powertrain,
-            energySources: draft.energySources,
-            tankCapacityLiters: draft.tankCapacityLiters,
-            modelYear: draft.modelYear,
-            note: draft.note,
-            photoData: draft.photoData,
-            isDefault: draft.isDefault,
-            updatedAt: draft.updatedAt,
-            deletedAt: draft.deletedAt,
-            analysisPreferences: draft.analysisPreferences
-        )
+        let profile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
         send(.vehicleSaved(profile))
     }
 }

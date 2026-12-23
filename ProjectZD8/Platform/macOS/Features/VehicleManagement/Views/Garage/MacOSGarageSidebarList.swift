@@ -20,6 +20,8 @@ struct MacOSGarageSidebarList: View {
     let onSelect: (VehicleID) -> Void
     /// セッション数単位の解決に追従する環境のロケールです。
     @Environment(\.locale) private var locale
+    /// 法定検査期限の当日判定に追従する環境のカレンダーです。
+    @Environment(\.calendar) private var calendar
 
     /// 検索バー、全体サマリー、車両行リストを縦に並べて左ペインを構築します。
     ///
@@ -110,6 +112,7 @@ struct MacOSGarageSidebarList: View {
     private func vehicleRow(_ vehicle: VehicleProfile) -> some View {
         let isSelected = vehicle.id == selectedVehicleID
         let activity = activityByVehicleID[vehicle.id] ?? VehicleActivitySummary()
+        let inspectionPresentation = sidebarInspectionPresentation(for: vehicle)
         let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
         return Button {
             onSelect(vehicle.id)
@@ -142,6 +145,9 @@ struct MacOSGarageSidebarList: View {
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
                     .lineLimit(1)
+                if let inspectionPresentation {
+                    MacOSVehicleInspectionBadge(presentation: inspectionPresentation, showsDate: false)
+                }
             }
             .padding(.horizontal, DesignSpacingTokens.md)
             .padding(.vertical, DesignSpacingTokens.sm)
@@ -159,6 +165,25 @@ struct MacOSGarageSidebarList: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("macos-garage-vehicle-\(vehicle.id.rawValue.uuidString)")
+    }
+
+    /// 60 日以内または期限超過の場合のみ左ペイン一覧に表示する検査期限情報を返します。
+    ///
+    /// 責務: 一覧行を煩雑にせず、注意・警告・超過の対象車両だけをサイドバーから視認できるようにします。
+    private func sidebarInspectionPresentation(
+        for vehicle: VehicleProfile
+    ) -> GaragePresentationContent.InspectionDeadlinePresentation? {
+        guard let presentation = GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            calendar: calendar,
+            locale: locale
+        ) else {
+            return nil
+        }
+        if case .scheduled = presentation.status {
+            return nil
+        }
+        return presentation
     }
 
     /// 車両表示名を `Text` として解決します。

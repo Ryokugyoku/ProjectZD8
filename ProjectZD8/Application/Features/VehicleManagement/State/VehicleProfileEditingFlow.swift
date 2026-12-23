@@ -40,6 +40,8 @@ struct VehicleProfileEditingFlow {
     /// - Parameter state: 更新する車両管理状態。
     private func beginRegistration(in state: inout VehicleManagementState) {
         guard state.phase == .confirmingIdentification,
+              !state.isSaving,
+              !state.isDeleting,
               let snapshot = state.pendingIdentification,
               snapshot.vin != nil || snapshot.obdIdentifier != nil else { return }
         state.failureKey = nil

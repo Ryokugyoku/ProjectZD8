@@ -10,12 +10,22 @@ struct MacOSGarageHeroCard: View {
     let activity: VehicleActivitySummary
     /// 車種専用 PID の登録済み型式コードです。
     let specialModelCode: String?
+    /// 検査名・満了日・残日数の表示書式に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
+    /// 法定検査期限の当日判定に追従する環境のカレンダーです。
+    @Environment(\.calendar) private var calendar
 
-    /// 車両写真、名称、現在の計測対象バッジ、主要スペックを横並びで描画します。
+    /// 車両写真、名称、現在の計測対象バッジ、主要スペック・型式・検査期限を横並びで描画します。
     ///
     /// 責務: 選択中車両の主役情報を `DesignSurfaceStyle.contentCard` 内に整理して提示します。
     var body: some View {
-        HStack(alignment: .center, spacing: DesignSpacingTokens.lg) {
+        let modelCode = GaragePresentationContent.displayModelCode(for: vehicle)
+        let inspectionPresentation = GaragePresentationContent.inspectionDeadlinePresentation(
+            for: vehicle,
+            calendar: calendar,
+            locale: locale
+        )
+        return HStack(alignment: .center, spacing: DesignSpacingTokens.lg) {
             thumbnail
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 titleRow
@@ -24,10 +34,19 @@ struct MacOSGarageHeroCard: View {
                         .font(DesignTypographyTokens.callout)
                         .foregroundStyle(DesignColorTokens.textSecondary)
                 }
-                Text(GaragePresentationContent.displayIdentifierText(for: vehicle))
-                    .designNumericFont(DesignTypographyTokens.caption)
-                    .foregroundStyle(DesignColorTokens.textTertiary)
-                    .textSelection(.enabled)
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    Text(GaragePresentationContent.displayIdentifierText(for: vehicle))
+                        .designNumericFont(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textTertiary)
+                        .textSelection(.enabled)
+                    if let modelCode {
+                        modelCodeBadge(modelCode)
+                    }
+                }
+                if let inspectionPresentation {
+                    MacOSVehicleInspectionBadge(presentation: inspectionPresentation)
+                        .padding(.top, 2)
+                }
             }
             Spacer(minLength: 0)
             if let specialModelCode {
@@ -37,6 +56,22 @@ struct MacOSGarageHeroCard: View {
         .padding(DesignSpacingTokens.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+    }
+
+    /// 車両型式コードを等幅テキストで控えめに表示するバッジです。
+    private func modelCodeBadge(_ modelCode: String) -> some View {
+        HStack(spacing: DesignSpacingTokens.xs) {
+            Text("garage.field.model_code")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            Text(verbatim: modelCode)
+                .designNumericFont(DesignTypographyTokens.caption.monospaced().weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textPrimary)
+        }
+        .padding(.horizontal, DesignSpacingTokens.sm)
+        .padding(.vertical, 2)
+        .background(DesignColorTokens.backgroundSecondary, in: Capsule(style: DesignRadiusTokens.cornerStyle))
+        .accessibilityIdentifier("macos-garage-model-code-\(vehicle.id.rawValue.uuidString)")
     }
 
     /// 車両写真または統一占位アイコンを表示するサムネイル枠です。

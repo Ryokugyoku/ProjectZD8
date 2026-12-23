@@ -50,7 +50,13 @@ struct MacOSGarageView: View {
         NavigationStack(path: $navigationState.path) {
             Group {
                 if state.phase == .confirmingIdentification, let snapshot = state.pendingIdentification {
-                    MacOSGarageIdentificationConfirmationView(snapshot: snapshot, send: send)
+                    MacOSGarageIdentificationConfirmationView(
+                        snapshot: snapshot,
+                        unlinkedCandidates: VehicleProfileMergeFlow().unlinkedCandidateVehicles(in: state.vehicles),
+                        isPersistenceBusy: state.isPersistenceBusy,
+                        failureKey: state.failureKey,
+                        send: send
+                    )
                 } else if let vehicle = state.editingVehicle,
                           state.phase == .registering || state.phase == .editing {
                     editorView(for: vehicle)
