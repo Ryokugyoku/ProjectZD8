@@ -19,7 +19,8 @@ extension VehicleManagementModel {
             )
         case let .unregisteredSessionIdentificationChanged(snapshot):
             state.activeUnregisteredIdentification = snapshot
-        default: break
+        default:
+            handleSpecificationLookupAction(action)
         }
     }
 

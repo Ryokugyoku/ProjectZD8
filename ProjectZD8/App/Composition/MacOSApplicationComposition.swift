@@ -78,13 +78,14 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
-    /// GRDB ローカル正本＋CloudKit 同期と選択済み ELM/STN アダプター通信を注入した車両管理モデルを生成します。
+    /// GRDB ローカル正本＋CloudKit 同期と選択済み ELM/STN アダプター通信・PR2 諸元補完境界を注入した車両管理モデルを生成します。
     ///
-    /// 責務: macOS の車両保存・双方向同期・カスケード削除・USB／Bluetooth 識別を VehicleManagement へ結び付けます。
+    /// 責務: macOS の車両保存・双方向同期・カスケード削除・USB／Bluetooth 識別と `localeProvider` を VehicleManagement へ結び付けます。
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
         vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
+        localeProvider: @escaping @Sendable () -> Locale,
         performSynchronizedHistoryOperation: @escaping @MainActor (
             @escaping @MainActor () async throws -> Void
         ) async throws -> Void = { try await $0() },
@@ -105,48 +106,23 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
-        let factory = ProductDatabaseRepositoryFactory()
-        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
-        let synchronizeVehicles = SynchronizeVehiclesUseCase(
-            localRepository: vehicleRepository,
-            remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
+        let identifyForConnection = IdentifyVehicleForConnectionUseCase(
+            identification: DemoAwareVehicleIdentificationAdapter(
+                live: SerialELMVehicleIdentificationAdapter { endpoint in
+                    try makeOBDCommandTransport(for: endpoint)
+                },
+                demo: DemoVehicleIdentificationAdapter()
+            )
         )
-        let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
-            localRepository: factory.makeMaintenanceRecordRepository(database: database),
-            remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
-        )
-        return VehicleManagementModel(
-            state: VehicleManagementState(),
-            repository: vehicleRepository,
-            identifyForConnection: IdentifyVehicleForConnectionUseCase(
-                identification: DemoAwareVehicleIdentificationAdapter(
-                    live: SerialELMVehicleIdentificationAdapter { endpoint in
-                        try makeOBDCommandTransport(for: endpoint)
-                    },
-                    demo: DemoVehicleIdentificationAdapter()
-                )
-            ),
-            photoImporter: VehiclePhotoFileImporter(),
-            pidCapabilityRepository: pidCapabilityRepository,
+        return VehicleManagementModelComposition.makeModel(
+            database: database,
+            vehicleRepository: vehicleRepository,
+            connectionSessionRepository: connectionSessionRepository,
+            identifyForConnection: identifyForConnection,
+            pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
-            loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase(
-                repository: connectionSessionRepository
-            ),
-            deleteVehicleWithSessions: DeleteVehicleWithSessionsUseCase(
-                sessionRepository: connectionSessionRepository,
-                localSessionErasureRepository: connectionSessionRepository,
-                sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
-                vehicleRepository: vehicleRepository,
-                maintenanceCascadeDeletion: maintenanceCascadeDeletion,
-                pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(repository: pidCapabilityRepository),
-                synchronizeVehicles: synchronizeVehicles,
-                performSynchronized: performSynchronizedHistoryOperation
-            ),
-            synchronizeVehicles: synchronizeVehicles,
+            localeProvider: localeProvider,
+            performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,
             vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
             connectionVehicleDidResolve: connectionVehicleDidResolve,

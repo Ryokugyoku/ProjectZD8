@@ -9,6 +9,10 @@ struct IOSVehicleEditorView: View {
     @State private var draft: VehicleEditorDraft
     /// 写真選択シートの表示状態です。
     @State private var isPhotoImporterPresented = false
+    /// 諸元補完シートを開く際に初期表示するタブです。
+    @State private var preferredLookupTab: VehicleSpecificationLookupPresentation.LookupTab = .catalog
+    /// 既に `@State draft` へ反映済みの諸元パッチ世代番号です。
+    @State private var appliedSpecificationRevision: Int
     /// 日付ピッカーの暦日に追従する環境のカレンダーです。
     @Environment(\.calendar) private var calendar
     /// 現在編集中の元プロフィールです。
@@ -17,6 +21,8 @@ struct IOSVehicleEditorView: View {
     let editingSessionID: UUID?
     /// 写真選択・削除による変化を反映するための世代番号です。
     let photoRevision: UInt
+    /// 車両諸元自動補完・OCR・差分プレビューの状態です。
+    let specificationLookup: VehicleSpecificationLookupState
     /// 保存処理の実行中フラグです。
     let isSaving: Bool
     /// 新規登録フローかどうかです。
@@ -35,6 +41,7 @@ struct IOSVehicleEditorView: View {
         vehicle: VehicleProfile,
         editingSessionID: UUID? = nil,
         photoRevision: UInt = 0,
+        specificationLookup: VehicleSpecificationLookupState = VehicleSpecificationLookupState(),
         isSaving: Bool = false,
         isRegistration: Bool = false,
         registrationOrigin: VehicleManagementState.RegistrationOrigin? = nil,
@@ -42,9 +49,11 @@ struct IOSVehicleEditorView: View {
         send: @escaping (VehicleManagementAction) -> Void
     ) {
         _draft = State(initialValue: VehicleEditorDraft(vehicle: vehicle))
+        _appliedSpecificationRevision = State(initialValue: specificationLookup.specificationRevision)
         self.vehicle = vehicle
         self.editingSessionID = editingSessionID
         self.photoRevision = photoRevision
+        self.specificationLookup = specificationLookup
         self.isSaving = isSaving
         self.isRegistration = isRegistration
         self.registrationOrigin = registrationOrigin
@@ -74,31 +83,12 @@ struct IOSVehicleEditorView: View {
                     send(.photoRemoved)
                 }
             )
-            IOSVehicleEditorIdentitySection(
-                name: $draft.profile.name,
-                manufacturer: $draft.profile.manufacturer,
-                modelCode: $draft.modelCodeInput,
-                engineModel: $draft.profile.engineModel,
-                vinInput: $draft.vinInput,
-                identifierLabelKey: GaragePresentationContent.identifierFieldLabelKey(
-                    for: draft.profile,
-                    isVINEditable: isVINEditable
-                ),
-                readOnlyIdentifier: GaragePresentationContent.displayIdentifierText(for: draft.profile),
-                isVINEditable: isVINEditable
+            IOSVehicleEditorSpecificationAssistSection(
+                isSaving: isSaving,
+                onOpenCatalogLookup: { openSpecificationLookup(tab: .catalog, isVINEditable: isVINEditable) },
+                onOpenDocumentOCR: { openSpecificationLookup(tab: .documentOCR, isVINEditable: isVINEditable) }
             )
-            IOSVehicleEditorEnergySection(
-                powertrain: powertrainSelection,
-                energySource: energySourceSelection,
-                availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain)
-            )
-            IOSVehicleEditorSpecificationsSection(
-                modelYear: $draft.profile.modelYear,
-                tankCapacityLiters: $draft.profile.tankCapacityLiters,
-                hasInspectionDueDate: $draft.hasInspectionDueDate,
-                inspectionPickerDate: $draft.inspectionPickerDate,
-                note: $draft.profile.note
-            )
+            editorFieldsSections(isVINEditable: isVINEditable)
             saveActionSection(canSave: canSave, isVINEditable: isVINEditable)
         }
         .formStyle(.grouped)
@@ -114,13 +104,30 @@ struct IOSVehicleEditorView: View {
                 send(.photoSelected(url))
             }
         }
+        .sheet(isPresented: specificationLookupSheetBinding(isVINEditable: isVINEditable)) {
+            IOSVehicleSpecificationLookupSheet(
+                currentProfile: specificationLookup.targetDraftProfile
+                    ?? draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar),
+                initialTab: preferredLookupTab,
+                lookupState: specificationLookup,
+                send: send
+            )
+        }
         .onAppear { prepareEnergySourcesForEditing() }
         .onChange(of: editingSessionID) { _, _ in
             draft = VehicleEditorDraft(vehicle: vehicle, calendar: calendar)
+            appliedSpecificationRevision = specificationLookup.specificationRevision
             prepareEnergySourcesForEditing()
         }
         .onChange(of: photoRevision) { _, _ in
             draft.profile.photoData = vehicle.photoData
+        }
+        .onChange(of: specificationLookup.specificationRevision) { _, newRevision in
+            _ = draft.applySpecificationPatchIfNeeded(
+                specificationLookup.lastAppliedSpecificationPatch,
+                latestRevision: newRevision,
+                lastAppliedRevision: &appliedSpecificationRevision
+            )
         }
         .accessibilityIdentifier("ios-vehicle-editor")
     }
@@ -251,6 +258,61 @@ struct IOSVehicleEditorView: View {
     private func submitSave(isVINEditable: Bool) {
         let profile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
         send(.vehicleSaved(profile))
+    }
+
+    /// 基本情報・動力・諸元セクション群を構築します。
+    @ViewBuilder
+    private func editorFieldsSections(isVINEditable: Bool) -> some View {
+        IOSVehicleEditorIdentitySection(
+            name: $draft.profile.name,
+            manufacturer: $draft.profile.manufacturer,
+            modelCode: $draft.modelCodeInput,
+            engineModel: $draft.profile.engineModel,
+            vinInput: $draft.vinInput,
+            identifierLabelKey: GaragePresentationContent.identifierFieldLabelKey(
+                for: draft.profile,
+                isVINEditable: isVINEditable
+            ),
+            readOnlyIdentifier: GaragePresentationContent.displayIdentifierText(for: draft.profile),
+            isVINEditable: isVINEditable
+        )
+        IOSVehicleEditorEnergySection(
+            powertrain: powertrainSelection,
+            energySource: energySourceSelection,
+            availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain)
+        )
+        IOSVehicleEditorSpecificationsSection(
+            modelYear: $draft.profile.modelYear,
+            tankCapacityLiters: $draft.profile.tankCapacityLiters,
+            hasInspectionDueDate: $draft.hasInspectionDueDate,
+            inspectionPickerDate: $draft.inspectionPickerDate,
+            note: $draft.profile.note
+        )
+    }
+
+    /// 補完シートを指定タブ初期選択・現在ドラフト基準で開きます。
+    private func openSpecificationLookup(
+        tab: VehicleSpecificationLookupPresentation.LookupTab,
+        isVINEditable: Bool
+    ) {
+        preferredLookupTab = tab
+        let currentProfile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
+        send(.specificationLookupSheetPresented(currentProfile: currentProfile))
+    }
+
+    /// 諸元補完シートの表示バインディングを生成します。
+    private func specificationLookupSheetBinding(isVINEditable: Bool) -> Binding<Bool> {
+        Binding(
+            get: { specificationLookup.isSheetPresented },
+            set: { isPresented in
+                if isPresented {
+                    let currentProfile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
+                    send(.specificationLookupSheetPresented(currentProfile: currentProfile))
+                } else {
+                    send(.specificationLookupSheetDismissed)
+                }
+            }
+        )
     }
 }
 #endif

@@ -79,5 +79,19 @@ final class VehicleManagementStateTests: XCTestCase {
 
         state.registrationOrigin = .garageManual
         XCTAssertFalse(state.isConnectionWorkflowActive)
+
+        state.phase = .idle
+        state.editingVehicle = nil
+        XCTAssertTrue(state.canStartRefresh)
+        XCTAssertTrue(state.canApplyLoadedOutcome)
+
+        state.specificationLookup.isSheetPresented = true
+        XCTAssertFalse(state.canStartRefresh)
+        XCTAssertFalse(state.canApplyLoadedOutcome)
+        state.specificationLookup.isSheetPresented = false
+
+        state.specificationLookup.phase = .runningOCR
+        XCTAssertFalse(state.canStartRefresh)
+        XCTAssertFalse(state.canApplyLoadedOutcome)
     }
 }

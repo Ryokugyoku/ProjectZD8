@@ -208,6 +208,7 @@ struct MacOSGarageView: View {
             vehicle: vehicle,
             editingSessionID: state.editingSessionID,
             photoRevision: state.photoRevision,
+            specificationLookup: state.specificationLookup,
             isSaving: state.isSaving,
             isRegistration: state.phase == .registering,
             registrationOrigin: state.registrationOrigin,

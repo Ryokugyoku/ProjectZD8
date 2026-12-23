@@ -15,6 +15,7 @@ extension VehicleManagementModel {
             state.isSaving = true
             state.editorFailureKey = nil
             photoImportTask?.cancel(); photoImportTask = nil
+            cancelSpecificationLookupTasks()
             enqueueStorageTask(for: expectedAccount, isLoad: false) { [weak self] in
                 await self?.save(vehicle, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
             }
@@ -73,6 +74,7 @@ extension VehicleManagementModel {
         identificationTask?.cancel(); identificationTask = nil
         persistenceTask?.cancel(); persistenceTask = nil
         photoImportTask?.cancel(); photoImportTask = nil
+        cancelSpecificationLookupTasks()
         analysisPreferencesTasks.values.forEach { $0.cancel() }; analysisPreferencesTasks.removeAll()
         setConnectionIdentificationActive(false)
         accountIdentifier = normalized
@@ -197,6 +199,7 @@ extension VehicleManagementModel {
         origin: VehicleManagementState.RegistrationOrigin?
     ) {
         persistenceFlow.applySavedProfile(saved, to: &state, specialModelCodes: nil)
+        state.specificationLookup.resetSession()
         if let codes = pidSettings.specialModelCodes(for: state.vehicles) {
             state.specialPIDModelCodeByVehicleID = codes
         }
@@ -236,9 +239,11 @@ extension VehicleManagementModel {
         state.phase = .idle
         switch outcome {
         case .deleted:
+            cancelSpecificationLookupAndReset(resetPatch: true)
             persistenceFlow.applyDeletedCleanup(id: id, reloadedVehicles: nil, to: &state)
             state.failureKey = nil; vehicleSessionsDidDelete(); vehicleMaintenanceDidDelete()
         case let .deletedButSyncFailed(reloadedVehicles):
+            cancelSpecificationLookupAndReset(resetPatch: true)
             persistenceFlow.applyDeletedCleanup(id: id, reloadedVehicles: reloadedVehicles, to: &state)
             state.failureKey = "garage.error.sync"; vehicleSessionsDidDelete(); vehicleMaintenanceDidDelete()
         case .activeSession:

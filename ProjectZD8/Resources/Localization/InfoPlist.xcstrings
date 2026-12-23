@@ -54,19 +54,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The camera is used to take photos for maintenance and damage records."
+            "value" : "The camera is used to take photos for maintenance and damage records, and to scan vehicle documents for specification lookup."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cámara se utiliza para tomar fotos de los registros de mantenimiento y daños."
+            "value" : "La cámara se utiliza para tomar fotos de los registros de mantenimiento y daños, y para escanear documentos del vehículo y extraer sus especificaciones."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整備や傷の記録に写真を撮るためにカメラを使用します。"
+            "value" : "整備や傷の記録の写真撮影、および車検証などの車両書類スキャンによる諸元読み取りのためにカメラを使用します。"
           }
         }
       }
