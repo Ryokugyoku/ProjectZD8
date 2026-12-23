@@ -77,4 +77,25 @@ struct VehicleEditorDraft: Equatable, Sendable {
             inspectionDueDate: resolvedInspectionDueDate
         )
     }
+
+    /// 諸元差分適用世代が進んだ場合のみ、採用項目パッチを編集中ドラフトへ安全に反映します。
+    ///
+    /// 責務: 未採用項目・写真・VIN 入力・メモ・検査期限・各種識別子を破壊せず、新しい世代の採用差分だけを同期します。
+    /// - Parameters:
+    ///   - patch: 適用対象の採用項目パッチ。
+    ///   - latestRevision: 状態管理側が公開する最新の適用世代番号。
+    ///   - lastAppliedRevision: ビュー側が既に反映済みの世代番号。
+    /// - Returns: ドラフト内容が更新された場合は `true`。
+    @discardableResult
+    mutating func applySpecificationPatchIfNeeded(
+        _ patch: VehicleSpecificationDraftPatch?,
+        latestRevision: Int,
+        lastAppliedRevision: inout Int
+    ) -> Bool {
+        guard latestRevision > lastAppliedRevision else { return false }
+        lastAppliedRevision = latestRevision
+        guard let patch, !patch.isEmpty else { return false }
+        patch.applying(to: &self)
+        return true
+    }
 }

@@ -35,13 +35,14 @@ struct IOSApplicationRoot {
     static func make() -> IOSApplicationRoot {
         let postSessionProcessing = IOSPostSessionProcessingComposition()
         let accountSettings = IOSApplicationComposition.makeAccountSettingsModel()
+        let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in
+            accountSettings?.currentLocale ?? .autoupdatingCurrent
+        }
         weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = ApplicationRootAssembly.makeFoundation(
             IOSApplicationComposition.self,
             synchronizationCoordinator: postSessionProcessing.synchronizationCoordinator,
-            narrativeLocaleProvider: { [weak accountSettings] in
-                accountSettings?.currentLocale ?? .autoupdatingCurrent
-            },
+            narrativeLocaleProvider: localeProvider,
             sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) },
             analysisDataDidChange: {
                 weakAnalysisWorkspace?.send(.dataChanged(nil))
@@ -70,6 +71,7 @@ struct IOSApplicationRoot {
             coordinator: coordinator,
             liveTelemetry: liveTelemetry,
             maintenance: maintenance,
+            localeProvider: localeProvider,
             analysisDataDidChange: {
                 weakAnalysisWorkspace?.send(.dataChanged(nil))
             }
@@ -310,6 +312,7 @@ struct IOSApplicationRoot {
         coordinator: VehicleRecordingCoordinator,
         liveTelemetry: LiveTelemetryModel,
         maintenance: MaintenanceModel,
+        localeProvider: @escaping @Sendable () -> Locale,
         analysisDataDidChange: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
         let history = foundation.history
@@ -323,6 +326,7 @@ struct IOSApplicationRoot {
             database: foundation.database,
             vehicleRepository: foundation.vehicleRepository,
             connectionSessionRepository: foundation.storage.sessions,
+            localeProvider: localeProvider,
             performSynchronizedHistoryOperation: {
                 try await foundation.logHistorySynchronizationCoordinator.perform($0)
             },

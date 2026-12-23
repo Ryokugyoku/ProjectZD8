@@ -75,6 +75,8 @@ struct VehicleManagementState: Equatable {
     var activityByVehicleID: [VehicleID: VehicleActivitySummary] = [:]
     /// 対応登録済みの車種専用 PID 型式です。
     var specialPIDModelCodeByVehicleID: [VehicleID: String] = [:]
+    /// 車両諸元自動補完・書類 OCR・差分プレビューの一時状態です。
+    var specificationLookup = VehicleSpecificationLookupState()
 
     /// iOS の Home タブを車両識別・登録画面へ切り替えるべきかを返します。
     ///
@@ -107,18 +109,24 @@ struct VehicleManagementState: Equatable {
 
     /// 一覧再読込を開始できる状態かどうかを返します。
     ///
-    /// 責務: 編集中や保存・削除中に自動・手動の一覧読込が割り込まないよう判定します。
+    /// 責務: 編集中・諸元補完中や保存・削除中に自動・手動の一覧読込が割り込まないよう判定します。
     var canStartRefresh: Bool {
-        phase == .idle && editingVehicle == nil && !isPersistenceBusy
+        phase == .idle
+            && editingVehicle == nil
+            && !isPersistenceBusy
+            && !specificationLookup.isSheetPresented
+            && !specificationLookup.phase.isBusy
     }
 
     /// 読込結果を現在状態へ上書き反映してよいかどうかを返します。
     ///
-    /// 責務: 編集中・登録中・識別中・確認中など別フローへ遷移済みの状態を古い同期結果で壊さないよう判定します。
+    /// 責務: 編集中・諸元補完中・登録中・識別中・確認中など別フローへ遷移済みの状態を古い同期結果で壊さないよう判定します。
     var canApplyLoadedOutcome: Bool {
         (phase == .loading || phase == .idle)
             && editingVehicle == nil
             && !isConnectionWorkflowActive
+            && !specificationLookup.isSheetPresented
+            && !specificationLookup.phase.isBusy
     }
 
     /// 接続時の OBD 識別またはその直後の登録フローが進行中かどうかを返します。

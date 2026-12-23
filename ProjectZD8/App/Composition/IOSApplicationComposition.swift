@@ -92,13 +92,14 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
-    /// GRDB ローカル正本＋CloudKit 同期と iOS Bluetooth 識別境界を注入した車両管理モデルを生成します。
+    /// GRDB ローカル正本＋CloudKit 同期と iOS Bluetooth 識別・PR2 諸元補完境界を注入した車両管理モデルを生成します。
     ///
-    /// 責務: iOS の車両保存・双方向同期・カスケード削除・識別境界を VehicleManagement へ結び付けます。
+    /// 責務: iOS の車両保存・双方向同期・カスケード削除・識別境界と `localeProvider` を VehicleManagement へ結び付けます。
     static func makeVehicleManagementModel(
         database: ApplicationDatabaseConnection,
         vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
+        localeProvider: @escaping @Sendable () -> Locale,
         performSynchronizedHistoryOperation: @escaping @MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void = { try await $0() },
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void = {},
         vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void = {},
@@ -110,39 +111,15 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
-        let factory = ProductDatabaseRepositoryFactory()
-        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
-        let synchronizeVehicles = SynchronizeVehiclesUseCase(
-            localRepository: vehicleRepository,
-            remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
-        )
-        let maintenanceCascadeDeletion = VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
-            localRepository: factory.makeMaintenanceRecordRepository(database: database),
-            remoteStore: CloudKitMaintenanceRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            photoStore: CloudKitMaintenancePhotoRemoteStore(recordStore: CKDatabasePrivateRecordStore()),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
-        )
-        return VehicleManagementModel(
-            state: VehicleManagementState(),
-            repository: vehicleRepository,
+        VehicleManagementModelComposition.makeModel(
+            database: database,
+            vehicleRepository: vehicleRepository,
+            connectionSessionRepository: connectionSessionRepository,
             identifyForConnection: makeVehicleIdentificationUseCase(),
-            photoImporter: VehiclePhotoFileImporter(),
-            pidCapabilityRepository: pidCapabilityRepository,
+            pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
-            loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase(repository: connectionSessionRepository),
-            deleteVehicleWithSessions: DeleteVehicleWithSessionsUseCase(
-                sessionRepository: connectionSessionRepository,
-                localSessionErasureRepository: connectionSessionRepository,
-                sessionTransferRepository: ConnectionSessionLocationTrackSyncComposition.makeErasingTransferRepository(),
-                vehicleRepository: vehicleRepository,
-                maintenanceCascadeDeletion: maintenanceCascadeDeletion,
-                pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(repository: pidCapabilityRepository),
-                synchronizeVehicles: synchronizeVehicles,
-                performSynchronized: performSynchronizedHistoryOperation
-            ),
-            synchronizeVehicles: synchronizeVehicles,
+            localeProvider: localeProvider,
+            performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,
             vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
             connectionVehicleDidResolve: connectionVehicleDidResolve,

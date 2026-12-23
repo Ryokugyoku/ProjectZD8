@@ -15,15 +15,12 @@ enum ApplicationRootAssembly {
     /// - Returns: ルートが保持するモデル一式。
     static func makeModels<Platform: ApplicationPlatformComposing>(_ platform: Platform.Type) -> ApplicationRootModels {
         let accountSettings = Platform.makeAccountSettingsModel()
+        let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in accountSettings?.currentLocale ?? .autoupdatingCurrent }
         weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = makeFoundation(
             platform,
-            narrativeLocaleProvider: { [weak accountSettings] in
-                accountSettings?.currentLocale ?? .autoupdatingCurrent
-            },
-            analysisDataDidChange: {
-                weakAnalysisWorkspace?.send(.dataChanged(nil))
-            }
+            narrativeLocaleProvider: localeProvider,
+            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         let repository = foundation.storage.sessions
         let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
@@ -43,6 +40,7 @@ enum ApplicationRootAssembly {
             maintenance: maintenance,
             lifecycle: foundation.lifecycle,
             liveTelemetry: liveTelemetry,
+            localeProvider: localeProvider,
             synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
             analysisDataDidChange: {
                 weakAnalysisWorkspace?.send(.dataChanged(nil))
@@ -413,6 +411,7 @@ enum ApplicationRootAssembly {
         maintenance: MaintenanceModel,
         lifecycle: ConnectionSessionLifecycleModel,
         liveTelemetry: LiveTelemetryModel,
+        localeProvider: @escaping @Sendable () -> Locale,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
         analysisDataDidChange: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
@@ -425,6 +424,7 @@ enum ApplicationRootAssembly {
             database: database,
             vehicleRepository: vehicleRepository,
             connectionSessionRepository: repository,
+            localeProvider: localeProvider,
             performSynchronizedHistoryOperation: { try await synchronizationCoordinator.perform($0) },
             vehicleSessionsDidDelete: {
                 history.send(.refreshRequested)

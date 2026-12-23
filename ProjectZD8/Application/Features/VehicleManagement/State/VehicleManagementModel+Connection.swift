@@ -7,11 +7,15 @@ extension VehicleManagementModel {
     ///
     /// 責務: 写真削除時は取込タスクを停止し、編集・登録開始時は一覧読込タスクを停止して競合を防ぎます。
     func applyProfileEditingAction(_ action: VehicleManagementAction) {
+        let previousEditingSessionID = state.editingSessionID
         if case .photoRemoved = action {
             photoImportTask?.cancel()
             photoImportTask = nil
         }
         profileEditing.apply(action, to: &state)
+        if state.editingSessionID != previousEditingSessionID {
+            cancelSpecificationLookupAndReset(resetPatch: true)
+        }
         if state.isEditingOrRegistering {
             loadTask?.cancel()
             loadTask = nil
@@ -41,6 +45,7 @@ extension VehicleManagementModel {
     func cancelEditingAndIdentification(for action: VehicleManagementAction) {
         photoImportTask?.cancel()
         photoImportTask = nil
+        cancelSpecificationLookupAndReset(resetPatch: true)
         persistenceTask?.cancel()
         persistenceTask = nil
         profileEditing.apply(action, to: &state)
@@ -74,6 +79,7 @@ extension VehicleManagementModel {
     func identifyVehicle(using endpoint: OBDConnectionEndpoint, expectedAccount: String, expectedGeneration: UInt) async {
         guard isCurrentAccount(expectedAccount, generation: expectedGeneration), state.phase != .identifying else { return }
         setConnectionIdentificationActive(true)
+        cancelSpecificationLookupAndReset(resetPatch: true)
         state.connectionEndpoint = endpoint; state.pendingIdentification = nil
         state.editingVehicle = nil; state.editingSessionID = nil; state.registrationOrigin = nil
         state.phase = .identifying; state.failureKey = nil; state.identificationFailureStage = nil

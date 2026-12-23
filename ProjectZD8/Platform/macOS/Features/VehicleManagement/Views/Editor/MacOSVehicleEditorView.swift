@@ -9,6 +9,10 @@ struct MacOSVehicleEditorView: View {
     @State private var draft: VehicleEditorDraft
     /// 写真ファイル選択ダイアログの表示状態です。
     @State private var isPhotoImporterPresented = false
+    /// 諸元補完シートを開く際に初期表示するタブです。
+    @State private var preferredLookupTab: VehicleSpecificationLookupPresentation.LookupTab = .catalog
+    /// 既に `@State draft` へ反映済みの諸元パッチ世代番号です。
+    @State private var appliedSpecificationRevision: Int
     /// タイトル文言解決に追従する環境のロケールです。
     @Environment(\.locale) private var locale
     /// 日付ピッカーの暦日に追従する環境のカレンダーです。
@@ -19,6 +23,8 @@ struct MacOSVehicleEditorView: View {
     let editingSessionID: UUID?
     /// 写真選択・削除による変化を反映するための世代番号です。
     let photoRevision: UInt
+    /// 車両諸元自動補完・OCR・差分プレビューの状態です。
+    let specificationLookup: VehicleSpecificationLookupState
     /// 保存処理の実行中フラグです。
     let isSaving: Bool
     /// 新規登録フローかどうかです。
@@ -37,6 +43,7 @@ struct MacOSVehicleEditorView: View {
         vehicle: VehicleProfile,
         editingSessionID: UUID? = nil,
         photoRevision: UInt = 0,
+        specificationLookup: VehicleSpecificationLookupState = VehicleSpecificationLookupState(),
         isSaving: Bool = false,
         isRegistration: Bool = false,
         registrationOrigin: VehicleManagementState.RegistrationOrigin? = nil,
@@ -44,9 +51,11 @@ struct MacOSVehicleEditorView: View {
         send: @escaping (VehicleManagementAction) -> Void
     ) {
         _draft = State(initialValue: VehicleEditorDraft(vehicle: vehicle))
+        _appliedSpecificationRevision = State(initialValue: specificationLookup.specificationRevision)
         self.vehicle = vehicle
         self.editingSessionID = editingSessionID
         self.photoRevision = photoRevision
+        self.specificationLookup = specificationLookup
         self.isSaving = isSaving
         self.isRegistration = isRegistration
         self.registrationOrigin = registrationOrigin
@@ -82,13 +91,30 @@ struct MacOSVehicleEditorView: View {
                 send(.photoSelected(url))
             }
         }
+        .sheet(isPresented: specificationLookupSheetBinding(isVINEditable: isVINEditable)) {
+            MacOSVehicleSpecificationLookupSheet(
+                currentProfile: specificationLookup.targetDraftProfile
+                    ?? draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar),
+                initialTab: preferredLookupTab,
+                lookupState: specificationLookup,
+                send: send
+            )
+        }
         .onAppear { prepareEnergySourcesForEditing() }
         .onChange(of: editingSessionID) { _, _ in
             draft = VehicleEditorDraft(vehicle: vehicle, calendar: calendar)
+            appliedSpecificationRevision = specificationLookup.specificationRevision
             prepareEnergySourcesForEditing()
         }
         .onChange(of: photoRevision) { _, _ in
             draft.profile.photoData = vehicle.photoData
+        }
+        .onChange(of: specificationLookup.specificationRevision) { _, newRevision in
+            _ = draft.applySpecificationPatchIfNeeded(
+                specificationLookup.lastAppliedSpecificationPatch,
+                latestRevision: newRevision,
+                lastAppliedRevision: &appliedSpecificationRevision
+            )
         }
         .accessibilityIdentifier("macos-vehicle-editor")
     }
@@ -215,17 +241,24 @@ struct MacOSVehicleEditorView: View {
 
     /// 右側の入力セクション群を構築します。
     ///
-    /// 責務: 編集ドラフトのバインディングとエネルギー源制約をフォーム部品へ接続します。
+    /// 責務: 自動補完カード・編集ドラフトのバインディング・エネルギー源制約をフォーム部品へ接続します。
     /// - Parameter isVINEditable: VIN 編集を許可するかどうか。
     /// - Returns: 入力セクション群ビュー。
     private func formSectionsView(isVINEditable: Bool) -> some View {
-        MacOSVehicleEditorFormSections(
-            draft: $draft,
-            isVINEditable: isVINEditable,
-            powertrain: powertrainSelection,
-            energySource: energySourceSelection,
-            availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain)
-        )
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+            MacOSVehicleEditorSpecificationAssistCard(
+                isSaving: isSaving,
+                onOpenCatalogLookup: { openSpecificationLookup(tab: .catalog, isVINEditable: isVINEditable) },
+                onOpenDocumentOCR: { openSpecificationLookup(tab: .documentOCR, isVINEditable: isVINEditable) }
+            )
+            MacOSVehicleEditorFormSections(
+                draft: $draft,
+                isVINEditable: isVINEditable,
+                powertrain: powertrainSelection,
+                energySource: energySourceSelection,
+                availableEnergySources: VehicleEnergySourcePolicy.availableSources(for: draft.profile.powertrain)
+            )
+        }
         .frame(maxWidth: .infinity)
     }
 
@@ -272,6 +305,35 @@ struct MacOSVehicleEditorView: View {
     private func submitSave(isVINEditable: Bool) {
         let profile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
         send(.vehicleSaved(profile))
+    }
+
+    /// 補完シートを指定タブ初期選択・現在ドラフト基準で開きます。
+    ///
+    /// 責務: 手入力中のドラフト内容を保持したまま諸元補完シート表示を要求します。
+    private func openSpecificationLookup(
+        tab: VehicleSpecificationLookupPresentation.LookupTab,
+        isVINEditable: Bool
+    ) {
+        preferredLookupTab = tab
+        let currentProfile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
+        send(.specificationLookupSheetPresented(currentProfile: currentProfile))
+    }
+
+    /// 諸元補完シートの表示バインディングを生成します。
+    ///
+    /// 責務: シートの開閉操作を `VehicleManagementAction` へ変換します。
+    private func specificationLookupSheetBinding(isVINEditable: Bool) -> Binding<Bool> {
+        Binding(
+            get: { specificationLookup.isSheetPresented },
+            set: { isPresented in
+                if isPresented {
+                    let currentProfile = draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar)
+                    send(.specificationLookupSheetPresented(currentProfile: currentProfile))
+                } else {
+                    send(.specificationLookupSheetDismissed)
+                }
+            }
+        )
     }
 }
 #endif

@@ -55,4 +55,35 @@ enum VehicleManagementAction {
     case connectionSessionActivityChanged(isSessionActive: Bool)
     /// 未登録車両として開始・継続された接続セッションの識別観測を通知します。
     case unregisteredSessionIdentificationChanged(VehicleIdentificationSnapshot?)
+    /// 車両諸元自動補完・書類 OCR シートを開きます（任意で現在の編集中ドラフトを比較基準に渡します）。
+    case specificationLookupSheetPresented(currentProfile: VehicleProfile? = nil)
+    /// 車両諸元自動補完・書類 OCR シートを閉じ、進行中の補完タスクを中止します。
+    case specificationLookupSheetDismissed
+    /// オフライン車種辞書・VIN 判定による諸元検索を実行します。
+    case specificationCatalogSearchRequested(
+        query: VehicleSpecificationQuery? = nil,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// 書類画像または PDF から OCR・構造化抽出による諸元補完を実行します。
+    case specificationDocumentOCRRequested(
+        source: VehicleDocumentSource,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// 補完候補1件を選択して確認・差分プレビューを生成します。
+    case specificationSuggestionSelected(
+        VehicleSpecificationSuggestion,
+        currentProfile: VehicleProfile? = nil
+    )
+    /// 差分プレビュー内の指定項目の採用選択を切り替えます。
+    case specificationDiffFieldToggled(VehicleSpecificationDiffPreview.Field)
+    /// 差分プレビュー内の採用可能な全項目を一括選択または全解除します。
+    case specificationDiffAllSelectionChanged(isSelected: Bool)
+    /// 差分プレビューの採用項目だけを編集中ドラフトへ適用して補完シートを閉じます。
+    case specificationDiffApplied
+    /// 差分プレビューから候補一覧・検索画面へ戻ります。
+    case specificationDiffReturned
+    /// 進行中の諸元補完・OCR 処理をキャンセルします。
+    case specificationLookupCancelled
+    /// 諸元補完シート内のエラー表示を消去します。
+    case specificationLookupErrorCleared
 }

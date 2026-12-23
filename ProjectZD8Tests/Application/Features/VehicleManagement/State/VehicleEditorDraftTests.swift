@@ -98,4 +98,76 @@ final class VehicleEditorDraftTests: XCTestCase {
             VehicleInspectionDeadlineStatus.normalizedStorageDate(from: referenceDate, in: tokyoCalendar)
         )
     }
+
+    /// 諸元差分適用世代が進んだ場合のみ採用項目パッチが反映され、重複・空パッチでは手入力や写真が壊れないことを検証します。
+    ///
+    /// 責務: `applySpecificationPatchIfNeeded` の世代スキップ・空パッチ通過・採用項目のみ反映を保証します。
+    func testApplySpecificationPatchIfNeededRespectsRevisionAndPreservesUserEdits() {
+        let photo = Data([0xAA, 0xBB])
+        let original = VehicleProfile(
+            vin: "JF1ZD8A0000000001",
+            name: "My BRZ",
+            manufacturer: "",
+            engineModel: "",
+            note: "Keep memo",
+            photoData: photo,
+            modelCode: "OLD"
+        )
+        var draft = VehicleEditorDraft(vehicle: original)
+        draft.vinInput = "CUSTOM-VIN"
+        draft.modelCodeInput = "CUSTOM-CODE"
+
+        let patch = VehicleSpecificationDraftPatch(
+            adoptedFields: [.manufacturer, .engineModel],
+            manufacturer: "Subaru",
+            name: nil,
+            modelCode: nil,
+            engineModel: "FA24",
+            powertrain: nil,
+            energySources: nil,
+            tankCapacityLiters: nil,
+            modelYear: nil
+        )
+        var lastAppliedRevision = 1
+
+        XCTAssertFalse(
+            draft.applySpecificationPatchIfNeeded(patch, latestRevision: 1, lastAppliedRevision: &lastAppliedRevision)
+        )
+        XCTAssertEqual(lastAppliedRevision, 1)
+        XCTAssertEqual(draft.profile.manufacturer, "")
+
+        XCTAssertFalse(
+            draft.applySpecificationPatchIfNeeded(nil, latestRevision: 2, lastAppliedRevision: &lastAppliedRevision)
+        )
+        XCTAssertEqual(lastAppliedRevision, 2)
+        XCTAssertEqual(draft.profile.manufacturer, "")
+
+        let emptyPatch = VehicleSpecificationDraftPatch(
+            adoptedFields: [],
+            manufacturer: nil,
+            name: nil,
+            modelCode: nil,
+            engineModel: nil,
+            powertrain: nil,
+            energySources: nil,
+            tankCapacityLiters: nil,
+            modelYear: nil
+        )
+        XCTAssertFalse(
+            draft.applySpecificationPatchIfNeeded(emptyPatch, latestRevision: 3, lastAppliedRevision: &lastAppliedRevision)
+        )
+        XCTAssertEqual(lastAppliedRevision, 3)
+
+        XCTAssertTrue(
+            draft.applySpecificationPatchIfNeeded(patch, latestRevision: 4, lastAppliedRevision: &lastAppliedRevision)
+        )
+        XCTAssertEqual(lastAppliedRevision, 4)
+        XCTAssertEqual(draft.profile.manufacturer, "Subaru")
+        XCTAssertEqual(draft.profile.engineModel, "FA24")
+        XCTAssertEqual(draft.profile.name, "My BRZ")
+        XCTAssertEqual(draft.profile.note, "Keep memo")
+        XCTAssertEqual(draft.profile.photoData, photo)
+        XCTAssertEqual(draft.vinInput, "CUSTOM-VIN")
+        XCTAssertEqual(draft.modelCodeInput, "CUSTOM-CODE")
+    }
 }
