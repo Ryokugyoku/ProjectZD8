@@ -200,7 +200,8 @@ final class IOSRecordingSessionActivityDriver {
             vehicleID: vehicleID,
             vehicleName: vehicleName,
             sessionStartedAt: sourceSession?.startedAt,
-            sessionEndedAt: sessionEndedAt
+            sessionEndedAt: sessionEndedAt,
+            acquisitionLoadSummary: telemetry.lastAcquisitionLoadSummary
         )
     }
 

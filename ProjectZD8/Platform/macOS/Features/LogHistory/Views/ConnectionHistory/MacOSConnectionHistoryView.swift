@@ -35,6 +35,8 @@ struct MacOSConnectionHistoryView: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 指定車両の全体解析ハブを開くコールバックです。
     let openAnalysisHub: (VehicleID) -> Void
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
 
@@ -130,7 +132,8 @@ struct MacOSConnectionHistoryView: View {
                 sendRouteAnalysis: sendRouteAnalysis,
                 roadRegulationReviewState: roadRegulationReviewState,
                 sendRoadRegulationReview: sendRoadRegulationReview,
-                metrics: metrics
+                metrics: metrics,
+                openVehiclePIDSettings: openVehiclePIDSettings
             )
             .frame(
                 minWidth: MacOSConnectionHistoryMetrics.detailMinWidth,
@@ -217,6 +220,7 @@ struct MacOSConnectionHistoryView: View {
                     sendRoadRegulationReview: sendRoadRegulationReview,
                     isDeleting: state.deletingSessionID == session.id,
                     showsBackButton: true,
+                    openVehiclePIDSettings: openVehiclePIDSettings,
                     back: { navigationState.returnToVehicleSessionList() }
                 )
                 // 押し込み表示のときだけ詳細タイトルにし、2 ペイン表示ではウインドウタイトルを「接続履歴」のまま保つ。

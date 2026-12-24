@@ -37,6 +37,8 @@ struct IOSConnectionHistoryView: View {
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
     /// 走行KPIの操作をApplicationへ通知します。
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
 
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
@@ -194,7 +196,8 @@ struct IOSConnectionHistoryView: View {
                 sendRoadRegulationReview: sendRoadRegulationReview,
                 isDeleting: state.deletingSessionID == session.id,
                 drivingKPIState: drivingKPIState,
-                sendDrivingKPI: sendDrivingKPI
+                sendDrivingKPI: sendDrivingKPI,
+                openVehiclePIDSettings: openVehiclePIDSettings
             )
         }
     }

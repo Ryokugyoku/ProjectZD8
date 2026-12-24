@@ -98,7 +98,10 @@ struct RecordingSessionLiveActivityWidget: Widget {
     @ViewBuilder
     private static func expandedBottom(state: RecordingSessionActivityAttributes.ContentState) -> some View {
         if let summary = state.endedSummary {
-            RecordingSessionLiveActivityEndedMaximumsRow(summary: summary)
+            VStack(spacing: RecordingSessionLiveActivityMetrics.endedNoticeSpacing) {
+                RecordingSessionLiveActivityEndedMaximumsRow(summary: summary)
+                RecordingSessionLiveActivityEndedLoadNoticeView(noticeKey: summary.pollingLoadNoticeKey)
+            }
         } else {
             VStack(spacing: RecordingSessionLiveActivityMetrics.sectionSpacing) {
                 RecordingSessionLiveActivityMetricsRow(state: state)

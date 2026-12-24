@@ -34,6 +34,8 @@ struct MacOSConnectionSessionDetailView: View {
     let isDeleting: Bool
     /// 戻るボタンを表示するかを示します（2 ペイン埋め込み時は `false`、ドリルダウン時は `true`）。
     var showsBackButton = false
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 車両セッション一覧へ戻る一時的な画面遷移操作です。
     let back: () -> Void
     /// 画面の環境ロケールです。
@@ -129,6 +131,7 @@ struct MacOSConnectionSessionDetailView: View {
                 onRetry: { sendDrivingRoute(.retryRequested) }
             )
             drivingKPISection
+            acquisitionLoadSection
             storageMetricsGrid
             MacOSConnectionSessionDetailTrainingCard(
                 isTrainingReady: formatter.isTrainingReady(session),
@@ -255,6 +258,17 @@ struct MacOSConnectionSessionDetailView: View {
     private var drivingKPISection: some View {
         if drivingKPIState.sessionID == session.id {
             drivingKPISectionContent(for: drivingKPIState.phase)
+        }
+    }
+
+    /// 取得負荷と実測更新レートの振り返りセクションです。未計測時は非表示にします。
+    @ViewBuilder
+    private var acquisitionLoadSection: some View {
+        if let presentation = ConnectionSessionDetailLoadPresentation.make(from: session, locale: locale) {
+            MacOSConnectionSessionDetailLoadCard(
+                presentation: presentation,
+                onReviewPIDSettings: openVehiclePIDSettings
+            )
         }
     }
 

@@ -32,6 +32,8 @@ struct MacOSConnectionHistoryDetailPane: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
 
     /// 選択中セッションの詳細、または未選択時の案内表示を描画します。
     ///
@@ -54,6 +56,7 @@ struct MacOSConnectionHistoryDetailPane: View {
                 sendRoadRegulationReview: sendRoadRegulationReview,
                 isDeleting: state.deletingSessionID == session.id,
                 showsBackButton: false,
+                openVehiclePIDSettings: openVehiclePIDSettings,
                 back: {}
             )
             .id(session.id)

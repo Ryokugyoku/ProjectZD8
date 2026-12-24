@@ -135,6 +135,50 @@ final class GRDBConnectionSessionRepository:
         }
     }
 
+    /// 終了済みセッションの取得負荷要約をローカル専用列へ原子的に非破壊保存します。
+    ///
+    /// 責務: 所有者一致かつ終了済み・未集計のセッション行だけを原子的 `UPDATE` で更新し、
+    /// ローカル専用指標であるため `metadataPendingPublish` は変更しません。
+    /// - Parameters:
+    ///   - summary: 保存する取得負荷要約。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新が適用された最新セッション。対象不在・他アカウント・未終了・既に負荷要約保存済みの場合は `nil`。
+    /// - Throws: SQLite書込みまたは読戻し検証に失敗した場合のエラー。
+    func saveAcquisitionLoadSummary(
+        _ summary: ConnectionSessionAcquisitionLoadSummary,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        let key = sessionID.rawValue.uuidString.lowercased()
+        let validElapsed = summary.validElapsedSeconds.isFinite ? max(0.0, summary.validElapsedSeconds) : 0.0
+        let avgRound = summary.averageRoundDurationSeconds.flatMap { ($0.isFinite && $0 >= 0) ? $0 : nil }
+        let highRate = summary.effectiveStandardHighRateHz.flatMap { ($0.isFinite && $0 >= 0) ? $0 : nil }
+        return try databaseQueue.write { database in
+            let updatedCount = try ConnectionSessionRecord
+                .filter(Column("id") == key)
+                .filter(Column("accountIdentifier") == accountIdentifier)
+                .filter(Column("endedAt") != nil)
+                .filter(Column("acquisitionLoadCompletedBatchCount") == nil)
+                .updateAll(
+                    database,
+                    Column("acquisitionLoadValidElapsedSeconds").set(to: validElapsed),
+                    Column("acquisitionLoadCompletedBatchCount").set(to: max(0, summary.completedBatchCount)),
+                    Column("acquisitionLoadAverageRoundDurationSeconds").set(to: avgRound),
+                    Column("acquisitionLoadEffectiveStandardHighRateHz").set(to: highRate),
+                    Column("acquisitionLoadHasExtendedHeaderPID").set(to: summary.hasExtendedHeaderPID),
+                    Column("acquisitionLoadActivePIDCount").set(to: max(0, summary.activePIDCount)),
+                    Column("acquisitionLoadHighFrequencyPIDCount").set(to: max(0, summary.highFrequencyPIDCount)),
+                    Column("acquisitionLoadIsRateDegradedOrHighLoad").set(to: summary.isRateDegradedOrHighLoad)
+                )
+            guard updatedCount == 1,
+                  let updated = try fetchSessionWithRecord(sessionID, database: database) else {
+                return nil
+            }
+            return try sessionWithActualLocalRawSummary(updated.session, database: database)
+        }
+    }
+
     /// 指定アカウントの接続セッションを新しい順で復元します。
     ///
     /// 責務: 1件のアカウント識別子に一致するGRDBレコードをDomain履歴へ復元します。

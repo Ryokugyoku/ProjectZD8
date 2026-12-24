@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `RecordingSessionActivityContentStateMapper` の終了表示(`endedSummary`)の変換を確認します。
 @MainActor
@@ -55,5 +56,37 @@ final class RecordingSessionActivityContentStateMapperEndedSummaryTests: XCTestC
         )
         XCTAssertEqual(decoded, state)
         XCTAssertEqual(decoded.endedSummary?.drivingSeconds, 60)
+    }
+
+    /// 責務: 負荷注意キーあり/なしの両方が `Attributes.EndedSummary.pollingLoadNoticeKey` へ正確に写像されることを確認します。
+    func testEndedSummaryMapsPollingLoadNoticeKey() {
+        let degraded = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200, completedBatchCount: 20, averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5, hasExtendedHeaderPID: true,
+            activePIDCount: 25, highFrequencyPIDCount: 8, isRateDegradedOrHighLoad: true
+        )
+        let normal = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200, completedBatchCount: 200, averageRoundDurationSeconds: 1.0,
+            effectiveStandardHighRateHz: 1.0, hasExtendedHeaderPID: false,
+            activePIDCount: 10, highFrequencyPIDCount: 4, isRateDegradedOrHighLoad: false
+        )
+
+        let mapper = RecordingSessionActivityContentStateMapper()
+        let degradedContent = RecordingSessionActivityContent(
+            endedInput: RecordingSessionActivityInput(phase: .idle, acquisitionLoadSummary: degraded),
+            vehicleName: "BRZ", startedAt: startedAt, endedAt: Date(timeIntervalSince1970: 1_200),
+            maximums: RecordingSessionActivityMaximumTracker().maximums, vehiclePhotoFileName: nil
+        )
+        let normalContent = RecordingSessionActivityContent(
+            endedInput: RecordingSessionActivityInput(phase: .idle, acquisitionLoadSummary: normal),
+            vehicleName: "BRZ", startedAt: startedAt, endedAt: Date(timeIntervalSince1970: 1_200),
+            maximums: RecordingSessionActivityMaximumTracker().maximums, vehiclePhotoFileName: nil
+        )
+
+        XCTAssertEqual(
+            mapper.contentState(from: degradedContent).endedSummary?.pollingLoadNoticeKey,
+            "live_activity.session.ended.polling_load_notice"
+        )
+        XCTAssertNil(mapper.contentState(from: normalContent).endedSummary?.pollingLoadNoticeKey)
     }
 }

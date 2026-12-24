@@ -38,6 +38,21 @@ public protocol ConnectionSessionRepository {
         for sessionID: ConnectionSessionID,
         accountIdentifier: String
     ) throws -> ConnectionSession?
+
+    /// 終了済みセッションの取得負荷要約をローカル専用で非破壊保存します。
+    ///
+    /// 責務: 指定アカウントが所有する終了済みかつ負荷要約未保存のセッションに限り、CloudKit再公開フラグを立てずローカルへ保存します。
+    /// - Parameters:
+    ///   - summary: 保存する取得負荷要約。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新が適用された最新セッション。対象不在・他アカウント・未終了・既に負荷要約保存済みの場合は `nil`。
+    /// - Throws: 永続化を完了できない場合の保存先エラー。
+    func saveAcquisitionLoadSummary(
+        _ summary: ConnectionSessionAcquisitionLoadSummary,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession?
 }
 
 /// 既存の接続セッションRepository実装へユーザー停止確認保存の互換動作を提供します。
@@ -79,6 +94,30 @@ extension ConnectionSessionRepository {
             return nil
         }
         target.drivingKPI = kpi
+        try save(target)
+        return target
+    }
+
+    /// 互換実装では所有セッションを検索し、終了済みかつ負荷要約未保存のときだけ `save(_:)` 経由で保存します。
+    ///
+    /// 責務: 既存テスト実装を破壊せず、未終了・他アカウント・既存負荷要約上書きを防ぐ互換動作を提供します。
+    /// - Parameters:
+    ///   - summary: 保存する取得負荷要約。
+    ///   - sessionID: 更新対象の接続セッションID。
+    ///   - accountIdentifier: セッションを所有するAppleアカウント識別子。
+    /// - Returns: 更新を保存できた場合は更新後セッション、条件を満たさない場合は `nil`。
+    /// - Throws: 読込または保存に失敗した場合のエラー。
+    public func saveAcquisitionLoadSummary(
+        _ summary: ConnectionSessionAcquisitionLoadSummary,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        guard var target = try sessions(for: accountIdentifier).first(where: { $0.id == sessionID }),
+              target.endedAt != nil,
+              target.acquisitionLoadSummary == nil else {
+            return nil
+        }
+        target.acquisitionLoadSummary = summary
         try save(target)
         return target
     }

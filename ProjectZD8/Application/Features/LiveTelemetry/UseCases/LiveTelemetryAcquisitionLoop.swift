@@ -73,6 +73,10 @@ actor LiveTelemetryAcquisitionLoop {
     private let stopReasons = LiveTelemetryStopReasonRegistry()
     /// 最後に受けたリンク可用性の通知から分かるリンクの状態です。
     private var linkAvailability = LiveTelemetryLinkAvailability.unknown
+    /// セッション中の完了周回統計とPID構成をインメモリ積算する負荷追跡器です。
+    private var loadTracker = LiveTelemetryAcquisitionLoadTracker()
+    /// 直近に終了した取得世代とそのインメモリ負荷要約です。
+    private var lastLoadSummaryEntry: (generation: UInt, summary: ConnectionSessionAcquisitionLoadSummary)?
 
     /// 取得境界、評価部品、方針、記録境界、clockを固定します。
     ///
@@ -179,6 +183,22 @@ actor LiveTelemetryAcquisitionLoop {
         stopReasons.registeredCount
     }
 
+    /// 停止した取得世代のインメモリ取得負荷要約を返します。
+    ///
+    /// 責務: 実際に取得ループが稼働・終了（`termination != nil`）し、かつ世代が一致する場合のみ負荷要約を返し、
+    /// 準備中停止など未開始世代へ前セッションの値が混入することを防ぎます。
+    /// - Parameters:
+    ///   - generation: 照会対象の取得世代。
+    ///   - termination: `stop(reason:)` が返した終了理由。未稼働時は `nil`。
+    /// - Returns: 停止対象世代の負荷要約。未稼働または世代不一致時は `nil`。
+    func stoppedLoadSummary(
+        forGeneration generation: UInt,
+        termination: LiveTelemetryAcquisitionTermination?
+    ) -> ConnectionSessionAcquisitionLoadSummary? {
+        guard termination != nil, lastLoadSummaryEntry?.generation == generation else { return nil }
+        return lastLoadSummaryEntry?.summary
+    }
+
     /// 件数や経過にかかわらず保存待ちの記録を保存させます。
     ///
     /// 責務: 現在の世代の記録境界へflushを指示し、失敗を世代ごとに保持します。
@@ -223,6 +243,8 @@ actor LiveTelemetryAcquisitionLoop {
         continuation: AsyncStream<LiveTelemetryAcquisitionEvent>.Continuation
     ) async -> LiveTelemetryAcquisitionTermination {
         _ = await previous?.value
+        lastLoadSummaryEntry = nil
+        loadTracker.reset(definitions: input.definitions)
         var termination: LiveTelemetryAcquisitionTermination
         do {
             try await startRecording(input)
@@ -239,6 +261,9 @@ actor LiveTelemetryAcquisitionLoop {
         }
         // 終了処理の待ちの間に届いた停止の結び付けも消し、以後この世代以前へは結び付けさせません。
         stopReasons.discard(through: input.generation)
+        let summary = loadTracker.makeSummary()
+        lastLoadSummaryEntry = (generation: input.generation, summary: summary)
+        continuation.yield(.loadSummaryUpdated(summary))
         continuation.yield(.ended(termination))
         continuation.finish()
         return termination
@@ -341,7 +366,9 @@ actor LiveTelemetryAcquisitionLoop {
                 return cause
             case let .completed(outcome):
                 if let confirmed = cursor.advance(after: outcome) {
-                    continuation.yield(.targetsConfirmed(pollingPolicy.definitionsToPoll(from: confirmed, tick: 0)))
+                    let orderedConfirmed = pollingPolicy.definitionsToPoll(from: confirmed, tick: 0)
+                    loadTracker.updateConfiguration(definitions: orderedConfirmed)
+                    continuation.yield(.targetsConfirmed(orderedConfirmed))
                 }
             }
         }
@@ -366,12 +393,13 @@ actor LiveTelemetryAcquisitionLoop {
         continuation: AsyncStream<LiveTelemetryAcquisitionEvent>.Continuation
     ) async throws -> LiveTelemetryRoundResult {
         let requests = round.map(\.request)
+        let roundStartedAt = now()
         try await recorder?.beginRound(
             LiveTelemetryAcquisitionRoundInput(
                 generation: input.generation,
                 batchOrdinal: cursor.batchOrdinal,
                 policyTick: cursor.tick,
-                startedAt: now(),
+                startedAt: roundStartedAt,
                 requests: requests
             )
         )
@@ -391,6 +419,7 @@ actor LiveTelemetryAcquisitionLoop {
             if let cause = tracker.interruption(nowNanoseconds: clock.nowNanoseconds()) { return .interrupted(cause) }
         }
         try await recorder?.finishRound(generation: input.generation, batchOrdinal: cursor.batchOrdinal)
+        loadTracker.recordCompletedRound(startedAt: roundStartedAt, completedAt: now())
         return .completed(outcome)
     }
 

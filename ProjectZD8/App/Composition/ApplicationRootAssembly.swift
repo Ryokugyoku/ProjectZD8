@@ -160,8 +160,12 @@ enum ApplicationRootAssembly {
             performSynchronized: { try await synchronizationCoordinator.perform($0) }
         )
         let drivingKPI = makeConnectionSessionDrivingKPI(repository: storage.sessions, definitionRepository: definitionRepository, history: history)
+        let loadSummaryFlow = ConnectionSessionLoadSummaryComposition.makeFlow(
+            storage: storage, definitionRepository: definitionRepository, history: history
+        )
         let lifecycle = makeLifecycleModel(
-            platform, storage: storage, history: history, computeDrivingKPI: drivingKPI.useCase, sessionEndPersisted: sessionEndPersisted
+            platform, storage: storage, history: history, computeDrivingKPI: drivingKPI.useCase,
+            loadSummaryFlow: loadSummaryFlow, sessionEndPersisted: sessionEndPersisted
         )
         let sessionLocation = SessionLocationRecordingAssembly.make(
             components: Platform.makeSessionLocationPlatformComponents(), lifecycle: lifecycle, database: database
@@ -341,6 +345,7 @@ enum ApplicationRootAssembly {
         storage: ConnectionSessionStorageDependencies,
         history: ConnectionHistoryModel,
         computeDrivingKPI: ComputeConnectionSessionDrivingKPIUseCase,
+        loadSummaryFlow: ConnectionSessionLoadSummaryFlow,
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void
     ) -> ConnectionSessionLifecycleModel {
         ConnectionSessionLifecycleModel(
@@ -359,7 +364,8 @@ enum ApplicationRootAssembly {
             },
             drivingKPIComputed: { updated in
                 history.send(.sessionDrivingKPIUpdated(updated))
-            }
+            },
+            loadSummaryFlow: loadSummaryFlow
         )
     }
 

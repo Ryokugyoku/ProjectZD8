@@ -11,6 +11,8 @@ nonisolated struct RecordingSessionActivityContent: Equatable, Codable, Sendable
     static let engineSpeedRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
     /// スロットル開度(Service 01 PID 11)です。
     static let throttlePositionRequest = OBDPIDRequest(service: 0x01, pid: 0x11)
+    /// 終了表示の取得負荷・レート低下1行注意のローカライズキーです。
+    static let pollingLoadNoticeKey = "live_activity.session.ended.polling_load_notice"
 
     /// 車両名欄の内容です。
     let vehicle: RecordingSessionActivityVehicleLabel
@@ -75,12 +77,20 @@ nonisolated struct RecordingSessionActivityContent: Equatable, Codable, Sendable
         maximums: RecordingSessionActivityMaximums,
         vehiclePhotoFileName: String?
     ) {
+        let noticeKey = (endedInput.acquisitionLoadSummary?.isRateDegradedOrHighLoad == true)
+            ? Self.pollingLoadNoticeKey
+            : nil
         self.init(
             input: endedInput,
             vehicleName: vehicleName,
             startedAt: startedAt,
             vehiclePhotoFileName: vehiclePhotoFileName,
-            endedSummary: RecordingSessionActivityEndedSummary(startedAt: startedAt, endedAt: endedAt, maximums: maximums)
+            endedSummary: RecordingSessionActivityEndedSummary(
+                startedAt: startedAt,
+                endedAt: endedAt,
+                maximums: maximums,
+                pollingLoadNoticeKey: noticeKey
+            )
         )
     }
 

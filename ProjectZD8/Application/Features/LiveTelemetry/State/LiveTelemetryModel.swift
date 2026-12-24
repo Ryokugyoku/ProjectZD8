@@ -256,6 +256,7 @@ final class LiveTelemetryModel {
             return
         }
         let previousTask = acquisitionTask
+        let stoppedLoopGeneration = generation
         if previousTask != nil, preparationEndedGeneration != generation {
             acquisitionLoop.registerStopReason(reason, forGeneration: generation)
         }
@@ -265,10 +266,19 @@ final class LiveTelemetryModel {
         Task { [weak self, acquisitionLoop, prepareAcquisition] in
             _ = await previousTask?.value
             let termination = await acquisitionLoop.stop(reason: reason)
+            let loadSummary = await acquisitionLoop.stoppedLoadSummary(
+                forGeneration: stoppedLoopGeneration,
+                termination: termination
+            )
             await prepareAcquisition.endSession()
             guard let self, self.generation == generation else { return }
             self.pendingStopGeneration = nil
-            self.finishStop(termination: termination, stopReason: reason, notifiesSessionEnd: shouldNotifySessionEnd)
+            self.finishStop(
+                termination: termination,
+                loadSummary: loadSummary,
+                stopReason: reason,
+                notifiesSessionEnd: shouldNotifySessionEnd
+            )
         }
     }
 
@@ -277,10 +287,12 @@ final class LiveTelemetryModel {
     /// 責務: 停止時の記録失敗を成功扱いせず待機状態・終了通知へ変換し、サインアウト時は取得メモリ状態を消去します。
     private func finishStop(
         termination: LiveTelemetryAcquisitionTermination?,
+        loadSummary: ConnectionSessionAcquisitionLoadSummary?,
         stopReason: ConnectionSessionEndReason,
         notifiesSessionEnd: Bool
     ) {
         if let termination { recordTermination(termination) }
+        if let loadSummary { state.lastAcquisitionLoadSummary = loadSummary }
         applyPendingSamples(force: true)
         systemSleepInhibitor?.setVehicleConnectionActive(false)
         if termination == .recordingFailed {
@@ -374,6 +386,8 @@ final class LiveTelemetryModel {
         case let .phaseChanged(acquisitionPhase):
             acquisitionDiagnostics?.acquisitionPhaseChanged(acquisitionPhase)
             applyPhase(acquisitionPhase)
+        case let .loadSummaryUpdated(summary):
+            state.lastAcquisitionLoadSummary = summary
         case let .ended(termination):
             recordTermination(termination)
             applyPendingSamples(force: true)

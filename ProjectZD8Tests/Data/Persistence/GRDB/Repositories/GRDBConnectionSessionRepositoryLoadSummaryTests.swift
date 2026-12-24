@@ -108,4 +108,88 @@ final class GRDBConnectionSessionRepositoryLoadSummaryTests: XCTestCase {
         let loadedInvalid = try XCTUnwrap(repository.sessions(for: "account").first { $0.id == secondSession.id })
         XCTAssertNil(loadedInvalid.acquisitionLoadSummary)
     }
+
+    /// `saveAcquisitionLoadSummary` が `metadataPendingPublish` を立てず、既存 `drivingKPI` と `stopReviewDecision` を保持することを検証します。
+    ///
+    /// 責務: 終了済み・未集計・所有者一致セッションへの原子的更新が CloudKit 再公開フラグや他メタデータを汚染しないことを確認します。
+    func testSaveAcquisitionLoadSummaryDoesNotSetMetadataPendingPublishAndPreservesKPIAndStopReview() throws {
+        let fixture = try GRDBConnectionSessionRepositoryFixtures()
+        let kpi = ConnectionSessionDrivingKPI(maxRPM: 7_100, computedAt: Date(timeIntervalSince1970: 500))
+        var session = ConnectionSession(
+            accountIdentifier: "account",
+            startedAt: Date(timeIntervalSince1970: 100),
+            drivingKPI: kpi
+        )
+        session.endedAt = Date(timeIntervalSince1970: 320)
+        session.endReason = .connectionLost
+        session.stopReviewDecision = .userInitiated
+        try fixture.repository.save(session)
+        XCTAssertFalse(try fixture.storedRecord(session.id).metadataPendingPublish)
+
+        let summary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 220.0,
+            completedBatchCount: 44,
+            averageRoundDurationSeconds: 1.8,
+            effectiveStandardHighRateHz: 0.75,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 26,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true
+        )
+        let updated = try XCTUnwrap(
+            fixture.repository.saveAcquisitionLoadSummary(summary, for: session.id, accountIdentifier: "account")
+        )
+        XCTAssertEqual(updated.acquisitionLoadSummary, summary)
+        XCTAssertEqual(updated.drivingKPI, kpi)
+        XCTAssertEqual(updated.stopReviewDecision, .userInitiated)
+        XCTAssertFalse(try fixture.storedRecord(session.id).metadataPendingPublish)
+        XCTAssertFalse(try fixture.repository.pendingMetadataPublishSessionIDs(for: "account").contains(session.id))
+    }
+
+    /// `saveAcquisitionLoadSummary` が未終了・所有者不一致・不在・既存負荷要約あり時に上書きせず `nil` を返すことを検証します。
+    ///
+    /// 責務: 4条件の原子的 `UPDATE` ガードにより、不正状態や既存値の破壊が起きないことを確認します。
+    func testSaveAcquisitionLoadSummaryGuardsUnendedForeignMissingAndAlreadySaved() throws {
+        let fixture = try GRDBConnectionSessionRepositoryFixtures()
+        let unended = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 10))
+        let ended = try fixture.seedEndedSession(rawCount: 1, account: "account")
+        try fixture.repository.save(unended)
+
+        let firstSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 190.0,
+            completedBatchCount: 20,
+            averageRoundDurationSeconds: 1.9,
+            effectiveStandardHighRateHz: 0.5,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 25,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true
+        )
+        let secondSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 300.0,
+            completedBatchCount: 300,
+            averageRoundDurationSeconds: 1.0,
+            effectiveStandardHighRateHz: 1.0,
+            hasExtendedHeaderPID: false,
+            activePIDCount: 5,
+            highFrequencyPIDCount: 4,
+            isRateDegradedOrHighLoad: false
+        )
+
+        XCTAssertNil(try fixture.repository.saveAcquisitionLoadSummary(firstSummary, for: unended.id, accountIdentifier: "account"))
+        XCTAssertNil(try fixture.repository.saveAcquisitionLoadSummary(firstSummary, for: ended.id, accountIdentifier: "other-account"))
+        XCTAssertNil(try fixture.repository.saveAcquisitionLoadSummary(firstSummary, for: ConnectionSessionID(), accountIdentifier: "account"))
+
+        let saved = try XCTUnwrap(
+            fixture.repository.saveAcquisitionLoadSummary(firstSummary, for: ended.id, accountIdentifier: "account")
+        )
+        XCTAssertEqual(saved.acquisitionLoadSummary, firstSummary)
+
+        // 既集計済みセッションへの上書きは拒否される
+        XCTAssertNil(try fixture.repository.saveAcquisitionLoadSummary(secondSummary, for: ended.id, accountIdentifier: "account"))
+        XCTAssertEqual(
+            try fixture.repository.sessions(for: "account").first { $0.id == ended.id }?.acquisitionLoadSummary,
+            firstSummary
+        )
+    }
 }

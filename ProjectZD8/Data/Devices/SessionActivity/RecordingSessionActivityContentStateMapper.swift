@@ -39,7 +39,8 @@ nonisolated struct RecordingSessionActivityContentStateMapper: Sendable {
             drivingSeconds: summary.drivingDuration,
             maximumVehicleSpeed: metric(from: summary.maximums.vehicleSpeed),
             maximumEngineSpeed: metric(from: summary.maximums.engineSpeed),
-            maximumThrottlePosition: metric(from: summary.maximums.throttlePosition)
+            maximumThrottlePosition: metric(from: summary.maximums.throttlePosition),
+            pollingLoadNoticeKey: summary.pollingLoadNoticeKey
         )
     }
 

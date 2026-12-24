@@ -124,4 +124,21 @@ struct UnavailableConnectionSessionRepository:
     ) throws -> ConnectionSession? {
         throw ConnectionSessionRepositoryError.unavailable
     }
+
+    /// 取得負荷要約保存を利用不能として失敗させます。
+    ///
+    /// 責務: 取得負荷要約の保存要求を明示的な保存先利用不能へ変換します。
+    /// - Parameters:
+    ///   - summary: 保存できない取得負荷要約。
+    ///   - sessionID: 更新できないセッションID。
+    ///   - accountIdentifier: 更新できないAppleアカウント識別子。
+    /// - Returns: この実装は値を返しません。
+    /// - Throws: 常に `ConnectionSessionRepositoryError.unavailable`。
+    func saveAcquisitionLoadSummary(
+        _ summary: ConnectionSessionAcquisitionLoadSummary,
+        for sessionID: ConnectionSessionID,
+        accountIdentifier: String
+    ) throws -> ConnectionSession? {
+        throw ConnectionSessionRepositoryError.unavailable
+    }
 }

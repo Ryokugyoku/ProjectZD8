@@ -40,6 +40,8 @@ nonisolated struct RecordingSessionActivityInput: Equatable, Sendable {
     let sessionStartedAt: Date?
     /// 接続セッションの正本終了時刻です。未終了またはセッション未作成時は `nil` です。
     let sessionEndedAt: Date?
+    /// テレメトリ取得ループが終了直前に算出したインメモリ取得負荷要約です。
+    let acquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary?
 
     /// 取得セッションが継続中(待機・失敗以外)かどうかです。
     var isConnectionActive: Bool {
@@ -59,6 +61,7 @@ nonisolated struct RecordingSessionActivityInput: Equatable, Sendable {
     ///   - vehicleName: セッション正本の車両名。
     ///   - sessionStartedAt: セッション正本の開始時刻。
     ///   - sessionEndedAt: セッション正本の終了時刻。
+    ///   - acquisitionLoadSummary: インメモリ集計の取得負荷要約。
     init(
         phase: Phase = .idle,
         samples: [OBDPIDSample] = [],
@@ -68,7 +71,8 @@ nonisolated struct RecordingSessionActivityInput: Equatable, Sendable {
         vehicleID: VehicleID? = nil,
         vehicleName: String? = nil,
         sessionStartedAt: Date? = nil,
-        sessionEndedAt: Date? = nil
+        sessionEndedAt: Date? = nil,
+        acquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary? = nil
     ) {
         self.phase = phase
         self.samples = samples
@@ -79,5 +83,6 @@ nonisolated struct RecordingSessionActivityInput: Equatable, Sendable {
         self.vehicleName = vehicleName
         self.sessionStartedAt = sessionStartedAt
         self.sessionEndedAt = sessionEndedAt
+        self.acquisitionLoadSummary = acquisitionLoadSummary
     }
 }

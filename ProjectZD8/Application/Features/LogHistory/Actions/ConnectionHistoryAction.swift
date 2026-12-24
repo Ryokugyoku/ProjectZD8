@@ -11,6 +11,8 @@ enum ConnectionHistoryAction: Equatable, Sendable {
     case localDataChanged
     /// 遅延計算された走行KPIを一覧内該当セッションへ非破壊に部分反映します。
     case sessionDrivingKPIUpdated(ConnectionSession)
+    /// セッション終了後に集計されたローカル取得負荷要約を一覧内該当セッションへ非破壊に部分反映します。
+    case sessionAcquisitionLoadSummaryUpdated(ConnectionSession)
     /// セッション終了時のiCloud自動アップロード設定を一覧表示へ反映します。
     case automaticUploadChanged(Bool)
     /// 指定した未送信セッションだけをiCloudへアップロードします。

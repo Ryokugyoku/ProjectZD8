@@ -39,4 +39,8 @@ enum RecordingSessionLiveActivityMetrics {
     static let endedDurationSpacing: CGFloat = 0
     /// 終了表示の数値を縮小してよい下限の倍率です。桁数が多くても1行に収めます。
     static let endedMinimumScaleFactor: CGFloat = 0.6
+    /// 終了表示の最大値行と負荷振り返り1行注意の間隔です。
+    static let endedNoticeSpacing: CGFloat = 8
+    /// 終了表示の負荷振り返り1行注意の区切り線と本文の間隔です。
+    static let endedNoticeContentSpacing: CGFloat = 6
 }

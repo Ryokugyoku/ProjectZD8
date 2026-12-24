@@ -30,6 +30,8 @@ struct IOSConnectionSessionDetailView: View {
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
     /// 走行KPIの操作をApplicationへ通知します。
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
     /// PID時系列解析画面を表示しているかを示す一時的なナビゲーション状態です。
@@ -123,6 +125,7 @@ struct IOSConnectionSessionDetailView: View {
                 )
             }
             drivingKPISection
+            acquisitionLoadSection
             metricsSection
             Section("history.raw.storage.title") {
                 IOSConnectionSessionDetailStorageJourney(
@@ -167,6 +170,19 @@ struct IOSConnectionSessionDetailView: View {
                 }
             case .idle, .waitingForAccount, .loading, .failed:
                 EmptyView()
+            }
+        }
+    }
+
+    /// 取得負荷と実測更新レートの振り返りセクションです。未計測時は非表示にします。
+    @ViewBuilder
+    private var acquisitionLoadSection: some View {
+        if let presentation = ConnectionSessionDetailLoadPresentation.make(from: session, locale: locale) {
+            Section(LocalizedStringKey(presentation.sectionTitleKey)) {
+                IOSConnectionSessionDetailLoadCard(
+                    presentation: presentation,
+                    onReviewPIDSettings: openVehiclePIDSettings
+                )
             }
         }
     }

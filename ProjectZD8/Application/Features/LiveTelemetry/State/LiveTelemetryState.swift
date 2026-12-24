@@ -37,6 +37,8 @@ struct LiveTelemetryState: Equatable {
     var failureKey: String?
     /// 回復中または一時停止中の表示状態です。`phase == .paused` の間だけ値を持ちます。
     var pauseStatus: LiveTelemetryPauseStatus?
+    /// 直近セッションのインメモリ集計による取得負荷要約です。新規開始時にリセットされ、終了時に反映されます。
+    var lastAcquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary?
 
     /// HOMEで切断操作を提供する接続中段階かどうかです。
     var isConnectionActive: Bool {

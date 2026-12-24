@@ -97,6 +97,7 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
         state.samples = []
         state.supportedPIDCount = 0
         state.receivedResponseCount = 0
+        state.lastAcquisitionLoadSummary = nil
         if clearConnectionContext {
             state.phase = .idle
             state.endpoint = nil

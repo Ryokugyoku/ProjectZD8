@@ -45,6 +45,8 @@ final class ConnectionSessionLifecycleModel {
     @ObservationIgnored private let drivingKPIComputed: @MainActor (ConnectionSession) -> Void
     /// 現在実行中の終了後KPI集計タスクをセッションID単位で保持します。
     @ObservationIgnored private var kpiComputationTasks: [ConnectionSessionID: (token: UUID, task: Task<Void, Never>)] = [:]
+    /// 終了確定後にバッチ証拠から実測取得負荷要約を算出・保存するコーディネータです。
+    @ObservationIgnored private let loadSummaryFlow: ConnectionSessionLoadSummaryFlow?
     /// 現在のAppleアカウント識別子です。
     @ObservationIgnored private var accountIdentifier: String?
     /// セッション終了時にiCloudアップロードを要求するかを示します。
@@ -92,7 +94,8 @@ final class ConnectionSessionLifecycleModel {
         sessionEndPersisted: @escaping @MainActor (ConnectionSession) -> Void = { _ in },
         recoverRelaunchedSession: RecoverRelaunchedConnectionSessionUseCase? = nil,
         computeDrivingKPI: (@MainActor (ConnectionSession) async -> ConnectionSession?)? = nil,
-        drivingKPIComputed: (@MainActor (ConnectionSession) -> Void)? = nil
+        drivingKPIComputed: (@MainActor (ConnectionSession) -> Void)? = nil,
+        loadSummaryFlow: ConnectionSessionLoadSummaryFlow? = nil
     ) {
         self.repository = repository
         self.rawLogRepository = rawLogRepository
@@ -107,6 +110,7 @@ final class ConnectionSessionLifecycleModel {
         self.recoverRelaunchedSession = recoverRelaunchedSession
         self.computeDrivingKPI = computeDrivingKPI
         self.drivingKPIComputed = drivingKPIComputed ?? { _ in historyDidChange() }
+        self.loadSummaryFlow = loadSummaryFlow
     }
 
     /// 進行中の終了後走行KPI集計タスクを取り消します。
@@ -443,6 +447,7 @@ final class ConnectionSessionLifecycleModel {
         let entries = Array(kpiComputationTasks.values)
         kpiComputationTasks.removeAll()
         entries.forEach { $0.task.cancel() }
+        loadSummaryFlow?.cancelAll()
     }
 
     /// 実行中の終了後走行KPI集計タスクがすべて完了するまで待機します（テスト用）。
@@ -455,6 +460,7 @@ final class ConnectionSessionLifecycleModel {
                 kpiComputationTasks.removeValue(forKey: sessionID)
             }
         }
+        await loadSummaryFlow?.waitUntilIdle()
     }
 
     /// 終了確定の通知・自動アップロード要求・走行KPIバックグラウンド集計を起動します。
@@ -464,6 +470,7 @@ final class ConnectionSessionLifecycleModel {
     private func notifySessionEndPersisted(_ ended: ConnectionSession) {
         sessionEndPersisted(ended)
         if automaticUploadEnabled { endedSessionUploadRequested(ended) }
+        loadSummaryFlow?.schedule(for: ended, activeAccountIdentifier: accountIdentifier)
         guard let computeDrivingKPI, ended.accountIdentifier == accountIdentifier else { return }
         kpiComputationTasks[ended.id]?.task.cancel()
         let sessionID = ended.id
