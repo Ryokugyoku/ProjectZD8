@@ -126,7 +126,7 @@ final class ConnectionSessionAcquisitionRecorderFixture {
                 batchOrdinal: ordinal,
                 policyTick: UInt(ordinal),
                 startedAt: dates.now(),
-                requests: pids.map { OBDPIDRequest(service: 0x01, pid: $0) }
+                requests: pids.map { OBDPIDRequest(service: 0x01, pid: UInt16($0)) }
             )
         )
     }
@@ -158,7 +158,7 @@ final class ConnectionSessionAcquisitionRecorderFixture {
                 generation: generation,
                 batchOrdinal: ordinal,
                 requestOrdinal: requestOrdinal,
-                request: OBDPIDRequest(service: 0x01, pid: pid),
+                request: OBDPIDRequest(service: 0x01, pid: UInt16(pid)),
                 outcome: outcome,
                 valueOutcome: valueOutcome ?? (isResponded ? .decodedValid : .notEvaluated),
                 elapsedNanoseconds: elapsedNanoseconds

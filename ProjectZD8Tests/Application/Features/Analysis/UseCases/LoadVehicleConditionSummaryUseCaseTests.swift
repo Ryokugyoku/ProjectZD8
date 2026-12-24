@@ -394,7 +394,7 @@ final class LoadVehicleConditionSummaryUseCaseTests: XCTestCase {
             observedAt: Date(timeIntervalSince1970: 1_000 + offset),
             batchElapsedNanoseconds: UInt64(sequence),
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             payload: payload
         )
     }

@@ -20,7 +20,7 @@ struct DiscoverSupportedStandardPIDsUseCase: Sendable {
     /// - Throws: ビットマップの応答が無い・短い場合は `OBDPIDTelemetryError.noVehicleResponse`、取得境界の失敗。
     func execute(using endpoint: OBDConnectionEndpoint) async throws -> [OBDPIDRequest] {
         var supported: [OBDPIDRequest] = []
-        var base: UInt8 = 0x00
+        var base: UInt16 = 0x00
         while base <= 0xE0 {
             let query = OBDPIDRequest(service: 0x01, pid: base)
             let response = try await telemetry.read([query], using: endpoint)
@@ -30,7 +30,7 @@ struct DiscoverSupportedStandardPIDsUseCase: Sendable {
             for offset in 1...32 where Self.bitIsSet(offset: offset, bytes: bytes) {
                 let value = Int(base) + offset
                 guard value <= 0xFF, value % 0x20 != 0 else { continue }
-                supported.append(OBDPIDRequest(service: 0x01, pid: UInt8(value)))
+                supported.append(OBDPIDRequest(service: 0x01, pid: UInt16(value)))
             }
             guard Self.bitIsSet(offset: 32, bytes: bytes), base < 0xE0 else { break }
             base &+= 0x20

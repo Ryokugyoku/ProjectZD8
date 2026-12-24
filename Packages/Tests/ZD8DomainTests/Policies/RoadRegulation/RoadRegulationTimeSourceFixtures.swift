@@ -56,7 +56,7 @@ enum RoadRegulationTimeSourceFixtures {
     ///   - payload: 応答データバイト。
     ///   - monotonic: 単調時計のナノ秒。
     /// - Returns: 生ログ。
-    static func rawEntry(service: UInt8 = 0x01, pid: UInt8 = 0x0D, payload: [UInt8], monotonic: UInt64? = 7_000_000_000) -> ConnectionSessionRawLogEntry {
+    static func rawEntry(service: UInt8 = 0x01, pid: UInt16 = 0x0D, payload: [UInt8], monotonic: UInt64? = 7_000_000_000) -> ConnectionSessionRawLogEntry {
         ConnectionSessionRawLogEntry(
             sequence: 1,
             observedAt: Date(timeIntervalSinceReferenceDate: baseWallSeconds + 7),

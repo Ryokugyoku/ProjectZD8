@@ -278,7 +278,7 @@ final class SessionLogObservationBuilderTests: XCTestCase {
             sequence: sequence,
             observedAt: observedAt,
             service: service,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: nameKey,
             value: value,
             unit: unit,

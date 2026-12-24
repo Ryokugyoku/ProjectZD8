@@ -143,7 +143,7 @@ nonisolated public struct ConnectionSessionDrivingKPIExtractor: Sendable {
         into accumulator: inout Accumulator
     ) {
         for entry in entries {
-            let request = OBDPIDRequest(service: entry.service, pid: entry.pid)
+            let request = entry.request
             guard Self.targetRequests.contains(request),
                   let value = decodeValue(for: entry, request: request, definitions: definitions) else {
                 continue
@@ -159,7 +159,7 @@ nonisolated public struct ConnectionSessionDrivingKPIExtractor: Sendable {
     /// - Returns: 対象4 PIDに限定した定義マップ。
     public static func definitionLookup(from definitions: [OBDPIDDefinition]) -> [OBDPIDRequest: OBDPIDDefinition] {
         let pairs = definitions.compactMap { definition -> (OBDPIDRequest, OBDPIDDefinition)? in
-            let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+            let request = definition.request
             guard targetRequests.contains(request) else { return nil }
             return (request, definition)
         }

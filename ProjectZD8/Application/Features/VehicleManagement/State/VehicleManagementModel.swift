@@ -30,6 +30,8 @@ final class VehicleManagementModel {
     @ObservationIgnored let profileEditing = VehicleProfileEditingFlow()
     /// 同期・保存・削除・途中登録判定を担う補助です。
     @ObservationIgnored let persistenceFlow: VehiclePersistenceFlow
+    /// Public DB 共通 PID マスタを型式別差分同期するユースケースです。
+    @ObservationIgnored let synchronizePublicPIDMaster: SynchronizePublicPIDMasterUseCase?
     /// 接続履歴を車両別の軽量集計へ変換するユースケースです。
     @ObservationIgnored let loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase?
     /// 車両関連セッション削除後に履歴表示へ再読込を通知する処理です。
@@ -70,6 +72,8 @@ final class VehicleManagementModel {
     @ObservationIgnored var documentOCRTask: Task<Void, Never>?
     @ObservationIgnored var webSpecificationLookupTask: Task<Void, Never>?
     @ObservationIgnored var analysisPreferencesTasks: [UUID: Task<Void, Never>] = [:]
+    /// 型式コード単位で Public DB 共通 PID マスタ同期を重複排除・キャンセル管理するタスク辞書です。
+    @ObservationIgnored var publicMasterSyncTasks: [String: Task<Void, Never>] = [:]
     /// アカウント単位で読込・保存・削除タスクを直列待機するための最後尾タスクです。
     @ObservationIgnored var storageTasksByAccount: [String: Task<Void, Never>] = [:]
     /// アカウント単位でバックグラウンドアップロードタスクを待機するための参照です。
@@ -95,6 +99,7 @@ final class VehicleManagementModel {
         loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase? = nil,
         deleteVehicleWithSessions: DeleteVehicleWithSessionsUseCase? = nil,
         synchronizeVehicles: SynchronizeVehiclesUseCase? = nil,
+        synchronizePublicPIDMaster: SynchronizePublicPIDMasterUseCase? = nil,
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void = {},
         vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void = {},
         connectionVehicleDidResolve: @escaping @MainActor (
@@ -130,6 +135,7 @@ final class VehicleManagementModel {
             synchronizeVehicles: synchronizeVehicles,
             deleteVehicleWithSessions: deleteVehicleWithSessions
         )
+        self.synchronizePublicPIDMaster = synchronizePublicPIDMaster
         self.loadVehicleActivitySummaries = loadVehicleActivitySummaries
         self.vehicleSessionsDidDelete = vehicleSessionsDidDelete
         self.vehicleMaintenanceDidDelete = vehicleMaintenanceDidDelete
@@ -153,6 +159,7 @@ final class VehicleManagementModel {
         documentOCRTask?.cancel()
         webSpecificationLookupTask?.cancel()
         analysisPreferencesTasks.values.forEach { $0.cancel() }
+        publicMasterSyncTasks.values.forEach { $0.cancel() }
         if isConnectionIdentificationActive { connectionIdentificationDidEnd() }
     }
 

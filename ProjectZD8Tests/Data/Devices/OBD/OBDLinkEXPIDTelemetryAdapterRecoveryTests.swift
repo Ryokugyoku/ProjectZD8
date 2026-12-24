@@ -26,20 +26,20 @@ final class OBDLinkEXPIDTelemetryAdapterRecoveryTests: XCTestCase {
         await assertRecoveryError(.linkUnavailable) { try await adapter.promptResync(using: self.otherEndpoint) }
     }
 
-    /// 開いた接続のプロンプト再同期は ATI を送り、同じTransportを閉じずに使い続けます。
+    /// 開いた接続のプロンプト再同期は ATI を送り、同じTransportを閉じずに使い続けヘッダーを再同期します。
     ///
-    /// 責務: 再同期の送信コマンドと、再同期後の要求が同じTransportで送られることを確認します。
+    /// 責務: 再同期の送信コマンドと、再同期後の要求が同じTransportでヘッダー再設定の上送られることを確認します。
     func testPromptResyncKeepsTransport() async throws {
         let transport = ScriptedOBDCommandTransportFake(responses: sessionResponses)
         let queue = OBDCommandTransportQueue([transport])
         let adapter = OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in try queue.next() })
         _ = try await adapter.readObservations([request], using: endpoint)
-        transport.append(["ELM327 v1.4b\r>", "41 0C 1F 41\r>"])
+        transport.append(["ELM327 v1.4b\r>", "OK\r>", "41 0C 1F 41\r>"])
 
         try await adapter.promptResync(using: endpoint)
         let observations = try await adapter.readObservations([request], using: endpoint)
 
-        XCTAssertEqual(transport.commands.suffix(2).first, text(.adapterIdentity))
+        XCTAssertEqual(Array(transport.commands.suffix(3)), [text(.adapterIdentity), "ATSH7DF\r", "010C\r"])
         XCTAssertEqual(observations, [.init(request: request, outcome: .responded([0x1F, 0x41]))])
         XCTAssertEqual(queue.makeCount, 1)
         XCTAssertEqual(transport.closeCount, 0)

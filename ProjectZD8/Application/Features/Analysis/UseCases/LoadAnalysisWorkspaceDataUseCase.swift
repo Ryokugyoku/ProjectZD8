@@ -268,11 +268,7 @@ struct LoadAnalysisWorkspaceDataUseCase {
     ///
     /// 責務: Service/PID キーで索引化した数式・値域検証用定義辞書を返します。
     private func loadDefinitionMap() throws -> [OBDPIDRequest: OBDPIDDefinition] {
-        let definitions = try definitionRepository.definitions()
-        return Dictionary(
-            definitions.map { (OBDPIDRequest(service: $0.service, pid: $0.pid), $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        DecodeSessionLogTimelineUseCase.definitionLookup(from: try definitionRepository.definitions())
     }
 
     /// `nonisolated` な気象・位置リポジトリを `Task.detached` 上で一括取得します。

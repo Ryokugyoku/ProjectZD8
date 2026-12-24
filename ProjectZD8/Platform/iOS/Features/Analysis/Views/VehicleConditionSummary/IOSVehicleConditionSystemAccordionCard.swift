@@ -141,7 +141,7 @@ struct IOSVehicleConditionSystemAccordionCard: View {
                 Text(LocalizedStringKey(row.nameKey))
                     .font(DesignTypographyTokens.subheadline.weight(.semibold))
                     .foregroundStyle(DesignColorTokens.textPrimary)
-                Text(verbatim: formatter.pidLabel(service: row.request.service, pid: row.request.pid))
+                Text(verbatim: formatter.pidLabel(service: row.request.service, pid: row.request.pid, header: row.request.header))
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.accentCyan)
                 Spacer(minLength: 0)
@@ -224,7 +224,7 @@ struct IOSVehicleConditionSystemAccordionCard: View {
             }
             ForEach(section.missingBaselinePIDs) { missing in
                 HStack(spacing: DesignSpacingTokens.xs) {
-                    Text(verbatim: formatter.pidLabel(service: missing.request.service, pid: missing.request.pid))
+                    Text(verbatim: formatter.pidLabel(service: missing.request.service, pid: missing.request.pid, header: missing.request.header))
                         .designNumericFont(DesignTypographyTokens.caption)
                         .foregroundStyle(DesignColorTokens.textTertiary)
                     Text(LocalizedStringKey(missing.nameKey))

@@ -101,7 +101,7 @@ final class SessionAnalysisSummaryStatsTests: XCTestCase {
         unit: String
     ) -> SessionPIDSeries {
         SessionPIDSeries(
-            id: OBDPIDRequest(service: service, pid: pid),
+            id: OBDPIDRequest(service: service, pid: UInt16(pid)),
             nameKey: nil,
             unit: unit,
             vehicleModelCode: nil,

@@ -13,7 +13,7 @@ final class LiveTelemetryRoundOutcomeTests: XCTestCase {
             (0x04, .timedOut), (0x0C, .responded([1])), (0x0D, .transportFailure), (0x0F, .unsupported),
             (0x10, .unclassifiedResponse), (0x11, .responded([2])), (0x12, .cancelled)
         ]
-        for (pid, result) in results { outcome.add(result, for: OBDPIDRequest(service: 0x01, pid: pid)) }
+        for (pid, result) in results { outcome.add(result, for: OBDPIDRequest(service: 0x01, pid: UInt16(pid))) }
 
         XCTAssertEqual(outcome.respondedRequests, [OBDPIDRequest(service: 0x01, pid: 0x0C), OBDPIDRequest(service: 0x01, pid: 0x11)])
         XCTAssertEqual(LiveTelemetryRoundOutcome().respondedRequests, [])

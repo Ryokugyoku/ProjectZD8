@@ -68,6 +68,22 @@ struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
         return try await live.readVehicleSpecific(definitions, using: endpoint)
     }
 
+    /// 実終端だけを車種専用PIDの構造化観測境界へ振り分けます。
+    ///
+    /// 責務: 1件の専用PID観測要求をデモ非対応または実OBD観測取得へ振り分けます。
+    /// - Parameters:
+    ///   - definitions: 型式適用済みの専用PID定義。
+    ///   - endpoint: OBDアダプターの接続終端。
+    /// - Returns: 実通信境界が直接確認した要求単位の観測列。
+    /// - Throws: デモ終端では非対応、実終端では注入先のエラー。
+    func readVehicleSpecificObservations(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDSpecificTransportObservation] {
+        guard !DemoOBDAdapter.matches(endpoint) else { throw OBDPIDTelemetryError.unsupportedPID }
+        return try await live.readVehicleSpecificObservations(definitions, using: endpoint)
+    }
+
     /// デモと実通信の両PID取得セッションを終了します。
     ///
     /// 責務: 保持する2件のPID取得境界へ終了要求を伝播します。

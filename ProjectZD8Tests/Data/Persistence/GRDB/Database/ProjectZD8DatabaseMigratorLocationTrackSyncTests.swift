@@ -191,9 +191,13 @@ final class ProjectZD8DatabaseMigratorLocationTrackSyncTests: XCTestCase {
             }
             XCTAssertTrue(afterRow.hasColumn("metadataPendingPublish"))
             XCTAssertEqual(afterRow["metadataPendingPublish"] as Int, 0)
+            XCTAssertTrue(afterRow.hasColumn("requiresExtendedPIDFormat"))
+            XCTAssertEqual(afterRow["requiresExtendedPIDFormat"] as Int, 0)
             XCTAssertEqual(
                 Set(afterRow.columnNames),
-                Set(beforeRow.columnNames).union(nullDefaultColumns).union(["metadataPendingPublish"])
+                Set(beforeRow.columnNames)
+                    .union(nullDefaultColumns)
+                    .union(["metadataPendingPublish", "requiresExtendedPIDFormat"])
             )
         }
     }

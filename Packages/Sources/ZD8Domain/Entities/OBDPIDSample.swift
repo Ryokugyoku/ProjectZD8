@@ -12,6 +12,8 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
     public let unit: String
     /// 車種専用PIDの場合に表示する型式です。
     public let vehicleModelCode: String?
+    /// 同義指標を解決するための共通指標キーです。
+    public let canonicalMetricKey: String?
     /// 観測完了日時です。
     public let observedAt: Date
     /// 項目概要のローカライズキーです。
@@ -35,17 +37,31 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
     ///   - value: 定義式適用後の数値。
     ///   - unit: 数値の単位。
     ///   - vehicleModelCode: 車種専用PIDの適用型式。
+    ///   - canonicalMetricKey: 同義指標統合用の共通キー。
     ///   - observedAt: 観測完了日時。
     ///   - summaryKey: 項目概要のローカライズキー。
     ///   - highValueKey: 高値時説明のローカライズキー。
     ///   - lowValueKey: 低値時説明のローカライズキー。
     ///   - correlationKey: 相関項目説明のローカライズキー。
-    public init(request: OBDPIDRequest, nameKey: String, value: Double, unit: String, vehicleModelCode: String? = nil, observedAt: Date, summaryKey: String = "obd.pid.help.unconfirmed.summary", highValueKey: String = "obd.pid.help.unconfirmed.high", lowValueKey: String = "obd.pid.help.unconfirmed.low", correlationKey: String = "obd.pid.help.unconfirmed.correlation") {
+    public init(
+        request: OBDPIDRequest,
+        nameKey: String,
+        value: Double,
+        unit: String,
+        vehicleModelCode: String? = nil,
+        canonicalMetricKey: String? = nil,
+        observedAt: Date,
+        summaryKey: String = "obd.pid.help.unconfirmed.summary",
+        highValueKey: String = "obd.pid.help.unconfirmed.high",
+        lowValueKey: String = "obd.pid.help.unconfirmed.low",
+        correlationKey: String = "obd.pid.help.unconfirmed.correlation"
+    ) {
         self.request = request
         self.nameKey = nameKey
         self.value = value
         self.unit = unit
         self.vehicleModelCode = vehicleModelCode
+        self.canonicalMetricKey = canonicalMetricKey
         self.observedAt = observedAt
         self.summaryKey = summaryKey
         self.highValueKey = highValueKey

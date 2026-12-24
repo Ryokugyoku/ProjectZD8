@@ -88,7 +88,7 @@ final class GatedOBDPIDTelemetryFake: OBDPIDTelemetryPort {
         requestCountsPerCall.append(definitions.count)
         var responses: [OBDPIDRequest: [UInt8]] = [:]
         for definition in definitions {
-            let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+            let request = definition.request
             switch await awaitRelease(of: request) {
             case let .responded(payload): responses[request] = payload
             case .cancelled: throw CancellationError()

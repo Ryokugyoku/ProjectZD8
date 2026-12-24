@@ -118,7 +118,7 @@ final class DecodeSessionLogTimelineUseCaseMonotonicTests: XCTestCase {
     ) -> ConnectionSessionRawLogEntry {
         ConnectionSessionRawLogEntry(
             sequence: sequence, observedAt: Date(timeIntervalSince1970: seconds), batchElapsedNanoseconds: 1,
-            service: service, pid: pid, payload: payload, monotonicNanoseconds: monotonic
+            service: service, pid: UInt16(pid), payload: payload, monotonicNanoseconds: monotonic
         )
     }
 
@@ -189,5 +189,7 @@ private struct MonotonicDefinitionRepositoryFake: OBDPIDDefinitionRepository {
     /// 対応する固定定義を返します。
     ///
     /// 責務: Service/PID検索を対応する固定定義へ変換します。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? { storedDefinitions.first { $0.service == service && $0.pid == pid } }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
+        storedDefinitions.first { $0.service == service && $0.pid == pid && $0.header == header }
+    }
 }

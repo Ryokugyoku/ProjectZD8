@@ -40,11 +40,11 @@ nonisolated struct AnalysisWorkspaceSnapshot: Equatable, Sendable {
     /// スナップショットを構築した時刻です。
     let computedAt: Date
 
-    /// 車両が指定 Service/PID を対応かつ収集有効として保持しているか、または実データに存在するか判定します。
+    /// 車両が指定 Service/PID/送信ヘッダーを対応かつ収集有効として保持しているか判定します。
     ///
     /// 責務: Capability 駆動表示のために実測または対応確認済み PID の有無を返します。
-    func supportsPID(service: UInt8, pid: UInt8) -> Bool {
-        let request = OBDPIDRequest(service: service, pid: pid)
+    func supportsPID(service: UInt8, pid: UInt16, header: UInt16? = nil) -> Bool {
+        let request = OBDPIDRequest(service: service, pid: pid, header: header)
         return vehicleCapabilities.contains { $0.id.request == request }
     }
 }

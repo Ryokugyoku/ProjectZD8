@@ -9,12 +9,8 @@ final class TelemetryObservationSystemSeedIntegrationTests: XCTestCase {
     ///
     /// 責務: 35件超の標準およびZD8専用PID投入時、5系統すべてでPrimary最大3件とSecondaryへ過不足なく分割されることを確認します。
     func testThirtyFivePlusStandardAndZD8PIDsPartitionAcrossAllFiveSystems() {
-        let standardSubset = StandardOBDPIDSeed.definitions.prefix(38).map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
-        let zd8Requests = ZD8OBDPIDSeed.definitions.map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
+        let standardSubset = StandardOBDPIDSeed.definitions.prefix(38).map(\.request)
+        let zd8Requests = ZD8OBDPIDSeed.definitions.map(\.request)
         let allRequests = Array(standardSubset) + zd8Requests
         XCTAssertGreaterThanOrEqual(allRequests.count, 40)
         XCTAssertEqual(
@@ -40,31 +36,25 @@ final class TelemetryObservationSystemSeedIntegrationTests: XCTestCase {
 
     /// 100+ PID（全標準シード＋ZD8専用＋未定義拡張PID）が5系統へ漏れなく振り分けられることを検証します。
     ///
-    /// 責務: 100件超の混合PIDで欠落・重複が発生せず、未定義拡張PIDもフォールバック規則で5系統へ収容されることを確認します。
+    /// 責務: 100件超の混合PIDで欠落・重複が発生せず、未定義非0x01拡張PIDも安全に `.diagnosticsAndRuntime` へ収容されることを確認します。
     func testHundredPlusMixedAndUndefinedExtendedPIDsPartitionWithoutLoss() {
-        let standardRequests = StandardOBDPIDSeed.definitions.map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
-        let zd8Requests = ZD8OBDPIDSeed.definitions.map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
+        let standardRequests = StandardOBDPIDSeed.definitions.map(\.request)
+        let zd8Requests = ZD8OBDPIDSeed.definitions.map(\.request)
         let extendedRequests = [
             OBDPIDRequest(service: 0x22, pid: 0x05),
             OBDPIDRequest(service: 0x22, pid: 0x0C),
             OBDPIDRequest(service: 0x22, pid: 0x10),
             OBDPIDRequest(service: 0x22, pid: 0x48),
             OBDPIDRequest(service: 0x22, pid: 0x3E),
-            OBDPIDRequest(service: 0x22, pid: 0xFE)
+            OBDPIDRequest(service: 0x22, pid: 0xFE),
+            OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)
         ]
         let allRequests = standardRequests + zd8Requests + extendedRequests
         XCTAssertGreaterThan(allRequests.count, 100)
 
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[0]), .thermalManagement)
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[1]), .drivetrainLoadThrottle)
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[2]), .intakeCombustionIgnition)
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[3]), .drivetrainLoadThrottle)
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[4]), .thermalManagement)
-        XCTAssertEqual(TelemetryObservationSystem.system(for: extendedRequests[5]), .diagnosticsAndRuntime)
+        for extended in extendedRequests {
+            XCTAssertEqual(TelemetryObservationSystem.system(for: extended), .diagnosticsAndRuntime)
+        }
 
         let grouped = Dictionary(grouping: allRequests) { TelemetryObservationSystem.system(for: $0) }
         var recovered: [OBDPIDRequest] = []

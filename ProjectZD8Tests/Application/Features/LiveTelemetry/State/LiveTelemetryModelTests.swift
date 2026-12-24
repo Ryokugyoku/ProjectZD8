@@ -171,19 +171,22 @@ final class LiveTelemetryModelTests: XCTestCase {
     /// 責務: 車種専用PIDの観測が表示と型式付きの距離通知へ反映されることを確認します。
     func testZD8VehicleSpecificOdometerIsDisplayedAndNotified() async {
         let catalog = LiveTelemetryTestDefinitions.standard([0x0C, 0xA6]) + ZD8OBDPIDSeed.definitions
+        let activeCatalog = catalog.filter { !$0.isDeprecated }
+        let odometerRequest = OBDPIDRequest(service: 0x22, pid: 0x10E5, header: 0x7A2)
         let fixture = make(catalog: catalog)
         fixture.start(vehicle: .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: ZD8VehicleModelPolicy.modelCode))
-        await fixture.telemetry.answer(catalog.count) { request in
-            request.service == 0x21 ? .responded([0x00, 0x01, 0xE2, 0x40]) : .responded([10])
+        await fixture.telemetry.answer(activeCatalog.count) { request in
+            if request == odometerRequest { return .responded([0x18, 0x1D]) }
+            return request.service == 0x22 ? .responded([0x00, 0x00, 0x00, 0x00, 0x00, 0x00]) : .responded([10])
         }
 
         await fixture.waitUntil("読み込み済み") { fixture.model.state.phase == .loaded }
 
         XCTAssertEqual(fixture.model.state.vehicle?.vehicleModelCode, ZD8VehicleModelPolicy.modelCode)
-        XCTAssertEqual(Set(fixture.model.state.samples.map(\.request)), Set(catalog.map(LiveTelemetryTestDefinitions.request)))
+        XCTAssertEqual(Set(fixture.model.state.samples.map(\.request)), Set(activeCatalog.map(\.request)))
         XCTAssertEqual(
             fixture.notifications.distances.first,
-            .init(source: .vehicleSpecificOdometer, kilometers: 12_345.6, vehicleModelCode: ZD8VehicleModelPolicy.modelCode)
+            .init(source: .vehicleSpecificOdometer, kilometers: 12_346.0, vehicleModelCode: ZD8VehicleModelPolicy.modelCode)
         )
     }
 

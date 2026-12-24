@@ -37,7 +37,7 @@ enum AnalysisPresentationTestFixtures {
         requests.map { service, pid in
             VehiclePIDCapability(
                 vehicleID: vehicleID,
-                request: OBDPIDRequest(service: service, pid: pid),
+                request: OBDPIDRequest(service: service, pid: UInt16(pid)),
                 isCollectionEnabled: true,
                 discoveredAt: baseDate
             )

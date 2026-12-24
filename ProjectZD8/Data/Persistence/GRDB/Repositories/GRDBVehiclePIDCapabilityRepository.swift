@@ -7,9 +7,9 @@ final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, 
     /// SQLiteの直列化された読書き境界です。
     private let databaseQueue: DatabaseQueue
 
-    /// 指定DB Queueへ製品版初期Migrationを適用して生成します。
+    /// 指定DB Queueへ製品版初期および拡張Migrationを適用して生成します。
     ///
-    /// 責務: 1件のSQLite接続を製品版スキーマ利用可能状態へ移行して車両別PID Repositoryを生成します。
+    /// 責務: 1件のSQLite接続を現行スキーマ利用可能状態へ移行して車両別PID Repositoryを生成します。
     /// - Parameter databaseQueue: 車両別PID設定を保存するDB Queue。
     /// - Throws: Migrationに失敗した場合のGRDBエラー。
     init(databaseQueue: DatabaseQueue) throws {
@@ -19,7 +19,7 @@ final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, 
 
     /// 指定車両で確認済みの対応PIDを取得します。
     ///
-    /// 責務: 1件の車両IDに属する対応PIDをService/PID順で復元します。
+    /// 責務: 1件の車両IDに属する対応PIDをService/PID/ヘッダー順で復元します。
     /// - Parameter vehicleID: 照会する車両ID。
     /// - Returns: 永続化済み対応PID設定。
     /// - Throws: SQLite読込または不正レコードの場合のエラー。
@@ -27,7 +27,7 @@ final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, 
         try databaseQueue.read { database in
             let records = try VehiclePIDCapabilityRecord
                 .filter(Column("vehicleID") == vehicleID.rawValue.uuidString.lowercased())
-                .order(Column("service"), Column("pid"))
+                .order(Column("service"), Column("pid"), Column("headerKey"))
                 .fetchAll(database)
             return try records.map {
                 guard let capability = $0.makeDomainCapability() else {
@@ -82,31 +82,48 @@ final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, 
 
     /// 1件の対応PIDの収集選択を更新します。
     ///
-    /// 責務: 指定車両の指定PIDだけの収集有効状態を変更します。
+    /// 責務: 指定車両の `(service, pid, headerKey)` に一致するPIDだけの収集有効状態を変更します。
     /// - Parameters:
     ///   - isEnabled: 新しい収集有効状態。
-    ///   - request: 更新するService/PID。
+    ///   - request: 更新するService/PID/送信ヘッダー要求。
     ///   - vehicleID: 更新対象の車両ID。
     /// - Throws: 対象不在またはSQLite書込失敗の場合のエラー。
     func setCollectionEnabled(_ isEnabled: Bool, for request: OBDPIDRequest, vehicleID: VehicleID) throws {
+        let headerKey = request.header.map(Int.init) ?? -1
         try databaseQueue.write { database in
             try database.execute(
-                sql: "UPDATE vehicle_pid_capabilities SET isCollectionEnabled = ? WHERE vehicleID = ? AND service = ? AND pid = ?",
-                arguments: [isEnabled, vehicleID.rawValue.uuidString.lowercased(), Int(request.service), Int(request.pid)]
+                sql: """
+                    UPDATE vehicle_pid_capabilities
+                    SET isCollectionEnabled = ?
+                    WHERE vehicleID = ? AND service = ? AND pid = ? AND headerKey = ?
+                    """,
+                arguments: [
+                    isEnabled,
+                    vehicleID.rawValue.uuidString.lowercased(),
+                    Int(request.service),
+                    Int(request.pid),
+                    headerKey
+                ]
             )
             guard database.changesCount == 1 else { throw DatabaseError(message: "Vehicle PID capability was not found") }
         }
     }
 
-    /// 指定車両群のPID対応情報と収集選択を削除します。
+    /// 指定車両群のPID対応情報、プローブ状態、および確定プローブ結果を同一トランザクションで一括削除します。
     ///
-    /// 責務: 登録車両ID群を車両別PID設定の原子的な一括削除へ変換します。
-    /// - Parameter vehicleIDs: 削除対象アカウントに登録されていた車両ID群。
+    /// 責務: 車両削除およびアカウント削除時に車両別PID設定とプローブ履歴を原子的に一括消去します。
+    /// - Parameter vehicleIDs: 削除対象の車両ID群。
     /// - Throws: SQLite削除を完了できない場合のGRDBエラー。
     func deleteCapabilities(for vehicleIDs: [VehicleID]) throws {
         guard !vehicleIDs.isEmpty else { return }
         let identifiers = vehicleIDs.map { $0.rawValue.uuidString.lowercased() }
         _ = try databaseQueue.write { database in
+            try VehiclePIDProbeOutcomeRecord
+                .filter(identifiers.contains(Column("vehicleID")))
+                .deleteAll(database)
+            try VehiclePIDProbeStateRecord
+                .filter(identifiers.contains(Column("vehicleID")))
+                .deleteAll(database)
             try VehiclePIDCapabilityRecord
                 .filter(identifiers.contains(Column("vehicleID")))
                 .deleteAll(database)

@@ -23,12 +23,14 @@ nonisolated struct OBDPIDSingleRequestReader: Sendable {
         _ definition: OBDPIDDefinition,
         using endpoint: OBDConnectionEndpoint
     ) async -> OBDPIDRequestTransportOutcome {
-        let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+        let request = definition.request
         do {
             if definition.isVehicleSpecific {
-                let responses = try await telemetry.readVehicleSpecific([definition], using: endpoint)
-                guard let payload = responses[request] else { return .unclassifiedResponse }
-                return .responded(payload)
+                let observations = try await telemetry.readVehicleSpecificObservations([definition], using: endpoint)
+                guard observations.count == 1, observations[0].request == request else {
+                    return .unclassifiedResponse
+                }
+                return Self.transportOutcome(for: observations[0].outcome)
             }
             let observations = try await telemetry.readObservations([request], using: endpoint)
             guard observations.count == 1, observations[0].request == request else {
@@ -41,6 +43,26 @@ nonisolated struct OBDPIDSingleRequestReader: Sendable {
             return Self.outcome(for: error)
         } catch {
             return .unclassifiedResponse
+        }
+    }
+
+    /// 拡張PIDの構造化観測結果を共通 Transport 観測へ変換します。
+    ///
+    /// 責務: 永続 NRC（`0x11` / `0x31`）のみ `.unsupported` とし、`NO DATA` や一時的 NRC は未分類結果へ写像します。
+    private static func transportOutcome(for specific: OBDPIDSpecificTransportOutcome) -> OBDPIDRequestTransportOutcome {
+        switch specific {
+        case let .responded(payload):
+            .responded(payload)
+        case let .negativeResponse(nrc):
+            nrc.isPermanentUnsupported ? .unsupported : .unclassifiedResponse
+        case .noData, .rejected, .malformed:
+            .unclassifiedResponse
+        case .timedOut:
+            .timedOut
+        case .cancelled:
+            .cancelled
+        case .transportFailure:
+            .transportFailure
         }
     }
 

@@ -46,7 +46,7 @@ struct StubOBDPIDDefinitionRepository: OBDPIDDefinitionRepository {
     ///   - service: Service番号。
     ///   - pid: PID番号。
     /// - Returns: 一致する定義。無ければ `nil`。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? {
-        storedDefinitions.first { $0.service == service && $0.pid == pid }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
+        storedDefinitions.first { $0.service == service && $0.pid == pid && $0.header == header }
     }
 }

@@ -165,9 +165,7 @@ actor CreateConnectionSessionAcquisitionManifestUseCase {
         guard Set(capabilityRequests).count == capabilityRequests.count else {
             throw CreateConnectionSessionAcquisitionManifestError.duplicateCapabilityEvidence
         }
-        let definitionRequests = input.pidDefinitions.map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
+        let definitionRequests = input.pidDefinitions.map(\.request)
         let capabilityByRequest = Dictionary(
             uniqueKeysWithValues: input.pidCapabilities.map { ($0.request, $0) }
         )
@@ -178,7 +176,7 @@ actor CreateConnectionSessionAcquisitionManifestUseCase {
             throw CreateConnectionSessionAcquisitionManifestError.pidDefinitionEvidenceMissing
         }
         let snapshots = try input.pidDefinitions.map { definition in
-            let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+            let request = definition.request
             guard let capability = capabilityByRequest[request] else {
                 throw CreateConnectionSessionAcquisitionManifestError.capabilityEvidenceMissing
             }

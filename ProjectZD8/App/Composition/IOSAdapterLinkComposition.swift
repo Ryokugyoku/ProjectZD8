@@ -120,7 +120,7 @@ enum IOSAdapterLinkComposition {
                 vehicleManagement()?.send(.unregisteredSessionIdentificationChanged(nil))
             }
             let vehicle: LiveTelemetryVehicleContext = request.vehicle.map {
-                .registered($0.id, vehicleModelCode: request.vehicleModelCode)
+                .registered($0.id, vehicleModelCode: request.vehicleModelCode, modelYear: $0.modelYear)
             } ?? .unregistered
             liveTelemetryModel.send(
                 .startRequested(request.endpoint, vehicle, adapterProbeEvidence: request.adapterProbeEvidence)

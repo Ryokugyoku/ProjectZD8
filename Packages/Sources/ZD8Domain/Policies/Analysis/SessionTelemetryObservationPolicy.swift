@@ -38,7 +38,7 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
             threshold: Double,
             greaterOrEqual: Bool = true
         ) {
-            self.request = OBDPIDRequest(service: service, pid: pid)
+            self.request = OBDPIDRequest(service: service, pid: UInt16(pid))
             self.eventKind = eventKind
             self.picksMinimum = picksMinimum
             self.attentionThreshold = threshold

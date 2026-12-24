@@ -19,15 +19,16 @@ struct DecodeOBDPIDValueUseCase {
 
     /// 登録済みPID式を未加工応答バイトへ適用します。
     ///
-    /// 責務: 1件のService/PID応答を登録定義に基づく数値と単位へ変換します。
+    /// 責務: 1件のService/PID/ヘッダー応答を登録定義に基づく数値と単位へ変換します。
     /// - Parameters:
     ///   - service: OBD Service番号。
     ///   - pid: Service内PID番号。
+    ///   - header: 送信先ECUヘッダー（標準PID時は `nil`）。
     ///   - bytes: ServiceとPIDを除いた未加工応答バイト。
     /// - Returns: 計算済み数値と定義単位。定義がなければ `nil`。
     /// - Throws: 定義取得または数式評価に失敗した場合のエラー。
-    func execute(service: UInt8, pid: UInt8, bytes: [UInt8]) throws -> (value: Double, unit: String)? {
-        guard let definition = try repository.definition(service: service, pid: pid) else { return nil }
+    func execute(service: UInt8, pid: UInt16, header: UInt16? = nil, bytes: [UInt8]) throws -> (value: Double, unit: String)? {
+        guard let definition = try repository.definition(service: service, pid: pid, header: header) else { return nil }
         return (try evaluator.evaluate(definition, bytes: bytes), definition.unit)
     }
 }

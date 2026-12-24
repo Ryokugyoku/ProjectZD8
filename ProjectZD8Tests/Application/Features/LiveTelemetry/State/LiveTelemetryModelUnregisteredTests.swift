@@ -29,7 +29,7 @@ final class LiveTelemetryModelUnregisteredTests: XCTestCase {
         fixture.start(vehicle: .unregistered)
         await fixture.telemetry.release(.responded(BitmapOBDPIDTelemetryFake.bitmap(supporting: [0x0C, 0x0D, 0x0F], base: 0x00, continues: false)))
 
-        await fixture.telemetry.answer(4) { .responded([$0.pid]) }
+        await fixture.telemetry.answer(4) { .responded([UInt8(truncatingIfNeeded: $0.pid)]) }
         await fixture.telemetry.waitForSentRequests(6)
 
         let sent = fixture.telemetry.sentRequests

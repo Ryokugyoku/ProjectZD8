@@ -42,8 +42,13 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
         endpoint: OBDConnectionEndpoint
     ) async throws -> (definitions: [OBDPIDDefinition], capabilities: [ConnectionSessionAcquisitionPIDCapabilityInput]) {
         switch vehicle {
-        case let .registered(vehicleID, vehicleModelCode):
-            return try await prepareRegistered(vehicleID: vehicleID, vehicleModelCode: vehicleModelCode, endpoint: endpoint)
+        case let .registered(vehicleID, vehicleModelCode, modelYear):
+            return try await prepareRegistered(
+                vehicleID: vehicleID,
+                vehicleModelCode: vehicleModelCode,
+                modelYear: modelYear,
+                endpoint: endpoint
+            )
         case .unregistered:
             return try await prepareUnregistered(endpoint: endpoint)
         }
@@ -55,27 +60,34 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
     /// - Parameters:
     ///   - vehicleID: 対応PID設定を参照する車両ID。
     ///   - vehicleModelCode: 確認済み車種専用PIDを適用する型式コード。
+    ///   - modelYear: 登録済み車両のモデル年。
     ///   - endpoint: 初回探索に使うOBD終端。
     /// - Returns: 取得対象定義と、車両別capabilityを使う場合の定義ごとのcapability。
     /// - Throws: PIDカタログ・capabilityの読込失敗、または収集対象が空の場合のエラー。
     private func prepareRegistered(
         vehicleID: VehicleID,
         vehicleModelCode: String?,
+        modelYear: Int?,
         endpoint: OBDConnectionEndpoint
     ) async throws -> (definitions: [OBDPIDDefinition], capabilities: [ConnectionSessionAcquisitionPIDCapabilityInput]) {
         guard let loadVehicleCapabilities else { return (try readMajorPIDs.loadDefinitions(), []) }
         let capabilities = try await loadVehicleCapabilities.execute(
             vehicleID: vehicleID,
             vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear,
             endpoint: endpoint
         )
-        let definitions = try readMajorPIDs.loadDefinitions(for: capabilities)
+        let definitions = try readMajorPIDs.loadDefinitions(
+            for: capabilities,
+            vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear
+        )
         let capabilityByRequest = Dictionary(
             capabilities.map { ($0.id.request, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         let inputs = definitions.compactMap { definition -> ConnectionSessionAcquisitionPIDCapabilityInput? in
-            let request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+            let request = definition.request
             guard let capability = capabilityByRequest[request], capability.isCollectionEnabled else { return nil }
             return ConnectionSessionAcquisitionPIDCapabilityInput(
                 request: request,
@@ -99,9 +111,7 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
         let supported = try await discoverSupportedStandardPIDs.execute(using: endpoint)
         let definitions = try readMajorPIDs.loadStandardDefinitions(supported: supported)
         let inputs = definitions.map {
-            ConnectionSessionAcquisitionPIDCapabilityInput.unregisteredVehicleSupported(
-                OBDPIDRequest(service: $0.service, pid: $0.pid)
-            )
+            ConnectionSessionAcquisitionPIDCapabilityInput.unregisteredVehicleSupported($0.request)
         }
         return (definitions, inputs)
     }

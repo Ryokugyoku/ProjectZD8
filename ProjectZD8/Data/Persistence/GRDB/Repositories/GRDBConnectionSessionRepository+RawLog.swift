@@ -82,8 +82,13 @@ extension GRDBConnectionSessionRepository {
         guard !requests.isEmpty, limit > 0 else { return [] }
         return try databaseQueue.read { database in
             let pidPredicates = requests
-                .sorted { ($0.service, $0.pid) < ($1.service, $1.pid) }
-                .map { Column("service") == Int($0.service) && Column("pid") == Int($0.pid) }
+                .sorted { ($0.service, $0.pid, $0.header ?? 0) < ($1.service, $1.pid, $1.header ?? 0) }
+                .map { req in
+                    let headerPredicate = req.header.map { Column("header") == Int($0) } ?? (Column("header") == nil)
+                    return Column("service") == Int(req.service)
+                        && Column("pid") == Int(req.pid)
+                        && headerPredicate
+                }
             var request = ConnectionSessionRawLogRecord
                 .filter(Column("sessionID") == sessionID.rawValue.uuidString.lowercased())
             if let first = pidPredicates.first {

@@ -175,7 +175,7 @@ final class GRDBCrossSessionAnalysisQueryBenchmarkTests: XCTestCase {
                 observedAt: baseDate.addingTimeInterval(Double(seq) * 0.1),
                 batchElapsedNanoseconds: UInt64(seq) * 100_000,
                 service: 0x01,
-                pid: pid,
+                pid: UInt16(pid),
                 payload: [0x10, 0x20],
                 monotonicNanoseconds: UInt64(seq + 1) * 100_000,
                 segmentOrdinal: 0

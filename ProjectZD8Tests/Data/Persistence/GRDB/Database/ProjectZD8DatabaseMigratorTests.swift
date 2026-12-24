@@ -44,7 +44,8 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 "release_v1_cascade_acquisition_pid_requests_raw_fk",
                 "release_v1_add_connection_session_vehicle_sync_columns",
                 "release_v1_add_driving_environment_snapshots",
-                "release_v1_add_connection_session_driving_kpi"
+                "release_v1_add_connection_session_driving_kpi",
+                "release_v2_extended_pid_and_public_master"
             ]
         )
     }
@@ -54,7 +55,10 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
     /// 責務: 旧Migration履歴を持つDBへ現行Migrationを適用して既存セッション保持と整備表追加を確認します。
     func testReleaseBaselinePreservesLegacySessionSchemaAndAddsMaintenanceTable() throws {
         let queue = try DatabaseQueue()
-        try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
+        try ProjectZD8DatabaseMigrator.migrator.migrate(
+            queue,
+            upTo: "release_v1_add_connection_session_driving_kpi"
+        )
         try queue.write { database in
             try database.execute(
                 sql: """
@@ -101,6 +105,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     "release_v1_add_vehicles",
                     "release_v1_cascade_acquisition_pid_requests_raw_fk",
                     "release_v1_create_schema",
+                    "release_v2_extended_pid_and_public_master",
                     "v8_add_connection_session_raw_last_accessed_at"
                 ]
             )
@@ -222,7 +227,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 database,
                 sql: "PRAGMA foreign_key_list(connection_session_acquisition_ordered_pids)"
             )
-            XCTAssertEqual(orderedForeignKeys.count, 3)
+            XCTAssertEqual(orderedForeignKeys.count, 4)
         }
     }
 

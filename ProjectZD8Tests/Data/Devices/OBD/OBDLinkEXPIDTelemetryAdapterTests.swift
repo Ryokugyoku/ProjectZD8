@@ -137,24 +137,31 @@ final class OBDLinkEXPIDTelemetryAdapterTests: XCTestCase {
 
     /// ZD8専用PIDを定義済み物理ヘッダーへ送信します。
     ///
-    /// 責務: 車種専用定義が7E0と7E1へ個別送信され、正応答だけを保持することを確認します。
+    /// 責務: 車種専用定義が7B0(受信7B8)と7A3(受信7AB)へ個別送信され、正応答だけを保持することを確認します。
     func testReadsZD8PIDsWithDefinitionHeaders() async throws {
+        let targetDefinitions = ZD8OBDPIDSeed.definitions.filter {
+            $0.service == 0x22 && ($0.pid == 0x1029 || $0.pid == 0x10D2)
+        }
+        XCTAssertEqual(targetDefinitions.count, 2)
         let transport = PIDTransportFake(responses: [
             "ELM327 v1.4b\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>", "OK\r>",
-            "OK\r>", "61 02 00 01 E2 40\r>", "OK\r>", "61 17 76\r>"
+            "OK\r>", "OK\r>", "62 10 29 FF F0\r>",
+            "OK\r>", "OK\r>", "62 10 D2 76\r>"
         ])
         let adapter = OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in transport })
 
-        let values = try await adapter.readVehicleSpecific(ZD8OBDPIDSeed.definitions, using: endpoint)
+        let values = try await adapter.readVehicleSpecific(targetDefinitions, using: endpoint)
         await adapter.endSession()
         let commands = await transport.commands
 
-        XCTAssertEqual(values[.init(service: 0x21, pid: 0x02)], [0x00, 0x01, 0xE2, 0x40])
-        XCTAssertEqual(values[.init(service: 0x21, pid: 0x17)], [0x76])
-        XCTAssertTrue(commands.contains("ATSH7E0\r"))
-        XCTAssertTrue(commands.contains("2102\r"))
-        XCTAssertTrue(commands.contains("ATSH7E1\r"))
-        XCTAssertTrue(commands.contains("2117\r"))
+        XCTAssertEqual(values[.init(service: 0x22, pid: 0x1029, header: 0x7B0)], [0xFF, 0xF0])
+        XCTAssertEqual(values[.init(service: 0x22, pid: 0x10D2, header: 0x7A3)], [0x76])
+        XCTAssertTrue(commands.contains("ATSH7B0\r"))
+        XCTAssertTrue(commands.contains("ATCRA7B8\r"))
+        XCTAssertTrue(commands.contains("221029\r"))
+        XCTAssertTrue(commands.contains("ATSH7A3\r"))
+        XCTAssertTrue(commands.contains("ATCRA7AB\r"))
+        XCTAssertTrue(commands.contains("2210D2\r"))
     }
 
     /// ELM初期化拒否時はPID要求へ進まずTransportを閉じます。

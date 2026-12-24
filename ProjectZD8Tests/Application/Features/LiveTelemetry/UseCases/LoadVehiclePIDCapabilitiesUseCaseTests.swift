@@ -79,10 +79,12 @@ final class LoadVehiclePIDCapabilitiesUseCaseTests: XCTestCase {
 
         XCTAssertEqual(result.map(\.id.request), [
             .init(service: 0x01, pid: 0x0C),
-            .init(service: 0x21, pid: 0x02)
+            .init(service: 0x22, pid: 0x1029, header: 0x7B0)
         ])
-        let requested = await telemetry.requestedPIDs
-        XCTAssertEqual(requested, [0x02, 0x17])
+        let requested = await telemetry.requestedRequests
+        XCTAssertFalse(requested.contains(.init(service: 0x21, pid: 0x02, header: 0x7E0)))
+        XCTAssertFalse(requested.contains(.init(service: 0x21, pid: 0x17, header: 0x7E1)))
+        XCTAssertTrue(requested.contains(.init(service: 0x22, pid: 0x1029, header: 0x7B0)))
     }
 
     /// テスト用車両IDです。
@@ -114,23 +116,24 @@ private struct DefinitionRepositoryFake: OBDPIDDefinitionRepository {
     /// - Parameter definition: 使用しない定義。
     func upsert(_ definition: OBDPIDDefinition) throws {}
 
-    /// 固定一覧からService/PID一致定義を返します。
+    /// 固定一覧からService/PID/ヘッダー一致定義を返します。
     ///
-    /// 責務: 1件のService/PIDをテスト用定義検索へ変換します。
+    /// 責務: 1件のService/PID/ヘッダーをテスト用定義検索へ変換します。
     /// - Parameters:
     ///   - service: OBD Service番号。
     ///   - pid: Service内PID番号。
+    ///   - header: 送信ヘッダー。
     /// - Returns: 一致する定義。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? {
-        definitionsValue.first { $0.service == service && $0.pid == pid }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
+        definitionsValue.first { $0.service == service && $0.pid == pid && $0.header == header }
     }
 }
 
 /// 専用PIDの一部だけへ正応答を返すテスト通信境界です。
 @MainActor
 private final class VehicleSpecificTelemetryFake: OBDPIDTelemetryPort {
-    /// 専用探索で要求されたPIDです。
-    private(set) var requestedPIDs: [UInt8] = []
+    /// 専用探索で要求されたリクエストです。
+    private(set) var requestedRequests: [OBDPIDRequest] = []
 
     /// 標準探索を行わないテストでは空応答を返します。
     ///
@@ -141,16 +144,16 @@ private final class VehicleSpecificTelemetryFake: OBDPIDTelemetryPort {
     /// - Returns: 空の応答辞書。
     func read(_ requests: [OBDPIDRequest], using endpoint: OBDConnectionEndpoint) async throws -> [OBDPIDRequest: [UInt8]] { [:] }
 
-    /// 走行距離だけへ応答してAT油温を非対応として扱います。
+    /// ステアリング舵角だけへ応答して他PIDを非対応として扱います。
     ///
     /// 責務: 専用PID定義群を一部応答の探索結果へ変換します。
     /// - Parameters:
     ///   - definitions: 探索する専用PID定義。
     ///   - endpoint: 使用しないOBD終端。
-    /// - Returns: Service 21 PID 02だけの応答。
+    /// - Returns: Service 22 PID 1029だけの応答。
     func readVehicleSpecific(_ definitions: [OBDPIDDefinition], using endpoint: OBDConnectionEndpoint) async throws -> [OBDPIDRequest: [UInt8]] {
-        requestedPIDs = definitions.map(\.pid)
-        return [.init(service: 0x21, pid: 0x02): [0, 0, 0, 10]]
+        requestedRequests = definitions.map(\.request)
+        return [.init(service: 0x22, pid: 0x1029, header: 0x7B0): [0x00, 0x10]]
     }
 }
 
@@ -206,15 +209,15 @@ private final class CapabilityRepositoryFake: VehiclePIDCapabilityRepository, @u
 @MainActor
 private final class CapabilityTelemetryFake: OBDPIDTelemetryPort {
     /// 範囲先頭PID別の固定応答です。
-    private let responses: [UInt8: [UInt8]]
+    private let responses: [UInt16: [UInt8]]
     /// 照会された範囲先頭PIDです。
-    private(set) var queriedPIDs: [UInt8] = []
+    private(set) var queriedPIDs: [UInt16] = []
 
     /// 固定応答を保持します。
     ///
     /// 責務: 範囲探索テスト用応答を初期化します。
     /// - Parameter responses: 範囲先頭PID別の4バイト応答。
-    init(responses: [UInt8: [UInt8]]) { self.responses = responses }
+    init(responses: [UInt16: [UInt8]]) { self.responses = responses }
 
     /// 単一範囲照会へ固定ビットマップを返します。
     ///

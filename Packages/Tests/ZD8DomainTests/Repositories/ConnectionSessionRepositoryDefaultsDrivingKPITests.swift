@@ -80,7 +80,7 @@ final class ConnectionSessionRepositoryDefaultsDrivingKPITests: XCTestCase {
         XCTAssertEqual(repo.saveCallCount, 1)
     }
 
-    private func rawEntry(seq: Int64, pid: UInt8) -> ConnectionSessionRawLogEntry {
+    private func rawEntry(seq: Int64, pid: UInt16) -> ConnectionSessionRawLogEntry {
         ConnectionSessionRawLogEntry(
             sequence: seq,
             observedAt: Date(timeIntervalSince1970: TimeInterval(seq)),

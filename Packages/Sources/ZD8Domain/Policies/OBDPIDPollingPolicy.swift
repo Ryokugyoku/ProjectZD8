@@ -1,8 +1,8 @@
-/// 応答駆動ポーリングの各周回で照会するPIDの優先順位と間引き周期を決定します。
+/// 応答駆動ポーリングの各周回で照会するPIDの優先順位と3段階間引き周期を決定します。
 ///
 /// 周回は固定時間間隔ではなく、前の周回の全要求が応答または失敗で終わった時点で次へ進みます。
 nonisolated public struct OBDPIDPollingPolicy: Sendable {
-    /// 高頻度更新する一般用途PIDです。
+    /// 高頻度更新する標準OBD用途PIDです。
     private static let highPriorityRequests: Set<OBDPIDRequest> = [
         OBDPIDRequest(service: 0x01, pid: 0x04),
         OBDPIDRequest(service: 0x01, pid: 0x0C),
@@ -12,19 +12,44 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
 
     /// 対応済みPIDから現在の周回で照会する定義を選びます。
     ///
-    /// 責務: 高優先PIDを毎周回、その他を8周回ごと(周回番号が8の倍数の時)に含む読取順へ変換します。
+    /// 責務: `.high`（および標準高優先4件）を毎周回、`.normal` を8周回ごと、`.low` を32周回ごとに含む読取順へ変換します。
     /// - Parameters:
     ///   - definitions: 初回探索で応答が確認できたPID定義。
-    ///   - tick: 応答駆動の周回番号。0から始まり、前の周回の全要求が終わるたびに1増えます。経過時間とは無関係です。
-    /// - Returns: 高優先順、Service/PID順に整列した今回の読取対象。
+    ///   - tick: 応答駆動の周回番号。0から始まり、前の周回の全要求が終わるたびに1増えます。
+    /// - Returns: 高優先・通常・低頻度の順に整列した今回の読取対象。
     public func definitionsToPoll(from definitions: [OBDPIDDefinition], tick: UInt) -> [OBDPIDDefinition] {
-        let isHigh = { (definition: OBDPIDDefinition) in
-            Self.highPriorityRequests.contains(OBDPIDRequest(service: definition.service, pid: definition.pid))
+        var high: [OBDPIDDefinition] = []
+        var normal: [OBDPIDDefinition] = []
+        var low: [OBDPIDDefinition] = []
+
+        for definition in definitions {
+            switch effectiveTier(for: definition) {
+            case .high: high.append(definition)
+            case .normal: normal.append(definition)
+            case .low: low.append(definition)
+            }
         }
-        let high = definitions.filter(isHigh)
-        let normal = definitions.filter { !isHigh($0) }
-        if tick.isMultiple(of: 8) || high.isEmpty { return high + normal }
-        return high
+
+        var selected = high
+        if tick.isMultiple(of: 8) || high.isEmpty {
+            selected.append(contentsOf: normal)
+        }
+        if tick.isMultiple(of: 32) || (high.isEmpty && normal.isEmpty) {
+            selected.append(contentsOf: low)
+        }
+        return selected
+    }
+
+    /// 1件のPID定義の実効ポーリング階層を判定します。
+    ///
+    /// 責務: 標準高優先4件を強制的に `.high` とみなし、それ以外は定義の `pollingTier` を返します。
+    /// - Parameter definition: 判定対象のPID定義。
+    /// - Returns: 適用するポーリング階層。
+    private func effectiveTier(for definition: OBDPIDDefinition) -> OBDPIDPollingTier {
+        if definition.pollingTier == .high || Self.highPriorityRequests.contains(definition.request) {
+            return .high
+        }
+        return definition.pollingTier
     }
 
     /// `OBDPIDPollingPolicy` を生成します。

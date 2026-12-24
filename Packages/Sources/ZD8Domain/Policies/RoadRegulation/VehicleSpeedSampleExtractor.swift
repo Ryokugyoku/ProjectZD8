@@ -20,7 +20,9 @@ nonisolated public struct VehicleSpeedSampleExtractor: Sendable {
     /// - Parameter entry: Raw ログの1件。
     /// - Returns: 車速でない、または応答が空なら `nil`。
     public func observation(from entry: ConnectionSessionRawLogEntry) -> VehicleSpeedRawObservation? {
-        guard entry.service == Self.service, entry.pid == Self.pid, let speedByte = entry.payload.first else { return nil }
+        guard entry.service == Self.service,
+              entry.pid == UInt16(Self.pid),
+              let speedByte = entry.payload.first else { return nil }
         return VehicleSpeedRawObservation(
             observedAt: entry.observedAt,
             monotonicNanoseconds: entry.monotonicNanoseconds,

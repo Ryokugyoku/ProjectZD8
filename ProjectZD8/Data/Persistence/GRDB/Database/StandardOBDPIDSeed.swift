@@ -6,7 +6,7 @@ enum StandardOBDPIDSeed {
     /// 指定資料に掲載されたService 01 PIDを数式確認済み定義と未確認式メタデータへ統合した一覧です。
     static let definitions: [OBDPIDDefinition] = {
         let verified = Dictionary(uniqueKeysWithValues: verifiedDefinitions.map { ($0.pid, $0) })
-        return catalogPIDs.map { pid in verified[pid] ?? metadataOnlyDefinition(pid) }
+        return catalogPIDs.map { pid in verified[UInt16(pid)] ?? metadataOnlyDefinition(pid) }
     }()
 
     /// 数式まで確認済みのService 01 PID定義です。
@@ -103,6 +103,19 @@ enum StandardOBDPIDSeed {
     /// 現行Service 01定義の一次資料URIです。
     private static let sourceURI = "https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979"
 
+    /// 標準PIDと拡張PIDの間で同義指標統合に使用する共通指標キーです。
+    private static let canonicalMetricKeys: [UInt8: String] = [
+        0x05: "engine_coolant_temperature",
+        0x0C: "engine_speed",
+        0x0D: "vehicle_speed",
+        0x0F: "intake_air_temperature",
+        0x11: "absolute_throttle_position",
+        0x42: "battery_voltage",
+        0x5C: "engine_oil_temperature",
+        0xA4: "current_gear",
+        0xA6: "odometer"
+    ]
+
     /// 指定資料にPID番号が掲載されているService 01範囲です。
     private static let catalogPIDs: [UInt8] =
         Array(0x00...0x94) + Array(0x98...0xA8) + [0xC0]
@@ -128,9 +141,12 @@ enum StandardOBDPIDSeed {
         _ minimumValue: Double,
         _ maximumValue: Double
     ) -> OBDPIDDefinition {
-        OBDPIDDefinition(
+        let request = OBDPIDRequest(service: 0x01, pid: UInt16(pid))
+        let category = OBDPIDCategory.category(for: request).rawValue
+        return OBDPIDDefinition(
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
+            canonicalMetricKey: canonicalMetricKeys[pid],
             nameKey: String(format: "obd.pid.01.%02X.name", pid),
             requiredByteCount: requiredByteCount,
             formula: formula,
@@ -138,11 +154,11 @@ enum StandardOBDPIDSeed {
             minimumValue: minimumValue,
             maximumValue: maximumValue,
             sourceURI: sourceURI,
-            revision: 2,
-            summaryKey: "obd.pid.help.\(OBDPIDCategory.category(for: .init(service: 0x01, pid: pid)).rawValue).summary",
-            highValueKey: "obd.pid.help.\(OBDPIDCategory.category(for: .init(service: 0x01, pid: pid)).rawValue).high",
-            lowValueKey: "obd.pid.help.\(OBDPIDCategory.category(for: .init(service: 0x01, pid: pid)).rawValue).low",
-            correlationKey: "obd.pid.help.\(OBDPIDCategory.category(for: .init(service: 0x01, pid: pid)).rawValue).correlation"
+            revision: 3,
+            summaryKey: "obd.pid.help.\(category).summary",
+            highValueKey: "obd.pid.help.\(category).high",
+            lowValueKey: "obd.pid.help.\(category).low",
+            correlationKey: "obd.pid.help.\(category).correlation"
         )
     }
 
@@ -152,10 +168,11 @@ enum StandardOBDPIDSeed {
     /// - Parameter pid: Service 01内のPID番号。
     /// - Returns: 数式未確認の表示用PID定義。
     private static func metadataOnlyDefinition(_ pid: UInt8) -> OBDPIDDefinition {
-        let category = OBDPIDCategory.category(for: .init(service: 0x01, pid: pid)).rawValue
+        let category = OBDPIDCategory.category(for: .init(service: 0x01, pid: UInt16(pid))).rawValue
         return OBDPIDDefinition(
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
+            canonicalMetricKey: canonicalMetricKeys[pid],
             nameKey: String(format: "obd.pid.01.%02X.name", pid),
             requiredByteCount: nil,
             formula: nil,
@@ -163,7 +180,7 @@ enum StandardOBDPIDSeed {
             minimumValue: nil,
             maximumValue: nil,
             sourceURI: sourceURI,
-            revision: 2,
+            revision: 3,
             summaryKey: "obd.pid.help.\(category).summary",
             highValueKey: "obd.pid.help.\(category).high",
             lowValueKey: "obd.pid.help.\(category).low",

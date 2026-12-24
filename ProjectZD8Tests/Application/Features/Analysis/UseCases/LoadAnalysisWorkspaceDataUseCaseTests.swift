@@ -406,7 +406,7 @@ final class LoadAnalysisWorkspaceDataUseCaseTests: XCTestCase {
     ) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: key,
             requiredByteCount: bytes,
             formula: formula,
@@ -455,7 +455,7 @@ final class LoadAnalysisWorkspaceDataUseCaseTests: XCTestCase {
             observedAt: baseDate.addingTimeInterval(offset),
             batchElapsedNanoseconds: UInt64(sequence * 100_000),
             service: service,
-            pid: pid,
+            pid: UInt16(pid),
             payload: payload
         )
     }

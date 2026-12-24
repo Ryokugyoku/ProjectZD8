@@ -64,6 +64,12 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v1_add_connection_session_driving_kpi") { database in
             try addConnectionSessionDrivingKPIColumns(in: database)
         }
+        migrator.registerMigration(
+            "release_v2_extended_pid_and_public_master",
+            foreignKeyChecks: .deferred
+        ) { database in
+            try ExtendedPIDSchemaMigration.migrate(in: database)
+        }
         return migrator
     }
 
@@ -159,9 +165,9 @@ enum ProjectZD8DatabaseMigrator {
     /// 責務: seal遷移以外の更新と、seal時のチップ種別・ATMA判定結果の変更を拒否するtriggerを再作成します。
     /// - Parameter database: triggerを再作成するSQLite接続。
     /// - Throws: triggerの削除または作成に失敗した場合のGRDBエラー。
-    nonisolated private static func recreateAcquisitionManifestUpdateGuard(in database: Database) throws {
+    nonisolated static func recreateAcquisitionManifestUpdateGuard(in database: Database) throws {
         try database.execute(sql: """
-            DROP TRIGGER acquisition_manifest_update_guard;
+            DROP TRIGGER IF EXISTS acquisition_manifest_update_guard;
 
             CREATE TRIGGER acquisition_manifest_update_guard
             BEFORE UPDATE ON connection_session_acquisition_manifests

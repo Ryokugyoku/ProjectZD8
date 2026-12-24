@@ -6,7 +6,7 @@ TestFlight 版と App Store 版は CloudKit の**本番環境**を使う。本�
 "Invalid Arguments" (12/2006); server message = "Cannot create new type <種別> in production schema"
 ```
 
-コンテナは `iCloud.Ryokugyoku.ProjectZD8`、データベースは private、ゾーンは既定ゾーン。
+コンテナは `iCloud.Ryokugyoku.ProjectZD8`、データベースは原則 private（共通 PID マスタ配信用の `PIDMasterDefinition` のみ public）、ゾーンは既定ゾーン。
 
 ## いつ反映するか
 
@@ -24,8 +24,8 @@ TestFlight 版と App Store 版は CloudKit の**本番環境**を使う。本�
 
 | レコード種別 | フィールド(型) | クエリ | 定義している型 |
 | --- | --- | --- | --- |
-| `ConnectionSessionRawLog` | `accountFingerprint`(String)、`sessionID`(String)、`manifestDigest`(String)、`payloadFormatVersion`(Int64)、`payloadAsset`(Asset) | `accountFingerprint ==` | `CloudKitConnectionSessionTransferRepository` |
-| `ConnectionSessionMetadata` | `accountFingerprint`(String)、`sessionID`(String)、`manifestDigest`(String)、`payloadFormatVersion`(Int64)、`metadataData`(Bytes)、`endedAt`(Date/Time) | `accountFingerprint ==` | 同上 |
+| `ConnectionSessionRawLog` | `accountFingerprint`(String)、`sessionID`(String)、`manifestDigest`(String)、`payloadFormatVersion`(Int64: `2` または `3`)、`payloadAsset`(Asset) | `accountFingerprint ==` | `CloudKitConnectionSessionTransferRepository` |
+| `ConnectionSessionMetadata` | `accountFingerprint`(String)、`sessionID`(String)、`manifestDigest`(String)、`payloadFormatVersion`(Int64: `2` または `3`)、`metadataData`(Bytes)、`endedAt`(Date/Time) | `accountFingerprint ==` | 同上 |
 | `ConnectionSessionMacReceipt` | `accountFingerprint`(String)、`sessionID`(String)、`manifestDigest`(String)、`deviceID`(String)、`deviceName`(String)、`importedAt`(Date/Time) | `accountFingerprint ==` | 同上 |
 | `ConnectionSessionDeletion` | `accountFingerprint`(String)、`sessionID`(String) | `accountFingerprint ==` | 同上 |
 | `ConnectionSessionLocationTrack` | `accountFingerprint`(String)、`sessionID`(String)、`payloadFormatVersion`(Int64)、`manifestDigest`(String)、`sampleCount`(Int64)、`eventCount`(Int64)、`payloadAsset`(Asset) | `accountFingerprint ==` | `ConnectionSessionLocationTrackRecordMapper` |
@@ -36,6 +36,20 @@ TestFlight 版と App Store 版は CloudKit の**本番環境**を使う。本�
 | `AccountDeletionMarker` | `deletedAt`(Date/Time) | なし(レコードIDで取得) | `CloudKitAccountDeletionMarkerStore` |
 
 「クエリ」が `accountFingerprint ==` の種別は、`accountFingerprint` に Queryable インデックスが要る。インデックスは開発環境でも自動では作られないので、Console で足す。
+
+※ **旧クライアント互換注意（`payloadFormatVersion` 2 / 3）**: 拡張 PID（16bit DID・送信ヘッダー・Service `0x22`）を含むセッションは `payloadFormatVersion = 3` で保存される。`payloadFormatVersion == 2` のみを読む旧バージョンアプリでは `v3` セッションは一覧同期・取得時にスキップされる（エラーにはならず非表示となる）。
+
+### Public Database（共通 PID マスタ配信）
+
+`publicCloudDatabase`（既定ゾーン、iCloud 未サインイン端末からも読取可能）に以下のレコード種別を配置する。クライアントアプリからは**読取専用**とし、レコード投入・更新は管理ツール（CloudKit Console / `cktool`）経由で行う。
+
+- **Security Roles（必須設定）**: `_world` = **Read のみ**、`_icloud` = **Create / Write 不可**（一般ユーザーからの書込み・改ざんを構造的に禁止）。
+- **`recordName` 生成規則**: 8 列正規化 `definitionKey` の SHA-256 を用いた `pidm-<小文字16進SHA-256>`（上書き更新時の重複防止）。
+- **クエリ条件**: `vehicleModelCode == %@ AND revision > %lld`（`ORDER BY revision ASC`）。
+
+| レコード種別 | フィールド(型) | 必須インデックス | 定義している型 |
+| --- | --- | --- | --- |
+| `PIDMasterDefinition` | `vehicleModelCode`(String)、`revision`(Int64)、`service`(Int64)、`pid`(Int64)、`header`(Int64)、`responseHeader`(Int64)、`canonicalMetricKey`(String)、`transmissionType`(String)、`modelYearFrom`(Int64)、`modelYearTo`(Int64)、`vinPrefix`(String)、`nameKey`(String)、`requiredByteCount`(Int64)、`formula`(String)、`unit`(String)、`minimumValue`(Double)、`maximumValue`(Double)、`priority`(Int64)、`pollingTier`(String)、`verificationStatus`(String)、`isDeprecated`(Int64)、`sourceURI`(String)、`summaryKey`(String)、`highValueKey`(String)、`lowValueKey`(String)、`correlationKey`(String) | `vehicleModelCode`: Queryable<br>`revision`: Queryable, Sortable | `CloudKitPublicPIDMasterStore` |
 
 ## 反映の手順
 

@@ -107,7 +107,7 @@ final class OBDPIDPayloadDecoderTests: XCTestCase {
     ///
     /// 責務: 無限大になる式を表示へ流さないことを確認します。
     func testNonFiniteResultIsInvalidWithoutSample() {
-        let formula = Array(repeating: "A", count: 140).joined(separator: " * ")
+        let formula = "1e200 * 1e200"
         let definition = makeDefinition(formula: formula, minimum: nil, maximum: nil)
 
         let decoding = OBDPIDPayloadDecoder().decode([255], definition: definition, observedAt: observedAt)

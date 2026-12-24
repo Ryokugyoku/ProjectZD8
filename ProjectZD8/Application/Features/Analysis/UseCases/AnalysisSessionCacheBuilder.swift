@@ -63,7 +63,7 @@ nonisolated enum AnalysisSessionCacheBuilder {
         definitions: [OBDPIDRequest: OBDPIDDefinition],
         evaluator: OBDPIDFormulaEvaluator
     ) -> SessionTelemetrySampleInput {
-        let request = OBDPIDRequest(service: entry.service, pid: entry.pid)
+        let request = entry.request
         guard let definition = definitions[request] else {
             return SessionTelemetrySampleInput(
                 sequence: entry.sequence,

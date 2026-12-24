@@ -304,7 +304,7 @@ extension ConnectionSessionRawLogRepository {
         while collected.count < limit {
             let batch = try entries(for: sessionID, after: cursor, limit: limit)
             guard let lastSequence = batch.last?.sequence else { break }
-            for entry in batch where requests.contains(OBDPIDRequest(service: entry.service, pid: entry.pid)) {
+            for entry in batch where requests.contains(entry.request) {
                 collected.append(entry)
                 if collected.count == limit {
                     break

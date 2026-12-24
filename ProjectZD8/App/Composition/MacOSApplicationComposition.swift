@@ -33,6 +33,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             linkRecovery: DemoAwareLiveTelemetryLinkRecoveryAdapter(live: live),
             definitionRepository: makeOBDPIDDefinitionRepository(database: database),
             capabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
+            probeStateRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDProbeStateRepository(database: database),
             storage: connectionSessionStorage,
             acquisitionPlatform: .macOS,
             activeSessionID: activeSessionID,
@@ -121,6 +122,9 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             identifyForConnection: identifyForConnection,
             pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
+            publicPIDMasterRemotePort: CloudKitPublicPIDMasterStore(),
+            publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory()
+                .makePublicPIDMasterSyncStateRepository(database: database),
             localeProvider: localeProvider,
             performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,

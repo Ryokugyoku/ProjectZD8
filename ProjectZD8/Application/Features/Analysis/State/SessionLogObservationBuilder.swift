@@ -18,7 +18,7 @@ nonisolated enum SessionLogObservationBuilder {
         definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> [SessionTelemetrySampleInput] {
         timeline.map { sample in
-            let request = OBDPIDRequest(service: sample.service, pid: sample.pid)
+            let request = sample.request
             let definition = definitions[request]
             let isDecodable = resolveIsDecodable(sample: sample, definition: definition)
             return SessionTelemetrySampleInput(

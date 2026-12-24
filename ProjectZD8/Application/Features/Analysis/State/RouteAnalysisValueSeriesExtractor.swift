@@ -52,7 +52,7 @@ nonisolated struct RouteAnalysisValueSeriesExtractor: Sendable {
         matching pid: OBDPIDRequest,
         alignment: TelemetryTimeAlignment
     ) -> OrderedValue? {
-        guard sample.service == pid.service, sample.pid == pid.pid,
+        guard sample.request == pid,
               let value = sample.value, value.isFinite
         else {
             return nil

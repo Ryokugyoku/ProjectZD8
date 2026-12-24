@@ -77,6 +77,7 @@ extension VehicleManagementModel {
         photoImportTask?.cancel(); photoImportTask = nil
         cancelSpecificationLookupTasks()
         analysisPreferencesTasks.values.forEach { $0.cancel() }; analysisPreferencesTasks.removeAll()
+        publicMasterSyncTasks.values.forEach { $0.cancel() }; publicMasterSyncTasks.removeAll()
         setConnectionIdentificationActive(false)
         accountIdentifier = normalized
         accountGeneration &+= 1
@@ -101,7 +102,16 @@ extension VehicleManagementModel {
             to: &state,
             specialModelCodes: { pidSettings.specialModelCodes(for: $0) }
         )
-        if case .loaded = outcome { loadActivitySummaries(for: expectedAccount) }
+        if case let .loaded(vehicles, _, _) = outcome {
+            loadActivitySummaries(for: expectedAccount)
+            let modelCodes = Array(Set(vehicles.compactMap { VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: $0) }))
+            schedulePublicMasterSync(
+                for: modelCodes,
+                ignoreTTL: false,
+                expectedAccount: expectedAccount,
+                expectedGeneration: expectedGeneration
+            )
+        }
         startUploadTargets(uploadTargets, expectedAccount: expectedAccount, expectedGeneration: expectedGeneration)
     }
 
@@ -156,6 +166,7 @@ extension VehicleManagementModel {
     func save(_ vehicle: VehicleProfile, expectedAccount: String, expectedGeneration: UInt) async {
         guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
         let isRegistration = state.phase == .registering
+        let previousVehicle = state.vehicles.first(where: { $0.id == vehicle.id })
         let connectionIdentification = isRegistration ? state.pendingIdentification : nil
         let origin = state.registrationOrigin
         let saved = persistenceFlow.prepareVehicleForSave(
@@ -172,6 +183,13 @@ extension VehicleManagementModel {
                 isRegistration: isRegistration,
                 connectionIdentification: connectionIdentification,
                 origin: origin
+            )
+            triggerImmediatePublicMasterSyncIfNeeded(
+                saved: saved,
+                previous: previousVehicle,
+                isRegistration: isRegistration,
+                expectedAccount: expectedAccount,
+                expectedGeneration: expectedGeneration
             )
             let syncOutcome = await persistenceFlow.executeSynchronizeAfterSave(accountIdentifier: expectedAccount)
             guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { return }
@@ -253,6 +271,70 @@ extension VehicleManagementModel {
             state.failureKey = "garage.error.delete"
         case .cancelled:
             return
+        }
+    }
+
+    /// 車両登録・型式/年式変更・未同期時に Public DB 即時同期を非ブロッキング起動します。
+    ///
+    /// 責務: `enqueueStorageTask` の外で型式単位の即時差分同期を起動し、失敗しても登録や接続を阻害しません。
+    private func triggerImmediatePublicMasterSyncIfNeeded(
+        saved: VehicleProfile,
+        previous: VehicleProfile?,
+        isRegistration: Bool,
+        expectedAccount: String,
+        expectedGeneration: UInt
+    ) {
+        guard let synchronizePublicPIDMaster,
+              let modelCode = VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: saved) else {
+            return
+        }
+        let hasExistingAttempt = synchronizePublicPIDMaster.hasSyncAttempt(for: modelCode)
+        guard persistenceFlow.shouldTriggerImmediatePublicMasterSync(
+            saved: saved,
+            previous: previous,
+            isRegistration: isRegistration,
+            hasExistingSyncAttempt: hasExistingAttempt
+        ) else {
+            return
+        }
+        schedulePublicMasterSync(
+            for: [modelCode],
+            ignoreTTL: true,
+            expectedAccount: expectedAccount,
+            expectedGeneration: expectedGeneration
+        )
+    }
+
+    /// 指定型式コード群の Public DB 差分同期を型式別重複排除タスクとして非同期起動します。
+    ///
+    /// 責務: `state.editingVehicle` 等を一切破壊せず、同期完了後に現在世代一致を確認して専用 PID 型式表示のみ更新します。
+    func schedulePublicMasterSync(
+        for modelCodes: [String],
+        ignoreTTL: Bool,
+        expectedAccount: String,
+        expectedGeneration: UInt
+    ) {
+        guard let synchronizePublicPIDMaster else { return }
+        let matchingPolicy = VehicleConnectionMatchingPolicy()
+        for rawCode in modelCodes {
+            guard let modelCode = matchingPolicy.normalizedModelCode(rawCode) else { continue }
+            publicMasterSyncTasks[modelCode]?.cancel()
+            let task = Task { [weak self] in
+                if ignoreTTL {
+                    await synchronizePublicPIDMaster.executeImmediately(vehicleModelCode: modelCode)
+                } else {
+                    await synchronizePublicPIDMaster.executeIfStale(vehicleModelCode: modelCode)
+                }
+                guard let self,
+                      self.isCurrentAccount(expectedAccount, generation: expectedGeneration) else {
+                    return
+                }
+                self.publicMasterSyncTasks[modelCode] = nil
+                if let codes = self.pidSettings.specialModelCodes(for: self.state.vehicles) {
+                    self.state.specialPIDModelCodeByVehicleID = codes
+                }
+            }
+            publicMasterSyncTasks[modelCode] = task
         }
     }
 }

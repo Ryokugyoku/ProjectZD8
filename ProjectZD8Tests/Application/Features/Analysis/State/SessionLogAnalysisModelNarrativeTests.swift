@@ -262,7 +262,7 @@ final class SessionLogAnalysisModelNarrativeTests: XCTestCase {
             observedAt: Date(timeIntervalSince1970: 1_000 + Double(sequence) * 10),
             batchElapsedNanoseconds: UInt64(sequence),
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             payload: payload
         )
     }
@@ -277,7 +277,7 @@ final class SessionLogAnalysisModelNarrativeTests: XCTestCase {
     ) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: nameKey,
             requiredByteCount: bytes,
             formula: formula,

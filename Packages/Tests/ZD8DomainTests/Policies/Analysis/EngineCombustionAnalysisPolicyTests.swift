@@ -388,7 +388,7 @@ final class EngineCombustionAnalysisPolicyTests: XCTestCase {
     private func makeSample(
         _ sequence: Int64,
         service: UInt8,
-        pid: UInt8,
+        pid: UInt16,
         value: Double,
         offsetSec: TimeInterval = 0
     ) -> SessionTelemetrySampleInput {

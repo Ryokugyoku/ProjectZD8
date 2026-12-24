@@ -32,7 +32,8 @@ final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
         let coolant = min(92, 72 + Int(tick / 12))
         var values: [OBDPIDRequest: [UInt8]] = [:]
         for request in requests where request.service == 0x01 {
-            values[request] = responseBytes(pid: request.pid, speed: speed, rpm: rpm, coolant: coolant)
+            guard request.pid <= UInt16(UInt8.max) else { continue }
+            values[request] = responseBytes(pid: UInt8(request.pid), speed: speed, rpm: rpm, coolant: coolant)
         }
         return values
     }
@@ -120,7 +121,7 @@ final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
         var bytes = [UInt8](repeating: 0, count: 4)
         for offset in 1...32 {
             let value = Int(base) + offset
-            let hasPID = value <= 0xFF && supported.contains(UInt8(value))
+            let hasPID = value <= 0xFF && supported.contains(UInt16(value))
             let hasLaterRange = offset == 32 && supported.contains { Int($0) > Int(base) + 32 }
             guard hasPID || hasLaterRange else { continue }
             let zeroBased = offset - 1

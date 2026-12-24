@@ -19,7 +19,7 @@ final class LiveTelemetrySampleSymbolsTests: XCTestCase {
         ]
 
         for (pid, symbol) in expected {
-            let request = OBDPIDRequest(service: 0x01, pid: pid)
+            let request = OBDPIDRequest(service: 0x01, pid: UInt16(pid))
             XCTAssertEqual(LiveTelemetrySampleSymbols.primarySymbol(for: request), symbol, String(format: "01 %02X", pid))
         }
     }

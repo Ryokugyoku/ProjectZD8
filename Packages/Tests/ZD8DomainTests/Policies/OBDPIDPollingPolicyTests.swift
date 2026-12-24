@@ -65,7 +65,7 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
     /// 責務: 1件のPID番号を優先度検証用定義へ変換します。
     /// - Parameter pid: 生成するService 01 PID番号。
     /// - Returns: 恒等式を持つテスト定義。
-    private func definition(pid: UInt8) -> OBDPIDDefinition {
+    private func definition(pid: UInt16) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: 0x01,
             pid: pid,

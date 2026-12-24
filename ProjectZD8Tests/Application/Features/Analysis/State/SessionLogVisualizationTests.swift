@@ -53,7 +53,7 @@ final class SessionLogVisualizationTests: XCTestCase {
         )
 
         for (service, pid, expectedKey) in expected {
-            let id = OBDPIDRequest(service: service, pid: pid)
+            let id = OBDPIDRequest(service: service, pid: UInt16(pid))
             XCTAssertEqual(seriesByID[id]?.interpretationKey, expectedKey, "PID \(service)-\(pid)")
         }
     }
@@ -208,7 +208,7 @@ final class SessionLogVisualizationTests: XCTestCase {
             sequence: sequence,
             observedAt: Date(timeIntervalSince1970: 1_000 + time),
             service: service,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: nil,
             value: value,
             unit: unit,

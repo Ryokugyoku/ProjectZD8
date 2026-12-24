@@ -1,6 +1,6 @@
 import Foundation
 
-/// 1台の車両で応答対応が確認されたService 01 PIDの収集設定です。
+/// 1台の車両で応答対応が確認された標準または車種専用PIDの収集設定です。
 public struct VehiclePIDCapability: Equatable, Identifiable, Sendable {
     /// 対応PIDレコードの安定複合識別子です。
     public struct ID: Equatable, Hashable, Sendable {

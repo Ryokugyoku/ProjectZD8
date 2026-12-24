@@ -1,7 +1,7 @@
 import GRDB
 
 /// 1件の取得時PID定義を保持する永続化行です。
-struct ConnectionSessionAcquisitionPIDDefinitionRecord: Codable, FetchableRecord, PersistableRecord {
+nonisolated struct ConnectionSessionAcquisitionPIDDefinitionRecord: Codable, FetchableRecord, PersistableRecord {
     /// PID定義snapshotテーブル名です。
     static let databaseTableName = "connection_session_acquisition_pid_definitions"
 
@@ -9,8 +9,12 @@ struct ConnectionSessionAcquisitionPIDDefinitionRecord: Codable, FetchableRecord
     let sessionID: String
     /// OBD Service番号です。
     let service: Int
-    /// Service内PID番号です。
+    /// Service内PID番号（`0...65535`）です。
     let pid: Int
+    /// 送信先11bit CANヘッダーです。標準PIDでは `nil` です。
+    let header: Int?
+    /// 主キー構成用の送信ヘッダー整数です（未指定時は `-1`）。
+    let headerKey: Int
     /// 取得時の対応状態です。
     let capabilitySupport: String
     /// 継続収集対象かどうかです。

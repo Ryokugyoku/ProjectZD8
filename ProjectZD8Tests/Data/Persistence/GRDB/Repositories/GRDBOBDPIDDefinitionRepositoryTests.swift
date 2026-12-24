@@ -37,17 +37,24 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
 
     /// ZD8専用定義をヘッダーおよび型式スコープとともに登録します。
     ///
-    /// 責務: 確定済みの走行距離とAT油温だけがZD8専用定義として永続化されることを確認します。
+    /// 責務: 実測確認済みService 22定義および廃止マーク付き旧21系定義がZD8専用定義として永続化されることを確認します。
     func testInstallsOnlyConfirmedZD8DefinitionsWithVehicleScope() throws {
         let repository = try GRDBOBDPIDDefinitionRepository(databaseQueue: DatabaseQueue())
 
         try ZD8OBDPIDSeed.install(into: repository)
 
         let definitions = try repository.definitions()
-        XCTAssertEqual(definitions, ZD8OBDPIDSeed.definitions)
-        XCTAssertEqual(definitions.map(\.header), [0x7E0, 0x7E1])
-        XCTAssertEqual(definitions.map(\.vehicleModelCode), ["ZD8", "ZD8"])
-        XCTAssertEqual(definitions.map(\.pid), [0x02, 0x17])
+        XCTAssertEqual(definitions.count, ZD8OBDPIDSeed.definitions.count)
+        XCTAssertEqual(
+            definitions.sorted { $0.definitionKey < $1.definitionKey },
+            ZD8OBDPIDSeed.definitions.sorted { $0.definitionKey < $1.definitionKey }
+        )
+        XCTAssertTrue(definitions.allSatisfy { $0.vehicleModelCode == "ZD8" && $0.header != nil })
+        let active = try repository.activeDefinitions(forVehicleModelCode: "ZD8")
+        XCTAssertEqual(active.count, 54)
+        XCTAssertTrue(active.allSatisfy { $0.service == 0x22 && !$0.isDeprecated })
+        let deprecated = definitions.filter(\.isDeprecated)
+        XCTAssertEqual(deprecated.map(\.pid), [0x02, 0x17])
     }
 
     /// ヘッダーと型式の片方だけを持つ専用PIDを拒否します。
@@ -130,13 +137,13 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
 
     /// ヘッダーがUInt16範囲外の保存行を単体取得で失敗にします。
     ///
-    /// 責務: definition(service:pid:)が復元不能な行を `nil` や既定値へ潰さずエラーにすることを確認します。
+    /// 責務: definition(service:pid:header:)が復元不能な行を `nil` や既定値へ潰さずエラーにすることを確認します。
     func testDefinitionThrowsWhenStoredHeaderIsOutOfRange() throws {
         let queue = try DatabaseQueue()
         let repository = try GRDBOBDPIDDefinitionRepository(databaseQueue: queue)
-        try insertRawWithScope(queue, service: 33, pid: 2, header: 70_000)
+        try insertRawWithScope(queue, service: 33, pid: 2, header: 70_000, headerKey: 0x7E0)
 
-        XCTAssertThrowsError(try repository.definition(service: 33, pid: 2)) { error in
+        XCTAssertThrowsError(try repository.definition(service: 33, pid: 2, header: 0x7E0)) { error in
             XCTAssertTrue(error is DatabaseError)
         }
     }
@@ -177,17 +184,26 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
     ///   - pid: PID列の値。
     ///   - header: ヘッダー列の値。指定時は型式も同時に設定する。
     /// - Throws: SQLite書込みに失敗した場合のエラー。
-    private func insertRawWithScope(_ queue: DatabaseQueue, service: Int, pid: Int, header: Int?) throws {
+    private func insertRawWithScope(
+        _ queue: DatabaseQueue,
+        service: Int,
+        pid: Int,
+        header: Int?,
+        headerKey: Int? = nil
+    ) throws {
+        let resolvedHeaderKey = headerKey ?? header ?? -1
+        let key = "raw-s\(service)-p\(pid)-h\(resolvedHeaderKey)"
         try queue.writeWithoutTransaction { database in
             try database.execute(sql: "PRAGMA ignore_check_constraints = 1")
             try database.execute(
                 sql: """
                     INSERT INTO obd_pid_definitions
-                        (service, pid, nameKey, requiredByteCount, formula, unit, minimumValue, maximumValue,
-                         sourceURI, revision, summaryKey, highValueKey, lowValueKey, correlationKey, header, vehicleModelCode)
-                    VALUES (?, ?, 'x', 1, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c', ?, ?)
+                        (definitionKey, service, pid, nameKey, requiredByteCount, formula, unit,
+                         minimumValue, maximumValue, sourceURI, revision, summaryKey, highValueKey,
+                         lowValueKey, correlationKey, header, headerKey, vehicleModelCode, modelCodeKey)
+                    VALUES (?, ?, ?, 'x', 1, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c', ?, ?, ?, ?)
                     """,
-                arguments: [service, pid, header, header == nil ? nil : "ZD8"]
+                arguments: [key, service, pid, header, resolvedHeaderKey, header == nil ? nil : "ZD8", header == nil ? "" : "ZD8"]
             )
             try database.execute(sql: "PRAGMA ignore_check_constraints = 0")
         }
@@ -217,17 +233,18 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
         try database.execute(
             sql: """
                 INSERT INTO obd_pid_definitions
-                    (service, pid, nameKey, requiredByteCount, formula, unit, minimumValue, maximumValue,
-                     sourceURI, revision, summaryKey, highValueKey, lowValueKey, correlationKey)
-                VALUES (1, ?, 'x', 1, 'A', '', ?, ?, 's', 1, 's', 'h', 'l', 'c')
+                    (definitionKey, service, pid, nameKey, requiredByteCount, formula, unit,
+                     minimumValue, maximumValue, sourceURI, revision, summaryKey, highValueKey,
+                     lowValueKey, correlationKey)
+                VALUES (?, 1, ?, 'x', 1, 'A', '', ?, ?, 's', 1, 's', 'h', 'l', 'c')
                 """,
-            arguments: [pid, minimum, maximum]
+            arguments: ["direct-p\(pid)", pid, minimum, maximum]
         )
     }
 
     /// 識別子またはバイト数だけを変えた直接SQLレコードを挿入します。
     ///
-    /// 責務: 1件の不正候補を現行14列スキーマのCHECK制約へ渡します。
+    /// 責務: 1件の不正候補を現行スキーマのCHECK制約へ渡します。
     /// - Parameters:
     ///   - database: 書込み中のDB接続。
     ///   - service: 検証するService値。
@@ -237,11 +254,12 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
         try database.execute(
             sql: """
                 INSERT INTO obd_pid_definitions
-                    (service, pid, nameKey, requiredByteCount, formula, unit, minimumValue, maximumValue,
-                     sourceURI, revision, summaryKey, highValueKey, lowValueKey, correlationKey)
-                VALUES (?, 1, 'x', ?, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c')
+                    (definitionKey, service, pid, nameKey, requiredByteCount, formula, unit,
+                     minimumValue, maximumValue, sourceURI, revision, summaryKey, highValueKey,
+                     lowValueKey, correlationKey)
+                VALUES (?, ?, 1, 'x', ?, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c')
                 """,
-            arguments: [service, byteCount]
+            arguments: ["raw-s\(service)-b\(byteCount)", service, byteCount]
         )
     }
 
@@ -258,11 +276,12 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
         try database.execute(
             sql: """
                 INSERT INTO obd_pid_definitions
-                    (service, pid, nameKey, requiredByteCount, formula, unit, minimumValue, maximumValue,
-                     sourceURI, revision, summaryKey, highValueKey, lowValueKey, correlationKey, header, vehicleModelCode)
-                VALUES (33, ?, 'x', 1, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c', ?, ?)
+                    (definitionKey, service, pid, nameKey, requiredByteCount, formula, unit,
+                     minimumValue, maximumValue, sourceURI, revision, summaryKey, highValueKey,
+                     lowValueKey, correlationKey, header, headerKey, vehicleModelCode, modelCodeKey)
+                VALUES (?, 33, ?, 'x', 1, 'A', '', NULL, NULL, 's', 1, 's', 'h', 'l', 'c', ?, ?, ?, ?)
                 """,
-            arguments: [pid, header, modelCode]
+            arguments: ["scope-p\(pid)-h\(header ?? -1)", pid, header, header ?? -1, modelCode, modelCode ?? ""]
         )
     }
 }

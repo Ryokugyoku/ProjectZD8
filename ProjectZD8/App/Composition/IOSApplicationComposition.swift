@@ -47,6 +47,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             linkRecovery: DemoAwareLiveTelemetryLinkRecoveryAdapter(live: live),
             definitionRepository: makeOBDPIDDefinitionRepository(database: database),
             capabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
+            probeStateRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDProbeStateRepository(database: database),
             storage: connectionSessionStorage,
             acquisitionPlatform: makeConnectionSessionAcquisitionDevice().platform,
             activeSessionID: activeSessionID,
@@ -118,6 +119,9 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             identifyForConnection: makeVehicleIdentificationUseCase(),
             pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
+            publicPIDMasterRemotePort: CloudKitPublicPIDMasterStore(),
+            publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory()
+                .makePublicPIDMasterSyncStateRepository(database: database),
             localeProvider: localeProvider,
             performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,

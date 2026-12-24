@@ -96,23 +96,37 @@ final class VehiclePIDSettingsFlowSpecialModelTests: XCTestCase {
         XCTAssertEqual(result, [zd8Vehicle.id: "ZD8"])
     }
 
-    /// `modelCode` に `"ZD8"` が設定されていても、VIN と OBD 識別子が非 ZD8 なら専用 PID 対象に含まれないことを検証します。
+    /// `modelCode` に正規化可能な型式（例: `" zd8 "`）が設定されていれば VIN や OBD 識別子より優先して採用することを検証します。
     ///
-    /// 責務: `ZD8VehicleModelPolicy` と表示用 `modelCode` の責務分離が `VehiclePIDSettingsFlow` でも保たれることを確認します。
-    func testIgnoresModelCodeZD8WhenVINAndOBDIdentifierAreNotZD8() {
-        let nonZD8WithModelCode = VehicleProfile(
+    /// 責務: `VehicleConnectionMatchingPolicy` の `modelCode` 最優先解決と不正形式拒否が `VehiclePIDSettingsFlow` に適用されることを確認します。
+    func testUsesNormalizedModelCodeOverVINAndOBDIdentifier() {
+        let modelCodePrioritized = VehicleProfile(
             vin: "ZN8-000001",
             obdIdentifier: "OBD-OTHER",
-            name: "Other with ZD8 modelCode",
-            modelCode: "ZD8"
+            name: "With modelCode",
+            modelCode: " zd8 "
+        )
+        let invalidModelCodeNonZD8 = VehicleProfile(
+            vin: "ZN8-000002",
+            obdIdentifier: "OBD-OTHER",
+            name: "Invalid modelCode",
+            modelCode: "ZD8!"
         )
         let repository = capabilities([
             zd8Vehicle.id: [specialRequest],
-            nonZD8WithModelCode.id: [specialRequest]
+            modelCodePrioritized.id: [specialRequest],
+            invalidModelCodeNonZD8.id: [specialRequest]
         ])
-        let result = flow(repository, definitions()).specialModelCodes(for: [zd8Vehicle, nonZD8WithModelCode])
-        XCTAssertEqual(result, [zd8Vehicle.id: "ZD8"])
-        XCTAssertNil(result?[nonZD8WithModelCode.id])
+        let result = flow(repository, definitions()).specialModelCodes(for: [
+            zd8Vehicle,
+            modelCodePrioritized,
+            invalidModelCodeNonZD8
+        ])
+        XCTAssertEqual(result, [
+            zd8Vehicle.id: "ZD8",
+            modelCodePrioritized.id: "ZD8"
+        ])
+        XCTAssertNil(result?[invalidModelCodeNonZD8.id])
     }
 
     /// 標準PIDしか持たないZD8車両や、対応PIDが無いZD8車両は、含まれません。

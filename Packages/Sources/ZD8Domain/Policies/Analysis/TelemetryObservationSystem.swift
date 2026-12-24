@@ -139,7 +139,7 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         if let mapped = explicitRequestMapping[request] {
             return mapped
         }
-        return fallbackSystem(forPID: request.pid)
+        return fallbackSystem(for: request)
     }
 
     /// 系統に属する要素列を優先順位で整列し、主要指標（最大3件）とその他指標へ分割します。
@@ -176,10 +176,13 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
     /// 未登録・拡張PIDに対する `OBDPIDCategory` 準拠の5系統フォールバック変換を行います。
     ///
     /// 責務: `OBDPIDCategory` が `@MainActor` 隔離である制約を回避しつつ、同等のカテゴリ規則で無言破棄せず5系統へ写像します。
-    /// - Parameter pid: OBD要求のPID番号。
+    /// - Parameter request: OBD要求識別子。
     /// - Returns: フォールバック先の観察系統。
-    private static func fallbackSystem(forPID pid: UInt8) -> TelemetryObservationSystem {
-        fallbackPIDMapping[pid] ?? .diagnosticsAndRuntime
+    private static func fallbackSystem(for request: OBDPIDRequest) -> TelemetryObservationSystem {
+        guard request.service == 0x01, let bytePID = UInt8(exactly: request.pid) else {
+            return .diagnosticsAndRuntime
+        }
+        return fallbackPIDMapping[bytePID] ?? .diagnosticsAndRuntime
     }
 
     /// `OBDPIDCategory.category(for:)` と整合する未登録PIDフォールバック表です。
@@ -207,19 +210,19 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
     private static let explicitRequestMapping: [OBDPIDRequest: TelemetryObservationSystem] = {
         var table: [OBDPIDRequest: TelemetryObservationSystem] = [:]
         for pid in thermalStandardPIDs {
-            table[OBDPIDRequest(service: 0x01, pid: pid)] = .thermalManagement
+            table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .thermalManagement
         }
         for pid in intakeStandardPIDs {
-            table[OBDPIDRequest(service: 0x01, pid: pid)] = .intakeCombustionIgnition
+            table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .intakeCombustionIgnition
         }
         for pid in drivetrainStandardPIDs {
-            table[OBDPIDRequest(service: 0x01, pid: pid)] = .drivetrainLoadThrottle
+            table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .drivetrainLoadThrottle
         }
         for pid in powerAndEnvironmentStandardPIDs {
-            table[OBDPIDRequest(service: 0x01, pid: pid)] = .powerAndEnvironment
+            table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .powerAndEnvironment
         }
         for pid in diagnosticsStandardPIDs {
-            table[OBDPIDRequest(service: 0x01, pid: pid)] = .diagnosticsAndRuntime
+            table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .diagnosticsAndRuntime
         }
         table[OBDPIDRequest(service: 0x21, pid: 0x17)] = .thermalManagement
         table[OBDPIDRequest(service: 0x21, pid: 0x02)] = .diagnosticsAndRuntime

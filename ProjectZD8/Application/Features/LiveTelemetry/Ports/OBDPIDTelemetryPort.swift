@@ -37,6 +37,19 @@ protocol OBDPIDTelemetryPort: Sendable {
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDRequest: [UInt8]]
 
+    /// 車種専用・拡張PID定義を指定ECUへ送信し、要求単位の直接観測結果を返します。
+    ///
+    /// 責務: 11bitヘッダーを持つ専用PID定義群を推測を含まない通信境界観測列へ変換します。
+    /// - Parameters:
+    ///   - definitions: 送信ヘッダーおよび型式を含む専用PID定義。
+    ///   - endpoint: OBDアダプターの物理終端。
+    /// - Returns: 実際に送信開始した要求ごとの入力順観測。
+    /// - Throws: 要求送信前の終端、定義、接続、または初期化失敗。
+    func readVehicleSpecificObservations(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDSpecificTransportObservation]
+
     /// 現在の継続取得セッションを終了します。
     ///
     /// 責務: PID取得境界が保持する接続資源を再利用不能な終了状態へ遷移させます。
@@ -78,6 +91,27 @@ extension OBDPIDTelemetryPort {
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDRequest: [UInt8]] {
         throw OBDPIDTelemetryError.unsupportedPID
+    }
+
+    /// 専用PIDの観測読取を未実装の境界へ後方互換な既定フォールバックを提供します。
+    ///
+    /// 責務: `readVehicleSpecific` の正応答結果または非対応エラーを観測列へ変換します。
+    /// - Parameters:
+    ///   - definitions: 実行する専用PID定義。
+    ///   - endpoint: 使用するOBD終端。
+    /// - Returns: `readVehicleSpecific` が返した正応答だけの入力順観測列。
+    /// - Throws: `readVehicleSpecific` が送出したエラー（既定は `OBDPIDTelemetryError.unsupportedPID`）。
+    func readVehicleSpecificObservations(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDSpecificTransportObservation] {
+        let responses = try await readVehicleSpecific(definitions, using: endpoint)
+        return definitions.compactMap { definition in
+            let request = definition.request
+            return responses[request].map { payload in
+                OBDPIDSpecificTransportObservation(request: request, outcome: .responded(payload))
+            }
+        }
     }
 
     /// 保持資源がない取得境界では終了要求を変更なしで完了します。
