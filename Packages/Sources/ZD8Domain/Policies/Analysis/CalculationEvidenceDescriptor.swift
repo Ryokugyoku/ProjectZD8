@@ -8,21 +8,52 @@ nonisolated public struct CalculationEvidenceDescriptor: Equatable, Sendable {
         public let request: OBDPIDRequest
         /// PID 名称のローカライズキーまたは識別ラベルです。
         public let label: String
+        /// 適用された PID 定義の改訂番号です（未解決時は `nil`）。
+        public let definitionRevision: Int?
+        /// 適用された PID 定義の配信元区分です（未解決時は `nil`）。
+        public let masterSource: OBDPIDMasterSource?
 
         /// OBD-II PID 参照を生成します。
         ///
-        /// 責務: 算出根拠に提示する 1 件の PID 識別子とラベルを保持します。
+        /// 責務: 算出根拠に提示する 1 件の PID 識別子・ラベル・適用定義メタデータを保持します。
         /// - Parameters:
         ///   - request: OBD-II Service / PID 要求。
         ///   - label: 表示名称またはローカライズキー。
-        public init(request: OBDPIDRequest, label: String) {
+        ///   - definitionRevision: 適用定義リビジョン（任意）。
+        ///   - masterSource: 適用定義の配信元区分（任意）。
+        public init(
+            request: OBDPIDRequest,
+            label: String,
+            definitionRevision: Int? = nil,
+            masterSource: OBDPIDMasterSource? = nil
+        ) {
             self.request = request
             self.label = label
+            self.definitionRevision = definitionRevision
+            self.masterSource = masterSource
         }
 
-        /// `01/5C` 形式の 16 進表記コードを返します。
+        /// 適用定義のリビジョンと採用ソースを補完したコピーを返します。
+        ///
+        /// 責務: ドメインポリシー側で生成された `PIDReference` へワークスペース解決済みの定義メタデータを付与します。
+        public func withDefinitionMetadata(
+            revision: Int?,
+            masterSource: OBDPIDMasterSource?
+        ) -> PIDReference {
+            PIDReference(
+                request: request,
+                label: label,
+                definitionRevision: revision ?? definitionRevision,
+                masterSource: masterSource ?? self.masterSource
+            )
+        }
+
+        /// 標準 PID は `01/5C` 形式、拡張 PID / CAN ヘッダー付きは `7A3 / 22 10D2` 形式の 16 進表記コードを返します。
         public var hexCode: String {
-            String(format: "%02X/%02X", request.service, request.pid)
+            if request.service == 0x22 || request.pid > 0xFF || request.header != nil {
+                return request.formattedCode
+            }
+            return String(format: "%02X/%02X", request.service, request.pid)
         }
     }
 
@@ -92,5 +123,23 @@ nonisolated public struct CalculationEvidenceDescriptor: Equatable, Sendable {
         self.referenceThresholds = referenceThresholds
         self.sampleCount = max(0, sampleCount)
         self.limitations = limitations
+    }
+
+    /// 保持する `usedPIDs` を変換した新しい記述モデルを返します。
+    ///
+    /// 責務: 他の抽出条件・算出式・限界事項をそのまま保持しつつ、PID 参照メタデータだけを一括更新します。
+    public func updatingPIDReferences(
+        _ transform: (PIDReference) -> PIDReference
+    ) -> CalculationEvidenceDescriptor {
+        CalculationEvidenceDescriptor(
+            title: title,
+            usedPIDs: usedPIDs.map(transform),
+            usedWeatherMetrics: usedWeatherMetrics,
+            extractionConditions: extractionConditions,
+            formulaExpression: formulaExpression,
+            referenceThresholds: referenceThresholds,
+            sampleCount: sampleCount,
+            limitations: limitations
+        )
     }
 }

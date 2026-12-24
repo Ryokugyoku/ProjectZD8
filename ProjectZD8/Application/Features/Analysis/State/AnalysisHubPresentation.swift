@@ -260,7 +260,10 @@ nonisolated struct AnalysisHubPresentation: Equatable, Sendable {
         }
         let banner = buildBatchDownloadBanner(from: state, snapshot: snapshot)
         let filterState = buildFilterState(from: state.filter, snapshot: snapshot)
-        let overall = buildOverallStability(from: snapshot?.hubSummary)
+        let overall = buildOverallStability(
+            from: snapshot?.hubSummary,
+            definitions: snapshot?.resolvedDefinitions ?? [:]
+        )
         let cards = buildSystemCards(from: snapshot?.hubSummary)
         let care = buildMaintenanceCare(from: snapshot?.maintenanceSummary)
         let emptyKey = resolveEmptyStateKey(state: state, snapshot: snapshot)

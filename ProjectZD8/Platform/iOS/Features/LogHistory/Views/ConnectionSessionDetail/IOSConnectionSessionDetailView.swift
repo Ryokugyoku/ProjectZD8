@@ -30,6 +30,8 @@ struct IOSConnectionSessionDetailView: View {
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
     /// 走行KPIの操作をApplicationへ通知します。
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
     /// PID時系列解析画面を表示しているかを示す一時的なナビゲーション状態です。
@@ -196,7 +198,8 @@ struct IOSConnectionSessionDetailView: View {
             routeAnalysisState: routeAnalysisState,
             sendRouteAnalysis: sendRouteAnalysis,
             roadRegulationReviewState: roadRegulationReviewState,
-            sendRoadRegulationReview: sendRoadRegulationReview
+            sendRoadRegulationReview: sendRoadRegulationReview,
+            showsExperimentalPIDs: showsExperimentalPIDs
         )
     }
 

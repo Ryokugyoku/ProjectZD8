@@ -8549,6 +8549,204 @@
         }
       }
     },
+    "analysis.experimental.badge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "experimental"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "experimental"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "experimental"
+          }
+        }
+      }
+    },
+    "analysis.experimental.exclusion_note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluded from statistics, highlight events, AI summaries, and the analysis hub because values are uncalibrated."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluidos de estadísticas, eventos destacados, resúmenes de IA y análisis global por no estar calibrados."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未校正のため、統計・注目イベント・AI サマリー・全体解析ハブの集計からは除外されています。"
+          }
+        }
+      }
+    },
+    "analysis.experimental.hex.label" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEX"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEX"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HEX"
+          }
+        }
+      }
+    },
+    "analysis.experimental.raw_value.label" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provisional Raw"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor bruto provisional"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫定生値"
+          }
+        }
+      }
+    },
+    "analysis.experimental.raw_value.uncalibrated" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uncalibrated (raw)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin calibrar (raw)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未校正 (raw)"
+          }
+        }
+      }
+    },
+    "analysis.experimental.section.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental PIDs (Verification)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PID experimentales (Verificación)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実験的 PID（検証用）"
+          }
+        }
+      }
+    },
+    "analysis.inspector.session_definitions.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applied PID Definitions & Revisions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definiciones PID aplicadas y revisiones"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用 PID 定義とリビジョン"
+          }
+        }
+      }
+    },
+    "analysis.inspector.source.bundled" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bundled"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluido"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ同梱"
+          }
+        }
+      }
+    },
+    "analysis.inspector.source.cloudkit_public" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public DB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public DB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public DB"
+          }
+        }
+      }
+    },
     "analysis.inspector.title" : {
       "localizations" : {
         "en" : {
@@ -46878,19 +47076,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PID 21/17 Supported"
+            "value" : "AT Fluid Temp PID Supported"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compatible con PID 21/17"
+            "value" : "PID ATF compatible"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PID 21/17 対応"
+            "value" : "AT 油温 PID 対応"
           }
         }
       }
@@ -46922,19 +47120,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AT Fluid Temperature (21/17)"
+            "value" : "AT Fluid Temperature"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temperatura ATF (21/17)"
+            "value" : "Temperatura del fluido AT"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "AT 油温分布 (21/17)"
+            "value" : "AT 油温分布"
           }
         }
       }

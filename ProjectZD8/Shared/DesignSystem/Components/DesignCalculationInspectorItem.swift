@@ -8,18 +8,30 @@ struct DesignCalculationInspectorItem: Equatable, Sendable, Identifiable {
     struct PIDEntry: Equatable, Sendable, Identifiable {
         /// 一意識別子です。
         let id: String
-        /// 等幅表示用の PID コード文字列です（例: `"0x0C"`）。
+        /// 等幅表示用の PID コード文字列です（例: `"01/5C"`, `"7A3 / 22 10D2"`）。
         let hexCode: String
         /// PID 名称のローカライズキーです。
         let labelKey: String
+        /// 適用された定義リビジョン文字列です（例: `"rev.4"`）。
+        let revisionText: String?
+        /// 採用された定義配信元のローカライズキーです。
+        let sourceKey: String?
 
         /// PID 項目を生成します。
         ///
-        /// 責務: 1 件の PID 表示情報（識別子・16進コード・ラベルキー）を保持します。
-        init(id: String? = nil, hexCode: String, labelKey: String) {
+        /// 責務: 1 件の PID 表示情報（識別子・16進コード・ラベルキー・リビジョン・採用ソース）を保持します。
+        init(
+            id: String? = nil,
+            hexCode: String,
+            labelKey: String,
+            revisionText: String? = nil,
+            sourceKey: String? = nil
+        ) {
             self.id = id ?? "\(hexCode)-\(labelKey)"
             self.hexCode = hexCode
             self.labelKey = labelKey
+            self.revisionText = revisionText
+            self.sourceKey = sourceKey
         }
     }
 

@@ -57,6 +57,8 @@ extension AnalysisWorkspaceModel {
         let expectedAccountGen = accountGeneration
         let expectedAnalysisGen = analysisGeneration
         let filter = state.filter
+        let definitions = cachedDefinitionsByVehicle[vehicleID] ?? [:]
+        let preferences = cachedMetricPreferencesByVehicle[vehicleID] ?? [:]
         let taskID = UUID()
         let task = Task { [weak self] in
             defer { self?.activeTasks[taskID] = nil }
@@ -67,6 +69,8 @@ extension AnalysisWorkspaceModel {
                 maintenance: maintenance,
                 roadRegulation: roadRegulation,
                 capabilities: capabilities,
+                definitions: definitions,
+                preferences: preferences,
                 expectedAccountGen: expectedAccountGen,
                 expectedAnalysisGen: expectedAnalysisGen
             )
@@ -85,6 +89,8 @@ extension AnalysisWorkspaceModel {
         maintenance: AnalysisMaintenanceSummary,
         roadRegulation: AnalysisRoadRegulationSummary,
         capabilities: [VehiclePIDCapability],
+        definitions: [OBDPIDRequest: OBDPIDDefinition],
+        preferences: [String: OBDPIDRequest],
         expectedAccountGen: UInt,
         expectedAnalysisGen: UInt
     ) async {
@@ -98,7 +104,9 @@ extension AnalysisWorkspaceModel {
                 filter: filter,
                 maintenanceSummary: maintenance,
                 roadRegulationSummary: roadRegulation,
-                capabilities: capabilities
+                capabilities: capabilities,
+                resolvedDefinitions: definitions,
+                metricPreferences: preferences
             )
             guard isCurrentAnalysis(
                 vehicleID: vehicle.id,

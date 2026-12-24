@@ -37,8 +37,64 @@ nonisolated struct AnalysisWorkspaceSnapshot: Equatable, Sendable {
     let maintenanceSummary: AnalysisMaintenanceSummary
     /// 対象車両の対応 PID 一覧です（Capability 駆動表示用）。
     let vehicleCapabilities: [VehiclePIDCapability]
+    /// 車両属性を反映して解決された PID 定義マップです（インスペクターの定義リビジョン・採用ソース表示用）。
+    let resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition]
+    /// 対応 PID 群がカバーする共通指標キー（`canonicalMetricKey`）集合です。
+    let supportedCanonicalMetricKeys: Set<String>
     /// スナップショットを構築した時刻です。
     let computedAt: Date
+
+    /// 既存テスト互換のデフォルト引数付きで解析スナップショットを初期化します。
+    ///
+    /// 責務: 6 系統解析結果・環境・整備・交通規制・Capability・定義メタデータを不変保持します。
+    init(
+        vehicleID: VehicleID,
+        totalVehicleSessionCount: Int,
+        filteredSessionCount: Int,
+        analyzedSessionCount: Int,
+        pendingDownloadEstimate: BatchRawDownloadEstimate,
+        appliedFilter: AnalysisWorkspaceFilter,
+        oilThermalResolution: OilThermalPresetResolver.Resolution,
+        hubSummary: AnalysisHubSummaryResult,
+        engineCombustion: EngineCombustionAnalysisResult,
+        thermalManagement: ThermalManagementAnalysisResult,
+        drivetrain: DrivetrainAnalysisResult,
+        drivingBehavior: DrivingBehaviorAnalysisResult,
+        electricalHealth: ElectricalHealthAnalysisResult,
+        environmentAggregate: AnalysisEnvironmentAggregate,
+        roadRegulationSummary: AnalysisRoadRegulationSummary,
+        maintenanceSummary: AnalysisMaintenanceSummary,
+        vehicleCapabilities: [VehiclePIDCapability],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:],
+        supportedCanonicalMetricKeys: Set<String> = [],
+        computedAt: Date
+    ) {
+        self.vehicleID = vehicleID
+        self.totalVehicleSessionCount = totalVehicleSessionCount
+        self.filteredSessionCount = filteredSessionCount
+        self.analyzedSessionCount = analyzedSessionCount
+        self.pendingDownloadEstimate = pendingDownloadEstimate
+        self.appliedFilter = appliedFilter
+        self.oilThermalResolution = oilThermalResolution
+        self.hubSummary = hubSummary
+        self.engineCombustion = engineCombustion
+        self.thermalManagement = thermalManagement
+        self.drivetrain = drivetrain
+        self.drivingBehavior = drivingBehavior
+        self.electricalHealth = electricalHealth
+        self.environmentAggregate = environmentAggregate
+        self.roadRegulationSummary = roadRegulationSummary
+        self.maintenanceSummary = maintenanceSummary
+        self.vehicleCapabilities = vehicleCapabilities
+        self.resolvedDefinitions = resolvedDefinitions
+        self.supportedCanonicalMetricKeys = Set(
+            supportedCanonicalMetricKeys.compactMap {
+                let trimmed = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+                return trimmed.isEmpty ? nil : trimmed
+            }
+        )
+        self.computedAt = computedAt
+    }
 
     /// 車両が指定 Service/PID/送信ヘッダーを対応かつ収集有効として保持しているか判定します。
     ///
@@ -46,5 +102,19 @@ nonisolated struct AnalysisWorkspaceSnapshot: Equatable, Sendable {
     func supportsPID(service: UInt8, pid: UInt16, header: UInt16? = nil) -> Bool {
         let request = OBDPIDRequest(service: service, pid: pid, header: header)
         return vehicleCapabilities.contains { $0.id.request == request }
+    }
+
+    /// 車両が指定の共通指標（`CanonicalMetricKey`）に対応する PID を保持しているか判定します。
+    ///
+    /// 責務: 旧互換 PID や 16bit 拡張 DID を区別せず共通指標ベースで Capability 表示可否を返します。
+    func supportsCanonicalMetric(_ key: CanonicalMetricKey) -> Bool {
+        if supportedCanonicalMetricKeys.contains(key.rawValue) {
+            return true
+        }
+        return vehicleCapabilities.contains {
+            let trimmed = resolvedDefinitions[$0.id.request]?.canonicalMetricKey?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed == key.rawValue
+        }
     }
 }

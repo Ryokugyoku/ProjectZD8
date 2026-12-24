@@ -35,6 +35,10 @@ final class AnalysisWorkspaceModel {
     @ObservationIgnored var cachedRoadRegulationByVehicle: [VehicleID: AnalysisRoadRegulationSummary] = [:]
     /// 車両単位の対応 PID キャッシュです。
     @ObservationIgnored var cachedCapabilitiesByVehicle: [VehicleID: [VehiclePIDCapability]] = [:]
+    /// 車両単位の解決済み PID 定義キャッシュです。
+    @ObservationIgnored var cachedDefinitionsByVehicle: [VehicleID: [OBDPIDRequest: OBDPIDDefinition]] = [:]
+    /// 車両単位の手動採用元設定キャッシュです。
+    @ObservationIgnored var cachedMetricPreferencesByVehicle: [VehicleID: [String: OBDPIDRequest]] = [:]
 
     /// 依存ユースケース群を注入して解析ワークスペースモデルを生成します。
     ///
@@ -285,6 +289,8 @@ final class AnalysisWorkspaceModel {
         cachedMaintenanceByVehicle[vehicleID] = output.maintenanceSummary
         cachedRoadRegulationByVehicle[vehicleID] = output.roadRegulationSummary
         cachedCapabilitiesByVehicle[vehicleID] = output.vehicleCapabilities
+        cachedDefinitionsByVehicle[vehicleID] = output.resolvedDefinitions
+        cachedMetricPreferencesByVehicle[vehicleID] = output.metricPreferences
         state.vehicleProfile = output.vehicleProfile
         state.availableVehicles = output.availableVehicles
         state.snapshot = output.snapshot
@@ -317,6 +323,8 @@ final class AnalysisWorkspaceModel {
         cachedMaintenanceByVehicle.removeValue(forKey: vehicleID)
         cachedRoadRegulationByVehicle.removeValue(forKey: vehicleID)
         cachedCapabilitiesByVehicle.removeValue(forKey: vehicleID)
+        cachedDefinitionsByVehicle.removeValue(forKey: vehicleID)
+        cachedMetricPreferencesByVehicle.removeValue(forKey: vehicleID)
     }
 
     /// 全車両のメモリキャッシュを削除します。
@@ -327,5 +335,7 @@ final class AnalysisWorkspaceModel {
         cachedMaintenanceByVehicle.removeAll()
         cachedRoadRegulationByVehicle.removeAll()
         cachedCapabilitiesByVehicle.removeAll()
+        cachedDefinitionsByVehicle.removeAll()
+        cachedMetricPreferencesByVehicle.removeAll()
     }
 }

@@ -100,7 +100,12 @@ struct SessionLogAnalysisTextFormatter {
     /// - Parameter relationship: 解説対象の PID 相関候補。
     /// - Returns: PID 組固有の観察目的キー。既定の組でなければ共通の読み方のキー。
     func relationshipGuideKey(_ relationship: SessionPIDRelationship) -> String {
-        switch (
+        if relationship.xSeries.id.service == 0x01,
+           relationship.xSeries.id.pid == 0x0D,
+           relationship.ySeries.canonicalMetricKey == CanonicalMetricKey.atFluidTemperature.rawValue {
+            return "analysis.relationship.guide.speed_zd8_atf"
+        }
+        return switch (
             relationship.xSeries.id.service,
             relationship.xSeries.id.pid,
             relationship.ySeries.id.service,
@@ -111,7 +116,7 @@ struct SessionLogAnalysisTextFormatter {
         case (0x01, 0x0C, 0x01, 0x10): "analysis.relationship.guide.rpm_maf"
         case (0x01, 0x11, 0x01, 0x04): "analysis.relationship.guide.throttle_load"
         case (0x01, 0x06, 0x01, 0x07): "analysis.relationship.guide.trim_banks"
-        case (0x01, 0x0D, 0x21, 0x17): "analysis.relationship.guide.speed_zd8_atf"
+        case (0x01, 0x0D, 0x21, 0x17), (0x01, 0x0D, 0x22, 0x10D2): "analysis.relationship.guide.speed_zd8_atf"
         default: "analysis.relationship.guide.common"
         }
     }

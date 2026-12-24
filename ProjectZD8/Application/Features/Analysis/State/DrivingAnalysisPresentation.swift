@@ -239,6 +239,7 @@ nonisolated struct DrivingAnalysisPresentation: Equatable, Sendable {
     /// 責務: シビアコンディション・理論燃費ウォーターフォール・運転スタイル・交通規制横断集計・天候サマリーを一貫生成します。
     static func build(from snapshot: AnalysisWorkspaceSnapshot) -> DrivingAnalysisPresentation {
         let driving = snapshot.drivingBehavior
+        let defs = snapshot.resolvedDefinitions
         return DrivingAnalysisPresentation(
             sessionCount: driving.sessionCount,
             totalDistanceText: AnalysisMetricFormatter.unitTextOrDash(driving.totalDistanceKilometers, unit: "km"),
@@ -247,10 +248,10 @@ nonisolated struct DrivingAnalysisPresentation: Equatable, Sendable {
                 filter: snapshot.appliedFilter,
                 environment: snapshot.environmentAggregate
             ),
-            severeConditionSection: buildSevereConditionSection(driving.severeConditionBreakdown),
+            severeConditionSection: buildSevereConditionSection(driving.severeConditionBreakdown, definitions: defs),
             fuelWaterfallSection: buildFuelWaterfallSection(driving.fuelEconomyWaterfall, snapshot: snapshot),
-            drivingStyleSection: buildDrivingStyleSection(driving.drivingStyle),
-            roadRegulationSection: buildRoadRegulationSection(snapshot.roadRegulationSummary)
+            drivingStyleSection: buildDrivingStyleSection(driving.drivingStyle, definitions: defs),
+            roadRegulationSection: buildRoadRegulationSection(snapshot.roadRegulationSummary, definitions: defs)
         )
     }
 }

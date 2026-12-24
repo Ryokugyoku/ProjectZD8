@@ -12,6 +12,10 @@ struct IOSSessionLogAnalysisHeaderCard: View {
     let decodedCount: Int
     /// Raw のまま保持している件数です。
     let rawOnlyCount: Int
+    /// 単一セッションに適用された定義リビジョン・採用 PID インスペクター情報です。
+    var appliedInspector: AnalysisCalculationInspectorPresentation? = nil
+    /// 算出根拠 `ⓘ` インスペクターを開く操作です。
+    var onOpenInspector: () -> Void = {}
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
 
@@ -53,6 +57,21 @@ struct IOSSessionLogAnalysisHeaderCard: View {
             Spacer(minLength: 0)
             if let modelCode = session.distanceSourceModelCode {
                 VehicleModelBadge(modelCode: modelCode)
+            }
+            if appliedInspector != nil {
+                Button(action: onOpenInspector) {
+                    Image(systemName: "info.circle")
+                        .font(DesignTypographyTokens.subheadline)
+                        .foregroundStyle(DesignColorTokens.accentCyan)
+                        .frame(
+                            minWidth: IOSAnalysisMetrics.inspectorButtonSize,
+                            minHeight: IOSAnalysisMetrics.inspectorButtonSize
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey("analysis.inspector.title")))
+                .accessibilityIdentifier("ios-session-analysis-definition-inspector")
             }
         }
     }

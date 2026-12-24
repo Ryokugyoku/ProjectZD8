@@ -7,10 +7,36 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
     nonisolated struct PIDItem: Equatable, Identifiable, Sendable {
         /// `Identifiable` 用の一意識別子です。
         let id: String
-        /// `01/5C` 形式の 16 進コード文字列です。
+        /// `01/5C` 形式または `7A3 / 22 10D2` 形式の 16 進コード文字列です。
         let hexCode: String
         /// PID 名称のローカライズキーまたは識別ラベルです。
         let labelKey: String
+        /// 適用された PID 定義の改訂番号です（未解決時は `nil`）。
+        let definitionRevision: Int?
+        /// 適用された PID 定義の配信元ローカライズキーです（未解決時は `nil`）。
+        let masterSourceKey: String?
+
+        /// 等幅シアンピル表示用のリビジョン文字列（例: `"rev.4"`）です。
+        var revisionText: String? {
+            definitionRevision.map { "rev.\($0)" }
+        }
+
+        /// 既存テスト互換のデフォルト引数付きで PID 表示項目を生成します。
+        ///
+        /// 責務: 1 件の PID コード・ラベル・定義リビジョン・配信元キーを保持します。
+        init(
+            id: String,
+            hexCode: String,
+            labelKey: String,
+            definitionRevision: Int? = nil,
+            masterSourceKey: String? = nil
+        ) {
+            self.id = id
+            self.hexCode = hexCode
+            self.labelKey = labelKey
+            self.definitionRevision = definitionRevision
+            self.masterSourceKey = masterSourceKey
+        }
     }
 
     /// 参考しきい値 1 件のプリミティブ表示項目です。
@@ -55,15 +81,25 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
 
     /// `CalculationEvidenceDescriptor` から汎用 UI 部品向けのプリミティブ項目群を構築します。
     ///
-    /// 責務: `ZD8Domain` 固有型を露出しない純粋表示値へ写像し、Phase 4 汎用インスペクターの C2 境界を守ります。
-    /// - Parameter descriptor: ドメイン層で生成された算出根拠記述子。
+    /// 責務: `ZD8Domain` 固有型を露出しない純粋表示値へ写像し、適用定義リビジョン・採用ソースも補完します。
+    /// - Parameters:
+    ///   - descriptor: ドメイン層で生成された算出根拠記述子。
+    ///   - definitions: 定義メタデータ補完に用いる解決済み定義マップ（任意）。
     /// - Returns: 汎用 UI コンポーネントへ直接渡せるプリミティブ表現。
-    static func build(from descriptor: CalculationEvidenceDescriptor) -> AnalysisCalculationInspectorPresentation {
+    static func build(
+        from descriptor: CalculationEvidenceDescriptor,
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> AnalysisCalculationInspectorPresentation {
         let pids = descriptor.usedPIDs.enumerated().map { index, ref in
-            PIDItem(
+            let definition = definitions[ref.request]
+            let revision = ref.definitionRevision ?? definition?.revision
+            let source = ref.masterSource ?? definition?.masterSource
+            return PIDItem(
                 id: "\(index):\(ref.hexCode)",
                 hexCode: ref.hexCode,
-                labelKey: ref.label
+                labelKey: ref.label,
+                definitionRevision: revision,
+                masterSourceKey: source.map(sourceLocalizationKey)
             )
         }
         let weatherKeys = descriptor.usedWeatherMetrics.map(\.localizationKey)
@@ -86,6 +122,16 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
             sampleCountText: "n = \(safeSampleCount)",
             limitations: descriptor.limitations
         )
+    }
+
+    /// 配信元区分に対応するローカライズキーを返します。
+    ///
+    /// 責務: `OBDPIDMasterSource` をインスペクター表示用の安定した文言キーへ変換します。
+    private static func sourceLocalizationKey(for source: OBDPIDMasterSource) -> String {
+        switch source {
+        case .bundled: "analysis.inspector.source.bundled"
+        case .cloudkitPublic: "analysis.inspector.source.cloudkit_public"
+        }
     }
 
     /// 安全表現検証（`SessionAnalysisSafetyValidator`）対象となる全テキストを収集します。

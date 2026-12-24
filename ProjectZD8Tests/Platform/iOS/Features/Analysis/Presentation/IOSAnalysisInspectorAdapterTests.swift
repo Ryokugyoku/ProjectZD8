@@ -75,5 +75,41 @@ final class IOSAnalysisInspectorAdapterTests: XCTestCase {
         XCTAssertEqual(item.sampleCountText, "n = 0")
         XCTAssertTrue(item.limitations.isEmpty)
     }
+
+    /// 定義リビジョン・採用ソース・16 進 DID/CAN ヘッダーが `DesignCalculationInspectorItem.PIDEntry` へ写像されることを検証します。
+    ///
+    /// 責務: `revisionText`（`rev.X`）と `masterSourceKey` が欠落なく変換されることを確認します。
+    func testMakeItemMapsDefinitionRevisionSourceAndExtendedHexCode() {
+        let presentation = AnalysisCalculationInspectorPresentation(
+            titleKey: "analysis.drivetrain.atf.title",
+            pidItems: [
+                .init(
+                    id: "0:7A3 / 22 10D2",
+                    hexCode: "7A3 / 22 10D2",
+                    labelKey: "obd.pid.22.10D2.name",
+                    definitionRevision: 4,
+                    masterSourceKey: "analysis.inspector.source.cloudkit_public"
+                )
+            ],
+            weatherMetricKeys: [],
+            extractionConditions: [],
+            formulaExpression: "A-40",
+            referenceThresholds: [],
+            sampleCount: 5,
+            sampleCountText: "n = 5",
+            limitations: []
+        )
+
+        let item = IOSAnalysisInspectorAdapter.makeItem(from: presentation, id: "atf-ios")
+        XCTAssertEqual(item.pidItems, [
+            DesignCalculationInspectorItem.PIDEntry(
+                id: "0:7A3 / 22 10D2",
+                hexCode: "7A3 / 22 10D2",
+                labelKey: "obd.pid.22.10D2.name",
+                revisionText: "rev.4",
+                sourceKey: "analysis.inspector.source.cloudkit_public"
+            )
+        ])
+    }
 }
 #endif

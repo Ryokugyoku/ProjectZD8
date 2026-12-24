@@ -169,7 +169,8 @@ extension AnalysisHubPresentation {
     ///
     /// 責務: 診断・寿命表現を排除した客観的観察表現のヘッダーと `ⓘ` インスペクターを生成します。
     static func buildOverallStability(
-        from summary: AnalysisHubSummaryResult?
+        from summary: AnalysisHubSummaryResult?,
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> OverallStabilitySummary {
         guard let summary else {
             return OverallStabilitySummary(
@@ -197,7 +198,10 @@ extension AnalysisHubPresentation {
             activeSystemCount: summary.activeSystemCount,
             totalSampleCount: summary.totalSampleCount,
             totalAttentionTopicCount: summary.totalAttentionTopicCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: summary.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(
+                from: summary.evidence,
+                definitions: definitions
+            )
         )
     }
 

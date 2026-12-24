@@ -151,6 +151,51 @@ final class DrivetrainAnalysisPresentationTests: XCTestCase {
         verifyCatalogAndSafety(clusteredPres)
     }
 
+    /// `at_fluid_temperature` 共通指標 Capability（`supportedCanonicalMetricKeys` および `resolvedDefinitions` 経由）で
+    /// AT 油温セクションの表示可否が制御されることを検証します。
+    ///
+    /// 責務: `0x21 0x17` 非対応でも `0x22 0x10D2` 対応時に `atfTemperatureSection.isVisible` が真になることを確認します。
+    func testATFSectionVisibilityViaCanonicalMetricCapability() {
+        let vehicle = AnalysisPresentationTestFixtures.makeVehicle()
+        let baseResult = AnalysisPresentationTestFixtures.makeDrivetrainResult(kind: .cvt, hasThrottle: false, hasATF: false)
+        let extReq = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let extDef = OBDPIDDefinition(
+            service: 0x22, pid: 0x10D2, header: 0x7A3, vehicleModelCode: "ZD8",
+            canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+            nameKey: "obd.pid.22.10D2.name", requiredByteCount: 1, formula: "A-40", unit: "°C",
+            minimumValue: -40, maximumValue: 215, sourceURI: "t://ext", revision: 1
+        )
+        let baseSnapshot = AnalysisPresentationTestFixtures.makeSnapshot(vehicle: vehicle)
+        let capSnapshot = AnalysisWorkspaceSnapshot(
+            vehicleID: vehicle.id,
+            totalVehicleSessionCount: 1,
+            filteredSessionCount: 1,
+            analyzedSessionCount: 1,
+            pendingDownloadEstimate: .init(targetSessionIDs: [], totalEstimatedBytes: 0),
+            appliedFilter: .default,
+            oilThermalResolution: baseSnapshot.oilThermalResolution,
+            hubSummary: baseSnapshot.hubSummary,
+            engineCombustion: baseSnapshot.engineCombustion,
+            thermalManagement: baseSnapshot.thermalManagement,
+            drivetrain: baseResult,
+            drivingBehavior: baseSnapshot.drivingBehavior,
+            electricalHealth: baseSnapshot.electricalHealth,
+            environmentAggregate: baseSnapshot.environmentAggregate,
+            roadRegulationSummary: .empty,
+            maintenanceSummary: .empty,
+            vehicleCapabilities: [
+                VehiclePIDCapability(vehicleID: vehicle.id, request: extReq, isCollectionEnabled: true, discoveredAt: Date())
+            ],
+            resolvedDefinitions: [extReq: extDef],
+            supportedCanonicalMetricKeys: ["  "],
+            computedAt: Date()
+        )
+        let presFromDef = DrivetrainAnalysisPresentation.build(from: capSnapshot, vehicleProfile: vehicle)
+        XCTAssertTrue(capSnapshot.supportsCanonicalMetric(.atFluidTemperature))
+        XCTAssertTrue(presFromDef.atfTemperatureSection.isVisible)
+        XCTAssertFalse(presFromDef.atfTemperatureSection.hasData)
+    }
+
     private func verifyCatalogAndSafety(_ presentation: DrivetrainAnalysisPresentation) {
         var keys = [
             presentation.transmissionModeSection.requestedModeKey,

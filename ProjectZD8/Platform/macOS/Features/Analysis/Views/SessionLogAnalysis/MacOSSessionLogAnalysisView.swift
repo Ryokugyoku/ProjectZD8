@@ -21,6 +21,8 @@ struct MacOSSessionLogAnalysisView: View {
     let roadRegulationReviewState: SessionRoadRegulationReviewState
     /// 交通規制の照合の型付き操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
 
     /// 現在選択中の解析表示モードです（初期表示は `.overview`）。
     @State private var mode: SessionLogAnalysisMode = .overview
@@ -34,6 +36,8 @@ struct MacOSSessionLogAnalysisView: View {
     @State private var selectedRelationshipID: String?
     /// 遷移前画面へ戻す環境操作です。
     @Environment(\.dismiss) private var dismiss
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
 
     /// 読込段階から本文の内容を決める判定です。
     private let contentPolicy = SessionLogAnalysisContentPolicy()
@@ -150,7 +154,21 @@ struct MacOSSessionLogAnalysisView: View {
                     )
                 }
                 modeContent
+                experimentalPIDSection
             }
+        }
+    }
+
+    /// `showsExperimentalPIDs == true` かつ実験的サンプル存在時に表示する折りたたみテーブルです。
+    @ViewBuilder
+    private var experimentalPIDSection: some View {
+        let experimental = SessionExperimentalPIDSectionPresentation.build(
+            from: state.timeline,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            locale: locale
+        )
+        if !experimental.isEmpty {
+            MacOSSessionLogAnalysisExperimentalSection(presentation: experimental)
         }
     }
 

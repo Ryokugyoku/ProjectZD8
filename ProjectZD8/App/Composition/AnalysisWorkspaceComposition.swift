@@ -21,6 +21,7 @@ enum AnalysisWorkspaceComposition {
     ) -> AnalysisWorkspaceModel {
         let factory = repositoryFactory ?? .init()
         let capabilityRepository = factory.makeVehiclePIDCapabilityRepository(database: database)
+        let metricPreferenceRepository = factory.makeVehiclePIDMetricPreferenceRepository(database: database)
         let environmentRepository = factory.makeDrivingEnvironmentSnapshotRepository(database: database)
         let locationRepository = factory.makeConnectionSessionLocationRepository(database: database)
         let maintenanceRepository = factory.makeMaintenanceRecordRepository(database: database)
@@ -42,6 +43,7 @@ enum AnalysisWorkspaceComposition {
             rawLogRepository: sessionStorage,
             definitionRepository: definitionRepository,
             capabilityRepository: capabilityRepository,
+            metricPreferenceRepository: metricPreferenceRepository,
             environmentRepository: environmentRepository,
             locationRepository: locationRepository,
             maintenanceReadPort: maintenanceReadPort,

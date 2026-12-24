@@ -25,9 +25,27 @@ final class DesignCalculationInspectorItemTests: XCTestCase {
         XCTAssertEqual(implicit.id, "01/5C-obd.pid.01.5C.name")
         XCTAssertEqual(implicit.hexCode, "01/5C")
         XCTAssertEqual(implicit.labelKey, "obd.pid.01.5C.name")
+        XCTAssertNil(implicit.revisionText)
+        XCTAssertNil(implicit.sourceKey)
         XCTAssertEqual(explicit.id, "custom-pid-id")
         XCTAssertEqual(implicit, duplicateImplicit)
         XCTAssertNotEqual(implicit, explicit)
+
+        let withMetadata = DesignCalculationInspectorItem.PIDEntry(
+            hexCode: "7A3 / 22 10D2",
+            labelKey: "obd.pid.22.10D2.name",
+            revisionText: "rev.4",
+            sourceKey: "analysis.inspector.source.cloudkit_public"
+        )
+        let diffSource = DesignCalculationInspectorItem.PIDEntry(
+            hexCode: "7A3 / 22 10D2",
+            labelKey: "obd.pid.22.10D2.name",
+            revisionText: "rev.4",
+            sourceKey: "analysis.inspector.source.bundled"
+        )
+        XCTAssertEqual(withMetadata.revisionText, "rev.4")
+        XCTAssertEqual(withMetadata.sourceKey, "analysis.inspector.source.cloudkit_public")
+        XCTAssertNotEqual(withMetadata, diffSource)
     }
 
     /// `ThresholdEntry` の識別子自動生成・明示指定・同値比較を検証します。

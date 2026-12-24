@@ -195,6 +195,71 @@ final class SessionLogVisualizationTests: XCTestCase {
         XCTAssertTrue(SessionLogVisualizationBuilder.build(from: singleMatch).relationships.isEmpty)
     }
 
+    /// `.experimental` サンプルの統計・グラフ・相関からの完全除外と、`0x22 0x10D2` / `odometer` の重複排除・誘導・相関を検証します。
+    ///
+    /// 責務: `verifiedOnlyTimeline`、`canonicalMetricKey` ガイド解決、`componentInsights` 分類、および `resolveATFSeries` 動作を確認します。
+    func testExcludesExperimentalAndResolvesCanonicalATFAndOdometer() throws {
+        let extATF = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let legacyATF = OBDPIDRequest(service: 0x21, pid: 0x17)
+        let extOdo = OBDPIDRequest(service: 0x22, pid: 0x10E5, header: 0x7E0)
+        let expPID = OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7B0)
+
+        let timeline: [SessionLogAnalysisState.TimelineSample] = [
+            makeSample(sequence: 1, time: 0, service: 0x01, pid: 0x0D, value: 40),
+            makeSample(sequence: 2, time: 1, service: 0x01, pid: 0x0D, value: 60),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 3, observedAt: Date(timeIntervalSince1970: 1_000),
+                service: legacyATF.service, pid: legacyATF.pid, nameKey: nil, value: 70, unit: "°C",
+                payload: [], decodingFailure: nil, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 4, observedAt: Date(timeIntervalSince1970: 1_000.1),
+                service: extATF.service, pid: extATF.pid, header: extATF.header, nameKey: nil, value: 85, unit: "°C",
+                payload: [], decodingFailure: nil, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 5, observedAt: Date(timeIntervalSince1970: 1_001.1),
+                service: extATF.service, pid: extATF.pid, header: extATF.header, nameKey: nil, value: 88, unit: "°C",
+                payload: [], decodingFailure: nil, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 6, observedAt: Date(timeIntervalSince1970: 1_001),
+                service: extOdo.service, pid: extOdo.pid, header: extOdo.header, nameKey: nil, value: 12_345, unit: "km",
+                payload: [], decodingFailure: nil, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.odometer.rawValue
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 7, observedAt: Date(timeIntervalSince1970: 1_002),
+                service: expPID.service, pid: expPID.pid, header: expPID.header, nameKey: nil, value: 999, unit: "raw",
+                payload: [], decodingFailure: nil, verificationStatus: .experimental
+            )
+        ]
+
+        let snapshot = SessionLogVisualizationBuilder.build(from: timeline)
+        XCTAssertFalse(snapshot.series.contains { $0.id == expPID })
+        XCTAssertFalse(snapshot.series.contains { $0.id == legacyATF })
+        let atfSeries = try XCTUnwrap(snapshot.series.first { $0.id == extATF })
+        XCTAssertEqual(atfSeries.interpretationKey, "analysis.trend.guide.zd8_atf")
+        let odoSeries = try XCTUnwrap(snapshot.series.first { $0.id == extOdo })
+        XCTAssertEqual(odoSeries.interpretationKey, "analysis.trend.guide.odometer")
+
+        XCTAssertTrue(snapshot.componentInsights.contains { $0.series.id == extATF && $0.component == .thermal })
+        XCTAssertTrue(snapshot.componentInsights.contains { $0.series.id == extOdo && $0.component == .diagnostics })
+        let atfRel = try XCTUnwrap(snapshot.relationships.first { $0.ySeries.id == extATF })
+        XCTAssertEqual(atfRel.points.count, 2)
+
+        // 手動採用元で legacyATF を指定すると legacyATF 系列に切り替わる
+        let legacySnapshot = SessionLogVisualizationBuilder.build(
+            from: timeline,
+            metricPreferences: [CanonicalMetricKey.atFluidTemperature.rawValue: legacyATF]
+        )
+        XCTAssertTrue(legacySnapshot.series.contains { $0.id == legacyATF })
+        XCTAssertFalse(legacySnapshot.series.contains { $0.id == extATF })
+    }
+
     private func makeSample(
         sequence: Int64,
         time: TimeInterval,

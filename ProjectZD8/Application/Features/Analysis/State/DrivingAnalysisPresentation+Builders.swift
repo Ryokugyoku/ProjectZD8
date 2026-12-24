@@ -35,7 +35,8 @@ extension DrivingAnalysisPresentation {
     ///
     /// 責務: 各項目の比率と補足を生成し、欠損項目（標高・気象不在等）は未取得として明示します。
     static func buildSevereConditionSection(
-        _ breakdown: SevereConditionBreakdown
+        _ breakdown: SevereConditionBreakdown,
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> SevereConditionSection {
         let items: [SevereConditionItem] = [
             SevereConditionItem(
@@ -88,7 +89,7 @@ extension DrivingAnalysisPresentation {
             compositePercentText: AnalysisMetricFormatter.percentText(breakdown.compositeSevereConditionRatio, fractionDigits: 1),
             totalElevationGainText: AnalysisMetricFormatter.unitTextOrDash(breakdown.totalElevationGainMeters, unit: "m", fractionDigits: 0),
             items: items,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: breakdown.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: breakdown.evidence, definitions: definitions)
         )
     }
 
@@ -163,7 +164,7 @@ extension DrivingAnalysisPresentation {
             usedElevationData: waterfall.usedElevationData,
             usedWeatherData: waterfall.usedWeatherData,
             assumptionNoticeKeys: notices,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: waterfall.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: waterfall.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -191,7 +192,10 @@ extension DrivingAnalysisPresentation {
     /// 運転スタイルセクションを構築します。
     ///
     /// 責務: 急加減速・定速巡航・高回転多用度・アイドリング・車速統計と `ⓘ` 根拠を整形します。
-    static func buildDrivingStyleSection(_ style: DrivingStyleProfile) -> DrivingStyleSection {
+    static func buildDrivingStyleSection(
+        _ style: DrivingStyleProfile,
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> DrivingStyleSection {
         DrivingStyleSection(
             harshAccelerationCount: style.harshAccelerationCount,
             harshBrakingCount: style.harshBrakingCount,
@@ -209,7 +213,7 @@ extension DrivingAnalysisPresentation {
             idlePercentText: AnalysisMetricFormatter.percentText(style.idleRatio, fractionDigits: 1),
             averageSpeedText: AnalysisMetricFormatter.optionalUnitText(style.averageSpeedKilometersPerHour, unit: "km/h"),
             maximumSpeedText: AnalysisMetricFormatter.optionalUnitText(style.maximumSpeedKilometersPerHour, unit: "km/h"),
-            inspector: AnalysisCalculationInspectorPresentation.build(from: style.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: style.evidence, definitions: definitions)
         )
     }
 
@@ -217,7 +221,8 @@ extension DrivingAnalysisPresentation {
     ///
     /// 責務: 制限速度順守率・一時停止集計・`.removed` セッション除外注記を整形します。
     static func buildRoadRegulationSection(
-        _ summary: AnalysisRoadRegulationSummary
+        _ summary: AnalysisRoadRegulationSummary,
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> RoadRegulationSection {
         let excludedNoticeKey = summary.excludedRemovedSessionCount > 0
             ? "analysis.driving.road_regulation.excluded_removed_notice"
@@ -266,7 +271,7 @@ extension DrivingAnalysisPresentation {
             oneWayPossibleIssueCount: summary.oneWayPossibleIssueCount,
             oneWayTotalCount: summary.oneWayTotalCount,
             slowDownTotalCount: summary.slowDownTotalCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: descriptor)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: descriptor, definitions: definitions)
         )
     }
 }

@@ -191,13 +191,14 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
             || snapshot.supportsPID(service: 0x01, pid: 0x21)
             || snapshot.supportsPID(service: 0x01, pid: 0x31)
 
+        let defs = snapshot.resolvedDefinitions
         return ElectricalAnalysisPresentation(
             analyzedSessionCount: electrical.analyzedSessionCount,
             totalValidVoltageSampleCount: electrical.totalValidVoltageSampleCount,
-            voltageTrendSection: buildVoltageTrendSection(electrical, isVisible: supportsVoltage),
-            sourceIsolationSection: buildSourceIsolationSection(electrical, isVisible: supportsVoltage),
-            chargingBalanceSection: buildChargingBalanceSection(electrical, isVisible: supportsVoltage),
-            diagnosticDistanceSection: buildDiagnosticSection(electrical, isVisible: supportsDiagnostic),
+            voltageTrendSection: buildVoltageTrendSection(electrical, isVisible: supportsVoltage, definitions: defs),
+            sourceIsolationSection: buildSourceIsolationSection(electrical, isVisible: supportsVoltage, definitions: defs),
+            chargingBalanceSection: buildChargingBalanceSection(electrical, isVisible: supportsVoltage, definitions: defs),
+            diagnosticDistanceSection: buildDiagnosticSection(electrical, isVisible: supportsDiagnostic, definitions: defs),
             maintenanceSection: AnalysisMaintenanceCarePresentation.domainSection(
                 for: .electrical,
                 from: snapshot.maintenanceSummary
@@ -210,7 +211,8 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
     /// 責務: セッション別電圧点・温度帯別サマリー・全体統計を整形します。
     private static func buildVoltageTrendSection(
         _ electrical: ElectricalHealthAnalysisResult,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> VoltageTrendSection {
         let points = electrical.sessionTrends.map { trend in
             SessionVoltagePoint(
@@ -249,7 +251,7 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
             overallDrivingMaxText: AnalysisMetricFormatter.optionalUnitText(electrical.overallDrivingMaximumVoltageVolts, unit: "V", fractionDigits: 2),
             sessionPoints: points,
             temperatureBandRows: bands,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.voltageTrends)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.voltageTrends, definitions: definitions)
         )
     }
 
@@ -258,7 +260,8 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
     /// 責務: 観察ステータスと既存要約キー・該当セッション件数を整形します。
     private static func buildSourceIsolationSection(
         _ electrical: ElectricalHealthAnalysisResult,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> SourceIsolationSection {
         let source = electrical.sourceTendency
         return SourceIsolationSection(
@@ -273,7 +276,7 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
             lowChargingVoltageSessionCount: source.lowChargingVoltageSessionCount,
             highChargingVoltageSessionCount: source.highChargingVoltageSessionCount,
             isChargingVoltageUnstableObserved: source.isChargingVoltageUnstableTendencyObserved,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.sourceIsolation)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.sourceIsolation, definitions: definitions)
         )
     }
 
@@ -282,7 +285,8 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
     /// 責務: 短距離比率・適正充電帯滞在時間・バランス指標を整形します。
     private static func buildChargingBalanceSection(
         _ electrical: ElectricalHealthAnalysisResult,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> ChargingBalanceSection {
         let balance = electrical.chargingBalance
         let statusKey = switch balance.status {
@@ -302,7 +306,7 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
             adequateChargingDurationText: AnalysisMetricFormatter.durationText(balance.adequateChargingDurationSeconds),
             totalObservedDurationText: AnalysisMetricFormatter.durationText(balance.totalObservedDurationSeconds),
             adequateChargingPercentText: AnalysisMetricFormatter.percentText(balance.adequateChargingTimeRatio, fractionDigits: 1),
-            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.chargingBalance)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.chargingBalance, definitions: definitions)
         )
     }
 
@@ -311,7 +315,8 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
     /// 責務: 未取得 `nil` を `0 km` に潰さず `"--"` として扱い、取得範囲内の記録表現を生成します。
     private static func buildDiagnosticSection(
         _ electrical: ElectricalHealthAnalysisResult,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> DiagnosticDistanceSection {
         let history = electrical.diagnosticDistanceHistory
         let statusKey: String
@@ -354,7 +359,7 @@ nonisolated struct ElectricalAnalysisPresentation: Equatable, Sendable {
             hasPositiveMILOnDistance: history.hasPositiveMILOnDistance,
             statusKey: statusKey,
             entries: entries,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.diagnosticDistance)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: electrical.evidences.diagnosticDistance, definitions: definitions)
         )
     }
 

@@ -37,6 +37,8 @@ struct MacOSConnectionHistoryView: View {
     let openAnalysisHub: (VehicleID) -> Void
     /// 互換用のウインドウ表示寸法です。
     let metrics: MacOSAppShellMetrics
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
 
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
@@ -130,7 +132,8 @@ struct MacOSConnectionHistoryView: View {
                 sendRouteAnalysis: sendRouteAnalysis,
                 roadRegulationReviewState: roadRegulationReviewState,
                 sendRoadRegulationReview: sendRoadRegulationReview,
-                metrics: metrics
+                metrics: metrics,
+                showsExperimentalPIDs: showsExperimentalPIDs
             )
             .frame(
                 minWidth: MacOSConnectionHistoryMetrics.detailMinWidth,
@@ -216,6 +219,7 @@ struct MacOSConnectionHistoryView: View {
                     roadRegulationReviewState: roadRegulationReviewState,
                     sendRoadRegulationReview: sendRoadRegulationReview,
                     isDeleting: state.deletingSessionID == session.id,
+                    showsExperimentalPIDs: showsExperimentalPIDs,
                     showsBackButton: true,
                     back: { navigationState.returnToVehicleSessionList() }
                 )
