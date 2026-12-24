@@ -1,7 +1,8 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
-/// 記録終了時の最終表示内容(走行時間の固定値・最大値・終了状態)を確認します。
+/// 記録終了時の最終表示内容(走行時間の固定値・最大値・終了状態・負荷注意キー)を確認します。
 @MainActor
 final class RecordingSessionActivityEndedContentTests: XCTestCase {
     private let startedAt = Date(timeIntervalSince1970: 1_000)
@@ -88,5 +89,40 @@ final class RecordingSessionActivityEndedContentTests: XCTestCase {
         XCTAssertEqual(content.vehiclePhotoFileName, "p.jpg")
         XCTAssertEqual(content.startedAt, startedAt)
         XCTAssertEqual(content.receivedResponseCount, 7)
+    }
+
+    /// 責務: `isRateDegradedOrHighLoad == true` のときのみ注意キーが注入され、`false`/`nil` では `nil` になることを確認します。
+    func testPollingLoadNoticeKeyDependsOnIsRateDegradedOrHighLoad() {
+        let degraded = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200, completedBatchCount: 20, averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5, hasExtendedHeaderPID: true,
+            activePIDCount: 25, highFrequencyPIDCount: 8, isRateDegradedOrHighLoad: true
+        )
+        let normal = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200, completedBatchCount: 200, averageRoundDurationSeconds: 1.0,
+            effectiveStandardHighRateHz: 1.0, hasExtendedHeaderPID: false,
+            activePIDCount: 10, highFrequencyPIDCount: 4, isRateDegradedOrHighLoad: false
+        )
+
+        let degradedInput = RecordingSessionActivityInput(phase: .idle, acquisitionLoadSummary: degraded)
+        let normalInput = RecordingSessionActivityInput(phase: .idle, acquisitionLoadSummary: normal)
+        let nilInput = RecordingSessionActivityInput(phase: .idle, acquisitionLoadSummary: nil)
+
+        let degradedContent = RecordingSessionActivityContent(
+            endedInput: degradedInput, vehicleName: "BRZ", startedAt: startedAt,
+            endedAt: Date(timeIntervalSince1970: 1_200), maximums: maximums(), vehiclePhotoFileName: nil
+        )
+        let normalContent = RecordingSessionActivityContent(
+            endedInput: normalInput, vehicleName: "BRZ", startedAt: startedAt,
+            endedAt: Date(timeIntervalSince1970: 1_200), maximums: maximums(), vehiclePhotoFileName: nil
+        )
+        let nilContent = RecordingSessionActivityContent(
+            endedInput: nilInput, vehicleName: "BRZ", startedAt: startedAt,
+            endedAt: Date(timeIntervalSince1970: 1_200), maximums: maximums(), vehiclePhotoFileName: nil
+        )
+
+        XCTAssertEqual(degradedContent.endedSummary?.pollingLoadNoticeKey, "live_activity.session.ended.polling_load_notice")
+        XCTAssertNil(normalContent.endedSummary?.pollingLoadNoticeKey)
+        XCTAssertNil(nilContent.endedSummary?.pollingLoadNoticeKey)
     }
 }

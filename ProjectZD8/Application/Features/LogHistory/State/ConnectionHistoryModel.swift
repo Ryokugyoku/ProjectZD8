@@ -144,7 +144,8 @@ final class ConnectionHistoryModel {
         switch action {
         case let .accountIdentifierChanged(identifier):
             activateAccount(identifier)
-        case .refreshRequested, .localDataChanged, .sessionDrivingKPIUpdated, .automaticUploadChanged,
+        case .refreshRequested, .localDataChanged, .sessionDrivingKPIUpdated,
+             .sessionAcquisitionLoadSummaryUpdated, .automaticUploadChanged,
              .sessionUploadRequested, .sessionUploadFailureDismissed, .syncFailureDismissed:
             handleSyncAndUploadAction(action)
         case .filterStartDateChanged, .filterEndDateChanged, .endReasonFilterChanged,
@@ -170,6 +171,7 @@ final class ConnectionHistoryModel {
         case .refreshRequested: refreshSessions()
         case .localDataChanged: loadSessions()
         case let .sessionDrivingKPIUpdated(updatedSession): applyUpdatedDrivingKPI(updatedSession)
+        case let .sessionAcquisitionLoadSummaryUpdated(updatedSession): applyUpdatedAcquisitionLoadSummary(updatedSession)
         case let .automaticUploadChanged(isEnabled): updateAutomaticUpload(isEnabled)
         case let .sessionUploadRequested(sessionID): uploadSession(sessionID)
         case .sessionUploadFailureDismissed: state.uploadFailureSessionID = nil
@@ -383,6 +385,22 @@ final class ConnectionHistoryModel {
         )
         if state.sessions[index].drivingKPI != merged {
             state.sessions[index].drivingKPI = merged
+        }
+    }
+
+    /// 終了後に算出されたローカル取得負荷要約を現在アカウントの一覧状態へ非破壊に部分反映します。
+    ///
+    /// 責務: `state.phase` を `.loading` に遷移させず、該当セッションの `acquisitionLoadSummary` だけを更新します。
+    /// - Parameter updatedSession: 集計済みの `acquisitionLoadSummary` を持つ最新セッション。
+    private func applyUpdatedAcquisitionLoadSummary(_ updatedSession: ConnectionSession) {
+        guard let accountIdentifier,
+              updatedSession.accountIdentifier == accountIdentifier,
+              let updatedSummary = updatedSession.acquisitionLoadSummary,
+              let index = state.sessions.firstIndex(where: { $0.id == updatedSession.id }) else {
+            return
+        }
+        if state.sessions[index].acquisitionLoadSummary != updatedSummary {
+            state.sessions[index].acquisitionLoadSummary = updatedSummary
         }
     }
 }

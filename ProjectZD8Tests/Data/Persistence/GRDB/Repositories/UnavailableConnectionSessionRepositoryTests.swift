@@ -101,4 +101,28 @@ final class UnavailableConnectionSessionRepositoryTests: XCTestCase {
             )
         }
     }
+
+    /// 取得負荷要約の保存は DB 準備不可時に `.unavailable` で失敗します。
+    ///
+    /// 責務: `UnavailableConnectionSessionRepository.saveAcquisitionLoadSummary` が `nil` ではなく `.unavailable` を投げることを確認します。
+    func testSaveAcquisitionLoadSummaryThrowsUnavailable() {
+        let repository = UnavailableConnectionSessionRepository()
+        let summary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 180.0,
+            completedBatchCount: 10,
+            averageRoundDurationSeconds: 1.5,
+            effectiveStandardHighRateHz: 0.8,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 25,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true
+        )
+        assertThrowsError(ConnectionSessionRepositoryError.unavailable) {
+            _ = try repository.saveAcquisitionLoadSummary(
+                summary,
+                for: ConnectionSessionID(),
+                accountIdentifier: "account"
+            )
+        }
+    }
 }

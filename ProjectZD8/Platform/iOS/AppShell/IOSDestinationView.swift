@@ -109,6 +109,9 @@ struct IOSDestinationView: View {
     /// 走行KPIの操作をLogHistoryへ通知します。
     var sendDrivingKPIAction: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
 
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
+
     /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
     /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブはパス同期可能な `NavigationStack` を使用します。
@@ -170,7 +173,8 @@ struct IOSDestinationView: View {
             roadRegulationReviewState: sessionRoadRegulationReviewState,
             sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
             drivingKPIState: drivingKPIState,
-            sendDrivingKPI: sendDrivingKPIAction
+            sendDrivingKPI: sendDrivingKPIAction,
+            openVehiclePIDSettings: openVehiclePIDSettings
         )
     }
 

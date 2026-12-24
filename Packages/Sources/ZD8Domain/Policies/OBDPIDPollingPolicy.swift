@@ -45,11 +45,20 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
     /// 責務: 標準高優先4件を強制的に `.high` とみなし、それ以外は定義の `pollingTier` を返します。
     /// - Parameter definition: 判定対象のPID定義。
     /// - Returns: 適用するポーリング階層。
-    private func effectiveTier(for definition: OBDPIDDefinition) -> OBDPIDPollingTier {
+    public func effectiveTier(for definition: OBDPIDDefinition) -> OBDPIDPollingTier {
         if definition.pollingTier == .high || Self.highPriorityRequests.contains(definition.request) {
             return .high
         }
         return definition.pollingTier
+    }
+
+    /// 要求識別子が標準の高頻度4項目に含まれるかを判定します。
+    ///
+    /// 責務: 定義DBが利用できない場合のフォールバックとして標準高優先要求かどうかを返します。
+    /// - Parameter request: 判定対象のService/PID要求。
+    /// - Returns: 標準高優先4項目に含まれる場合は `true`。
+    public func isStandardHighPriorityRequest(_ request: OBDPIDRequest) -> Bool {
+        Self.highPriorityRequests.contains(request)
     }
 
     /// `OBDPIDPollingPolicy` を生成します。

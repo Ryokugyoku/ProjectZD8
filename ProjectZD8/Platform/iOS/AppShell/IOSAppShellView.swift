@@ -335,7 +335,8 @@ struct IOSAppShellView: View {
             openSettings: { isSettingsPresented = true },
             openAnalysisHub: openAnalysisHub(for:),
             drivingKPIState: connectionSessionDrivingKPIModel?.state ?? ConnectionSessionDrivingKPIState(),
-            sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) }
+            sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) },
+            openVehiclePIDSettings: openVehiclePIDSettings(for:)
         )
     }
 
@@ -387,6 +388,18 @@ struct IOSAppShellView: View {
         selectedVehicleID = vehicleID
         analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: true)
         selectedDestination = .analysis
+    }
+
+    /// 履歴詳細からの導線経由で対象車両を選択し、Garage タブへ遷移して PID 設定シートを開きます。
+    ///
+    /// 責務: 対象車両を選択・Garage タブへ遷移した上で、PID 設定要求アクションを送出します。
+    /// - Parameter vehicleID: PID 設定を見直す登録車両の ID。
+    private func openVehiclePIDSettings(for vehicleID: VehicleID) {
+        guard accountDeletionPhase == .idle else { return }
+        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
+        selectedVehicleID = vehicleID
+        selectedDestination = .garage
+        vehicleManagementModel.send(.pidSettingsRequested(vehicleID))
     }
 
     /// 未登録車両の警告から受け取った主要操作を車両登録または再照会へ反映します。

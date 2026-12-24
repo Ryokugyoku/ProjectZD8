@@ -7,6 +7,8 @@ nonisolated enum LiveTelemetryAcquisitionEvent: Equatable, Sendable {
     case sampleDecoded(OBDPIDSample)
     /// 取得・回復中・一時停止の段階が変わりました。
     case phaseChanged(LiveTelemetryAcquisitionPhase)
+    /// 取得ループ終了直前に確定したインメモリ取得負荷要約です。
+    case loadSummaryUpdated(ConnectionSessionAcquisitionLoadSummary)
     /// 取得ループが終わりました。この後に出来事は流れません。
     case ended(LiveTelemetryAcquisitionTermination)
 }

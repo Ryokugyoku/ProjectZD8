@@ -115,6 +115,9 @@ struct MacOSDestinationView: View {
     /// 指定車両の全体解析ハブへ遷移するクロージャです。
     let openAnalysisHub: (VehicleID) -> Void
 
+    /// 指定車両の PID 設定シートを開くコールバックです。
+    var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
+
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -153,6 +156,7 @@ struct MacOSDestinationView: View {
                 roadRegulationReviewState: sessionRoadRegulationReviewState,
                 sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
                 openAnalysisHub: openAnalysisHub,
+                openVehiclePIDSettings: openVehiclePIDSettings,
                 metrics: metrics
             )
         case .maintenance:

@@ -193,7 +193,7 @@ struct MacOSAppShellView: View {
             if destination == .analysis { analysisWorkspaceModel.syncVehicleSelection(selectedVehicleID, refreshIfLoaded: true) }
         }
         .modifier(
-            VehicleSyncObserverModifier(
+            MacOSAppShellVehicleSyncModifier(
                 vehicles: vehicleManagementModel.state.vehicles,
                 activeConnectionVehicleID: activeConnectionVehicleID,
                 accountDeletionPhase: accountDeletionPhase,
@@ -275,6 +275,7 @@ struct MacOSAppShellView: View {
                 }
             },
             openAnalysisHub: openAnalysisHub(for:),
+            openVehiclePIDSettings: openVehiclePIDSettings(for:),
             sendAuthenticationAction: sendAuthenticationAction
         )
     }
@@ -368,6 +369,18 @@ struct MacOSAppShellView: View {
         selectedDestination = .analysis
     }
 
+    /// 履歴詳細からの導線経由で対象車両を選択し、Garage 画面へ遷移して PID 設定シートを開きます。
+    ///
+    /// 責務: 対象車両を選択・Garage 画面へ遷移した上で、PID 設定要求アクションを送出します。
+    /// - Parameter vehicleID: PID 設定を見直す登録車両の ID。
+    private func openVehiclePIDSettings(for vehicleID: VehicleID) {
+        guard accountDeletionPhase == .idle else { return }
+        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
+        selectVehicleFromWorkspace(vehicleID)
+        selectedDestination = .garage
+        vehicleManagementModel.send(.pidSettingsRequested(vehicleID))
+    }
+
     /// 車両一覧・接続セッション・アカウント削除段階の変化に合わせて選択車両を再解決します。
     ///
     /// 責務: AppShell 選択の優先順位を維持し、解決結果を Maintenance へ安全に同期します。
@@ -423,63 +436,6 @@ struct MacOSAppShellView: View {
         if shouldAdopt {
             selectedVehicleID = newValue
         }
-    }
-}
-
-/// 車両・接続・Maintenance・画面遷移の変化を監視して選択同期トリガーを発火する内部モディファイアです。
-private struct VehicleSyncObserverModifier: ViewModifier {
-    /// 登録済み車両一覧です。
-    let vehicles: [VehicleProfile]
-    /// アクティブ接続セッションの車両 ID です。
-    let activeConnectionVehicleID: VehicleID?
-    /// アカウント削除段階です。
-    let accountDeletionPhase: AccountDeletionPhase
-    /// 現在のサイドバー遷移先です。
-    let selectedDestination: MacOSSidebarDestination
-    /// Maintenance の現在状態です。
-    let maintenanceState: MaintenanceState
-    /// 初回表示時の再解決コールバックです。
-    let onAppearSync: () -> Void
-    /// 車両一覧変化時の再解決コールバックです。
-    let onVehiclesChange: () -> Void
-    /// 接続車両変化時の再解決コールバックです。
-    let onConnectionVehicleChange: (VehicleID?) -> Void
-    /// アカウント削除段階変化時の再解決コールバックです。
-    let onAccountDeletionChange: () -> Void
-    /// Maintenance 選択変化時の逆同期コールバックです。
-    let onMaintenanceSelectedVehicleChange: (VehicleID?, VehicleID?) -> Void
-    /// Maintenance 編集完了や画面復帰時の再同期コールバックです。
-    let onMaintenanceSyncOpportunity: () -> Void
-
-    /// 各種状態変化の監視モディファイアを接続します。
-    ///
-    /// 責務: 選択状態の再解決と Maintenance との双方向同期トリガーを単一箇所へ集約します。
-    /// - Parameter content: 監視対象のシェルビュー。
-    /// - Returns: 状態同期モディファイアを付与したビュー。
-    func body(content: Content) -> some View {
-        content
-            .onAppear(perform: onAppearSync)
-            .onChange(of: vehicles) { _, _ in onVehiclesChange() }
-            .onChange(of: activeConnectionVehicleID) { _, newValue in onConnectionVehicleChange(newValue) }
-            .onChange(of: accountDeletionPhase) { _, _ in onAccountDeletionChange() }
-            .onChange(of: maintenanceState.selectedVehicleID) { oldValue, newValue in
-                onMaintenanceSelectedVehicleChange(oldValue, newValue)
-            }
-            .onChange(of: maintenanceState.vehicles) { _, _ in onMaintenanceSyncOpportunity() }
-            .onChange(of: selectedDestination) { _, destination in
-                if destination == .maintenance {
-                    onMaintenanceSyncOpportunity()
-                }
-            }
-            .onChange(of: maintenanceState.draft == nil) { _, isNil in
-                if isNil { onMaintenanceSyncOpportunity() }
-            }
-            .onChange(of: maintenanceState.phase) { _, phase in
-                if phase != .saving { onMaintenanceSyncOpportunity() }
-            }
-            .onChange(of: maintenanceState.pendingConfirmation == nil) { _, isNil in
-                if isNil { onMaintenanceSyncOpportunity() }
-            }
     }
 }
 #endif

@@ -21,6 +21,7 @@ struct RecordingSessionLiveActivityEndedView: View {
                 drivingTime
             }
             RecordingSessionLiveActivityEndedMaximumsRow(summary: summary)
+            RecordingSessionLiveActivityEndedLoadNoticeView(noticeKey: summary.pollingLoadNoticeKey)
         }
         .padding(.horizontal, RecordingSessionLiveActivityMetrics.endedHorizontalPadding)
         .padding(.vertical, RecordingSessionLiveActivityMetrics.endedVerticalPadding)

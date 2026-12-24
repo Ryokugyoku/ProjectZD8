@@ -55,6 +55,33 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
         }
     }
 
+    /// 標準高優先4項目判定が標準4PIDのみをtrueとし、他PID・他サービス・拡張ヘッダー付きをfalseにすることを検証します。
+    ///
+    /// 責務: `isStandardHighPriorityRequest(_:)` が定義DB不在時フォールバックとして標準高頻度4件だけを識別することを確認します。
+    func testIsStandardHighPriorityRequestMatchesOnlyFourStandardPIDs() {
+        let policy = OBDPIDPollingPolicy()
+        for pid: UInt16 in [0x04, 0x0C, 0x0D, 0x11] {
+            XCTAssertTrue(policy.isStandardHighPriorityRequest(OBDPIDRequest(service: 0x01, pid: pid)))
+            XCTAssertFalse(policy.isStandardHighPriorityRequest(OBDPIDRequest(service: 0x01, pid: pid, header: 0x7E0)))
+            XCTAssertFalse(policy.isStandardHighPriorityRequest(OBDPIDRequest(service: 0x22, pid: pid)))
+        }
+        XCTAssertFalse(policy.isStandardHighPriorityRequest(OBDPIDRequest(service: 0x01, pid: 0x05)))
+        XCTAssertFalse(policy.isStandardHighPriorityRequest(OBDPIDRequest(service: 0x01, pid: 0x5C)))
+    }
+
+    /// `effectiveTier(for:)` が標準高頻度4件を `.high` に昇格し、それ以外は定義の `pollingTier` を維持することを検証します。
+    ///
+    /// 責務: DB定義の階層が `.normal`/`.low` でも標準高優先4件は `.high` となり、拡張PID等は自身の階層に従うことを確認します。
+    func testEffectiveTierPromotesStandardHighPriorityAndPreservesOtherTiers() {
+        let policy = OBDPIDPollingPolicy()
+        XCTAssertEqual(policy.effectiveTier(for: definition(pid: 0x0C, pollingTier: .low)), .high)
+        XCTAssertEqual(policy.effectiveTier(for: definition(pid: 0x0D, pollingTier: .normal)), .high)
+        XCTAssertEqual(policy.effectiveTier(for: definition(pid: 0x05, pollingTier: .normal)), .normal)
+        XCTAssertEqual(policy.effectiveTier(for: definition(pid: 0x05, pollingTier: .low)), .low)
+        XCTAssertEqual(policy.effectiveTier(for: definition(service: 0x22, pid: 0x1001, header: 0x7E0, pollingTier: .high)), .high)
+        XCTAssertEqual(policy.effectiveTier(for: definition(service: 0x22, pid: 0x1002, header: 0x7E0, pollingTier: .normal)), .normal)
+    }
+
     /// 優先度検証に使う3件のPID定義です。
     private var definitions: [OBDPIDDefinition] {
         [definition(pid: 0x05), definition(pid: 0x0C), definition(pid: 0x0D)]
@@ -62,19 +89,30 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
 
     /// 指定PIDの最小テスト定義を生成します。
     ///
-    /// 責務: 1件のPID番号を優先度検証用定義へ変換します。
-    /// - Parameter pid: 生成するService 01 PID番号。
+    /// 責務: 1件のPID番号・サービス・ヘッダー・階層を優先度検証用定義へ変換します。
+    /// - Parameters:
+    ///   - service: OBDサービス番号。
+    ///   - pid: 生成するPID番号。
+    ///   - header: 拡張送信ヘッダー。
+    ///   - pollingTier: ポーリング階層。
     /// - Returns: 恒等式を持つテスト定義。
-    private func definition(pid: UInt16) -> OBDPIDDefinition {
+    private func definition(
+        service: UInt8 = 0x01,
+        pid: UInt16,
+        header: UInt16? = nil,
+        pollingTier: OBDPIDPollingTier = .normal
+    ) -> OBDPIDDefinition {
         OBDPIDDefinition(
-            service: 0x01,
+            service: service,
             pid: pid,
+            header: header,
             nameKey: "test",
             requiredByteCount: 1,
             formula: "A",
             unit: "",
             minimumValue: nil,
             maximumValue: nil,
+            pollingTier: pollingTier,
             sourceURI: "test://polling",
             revision: 1
         )
