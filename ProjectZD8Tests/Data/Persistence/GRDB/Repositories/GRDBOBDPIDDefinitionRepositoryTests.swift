@@ -175,6 +175,43 @@ final class GRDBOBDPIDDefinitionRepositoryTests: XCTestCase {
         }
     }
 
+    /// `category` 列の往復保持と、未知カテゴリ文字列に対する安全な `nil` フォールバックを検証します。
+    ///
+    /// 責務: 既知5系統カテゴリの保存・復元と、未知カテゴリ文字列を含む行でもDB読込が失敗せず `category == nil` になることを確認します。
+    func testCategoryRoundTripAndUnknownCategoryFallbackToNil() throws {
+        let queue = try DatabaseQueue()
+        let repository = try GRDBOBDPIDDefinitionRepository(databaseQueue: queue)
+        let definition = OBDPIDDefinition(
+            service: 0x22,
+            pid: 0x1029,
+            header: 0x7B0,
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "steering_angle",
+            category: .drivingBehavior,
+            nameKey: "obd.pid.zd8.22.1029.name",
+            requiredByteCount: 2,
+            formula: "s16(A, B)",
+            unit: "°",
+            minimumValue: -720,
+            maximumValue: 720,
+            sourceURI: "projectzd8://test/category",
+            revision: 1
+        )
+        try repository.upsert(definition)
+        XCTAssertEqual(try repository.definition(service: 0x22, pid: 0x1029, header: 0x7B0)?.category, .drivingBehavior)
+
+        try queue.write { database in
+            try database.execute(
+                sql: "UPDATE obd_pid_definitions SET category = ? WHERE definitionKey = ?",
+                arguments: ["future_unknown_category", definition.definitionKey]
+            )
+        }
+
+        let restored = try XCTUnwrap(repository.definition(service: 0x22, pid: 0x1029, header: 0x7B0))
+        XCTAssertNil(restored.category)
+        XCTAssertEqual(try repository.definitions().count, 1)
+    }
+
     /// 範囲外の識別子またはヘッダーを持つ行をCHECK制約を外して挿入します。
     ///
     /// 責務: 復元失敗経路の入力となる不正行を1件用意します。

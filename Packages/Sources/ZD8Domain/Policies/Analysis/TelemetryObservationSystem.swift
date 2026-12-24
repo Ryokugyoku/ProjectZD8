@@ -27,6 +27,21 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         }
     }
 
+    /// 新5系統カテゴリ（`OBDPIDCategory`）との暫定対応値です（Phase 4 統合前互換）。
+    public var category: OBDPIDCategory {
+        switch self {
+        case .thermalManagement: .thermalManagement
+        case .intakeCombustionIgnition: .engine
+        case .drivetrainLoadThrottle: .drivetrain
+        case .powerAndEnvironment, .diagnosticsAndRuntime: .electrical
+        }
+    }
+
+    /// 解析ハブ5系統識別子（`AnalysisHubSystemKind`）との暫定対応値です。
+    public var analysisHubSystemKind: AnalysisHubSystemKind {
+        category.analysisSystemKind
+    }
+
     /// 系統名のローカライズキーです。
     public var titleKey: String {
         "analysis.system.\(rawValue).title"
@@ -80,7 +95,6 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
             [
                 OBDPIDRequest(service: 0x01, pid: 0x05),
                 OBDPIDRequest(service: 0x01, pid: 0x5C),
-                OBDPIDRequest(service: 0x21, pid: 0x17),
                 OBDPIDRequest(service: 0x01, pid: 0x3C),
                 OBDPIDRequest(service: 0x01, pid: 0x3D),
                 OBDPIDRequest(service: 0x01, pid: 0x7C)
@@ -121,7 +135,6 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
                 OBDPIDRequest(service: 0x01, pid: 0x1F),
                 OBDPIDRequest(service: 0x01, pid: 0x21),
                 OBDPIDRequest(service: 0x01, pid: 0x31),
-                OBDPIDRequest(service: 0x21, pid: 0x02),
                 OBDPIDRequest(service: 0x01, pid: 0xA6),
                 OBDPIDRequest(service: 0x01, pid: 0x4D),
                 OBDPIDRequest(service: 0x01, pid: 0x4E),
@@ -130,14 +143,103 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         }
     }
 
+    /// 系統内で主要指標を選出する際に使用する `CanonicalMetricKey` の優先順位一覧です。
+    public var priorityCanonicalMetricKeys: [CanonicalMetricKey] {
+        switch self {
+        case .thermalManagement:
+            [
+                .engineCoolantTemperature, .engineOilTemperature, .atFluidTemperature,
+                .catalystTemperatureB1S1, .dieselParticulateFilterTemperature
+            ]
+        case .intakeCombustionIgnition:
+            [
+                .massAirFlowRate, .intakeManifoldPressure, .timingAdvance,
+                .shortTermFuelTrimBank1, .longTermFuelTrimBank1, .intakeAirTemperature, .engineFuelRate
+            ]
+        case .drivetrainLoadThrottle:
+            [
+                .engineSpeed, .vehicleSpeed, .calculatedEngineLoad, .absoluteThrottlePosition,
+                .acceleratorPedalPositionD, .actualEngineTorque, .currentGear,
+                .turbineSpeed, .steeringAngle, .brakeSwitch
+            ]
+        case .powerAndEnvironment:
+            [.batteryVoltage, .ambientAirTemperature, .absoluteBarometricPressure, .fuelTankLevel]
+        case .diagnosticsAndRuntime:
+            [.runTimeSinceEngineStart, .distanceWithMILOn, .distanceSinceCodesCleared, .odometer]
+        }
+    }
+
+    /// `OBDPIDCategory` に対応する観察系統を返します。
+    ///
+    /// 責務: 新5系統カテゴリから一時併存中の旧観察系統への写像を提供します。
+    /// - Parameter category: 5系統カテゴリ。
+    /// - Returns: 対応する観察系統。
+    public static func system(for category: OBDPIDCategory) -> TelemetryObservationSystem {
+        switch category {
+        case .engine: .intakeCombustionIgnition
+        case .thermalManagement: .thermalManagement
+        case .drivetrain, .drivingBehavior: .drivetrainLoadThrottle
+        case .electrical: .diagnosticsAndRuntime
+        }
+    }
+
+    /// `AnalysisHubSystemKind` に対応する観察系統を返します。
+    ///
+    /// 責務: ハブ5系統識別子から一時併存中の旧観察系統への写像を提供します。
+    /// - Parameter kind: ハブ5系統識別子。
+    /// - Returns: 対応する観察系統。
+    public static func system(for kind: AnalysisHubSystemKind) -> TelemetryObservationSystem {
+        switch kind {
+        case .engine: .intakeCombustionIgnition
+        case .thermalManagement: .thermalManagement
+        case .drivetrain, .drivingBehavior: .drivetrainLoadThrottle
+        case .electrical: .diagnosticsAndRuntime
+        }
+    }
+
+    /// `OBDPIDDefinition` の `canonicalMetricKey`、明示カテゴリ、要求識別子から観察系統を解決します。
+    ///
+    /// 責務: 共通指標キー優先で分類し、未登録時は明示カテゴリ → 標準/互換フォールバックの順で必ず5系統へ収容します。
+    /// - Parameter definition: 分類対象のPID定義。
+    /// - Returns: 対応する観察系統。
+    public static func system(for definition: OBDPIDDefinition) -> TelemetryObservationSystem {
+        if let mapped = system(forCanonicalMetricKey: definition.canonicalMetricKey) {
+            return mapped
+        }
+        if let explicitCategory = definition.category {
+            return system(for: explicitCategory)
+        }
+        return system(for: definition.request)
+    }
+
+    /// `OBDPIDRequest` と任意 `canonicalMetricKey` から観察系統を解決します。
+    ///
+    /// 責務: `canonicalMetricKey` による分類を優先し、未指定または未知キー時は `request` ベースへフォールバックします。
+    /// - Parameters:
+    ///   - request: 分類対象のOBD要求識別子。
+    ///   - canonicalMetricKey: 共通指標キー（任意）。
+    /// - Returns: 対応する観察系統。
+    public static func system(
+        for request: OBDPIDRequest,
+        canonicalMetricKey: String?
+    ) -> TelemetryObservationSystem {
+        if let mapped = system(forCanonicalMetricKey: canonicalMetricKey) {
+            return mapped
+        }
+        return system(for: request)
+    }
+
     /// 任意のOBD PID要求を漏れなく5系統のいずれかへ割り当てます。
     ///
-    /// 責務: 既知の標準PID・ZD8専用PIDを明示マッピングし、未登録PIDも `OBDPIDCategory` 準拠規則で必ず5系統へ収容します。
+    /// 責務: 既知の標準PIDおよび過去ログ後方互換要求をマッピングし、未登録PIDも必ず5系統へ収容します。
     /// - Parameter request: 分類対象のOBD要求識別子。
     /// - Returns: 対応する観察系統。
     public static func system(for request: OBDPIDRequest) -> TelemetryObservationSystem {
         if let mapped = explicitRequestMapping[request] {
             return mapped
+        }
+        if let legacy = legacyCompatibilityMapping[request] {
+            return legacy
         }
         return fallbackSystem(for: request)
     }
@@ -153,17 +255,33 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
     public func partitionMetrics<Item>(
         _ items: [Item],
         maxPrimaryCount: Int = 3,
-        requestOf: (Item) -> OBDPIDRequest
+        requestOf: (Item) -> OBDPIDRequest,
+        canonicalMetricKeyOf: ((Item) -> String?)? = nil
     ) -> (primary: [Item], secondary: [Item]) {
         let rankByRequest = Dictionary(uniqueKeysWithValues: priorityRequests.enumerated().map { ($0.element, $0.offset) })
+        let rankByCanonicalKey = Dictionary(
+            uniqueKeysWithValues: priorityCanonicalMetricKeys.enumerated().map { ($0.element.rawValue, $0.offset) }
+        )
         let sorted = items.sorted { lhs, rhs in
-            let leftRequest = requestOf(lhs)
-            let rightRequest = requestOf(rhs)
-            let leftRank = rankByRequest[leftRequest] ?? Int.max
-            let rightRank = rankByRequest[rightRequest] ?? Int.max
+            let leftRank = metricPriorityRank(
+                lhs,
+                rankByRequest: rankByRequest,
+                rankByCanonicalKey: rankByCanonicalKey,
+                requestOf: requestOf,
+                canonicalMetricKeyOf: canonicalMetricKeyOf
+            )
+            let rightRank = metricPriorityRank(
+                rhs,
+                rankByRequest: rankByRequest,
+                rankByCanonicalKey: rankByCanonicalKey,
+                requestOf: requestOf,
+                canonicalMetricKeyOf: canonicalMetricKeyOf
+            )
             if leftRank != rightRank {
                 return leftRank < rightRank
             }
+            let leftRequest = requestOf(lhs)
+            let rightRequest = requestOf(rhs)
             if leftRequest.service != rightRequest.service {
                 return leftRequest.service < rightRequest.service
             }
@@ -173,9 +291,39 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         return (Array(sorted.prefix(limit)), Array(sorted.dropFirst(limit)))
     }
 
-    /// 未登録・拡張PIDに対する `OBDPIDCategory` 準拠の5系統フォールバック変換を行います。
+    /// 1件の要素に対して優先順位ランク（小さいほど優先）を算出します。
     ///
-    /// 責務: `OBDPIDCategory` が `@MainActor` 隔離である制約を回避しつつ、同等のカテゴリ規則で無言破棄せず5系統へ写像します。
+    /// 責務: 共通指標キー優先順位と `priorityRequests` 優先順位のうち高い方（小さい値）を返します。
+    private func metricPriorityRank<Item>(
+        _ item: Item,
+        rankByRequest: [OBDPIDRequest: Int],
+        rankByCanonicalKey: [String: Int],
+        requestOf: (Item) -> OBDPIDRequest,
+        canonicalMetricKeyOf: ((Item) -> String?)?
+    ) -> Int {
+        let requestRank = rankByRequest[requestOf(item)] ?? Int.max
+        guard let rawKey = canonicalMetricKeyOf?(item)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let canonicalRank = rankByCanonicalKey[rawKey] else {
+            return requestRank
+        }
+        return min(requestRank, canonicalRank)
+    }
+
+    /// 共通指標キー文字列から対応する観察系統を解決します。
+    ///
+    /// 責務: `CanonicalMetricKey` の系統辞書参照、または未知キーに対する `nil` 返却を行います。
+    private static func system(forCanonicalMetricKey rawKey: String?) -> TelemetryObservationSystem? {
+        guard let trimmed = rawKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              let key = CanonicalMetricKey(rawValue: trimmed) else {
+            return nil
+        }
+        return canonicalMetricSystemMapping[key]
+    }
+
+    /// 未登録・拡張PIDに対するフォールバック変換を行います。
+    ///
+    /// 責務: 既定規則で無言破棄せず必ず5系統へ写像します。
     /// - Parameter request: OBD要求識別子。
     /// - Returns: フォールバック先の観察系統。
     private static func fallbackSystem(for request: OBDPIDRequest) -> TelemetryObservationSystem {
@@ -206,7 +354,7 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         return map
     }()
 
-    /// Service 01およびZD8専用PID（`2102`, `2117`）の明示マッピング表です。
+    /// Service 01 標準PIDの明示マッピング表です。
     private static let explicitRequestMapping: [OBDPIDRequest: TelemetryObservationSystem] = {
         var table: [OBDPIDRequest: TelemetryObservationSystem] = [:]
         for pid in thermalStandardPIDs {
@@ -224,10 +372,68 @@ nonisolated public enum TelemetryObservationSystem: String, CaseIterable, Codabl
         for pid in diagnosticsStandardPIDs {
             table[OBDPIDRequest(service: 0x01, pid: UInt16(pid))] = .diagnosticsAndRuntime
         }
-        table[OBDPIDRequest(service: 0x21, pid: 0x17)] = .thermalManagement
-        table[OBDPIDRequest(service: 0x21, pid: 0x02)] = .diagnosticsAndRuntime
         return table
     }()
+
+    /// 旧未移行ログ（`canonicalMetricKey == nil`）に対する最小限の後方互換マッピングです。
+    private static let legacyCompatibilityMapping: [OBDPIDRequest: TelemetryObservationSystem] = [
+        OBDPIDRequest(service: 0x21, pid: 0x17): .thermalManagement,
+        OBDPIDRequest(service: 0x21, pid: 0x02): .diagnosticsAndRuntime
+    ]
+
+    /// `CanonicalMetricKey` 全ケースに対する観察系統マッピング辞書です。
+    private static let canonicalMetricSystemMapping: [CanonicalMetricKey: TelemetryObservationSystem] = {
+        var map: [CanonicalMetricKey: TelemetryObservationSystem] = [:]
+        for key in thermalCanonicalKeys { map[key] = .thermalManagement }
+        for key in intakeCanonicalKeys { map[key] = .intakeCombustionIgnition }
+        for key in drivetrainCanonicalKeys { map[key] = .drivetrainLoadThrottle }
+        for key in powerCanonicalKeys { map[key] = .powerAndEnvironment }
+        for key in diagnosticsCanonicalKeys { map[key] = .diagnosticsAndRuntime }
+        return map
+    }()
+
+    /// 熱マネジメント系統に属する共通指標キー一覧です。
+    private static let thermalCanonicalKeys: [CanonicalMetricKey] = [
+        .engineCoolantTemperature, .engineOilTemperature, .atFluidTemperature,
+        .catalystTemperatureB1S1, .dieselParticulateFilterTemperature,
+        .mtDifferentialOilTemperature, .coolingFanDuty, .intercoolerOutletTemperature
+    ]
+
+    /// 吸気・燃焼・点火系統に属する共通指標キー一覧です。
+    private static let intakeCanonicalKeys: [CanonicalMetricKey] = [
+        .intakeAirTemperature, .timingAdvance, .massAirFlowRate, .intakeManifoldPressure,
+        .shortTermFuelTrimBank1, .longTermFuelTrimBank1, .shortTermFuelTrimBank2, .longTermFuelTrimBank2,
+        .fuelRailPressureRelative, .fuelRailGaugePressure, .fuelRailAbsolutePressure,
+        .commandedEGR, .engineFuelRate,
+        .vvtIntakeAngleBank1, .vvtIntakeTargetBank1, .vvtExhaustAngleBank1, .vvtExhaustTargetBank1,
+        .vvtIntakeAngleBank2, .vvtExhaustAngleBank2, .knockCorrection, .knockRetard,
+        .misfireCountCyl1, .misfireCountCyl2, .misfireCountCyl3, .misfireCountCyl4,
+        .cylinderRoughnessCyl1, .cylinderRoughnessCyl2, .cylinderRoughnessCyl3, .cylinderRoughnessCyl4
+    ]
+
+    /// ドライブトレイン・負荷・スロットル・走行操作系統に属する共通指標キー一覧です。
+    private static let drivetrainCanonicalKeys: [CanonicalMetricKey] = [
+        .engineSpeed, .calculatedEngineLoad, .actualEngineTorque, .engineReferenceTorque,
+        .vehicleSpeed, .absoluteThrottlePosition, .currentGear, .turbineSpeed,
+        .relativeThrottlePosition, .acceleratorPedalPositionD, .acceleratorPedalPositionE,
+        .acceleratorPedalPositionF, .relativeAcceleratorPedalPosition,
+        .gearPosition, .shiftPosition, .clutchSwitch, .lockupClutchState, .linePressure,
+        .wheelSpeedFL, .wheelSpeedFR, .wheelSpeedRL, .wheelSpeedRR,
+        .steeringAngle, .brakeSwitch, .brakePressure,
+        .lateralAcceleration, .longitudinalAcceleration, .yawRate
+    ]
+
+    /// 電源・環境系統に属する共通指標キー一覧です。
+    private static let powerCanonicalKeys: [CanonicalMetricKey] = [
+        .batteryVoltage, .ambientAirTemperature, .absoluteBarometricPressure, .fuelTankLevel,
+        .batteryCurrent, .batteryTemperature, .batterySOC, .alternatorDuty
+    ]
+
+    /// 診断・稼働履歴系統に属する共通指標キー一覧です。
+    private static let diagnosticsCanonicalKeys: [CanonicalMetricKey] = [
+        .odometer, .runTimeSinceEngineStart, .distanceWithMILOn, .distanceSinceCodesCleared,
+        .tripDistance, .tripCount
+    ]
 
     /// ① 熱マネジメントに属するService 01 PID群です。
     private static let thermalStandardPIDs: [UInt8] = [

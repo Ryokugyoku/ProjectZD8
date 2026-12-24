@@ -52,6 +52,8 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
     public var rawLogSummary: ConnectionSessionRawLogSummary
     /// セッションの走行KPI（最高回転数・最高速度・最高油温・最高水温）と算出日時です。未集計時は `nil` です。
     public var drivingKPI: ConnectionSessionDrivingKPI?
+    /// セッション終了後の実測取得レート・高負荷振り返り要約です（ローカル専用、未集計時は `nil`）。
+    public var acquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary?
     /// 拡張PID（16bit DID または送信ヘッダー付き応答）を含む転送v3形式が必要なセッションかを示します。
     public var requiresExtendedPIDFormat: Bool
 
@@ -91,6 +93,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
     ///   - observedVIN: 車両未確定のまま観測したVIN。前後の空白を除き、空なら `nil` として保持します。
     ///   - vehicleUpdatedAt: 接続車両情報の最終更新日時。後付け紐付け時以外は `nil`。
     ///   - drivingKPI: 集計済みの走行KPI。未集計時は `nil`。
+    ///   - acquisitionLoadSummary: セッション終了後の実測取得負荷要約。未集計時は `nil`。
     ///   - requiresExtendedPIDFormat: 拡張PID用v3転送形式が必要かどうか。
     public init(
         id: ConnectionSessionID = ConnectionSessionID(),
@@ -101,6 +104,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         observedVIN: String? = nil,
         vehicleUpdatedAt: Date? = nil,
         drivingKPI: ConnectionSessionDrivingKPI? = nil,
+        acquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary? = nil,
         requiresExtendedPIDFormat: Bool = false
     ) {
         self.id = id
@@ -118,6 +122,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         distanceSourceModelCode = nil
         rawLogSummary = .empty
         self.drivingKPI = drivingKPI
+        self.acquisitionLoadSummary = acquisitionLoadSummary
         self.requiresExtendedPIDFormat = requiresExtendedPIDFormat
     }
 
@@ -153,6 +158,8 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         case rawLogSummary
         /// 走行KPI（最高回転数・最高速度・最高油温・最高水温・算出日時）のキーです。旧データには存在しません。
         case drivingKPI
+        /// 実測取得レート・高負荷振り返り要約のキーです。旧データには存在しません。
+        case acquisitionLoadSummary
         /// 拡張PID転送形式v3要否フラグのキーです。旧データには存在しません。
         case requiresExtendedPIDFormat
     }
@@ -179,6 +186,10 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         distanceSourceModelCode = try container.decodeIfPresent(String.self, forKey: .distanceSourceModelCode)
         rawLogSummary = try container.decode(ConnectionSessionRawLogSummary.self, forKey: .rawLogSummary)
         drivingKPI = try container.decodeIfPresent(ConnectionSessionDrivingKPI.self, forKey: .drivingKPI)
+        acquisitionLoadSummary = try container.decodeIfPresent(
+            ConnectionSessionAcquisitionLoadSummary.self,
+            forKey: .acquisitionLoadSummary
+        )
         requiresExtendedPIDFormat = try container.decodeIfPresent(Bool.self, forKey: .requiresExtendedPIDFormat) ?? false
     }
 
@@ -204,6 +215,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         try container.encodeIfPresent(distanceSourceModelCode, forKey: .distanceSourceModelCode)
         try container.encode(rawLogSummary, forKey: .rawLogSummary)
         try container.encodeIfPresent(drivingKPI, forKey: .drivingKPI)
+        try container.encodeIfPresent(acquisitionLoadSummary, forKey: .acquisitionLoadSummary)
         if requiresExtendedPIDFormat {
             try container.encode(true, forKey: .requiresExtendedPIDFormat)
         }

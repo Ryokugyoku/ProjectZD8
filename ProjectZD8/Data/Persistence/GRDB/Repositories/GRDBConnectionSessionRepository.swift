@@ -52,6 +52,9 @@ final class GRDBConnectionSessionRepository:
                 if preservingRawState.drivingKPI == nil {
                     preservingRawState.drivingKPI = existing.session.drivingKPI
                 }
+                if preservingRawState.acquisitionLoadSummary == nil {
+                    preservingRawState.acquisitionLoadSummary = existing.session.acquisitionLoadSummary
+                }
                 pendingPublish = existing.record.metadataPendingPublish
             }
             try ConnectionSessionRecord(

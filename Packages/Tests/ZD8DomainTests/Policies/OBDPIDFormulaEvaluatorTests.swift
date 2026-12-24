@@ -53,6 +53,83 @@ final class OBDPIDFormulaEvaluatorTests: XCTestCase {
         }
     }
 
+    /// `previewEvaluate` の正常評価・構文エラー・バイト不足・ゼロ除算・範囲外変数を検証します。
+    ///
+    /// 責務: 例外を投げず `Result<Double, OBDPIDFormulaError>` で成功値と各種失敗理由を返すことを確認します。
+    func testPreviewEvaluateCoversSuccessAndFailureCases() {
+        let okTwoByte = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "(A * 256 + B) / 4",
+            requiredByteCount: 2,
+            bytes: [0x1A, 0xF8]
+        )
+        XCTAssertEqual(okTwoByte, .success(1726.0))
+
+        let okUnaryPlus = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "+A - 10",
+            requiredByteCount: 1,
+            bytes: [50]
+        )
+        XCTAssertEqual(okUnaryPlus, .success(40.0))
+
+        let badSyntax = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "sqrt(A)",
+            requiredByteCount: 1,
+            bytes: [4]
+        )
+        XCTAssertEqual(badSyntax, .failure(.invalidExpression))
+
+        let invalidByteCount = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "A",
+            requiredByteCount: 0,
+            bytes: [4]
+        )
+        XCTAssertEqual(invalidByteCount, .failure(.invalidExpression))
+
+        let insufficient = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "A + B",
+            requiredByteCount: 2,
+            bytes: [1]
+        )
+        XCTAssertEqual(insufficient, .failure(.insufficientBytes(required: 2, actual: 1)))
+
+        let divZeroRuntime = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "100 / A",
+            requiredByteCount: 1,
+            bytes: [0]
+        )
+        XCTAssertEqual(divZeroRuntime, .failure(.divisionByZero))
+
+        let divZeroStatic = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "1 / 0",
+            requiredByteCount: 1,
+            bytes: [1]
+        )
+        XCTAssertEqual(divZeroStatic, .failure(.divisionByZero))
+
+        let outOfRangeVar = OBDPIDFormulaEvaluator.previewEvaluate(
+            formula: "A + B",
+            requiredByteCount: 1,
+            bytes: [1, 2]
+        )
+        XCTAssertEqual(outOfRangeVar, .failure(.unavailableVariable("B")))
+
+        let nilFormulaDef = OBDPIDDefinition(
+            service: 0x01,
+            pid: 0x05,
+            nameKey: "test",
+            requiredByteCount: nil,
+            formula: nil,
+            unit: "",
+            minimumValue: nil,
+            maximumValue: nil,
+            sourceURI: "test://source",
+            revision: 1
+        )
+        XCTAssertThrowsError(try OBDPIDFormulaEvaluator().evaluate(nilFormulaDef, bytes: [1])) {
+            XCTAssertEqual($0 as? OBDPIDFormulaError, .invalidExpression)
+        }
+    }
+
     /// テスト対象の式だけを差し替えた定義を生成します。
     ///
     /// 責務: PID式テストへ必要な最小定義を決定的に提供します。

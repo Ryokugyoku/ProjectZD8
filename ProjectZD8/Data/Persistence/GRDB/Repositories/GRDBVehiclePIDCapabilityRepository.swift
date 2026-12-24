@@ -109,15 +109,18 @@ final class GRDBVehiclePIDCapabilityRepository: VehiclePIDCapabilityRepository, 
         }
     }
 
-    /// 指定車両群のPID対応情報、プローブ状態、および確定プローブ結果を同一トランザクションで一括削除します。
+    /// 指定車両群のPID対応情報、プローブ状態、確定プローブ結果、および共通指標採用元を同一トランザクションで一括削除します。
     ///
-    /// 責務: 車両削除およびアカウント削除時に車両別PID設定とプローブ履歴を原子的に一括消去します。
+    /// 責務: 車両削除およびアカウント削除時に車両別PID設定、プローブ履歴、共通指標手動採用元を原子的に一括消去します。
     /// - Parameter vehicleIDs: 削除対象の車両ID群。
     /// - Throws: SQLite削除を完了できない場合のGRDBエラー。
     func deleteCapabilities(for vehicleIDs: [VehicleID]) throws {
         guard !vehicleIDs.isEmpty else { return }
         let identifiers = vehicleIDs.map { $0.rawValue.uuidString.lowercased() }
         _ = try databaseQueue.write { database in
+            try VehiclePIDMetricPreferenceRecord
+                .filter(identifiers.contains(Column("vehicleID")))
+                .deleteAll(database)
             try VehiclePIDProbeOutcomeRecord
                 .filter(identifiers.contains(Column("vehicleID")))
                 .deleteAll(database)

@@ -30,8 +30,6 @@ nonisolated public struct DrivetrainAnalysisPolicy: Sendable {
         OBDPIDRequest(service: 0x01, pid: 0x47),
         OBDPIDRequest(service: 0x01, pid: 0x48)
     ]
-    private static let atfTemperatureRequest = OBDPIDRequest(service: 0x21, pid: 0x17)
-    private static let maxSampleGapSeconds: Double = 5.0
 
     /// ポリシーを初期化します。
     ///
@@ -45,13 +43,16 @@ nonisolated public struct DrivetrainAnalysisPolicy: Sendable {
     ///   - sessions: 解析対象セッション群（時系列順を問わず内部で開始時刻昇順に整列します）。
     ///   - profile: 車両のトランスミッション解析設定。未設定時は `.auto` として扱います。
     ///   - atfHighTemperatureThresholdCelsius: AT 油温の高温度帯しきい値（°C、既定 110.0 °C）。
+    ///   - preferredATFRequest: 車両設定等で優先指定されたAT油温PID要求（任意）。
     /// - Returns: 駆動・ミッション解析の統合結果。
     public func analyze(
         sessions: [DrivetrainAnalysisSessionInput],
         profile: TransmissionAnalysisProfile? = nil,
-        atfHighTemperatureThresholdCelsius: Double = 110.0
+        atfHighTemperatureThresholdCelsius: Double = 110.0,
+        preferredATFRequest: OBDPIDRequest? = nil
     ) -> DrivetrainAnalysisResult {
-        let sortedSessions = sessions.sorted { lhs, rhs in
+        let verifiedSessions = filterVerifiedSessions(sessions)
+        let sortedSessions = verifiedSessions.sorted { lhs, rhs in
             lhs.startedAt != rhs.startedAt
                 ? lhs.startedAt < rhs.startedAt
                 : (lhs.sessionID?.rawValue.uuidString ?? "") < (rhs.sessionID?.rawValue.uuidString ?? "")
@@ -79,9 +80,10 @@ nonisolated public struct DrivetrainAnalysisPolicy: Sendable {
             )
             : nil
         let throttleResponse = analyzeElectronicThrottle(sessions: sortedSessions)
-        let atfTemperature = analyzeATFTemperature(
+        let atfTemperature = DrivetrainATFAnalysisHelper.analyzeATFTemperature(
             sessions: sortedSessions,
-            highThresholdCelsius: atfHighTemperatureThresholdCelsius
+            highThresholdCelsius: atfHighTemperatureThresholdCelsius,
+            preferredRequest: preferredATFRequest
         )
         let requestedMode = profile?.mode ?? .auto
         let validDuration = Double(windows.count) * DrivetrainTransmissionClassifier.windowDurationSeconds
@@ -321,94 +323,17 @@ nonisolated public struct DrivetrainAnalysisPolicy: Sendable {
         )
     }
 
-    // MARK: - AT 油温
-
-    /// AT 油温（`0x21/0x17`）の最大・平均・高温度帯滞在時間を集計します。
+    /// 入力セッション群から `.experimental` 定義由来のサンプルを除外します。
     ///
-    /// 責務: サンプルが 1 件も存在しない場合は `nil` を返し、存在時のみ温度統計を算出します。
-    private func analyzeATFTemperature(
-        sessions: [DrivetrainAnalysisSessionInput],
-        highThresholdCelsius: Double
-    ) -> ATFTemperatureSummary? {
-        let safeThreshold = highThresholdCelsius.isFinite ? highThresholdCelsius : 110.0
-        var values: [Double] = []
-        var totalDuration = 0.0
-        var highDuration = 0.0
-
-        for session in sessions {
-            let samples = DrivetrainTransmissionClassifier.extractValidSamples(
-                request: Self.atfTemperatureRequest,
-                in: session.samples
+    /// 責務: 未校正サンプルが駆動・ミッション解析（回転数・車速・電スロ・AT油温）へ混入しないようにします。
+    private func filterVerifiedSessions(_ sessions: [DrivetrainAnalysisSessionInput]) -> [DrivetrainAnalysisSessionInput] {
+        sessions.map { session in
+            DrivetrainAnalysisSessionInput(
+                sessionID: session.sessionID,
+                startedAt: session.startedAt,
+                endedAt: session.endedAt,
+                samples: session.samples.filter { $0.verificationStatus == .verified }
             )
-            guard !samples.isEmpty else { continue }
-            values.append(contentsOf: samples.map(\.value))
-            let (sessionDuration, sessionHighDuration) = accumulateATFDuration(
-                samples: samples,
-                highThresholdCelsius: safeThreshold
-            )
-            totalDuration += sessionDuration
-            highDuration += sessionHighDuration
         }
-        guard !values.isEmpty,
-              let minTemp = values.min(),
-              let maxTemp = values.max() else {
-            return nil
-        }
-        let averageTemp = values.reduce(0, +) / Double(values.count)
-        let highRatio = totalDuration > 0
-            ? highDuration / totalDuration
-            : Double(values.filter { $0 >= safeThreshold }.count) / Double(values.count)
-        let evidence = CalculationEvidenceDescriptor(
-            title: "analysis.drivetrain.atf.evidence.title",
-            usedPIDs: [
-                .init(request: Self.atfTemperatureRequest, label: "obd.pid.zd8.21.17.name")
-            ],
-            usedWeatherMetrics: [],
-            extractionConditions: [
-                "AT 油温 PID（21/17）の有効数値サンプルを抽出（上限間隔 5.0 秒で時間積分）"
-            ],
-            formulaExpression: "high_ratio = sum(dt | temp >= threshold) / sum(dt)",
-            referenceThresholds: [
-                .init(label: "高温度帯参考しきい値", valueText: String(format: "%.0f °C", safeThreshold))
-            ],
-            sampleCount: values.count,
-            limitations: [
-                "AT 油温は車種専用 PID（21/17）に対応する車両・アダプター取得時のみ表示されます。"
-            ]
-        )
-        return ATFTemperatureSummary(
-            maxTemperatureCelsius: maxTemp,
-            averageTemperatureCelsius: averageTemp,
-            minimumTemperatureCelsius: minTemp,
-            highTemperatureThresholdCelsius: safeThreshold,
-            highTemperatureDurationSeconds: highDuration,
-            highTemperatureRatio: highRatio,
-            sampleCount: values.count,
-            evidence: evidence
-        )
-    }
-
-    /// 単一セッション内の AT 油温時系列から総滞在時間と高温度帯滞在時間を積分します。
-    ///
-    /// 責務: 通信途絶ギャップの上限を 5.0 秒に抑えながら、高温度帯滞在時間を積算します。
-    private func accumulateATFDuration(
-        samples: [(observedAt: Date, sequence: Int64, value: Double)],
-        highThresholdCelsius: Double
-    ) -> (totalSeconds: Double, highSeconds: Double) {
-        guard samples.count >= 2 else { return (0, 0) }
-        var total = 0.0
-        var high = 0.0
-        for idx in 1..<samples.count {
-            let dt = min(max(0, samples[idx].observedAt.timeIntervalSince(samples[idx - 1].observedAt)), Self.maxSampleGapSeconds)
-            total += dt
-            if samples[idx - 1].value >= highThresholdCelsius || samples[idx].value >= highThresholdCelsius {
-                if samples[idx - 1].value >= highThresholdCelsius && samples[idx].value >= highThresholdCelsius {
-                    high += dt
-                } else {
-                    high += dt * 0.5
-                }
-            }
-        }
-        return (total, high)
     }
 }

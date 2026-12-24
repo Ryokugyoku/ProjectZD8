@@ -285,6 +285,95 @@ final class SessionTelemetryObservationPolicyTests: XCTestCase {
         XCTAssertEqual(overridden.environmentSummary, explicit)
     }
 
+    /// `.experimental` サンプルが統計・注目イベント・走行タイプ・環境・継続時間から完全除外されることを検証します。
+    ///
+    /// 責務: `.experimental` が異常値や未デコードを含んでも `totalInputRowCount` 以外の全集計から除外され、16bit拡張指標の注目抽出が動くことを確認します。
+    func testExcludesExperimentalSamplesCompletelyFromStatsAndHighlights() {
+        let stdCoolant = OBDPIDRequest(service: 0x01, pid: 0x05)
+        let extATF = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let stdOilTemp = OBDPIDRequest(service: 0x01, pid: 0x5C)
+
+        let samples: [SessionTelemetrySampleInput] = [
+            experimentalSample(
+                0, offset: 10, request: stdCoolant, nameKey: "obd.pid.01.05.name",
+                value: 88, canonicalKey: "engine_coolant_temperature", status: .verified
+            ),
+            experimentalSample(
+                1, offset: 20, request: extATF, nameKey: "obd.pid.zd8.atf.name",
+                value: 118, canonicalKey: "at_fluid_temperature", status: .verified
+            ),
+            experimentalSample(
+                2, offset: 500, request: stdCoolant, nameKey: "obd.pid.01.05.name",
+                value: 199, canonicalKey: "engine_coolant_temperature", status: .experimental
+            ),
+            experimentalSample(
+                3, offset: 550, request: stdOilTemp, nameKey: "obd.pid.01.5C.name",
+                value: 140, canonicalKey: "engine_oil_temperature", status: .experimental
+            ),
+            experimentalSample(
+                4, offset: 600, request: OBDPIDRequest(service: 0x01, pid: 0x46), nameKey: nil,
+                value: nil, canonicalKey: nil, status: .experimental, isDecodable: false
+            ),
+            experimentalSample(
+                5, offset: 700, request: OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7A2), nameKey: nil,
+                value: 999, canonicalKey: nil, status: .experimental, min: 0, max: 100
+            )
+        ]
+
+        let observation = policy.observe(samples: samples, startedAt: baseDate, distanceKilometers: 0.3)
+
+        XCTAssertEqual(observation.totalInputRowCount, 6)
+        XCTAssertEqual(observation.validNumericSampleCount, 2)
+        XCTAssertEqual(observation.nonDecodableSampleCount, 0)
+        XCTAssertEqual(observation.excludedOutOfRangeCount, 0)
+        XCTAssertEqual(observation.durationSeconds, 20.0, accuracy: 1e-9)
+        XCTAssertEqual(observation.metricObservation(for: stdCoolant)?.statistics.maximum, 88)
+        XCTAssertNil(observation.metricObservation(for: stdOilTemp))
+        XCTAssertFalse(observation.highlightEvents.contains { $0.eventKind == .oilTemperaturePeak })
+        XCTAssertEqual(observation.highlightEvents.first { $0.eventKind == .coolantTemperaturePeak }?.severity, .info)
+        XCTAssertEqual(observation.highlightEvents.first { $0.eventKind == .atfTemperaturePeak }?.severity, .attentionPeak)
+    }
+
+    /// 3分未満・0.5km未満の走行データが `.shortIdleOrCheck` と判定されることを検証します。
+    ///
+    /// 責務: 走行タイプ判定の短時間・短距離点検境界を確認します。
+    func testClassifiesShortDurationAndDistanceAsShortIdleOrCheck() {
+        let shortCheck = policy.observe(
+            samples: makeDriveSamples(speeds: [5, 10], rpms: [800, 1200], loads: [15, 20]),
+            startedAt: baseDate,
+            endedAt: baseDate.addingTimeInterval(90),
+            distanceKilometers: 0.2
+        )
+        XCTAssertEqual(shortCheck.drivingType, .shortIdleOrCheck)
+    }
+
+    private func experimentalSample(
+        _ sequence: Int64,
+        offset: TimeInterval,
+        request: OBDPIDRequest,
+        nameKey: String?,
+        value: Double?,
+        canonicalKey: String?,
+        status: OBDPIDVerificationStatus,
+        isDecodable: Bool = true,
+        min: Double? = nil,
+        max: Double? = nil
+    ) -> SessionTelemetrySampleInput {
+        SessionTelemetrySampleInput(
+            sequence: sequence,
+            observedAt: baseDate.addingTimeInterval(offset),
+            request: request,
+            nameKey: nameKey,
+            value: value,
+            unit: "°C",
+            minimumValue: min,
+            maximumValue: max,
+            canonicalMetricKey: canonicalKey,
+            verificationStatus: status,
+            isDecodable: isDecodable
+        )
+    }
+
     /// テスト用の `SessionTelemetrySampleInput` を組み立てます。
     ///
     /// 責務: 観察入力テストデータを簡潔に生成します。

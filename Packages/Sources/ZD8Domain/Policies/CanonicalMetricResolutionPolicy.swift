@@ -9,20 +9,28 @@ nonisolated public struct CanonicalMetricResolutionPolicy: Sendable {
 
     /// 標準PIDと車種専用PIDから重複指標を解決した採用定義一覧を返します。
     ///
-    /// 責務: 廃止済み定義を除外し、同一 `canonicalMetricKey` ごとに標準PID優先、未対応時のみ車種専用最優先1件を採用します。
+    /// 責務: 廃止済み定義を除外し、同一 `canonicalMetricKey` ごとに手動採用元選択 → 標準PID優先 → 車種専用最優先1件を採用します。
     /// - Parameters:
     ///   - standardDefinitions: 対応確認済みの標準PID定義一覧。
     ///   - vehicleSpecificDefinitions: 対応確認済みの車種専用PID定義一覧。
+    ///   - preferences: `canonicalMetricKey` をキーとする手動採用元 `OBDPIDRequest` の辞書（既定は空）。
     /// - Returns: 採用されたPID定義の一覧（入力順・重複キー排除済み）。
     public func resolve(
         standardDefinitions: [OBDPIDDefinition],
-        vehicleSpecificDefinitions: [OBDPIDDefinition]
+        vehicleSpecificDefinitions: [OBDPIDDefinition],
+        preferences: [String: OBDPIDRequest] = [:]
     ) -> [OBDPIDDefinition] {
         let activeAll = (standardDefinitions + vehicleSpecificDefinitions).filter { !$0.isDeprecated }
+        let normalizedPreferences = normalizePreferences(preferences)
         let grouped = Dictionary(grouping: activeAll) { normalizedKey($0.canonicalMetricKey) ?? "" }
 
         var chosenKeys: Set<String> = []
         for (metricKey, candidates) in grouped where !metricKey.isEmpty {
+            if let preferredRequest = normalizedPreferences[metricKey],
+               let preferred = candidates.filter({ $0.request == preferredRequest }).min(by: isHigherPriority(_:_:)) {
+                chosenKeys.insert(preferred.definitionKey)
+                continue
+            }
             let standards = candidates.filter { !$0.isVehicleSpecific }
             if !standards.isEmpty {
                 for standard in standards {
@@ -34,6 +42,18 @@ nonisolated public struct CanonicalMetricResolutionPolicy: Sendable {
         }
 
         return deduplicated(activeAll: activeAll, chosenKeys: chosenKeys)
+    }
+
+    /// 手動採用元辞書のキーを正規化します。
+    ///
+    /// 責務: 前後空白を除去し空キーを除外した決定的な参照辞書を構築します。
+    private func normalizePreferences(_ rawPreferences: [String: OBDPIDRequest]) -> [String: OBDPIDRequest] {
+        var normalized: [String: OBDPIDRequest] = [:]
+        for key in rawPreferences.keys.sorted() {
+            guard let cleanKey = normalizedKey(key), let request = rawPreferences[key] else { continue }
+            normalized[cleanKey] = request
+        }
+        return normalized
     }
 
     /// 元の出現順を保ちながら、未グループまたは勝者となった定義だけを残します。

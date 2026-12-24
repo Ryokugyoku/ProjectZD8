@@ -22,6 +22,41 @@ nonisolated public struct OBDPIDFormulaEvaluator: Sendable {
               let formula = definition.formula else {
             throw OBDPIDFormulaError.invalidExpression
         }
+        return try Self.evaluateFormula(formula, requiredByteCount: requiredByteCount, bytes: bytes)
+    }
+
+    /// DB保存を伴わない数式編集・試行錯誤プレビュー用に任意の数式とバイト列を評価します。
+    ///
+    /// 責務: 事前静的検証（`validate`）と実バイト評価を一貫実行し、例外を投げずに `Result` として返します。
+    /// - Parameters:
+    ///   - formula: 評価対象の制限付き数式文字列。
+    ///   - requiredByteCount: 宣言された必要バイト数（`1...8`）。
+    ///   - bytes: プレビュー入力のデータバイト列。
+    /// - Returns: 有限の計算結果、または `OBDPIDFormulaError`。
+    public static func previewEvaluate(
+        formula: String,
+        requiredByteCount: Int,
+        bytes: [UInt8]
+    ) -> Result<Double, OBDPIDFormulaError> {
+        do {
+            try validate(formula, requiredByteCount: requiredByteCount)
+            let value = try evaluateFormula(formula, requiredByteCount: requiredByteCount, bytes: bytes)
+            return .success(value)
+        } catch let error as OBDPIDFormulaError {
+            return .failure(error)
+        } catch {
+            return .failure(.invalidExpression)
+        }
+    }
+
+    /// 必要バイト数と数式を指定して副作用なく数値を評価します。
+    ///
+    /// 責務: バイト数不足・トークン化・再帰下降評価・有限値検証を共通実行します。
+    private static func evaluateFormula(
+        _ formula: String,
+        requiredByteCount: Int,
+        bytes: [UInt8]
+    ) throws -> Double {
         guard bytes.count >= requiredByteCount else {
             throw OBDPIDFormulaError.insufficientBytes(
                 required: requiredByteCount,
@@ -30,8 +65,8 @@ nonisolated public struct OBDPIDFormulaEvaluator: Sendable {
         }
         let tokens = try OBDPIDFormulaTokenizer.tokenize(
             formula,
-            maxLength: Self.maxFormulaLength,
-            maxTokens: Self.maxTokenCount
+            maxLength: maxFormulaLength,
+            maxTokens: maxTokenCount
         )
         var parser = Parser(tokens: tokens, mode: .evaluate(bytes: bytes))
         let result = try parser.parse()

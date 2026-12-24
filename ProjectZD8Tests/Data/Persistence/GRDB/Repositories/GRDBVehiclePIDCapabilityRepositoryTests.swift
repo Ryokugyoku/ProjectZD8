@@ -75,6 +75,36 @@ final class GRDBVehiclePIDCapabilityRepositoryTests: XCTestCase {
         XCTAssertEqual(try repository.capabilities(for: otherVehicleID), [retained])
     }
 
+    /// 車両削除時の `deleteCapabilities(for:)` が同一トランザクションで `vehicle_pid_metric_preferences` も消去することを検証します。
+    ///
+    /// 責務: 対象車両の手動採用元設定が同時削除され、他車両の設定は残ることを確認します。
+    func testDeleteCapabilitiesAlsoDeletesMetricPreferencesInSameTransaction() throws {
+        let queue = try DatabaseQueue()
+        let capabilityRepository = try GRDBVehiclePIDCapabilityRepository(databaseQueue: queue)
+        let preferenceRepository = try GRDBVehiclePIDMetricPreferenceRepository(databaseQueue: queue)
+        try capabilityRepository.insertInitial([capability(pid: 0x0C)], for: vehicleID)
+        try preferenceRepository.savePreference(
+            CanonicalMetricPreference(
+                vehicleID: vehicleID,
+                canonicalMetricKey: "odometer",
+                preferredRequest: OBDPIDRequest(service: 0x22, pid: 0x10E5, header: 0x7A2),
+                updatedAt: Date(timeIntervalSince1970: 500)
+            )
+        )
+        let retainedPreference = CanonicalMetricPreference(
+            vehicleID: otherVehicleID,
+            canonicalMetricKey: "odometer",
+            preferredRequest: OBDPIDRequest(service: 0x01, pid: 0xA6),
+            updatedAt: Date(timeIntervalSince1970: 500)
+        )
+        try preferenceRepository.savePreference(retainedPreference)
+
+        try capabilityRepository.deleteCapabilities(for: [vehicleID])
+
+        XCTAssertTrue(try preferenceRepository.preferences(for: vehicleID).isEmpty)
+        XCTAssertEqual(try preferenceRepository.preferences(for: otherVehicleID), [retainedPreference])
+    }
+
     /// UUIDでない車両ID列の保存行は照会対象外であり、有効行の読込を妨げません。
     ///
     /// 責務: 破損した別行が混在しても、指定車両の有効行だけが復元されることを確認します。

@@ -68,6 +68,21 @@ struct ProductDatabaseRepositoryFactory {
         }
     }
 
+    /// 車両別共通指標手動採用元の保存先を生成します。
+    ///
+    /// 責務: 共通指標手動採用元の永続化を利用可能なGRDB実装または明示的な利用不能境界へ変換します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: 手動採用元 Repository。準備失敗時は利用不能Repository。
+    func makeVehiclePIDMetricPreferenceRepository(
+        database: ApplicationDatabaseConnection
+    ) -> any VehiclePIDMetricPreferenceRepository {
+        prepare(.vehiclePIDMetricPreferences) {
+            try GRDBVehiclePIDMetricPreferenceRepository(databaseQueue: database.databaseQueue())
+        } unavailable: {
+            UnavailableVehiclePIDMetricPreferenceRepository()
+        }
+    }
+
     /// 車両別拡張PID初回プローブ状態の保存先を生成します。
     ///
     /// 責務: プローブ状態と確定結果の永続化を利用可能なGRDB実装または明示的な利用不能境界へ変換します。

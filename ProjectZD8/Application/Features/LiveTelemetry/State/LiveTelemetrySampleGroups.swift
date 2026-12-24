@@ -36,7 +36,7 @@ struct LiveTelemetrySampleGroups: Equatable {
         vehicleSpecificSamples = samples.filter(Self.isVehicleSpecific)
         vehicleSpecificModelCode = vehicleSpecificSamples.first?.vehicleModelCode
         availableCategories = OBDPIDCategory.allCases.filter { category in
-            samples.contains { OBDPIDCategory.category(for: $0.request) == category }
+            samples.contains { ($0.category ?? OBDPIDCategory.category(for: $0.request)) == category }
         }
     }
 
@@ -46,7 +46,7 @@ struct LiveTelemetrySampleGroups: Equatable {
     /// - Parameter category: 取り出すPID分類。
     /// - Returns: 分類内のサンプル。該当がなければ空配列。
     func samples(in category: OBDPIDCategory) -> [OBDPIDSample] {
-        samples.filter { OBDPIDCategory.category(for: $0.request) == category }
+        samples.filter { ($0.category ?? OBDPIDCategory.category(for: $0.request)) == category }
     }
 
     /// 分類の代表値を返します。

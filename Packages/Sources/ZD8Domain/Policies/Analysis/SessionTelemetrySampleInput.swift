@@ -20,6 +20,10 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
     public let minimumValue: Double?
     /// PID定義に基づく許容最大値です。制限なしの場合は `nil` です。
     public let maximumValue: Double?
+    /// 同義指標を解決するための共通指標キーです。未指定時は `nil` です。
+    public let canonicalMetricKey: String?
+    /// 定義の校正・検証状態です。既定は `.verified` です。
+    public let verificationStatus: OBDPIDVerificationStatus
     /// PID定義が数式変換可能な状態であったかを示します。
     public let isDecodable: Bool
 
@@ -36,6 +40,8 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
     ///   - vehicleModelCode: 車種専用PIDの型式コード。
     ///   - minimumValue: 定義上の許容最小値。
     ///   - maximumValue: 定義上の許容最大値。
+    ///   - canonicalMetricKey: 共通指標キー（任意）。
+    ///   - verificationStatus: 校正・検証状態（既定は `.verified`）。
     ///   - isDecodable: 数式評価可能な定義か。
     public init(
         sequence: Int64,
@@ -47,6 +53,8 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
         vehicleModelCode: String? = nil,
         minimumValue: Double? = nil,
         maximumValue: Double? = nil,
+        canonicalMetricKey: String? = nil,
+        verificationStatus: OBDPIDVerificationStatus = .verified,
         isDecodable: Bool = true
     ) {
         self.sequence = sequence
@@ -58,6 +66,8 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
         self.vehicleModelCode = vehicleModelCode
         self.minimumValue = minimumValue
         self.maximumValue = maximumValue
+        self.canonicalMetricKey = canonicalMetricKey
+        self.verificationStatus = verificationStatus
         self.isDecodable = isDecodable
     }
 }

@@ -83,6 +83,20 @@ final class ProductDatabaseRepositoryFactoryTests: XCTestCase {
         XCTAssertThrowsError(try repository.capabilities(for: VehicleID()))
     }
 
+    /// 製品DBを開けなければ、共通指標手動採用元は利用不能な Repository になり、診断が1件残ります。
+    ///
+    /// 責務: 開けなかった元のエラーが `.vehiclePIDMetricPreferences` として残り、返った Repository の操作が失敗することを確認します。
+    func testVehiclePIDMetricPreferenceRepositoryFallsBackToUnavailableWhenDatabaseCannotOpen() {
+        let spy = ProductDatabasePreparationDiagnosticsSpy()
+
+        let repository = ProductDatabaseRepositoryFactory(diagnostics: spy)
+            .makeVehiclePIDMetricPreferenceRepository(database: unopenableDatabase())
+
+        XCTAssertTrue(repository is UnavailableVehiclePIDMetricPreferenceRepository)
+        assertSingleOpenFailure(in: spy, storage: .vehiclePIDMetricPreferences)
+        XCTAssertThrowsError(try repository.preferences(for: VehicleID()))
+    }
+
     /// 製品DBを開けなければ、整備記録は利用不能な Repository になり、診断が1件残ります。
     ///
     /// 責務: 開けなかった元のエラーが `.maintenanceRecords` として残り、返った Repository の操作が `unavailable` で失敗することを確認します。
@@ -127,13 +141,47 @@ final class ProductDatabaseRepositoryFactoryTests: XCTestCase {
 
         let definitions = factory.makeOBDPIDDefinitionRepository(database: database)
         let capabilities = factory.makeVehiclePIDCapabilityRepository(database: database)
+        let preferences = factory.makeVehiclePIDMetricPreferenceRepository(database: database)
+        let probeStates = factory.makeVehiclePIDProbeStateRepository(database: database)
+        let syncStates = factory.makePublicPIDMasterSyncStateRepository(database: database)
         let maintenance = factory.makeMaintenanceRecordRepository(database: database)
+        let vehicles = factory.makeVehicleRepository(database: database)
+        let environmentSnapshots = factory.makeDrivingEnvironmentSnapshotRepository(database: database)
 
         XCTAssertTrue(definitions is GRDBOBDPIDDefinitionRepository)
         XCTAssertTrue(capabilities is GRDBVehiclePIDCapabilityRepository)
+        XCTAssertTrue(preferences is GRDBVehiclePIDMetricPreferenceRepository)
+        XCTAssertTrue(probeStates is GRDBVehiclePIDProbeStateRepository)
+        XCTAssertTrue(syncStates is GRDBPublicPIDMasterSyncStateRepository)
         XCTAssertTrue(maintenance is GRDBMaintenanceRecordRepository)
+        XCTAssertTrue(vehicles is GRDBVehicleRepository)
+        XCTAssertTrue(environmentSnapshots is GRDBDrivingEnvironmentSnapshotRepository)
         XCTAssertTrue(spy.entries.isEmpty)
         XCTAssertFalse(try definitions.definitions().isEmpty, "確認済みseedが登録されていません")
+    }
+
+    /// 製品DBを開けなければ、残りの各Repositoryも利用不能実装へ差し替わり元のエラーを診断へ残すことを検証します。
+    ///
+    /// 責務: プローブ状態・Public同期状態・車両・走行環境スナップショットの各ファクトリメソッドの異常系フォールバックを確認します。
+    func testAdditionalRepositoriesFallBackToUnavailableWhenDatabaseCannotOpen() {
+        let spy = ProductDatabasePreparationDiagnosticsSpy()
+        let factory = ProductDatabaseRepositoryFactory(diagnostics: spy)
+        let database = unopenableDatabase()
+
+        let probeStates = factory.makeVehiclePIDProbeStateRepository(database: database)
+        let syncStates = factory.makePublicPIDMasterSyncStateRepository(database: database)
+        let vehicles = factory.makeVehicleRepository(database: database)
+        let environmentSnapshots = factory.makeDrivingEnvironmentSnapshotRepository(database: database)
+
+        XCTAssertTrue(probeStates is UnavailableVehiclePIDProbeStateRepository)
+        XCTAssertTrue(syncStates is UnavailablePublicPIDMasterSyncStateRepository)
+        XCTAssertTrue(vehicles is UnavailableVehicleRepository)
+        XCTAssertTrue(environmentSnapshots is UnavailableDrivingEnvironmentSnapshotRepository)
+        XCTAssertEqual(
+            spy.entries.map(\.storage),
+            [.vehiclePIDProbeStates, .publicPIDMasterSyncStates, .vehicles, .drivingEnvironmentSnapshots]
+        )
+        XCTAssertTrue(spy.entries.allSatisfy { ($0.error as? MarkedFailure) == MarkedFailure(marker: "open") })
     }
 
     // MARK: - Helpers

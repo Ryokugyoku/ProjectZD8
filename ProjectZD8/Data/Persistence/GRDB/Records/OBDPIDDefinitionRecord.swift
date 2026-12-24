@@ -25,6 +25,8 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
     let modelCodeKey: String
     /// 同義指標統合用の共通キーです。
     let canonicalMetricKey: String?
+    /// カタログ未登録または独自PID向けの明示5系統カテゴリです。
+    let category: String?
     /// 対象トランスミッション区分です。
     let transmissionType: String
     /// 対象モデル年式の下限です。
@@ -88,6 +90,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         vehicleModelCode = definition.vehicleModelCode
         modelCodeKey = VehicleConnectionMatchingPolicy().normalizedModelCode(definition.vehicleModelCode) ?? ""
         canonicalMetricKey = definition.canonicalMetricKey
+        category = definition.category?.rawValue
         transmissionType = definition.transmissionType.rawValue
         modelYearFrom = definition.modelYearFrom
         modelYearFromKey = definition.modelYearFrom ?? -1
@@ -124,6 +127,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         responseHeader: Int? = nil,
         vehicleModelCode: String? = nil,
         canonicalMetricKey: String? = nil,
+        category: String? = nil,
         transmissionType: String = OBDPIDTransmissionFilter.any.rawValue,
         modelYearFrom: Int? = nil,
         modelYearTo: Int? = nil,
@@ -161,6 +165,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         self.vehicleModelCode = vehicleModelCode
         modelCodeKey = resolvedModelCodeKey
         self.canonicalMetricKey = canonicalMetricKey
+        self.category = category
         self.transmissionType = transmissionType
         self.modelYearFrom = modelYearFrom
         modelYearFromKey = resolvedYearFromKey
@@ -202,6 +207,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
               let decodedMasterSource = OBDPIDMasterSource(rawValue: masterSource) else {
             return nil
         }
+        let decodedCategory = category.flatMap(OBDPIDCategory.init(rawValue:))
         return OBDPIDDefinition(
             service: service,
             pid: pid,
@@ -209,6 +215,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
             responseHeader: decodedResponseHeader,
             vehicleModelCode: vehicleModelCode,
             canonicalMetricKey: canonicalMetricKey,
+            category: decodedCategory,
             transmissionType: decodedTransmission,
             modelYearFrom: modelYearFrom,
             modelYearTo: modelYearTo,

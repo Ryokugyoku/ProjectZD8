@@ -33745,6 +33745,94 @@
         }
       }
     },
+    "obd.pid.help.drivetrain.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare vehicle speed, engine speed, throttle/pedal positions, gear ratio, and transmission turbine speed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare velocidad, régimen, acelerador/pedal, relación de marcha y velocidad de turbina."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車速、エンジン回転数、スロットル・アクセル開度、ギア比、タービン回転数と比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivetrain.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A high value may reflect brisk acceleration or high gear/turbine speed; check for slip or mismatch against demand."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor alto puede reflejar aceleración o alto régimen de transmisión; revise deslizamiento o desajuste."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高値は加速や高回転走行に伴う場合がありますが、要求開度との乖離や滑りの有無を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivetrain.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A low value may reflect deceleration or idle; if unresponsive under load, inspect sensors, actuators, or transmission."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor bajo puede reflejar desaceleración o ralentí; si no responde bajo carga, revise sensores o transmisión."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低値は減速や停車に伴う場合がありますが、負荷時に追従しない場合はセンサーや駆動系を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivetrain.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Represents vehicle speed, throttle/pedal input, or transmission operation."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Representa velocidad, entrada de acelerador o funcionamiento de la transmisión."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車速、アクセル・スロットル開度、または変速・駆動系の状態を表します。"
+          }
+        }
+      }
+    },
     "obd.pid.help.driving.correlation" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -33833,6 +33921,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "車速または運転者入力とアクチュエーター位置を表します。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivingBehavior.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare vehicle speed, steering angle, brake switch, acceleration, and wheel speeds from the same moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare velocidad, ángulo de dirección, freno, aceleración y velocidades de rueda del mismo momento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時刻の車速、ステアリング角、ブレーキスイッチ、加減速、各輪速度と併せて確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivingBehavior.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A high value corresponds to strong steering, braking, or lateral/longitudinal input; verify sensor plausibility if stationary."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor alto corresponde a giro, frenado o carga dinámica fuerte; verifique el sensor si está detenido."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大きな操作や加減速・旋回入力を反映します。停車中や直進中に異常値が出る場合はセンサーを確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivingBehavior.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A low or zero value is normal when driving straight without braking; check sensor response if input does not register."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor bajo o cero es normal al ir recto sin frenar; revise el sensor si no registra la entrada."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直進・非ブレーキ時の低値やゼロは通常動作です。操作しても反応しない場合はセンサーや配線を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.drivingBehavior.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Represents driver steering, braking, or vehicle motion input."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Representa dirección, frenado o movimiento dinámico del vehículo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステアリング操作、ブレーキ入力、または車両の挙動を表します。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.electrical.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare battery voltage, engine speed, ambient conditions, fuel level, odometer, and diagnostic distance/time counters."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare voltaje, régimen, condiciones ambientales, combustible, odómetro y contadores de diagnóstico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー電圧、エンジン回転数、外気・大気圧、燃料残量、オドメータ、診断カウンタと比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.electrical.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meaning depends on the item. For voltage/current inspect charging control; for runtime or distance check cumulative trip history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depende del elemento. En voltaje/corriente revise carga; en tiempo o distancia verifique el historial acumulado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高値の意味は項目に依存します。電圧・電流では充電制御を、時間・距離では累積運転履歴を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.electrical.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meaning depends on the item. For voltage/fuel level inspect battery, charging, or supply; for counters inspect recent resets."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depende del elemento. En voltaje o nivel revise batería/carga/suministro; en contadores revise reinicios recientes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低値の意味は項目に依存します。電圧・残量ではバッテリーや充電系を、時間・距離では直近のリセット履歴を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.electrical.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Represents electrical power, ambient barometric/air conditions, runtime, or cumulative vehicle health."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Representa alimentación eléctrica, condiciones ambientales, tiempo de marcha o estado acumulado del vehículo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電源電圧・電流、大気・外気条件、稼働時間、または累積走行距離・診断状態を表します。"
           }
         }
       }
@@ -34109,6 +34373,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "車両の温度センサーまたは熱状態を表します。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.thermalManagement.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with engine load, engine speed, vehicle speed, cooling fan duty, and related fluid or air temperature sensors."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare con carga, régimen, velocidad, ventilador y otros sensores de temperatura de fluidos o aire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エンジン負荷、回転数、車速、冷却ファン制御、および他の油温・水温・吸気温センサーと比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.thermalManagement.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A high value can relate to sustained heavy load, heat soak, insufficient cooling airflow, or thermostat/fan issues."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor alto puede deberse a carga sostenida, acumulación de calor, refrigeración insuficiente o termostato/ventilador."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高値は連続高負荷、熱こもり、冷却風量・冷却能力不足、サーモスタットやファン制御の異常の可能性があります。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.thermalManagement.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A low value can relate to cold start, incomplete warm-up, cold ambient air, an open thermostat, or a sensor fault."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un valor bajo puede deberse a arranque en frío, calentamiento incompleto, aire frío, termostato abierto o sensor."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低値は冷間始動直後、暖機不足、低い外気温、サーモスタット開固着、またはセンサー異常の可能性があります。"
+          }
+        }
+      }
+    },
+    "obd.pid.help.thermalManagement.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Represents coolant, oil, transmission fluid, intake, or exhaust thermal conditions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Representa temperatura de refrigerante, aceite, fluido de transmisión, admisión o escape."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷却水、エンジン油、ATフルード、吸気、または排気系の熱状態を表します。"
           }
         }
       }
@@ -40701,6 +41053,28 @@
         }
       }
     },
+    "telemetry.category.drivetrain" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drivetrain"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tren motriz"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "駆動・ミッション"
+          }
+        }
+      }
+    },
     "telemetry.category.driving" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -40720,6 +41094,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "走行・操作"
+          }
+        }
+      }
+    },
+    "telemetry.category.drivingBehavior" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Driving Behavior"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conducción"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走行・ドライビング"
+          }
+        }
+      }
+    },
+    "telemetry.category.electrical" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electrical & Health"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema eléctrico y salud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電装・ヘルス"
           }
         }
       }
@@ -40789,6 +41207,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "温度"
+          }
+        }
+      }
+    },
+    "telemetry.category.thermalManagement" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thermal Management"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestión térmica"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "熱マネジメント"
           }
         }
       }

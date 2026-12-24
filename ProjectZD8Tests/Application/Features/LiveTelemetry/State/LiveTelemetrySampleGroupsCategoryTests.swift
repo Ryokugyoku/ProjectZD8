@@ -20,7 +20,7 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
     func testAvailableCategoriesFollowDefinitionOrderAndSkipEmpty() {
         let groups = LiveTelemetrySampleGroups(samples: [pidSupport, speed, coolant, rpm])
 
-        XCTAssertEqual(groups.availableCategories, [.engine, .temperature, .driving, .diagnostics])
+        XCTAssertEqual(groups.availableCategories, [.engine, .thermalManagement, .drivetrain, .electrical])
     }
 
     /// サンプルが無ければ分類も空です。
@@ -37,8 +37,8 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
         let groups = LiveTelemetrySampleGroups(samples: [rpm, coolant, engineLoad, intakeTemperature])
 
         XCTAssertEqual(groups.samples(in: .engine), [rpm, engineLoad])
-        XCTAssertEqual(groups.samples(in: .temperature), [coolant, intakeTemperature])
-        XCTAssertEqual(groups.samples(in: .fuelAndAir), [])
+        XCTAssertEqual(groups.samples(in: .thermalManagement), [coolant, intakeTemperature])
+        XCTAssertEqual(groups.samples(in: .drivingBehavior), [])
     }
 
     /// 代表値は分類の代表リクエストに一致するものを、分類内の先頭より優先します。
@@ -48,7 +48,7 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
         let groups = LiveTelemetrySampleGroups(samples: [engineLoad, intakeTemperature, rpm, coolant])
 
         XCTAssertEqual(groups.representativeSample(in: .engine), rpm)
-        XCTAssertEqual(groups.representativeSample(in: .temperature), coolant)
+        XCTAssertEqual(groups.representativeSample(in: .thermalManagement), coolant)
     }
 
     /// 代表リクエストが無い分類は分類内の先頭を代表値にします。
@@ -66,7 +66,7 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
     func testRepresentativeSampleIsNilForEmptyCategory() {
         let groups = LiveTelemetrySampleGroups(samples: [rpm])
 
-        XCTAssertNil(groups.representativeSample(in: .driving))
+        XCTAssertNil(groups.representativeSample(in: .drivingBehavior))
     }
 
     /// 選択中の分類にサンプルがあれば、そのまま使います。
@@ -75,7 +75,7 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
     func testResolvedCategoryKeepsAvailableSelection() {
         let groups = LiveTelemetrySampleGroups(samples: [rpm, speed])
 
-        XCTAssertEqual(groups.resolvedCategory(.driving), .driving)
+        XCTAssertEqual(groups.resolvedCategory(.drivetrain), .drivetrain)
     }
 
     /// 選択中の分類にサンプルが無ければ、表示できる先頭の分類に替えます。
@@ -84,7 +84,7 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
     func testResolvedCategoryFallsBackToFirstAvailable() {
         let groups = LiveTelemetrySampleGroups(samples: [speed, coolant])
 
-        XCTAssertEqual(groups.resolvedCategory(.engine), .temperature)
+        XCTAssertEqual(groups.resolvedCategory(.engine), .thermalManagement)
     }
 
     /// 表示できる分類が無ければ、選択中の分類をそのまま返します。
@@ -93,6 +93,6 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
     func testResolvedCategoryKeepsSelectionWhenNothingAvailable() {
         let groups = LiveTelemetrySampleGroups(samples: [])
 
-        XCTAssertEqual(groups.resolvedCategory(.diagnostics), .diagnostics)
+        XCTAssertEqual(groups.resolvedCategory(.electrical), .electrical)
     }
 }

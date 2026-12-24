@@ -130,6 +130,72 @@ final class CanonicalMetricResolutionPolicyTests: XCTestCase {
         XCTAssertEqual(withNil.map(\.request), [nilHeader.request])
     }
 
+    /// 手動採用元指定の優先と、候補外・廃止時の標準優先フォールバックを検証します。
+    ///
+    /// 責務: 有効な `preferences` 指定が標準PIDより優先され、候補外・廃止・空キーでは通常解決へ戻ることを確認します。
+    func testPreferencesOverrideStandardWhenValidAndFallbackWhenMissingOrDeprecated() {
+        let stdOdo = makeDef(service: 0x01, pid: 0xA6, canonicalMetricKey: "odometer")
+        let specificOdo = makeDef(
+            service: 0x22,
+            pid: 0x10E5,
+            header: 0x7A2,
+            modelCode: "ZD8",
+            canonicalMetricKey: "odometer",
+            priority: 1,
+            revision: 1
+        )
+        let deprecatedATF = makeDef(
+            service: 0x21,
+            pid: 0x17,
+            header: 0x7E0,
+            modelCode: "ZD8",
+            canonicalMetricKey: "at_fluid_temperature",
+            isDeprecated: true
+        )
+        let activeATFHigh = makeDef(
+            service: 0x22,
+            pid: 0x10D2,
+            header: 0x7A3,
+            modelCode: "ZD8",
+            canonicalMetricKey: "at_fluid_temperature",
+            priority: 5
+        )
+        let activeATFLow = makeDef(
+            service: 0x22,
+            pid: 0x10D3,
+            header: 0x7A3,
+            modelCode: "ZD8",
+            canonicalMetricKey: "at_fluid_temperature",
+            priority: 1
+        )
+
+        // 1. 手動選択が有効候補に一致すれば標準より優先（キー空白トリム・空キー無視を含む）
+        let preferredSpecific = policy.resolve(
+            standardDefinitions: [stdOdo],
+            vehicleSpecificDefinitions: [specificOdo, activeATFHigh, activeATFLow],
+            preferences: [
+                " odometer ": specificOdo.request,
+                "   ": OBDPIDRequest(service: 0x01, pid: 0x0C),
+                "at_fluid_temperature": activeATFLow.request
+            ]
+        )
+        XCTAssertEqual(preferredSpecific.map(\.request), [specificOdo.request, activeATFLow.request])
+
+        // 2. 手動選択が廃止済みまたは候補外の場合、標準優先（なければ車種専用最優先）へフォールバック
+        let fallbackToStandardAndBestSpecific = policy.resolve(
+            standardDefinitions: [stdOdo],
+            vehicleSpecificDefinitions: [specificOdo, deprecatedATF, activeATFHigh, activeATFLow],
+            preferences: [
+                "odometer": OBDPIDRequest(service: 0x22, pid: 0x9999, header: 0x7A2),
+                "at_fluid_temperature": deprecatedATF.request
+            ]
+        )
+        XCTAssertEqual(
+            fallbackToStandardAndBestSpecific.map(\.request),
+            [stdOdo.request, activeATFHigh.request]
+        )
+    }
+
     private func makeDef(
         service: UInt8,
         pid: UInt16,

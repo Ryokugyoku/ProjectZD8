@@ -55,6 +55,17 @@ final class AccountSettingsModelTests: XCTestCase {
 
         XCTAssertEqual(model.settings, AccountSettings(language: .spanish, appearance: .light))
         XCTAssertEqual(store.stopObservationCount, 2)
+        XCTAssertEqual(
+            store.callEvents,
+            [
+                "stopObserving",
+                "load:user-a",
+                "startObserving:user-a",
+                "stopObserving",
+                "load:user-b",
+                "startObserving:user-b"
+            ]
+        )
     }
 
     /// 別端末から届いた設定を起動中の表示へ反映することを検証します。
@@ -189,6 +200,7 @@ final class AccountSettingsModelTests: XCTestCase {
         model.send(.appearanceSelected(.dark))
         model.send(.automaticSessionUploadChanged(true))
         model.send(.automaticWeatherFetchChanged(false))
+        model.send(.showsExperimentalPIDsChanged(true))
 
         XCTAssertEqual(store.saveCount, 0)
         XCTAssertTrue(store.savedSettings.isEmpty)
@@ -227,6 +239,41 @@ final class AccountSettingsModelTests: XCTestCase {
         store.savedSettings["user-a"] = AccountSettings(automaticWeatherFetchEnabled: false)
         model.send(.refreshRequested)
         XCTAssertFalse(model.settings.automaticWeatherFetchEnabled)
+    }
+
+    /// `showsExperimentalPIDs` の既定値・旧JSON後方互換復号・アクション更新・再読込・サインアウト初期化を検証します。
+    ///
+    /// 責務: 既定 `false`、旧JSON欠落時 `false` 復号、`.showsExperimentalPIDsChanged` 保存、外部同期・再読込、サインアウト時の初期化を確認します。
+    func testShowsExperimentalPIDsSettingDefaultDecodeActionsAndSignOut() throws {
+        XCTAssertFalse(AccountSettings().showsExperimentalPIDs)
+        let legacyJSON = Data(#"{"language":"english","appearance":"dark","automaticSessionUploadEnabled":true}"#.utf8)
+        let decodedLegacy = try JSONDecoder().decode(AccountSettings.self, from: legacyJSON)
+        XCTAssertFalse(decodedLegacy.showsExperimentalPIDs)
+
+        let store = AccountSettingsStorePortFake()
+        let model = makeModel(store: store)
+        model.send(.accountIdentifierChanged("user-a"))
+        XCTAssertFalse(model.settings.showsExperimentalPIDs)
+
+        model.send(.showsExperimentalPIDsChanged(true))
+        XCTAssertTrue(model.settings.showsExperimentalPIDs)
+        XCTAssertEqual(store.savedSettings["user-a"]?.showsExperimentalPIDs, true)
+        XCTAssertEqual(store.saveCount, 1)
+
+        store.sendExternal(AccountSettings(showsExperimentalPIDs: false))
+        XCTAssertFalse(model.settings.showsExperimentalPIDs)
+
+        store.savedSettings["user-a"] = AccountSettings(showsExperimentalPIDs: true)
+        model.send(.refreshRequested)
+        XCTAssertTrue(model.settings.showsExperimentalPIDs)
+
+        model.send(.accountIdentifierChanged(nil))
+        XCTAssertFalse(model.settings.showsExperimentalPIDs)
+        XCTAssertNil(store.observedAccountIdentifier)
+        XCTAssertEqual(
+            store.callEvents,
+            ["stopObserving", "load:user-a", "startObserving:user-a", "load:user-a", "stopObserving"]
+        )
     }
 
     /// 言語選択・アカウント切替・サインアウトに応じて `currentLocale` が追従しリセットされることを検証します。
@@ -310,6 +357,9 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
     /// 監視終了要求を受け取った回数です。
     private(set) var stopObservationCount = 0
 
+    /// 呼び出し順序検証用のイベント列です。
+    private(set) var callEvents: [String] = []
+
     /// 外部変更として設定を返す処理です。
     private var receive: ((AccountSettings) -> Void)?
 
@@ -320,6 +370,7 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
     /// - Returns: Fakeに保存されている設定。
     func load(for accountIdentifier: String) -> AccountSettings? {
         loadCount += 1
+        callEvents.append("load:\(accountIdentifier)")
         return savedSettings[accountIdentifier]
     }
 
@@ -345,6 +396,7 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
         receive: @escaping (AccountSettings) -> Void
     ) {
         observedAccountIdentifier = accountIdentifier
+        callEvents.append("startObserving:\(accountIdentifier)")
         self.receive = receive
     }
 
@@ -353,6 +405,7 @@ private final class AccountSettingsStorePortFake: AccountSettingsStorePort {
     /// 責務: 監視終了を記録して外部変更受信処理を破棄します。
     func stopObserving() {
         stopObservationCount += 1
+        callEvents.append("stopObserving")
         observedAccountIdentifier = nil
         receive = nil
     }

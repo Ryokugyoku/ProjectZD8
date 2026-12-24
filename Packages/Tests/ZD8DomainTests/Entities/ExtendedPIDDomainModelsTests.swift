@@ -137,7 +137,7 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
         XCTAssertTrue(OBDPIDNegativeResponseCode(rawByte: 0x11).isPermanentUnsupported)
         XCTAssertTrue(OBDPIDNegativeResponseCode(rawByte: 0x31).isPermanentUnsupported)
         XCTAssertFalse(OBDPIDNegativeResponseCode(rawByte: 0x22).isPermanentUnsupported)
-        XCTAssertEqual(OBDPIDCategory.category(for: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)), .diagnostics)
+        XCTAssertEqual(OBDPIDCategory.category(for: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)), .electrical)
     }
 
     /// メタデータ統合の `requiresExtendedPIDFormat` 論理和と取得互換ポリシー v2/v3、およびバックオフ境界を検証します。

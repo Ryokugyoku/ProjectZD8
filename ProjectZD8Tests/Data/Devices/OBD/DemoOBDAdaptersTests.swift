@@ -46,9 +46,9 @@ final class DemoOBDAdaptersTests: XCTestCase {
         XCTAssertEqual(readings.count, 87)
         XCTAssertEqual(
             Set(requests.map(OBDPIDCategory.category(for:))),
-            Set(OBDPIDCategory.allCases)
+            [.engine, .thermalManagement, .drivetrain, .electrical]
         )
-        for category in OBDPIDCategory.allCases {
+        for category in OBDPIDCategory.allCases where category != .drivingBehavior {
             XCTAssertEqual(OBDPIDCategory.category(for: category.representativeRequest), category)
         }
         for definition in definitions {
