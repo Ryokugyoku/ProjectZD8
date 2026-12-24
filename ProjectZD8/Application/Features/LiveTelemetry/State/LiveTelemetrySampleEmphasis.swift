@@ -23,21 +23,24 @@ nonisolated enum LiveTelemetrySampleEmphasis: Equatable, Sendable {
     /// - Returns: 閾値を超えた場合は `.caution`、それ以外は `.normal`。
     static func evaluate(_ sample: OBDPIDSample) -> LiveTelemetrySampleEmphasis {
         guard sample.value.isFinite else { return .normal }
-        return isCaution(request: sample.request, value: sample.value) ? .caution : .normal
+        return isCaution(sample: sample, value: sample.value) ? .caution : .normal
     }
 
-    /// 対象 PID と有限値に対する閾値判定を行います。
+    /// 対象サンプルと有限値に対する閾値判定を行います。
     ///
-    /// 責務: 水温・エンジン油温・ZD8 AT 油温・制御モジュール電圧・エンジン回転数の汎用安全閾値を評価します。
+    /// 責務: 水温・エンジン油温・ZD8 検証済みおよび旧 AT 油温・制御モジュール電圧・エンジン回転数の汎用安全閾値を評価します。
     /// - Parameters:
-    ///   - request: 判定対象の Service/PID。
+    ///   - sample: 判定対象の PID サンプル。
     ///   - value: 有限の数値観測値。
     /// - Returns: 注意範囲に入っていれば `true`。
-    private static func isCaution(request: OBDPIDRequest, value: Double) -> Bool {
-        switch (request.service, request.pid) {
+    private static func isCaution(sample: OBDPIDSample, value: Double) -> Bool {
+        if sample.canonicalMetricKey == CanonicalMetricKey.atFluidTemperature.rawValue {
+            return value >= 120.0
+        }
+        switch (sample.request.service, sample.request.pid) {
         case (0x01, 0x05):
             return value >= 105.0
-        case (0x01, 0x5C), (0x21, 0x17):
+        case (0x01, 0x5C), (0x21, 0x17), (0x22, 0x10D2):
             return value >= 120.0
         case (0x01, 0x42):
             return value < 11.8 || value > 15.0

@@ -91,4 +91,32 @@ final class LiveTelemetrySampleFormatterTests: XCTestCase {
         XCTAssertEqual(formatter.detailValueWithUnitText(sample(1234.567, unit: ""), locale: enUS), "1,234.57")
         XCTAssertEqual(formatter.detailValueWithUnitText(sample(1234.5, unit: ""), locale: esES), "1234,5")
     }
+
+    /// 16進HEXバイト列表記と実験的PID確認用フォーマットを検証します。
+    ///
+    /// 責務: `rawPayloadHexText` が `"0A 1F"` 形式で整形され、空配列/`nil` で `nil` を返すこと、
+    /// および `experimentalDetailText` が暫定生値とHEX列を併記することを確認します。
+    func testRawPayloadHexAndExperimentalDetailFormatting() {
+        XCTAssertEqual(formatter.rawPayloadHexText([0x0A, 0x1F]), "0A 1F")
+        XCTAssertEqual(formatter.rawPayloadHexText([0x00, 0xFF]), "00 FF")
+        XCTAssertNil(formatter.rawPayloadHexText([]))
+
+        let expSample = OBDPIDSample(
+            request: OBDPIDRequest(service: 0x22, pid: 0x10CB, header: 0x7A3),
+            nameKey: "exp",
+            value: 2591,
+            unit: "raw",
+            vehicleModelCode: "ZD8",
+            category: .drivetrain,
+            verificationStatus: .experimental,
+            rawPayload: [0x0A, 0x1F],
+            observedAt: LiveTelemetryPanelTestFixture.observedAt
+        )
+        XCTAssertEqual(formatter.rawPayloadHexText(expSample), "0A 1F")
+        XCTAssertEqual(formatter.experimentalDetailText(expSample, locale: enUS), "2,591 raw (0A 1F)")
+
+        let withoutRaw = sample(42, unit: "raw")
+        XCTAssertNil(formatter.rawPayloadHexText(withoutRaw))
+        XCTAssertEqual(formatter.experimentalDetailText(withoutRaw, locale: enUS), "42 raw")
+    }
 }

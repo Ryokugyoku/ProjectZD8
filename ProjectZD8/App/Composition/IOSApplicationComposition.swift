@@ -48,6 +48,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             definitionRepository: makeOBDPIDDefinitionRepository(database: database),
             capabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             probeStateRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDProbeStateRepository(database: database),
+            metricPreferenceRepository: VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database),
             storage: connectionSessionStorage,
             acquisitionPlatform: makeConnectionSessionAcquisitionDevice().platform,
             activeSessionID: activeSessionID,
@@ -101,6 +102,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
         localeProvider: @escaping @Sendable () -> Locale,
+        isReprobeConnectionActive: @escaping @MainActor () -> Bool = { false },
         performSynchronizedHistoryOperation: @escaping @MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void = { try await $0() },
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void = {},
         vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void = {},
@@ -112,13 +114,23 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
-        VehicleManagementModelComposition.makeModel(
+        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
+        let pidDefinitionRepository = makeOBDPIDDefinitionRepository(database: database)
+        return VehicleManagementModelComposition.makeModel(
             database: database,
             vehicleRepository: vehicleRepository,
             connectionSessionRepository: connectionSessionRepository,
             identifyForConnection: makeVehicleIdentificationUseCase(),
-            pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
-            pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
+            pidCapabilityRepository: pidCapabilityRepository,
+            pidDefinitionRepository: pidDefinitionRepository,
+            pidMetricPreferenceRepository: VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database),
+            pidReprobePort: VehiclePIDPreferenceComposition.makeIOSReprobePort(
+                database: database,
+                pidCapabilityRepository: pidCapabilityRepository,
+                pidDefinitionRepository: pidDefinitionRepository,
+                residentLink: residentLink,
+                isConnectionActive: isReprobeConnectionActive
+            ),
             publicPIDMasterRemotePort: CloudKitPublicPIDMasterStore(),
             publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory()
                 .makePublicPIDMasterSyncStateRepository(database: database),
@@ -434,7 +446,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Returns: 選択済み終端のELM/STN連続バイト通信に使用するTransport。
     /// - Throws: 未構成、対象外Transport、UUID不正、または通信生成条件を満たさない場合の識別エラー。
     ///   常駐リンクで始めた記録の取得で常駐リンクが `ready` でない場合は `OBDPIDTelemetryError.connectionLost`。
-    private static func makeBluetoothOBDTransport(
+    static func makeBluetoothOBDTransport(
         for endpoint: OBDConnectionEndpoint,
         configuration: IOSExternalAccessoryProtocolConfiguration,
         residentLink: IOSResidentAdapterLink,

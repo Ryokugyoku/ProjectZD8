@@ -1,5 +1,6 @@
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// `LiveTelemetrySampleEmphasis` の全閾値・境界値・非有限値・対象外 PID の強調判定を検証します。
 @MainActor
@@ -10,14 +11,22 @@ final class LiveTelemetrySampleEmphasisTests: XCTestCase {
     ///
     /// 責務: 静的評価とイニシャライザの結果一致を検証します。
     private func assertEmphasis(
-        pid: UInt8,
+        pid: UInt16,
         service: UInt8 = 0x01,
+        canonicalMetricKey: String? = nil,
         value: Double,
         expected: LiveTelemetrySampleEmphasis,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let sample = Fixture.sample(pid: pid, service: service, value: value)
+        let sample = OBDPIDSample(
+            request: OBDPIDRequest(service: service, pid: pid),
+            nameKey: "test.pid.name",
+            value: value,
+            unit: "unit",
+            canonicalMetricKey: canonicalMetricKey,
+            observedAt: Fixture.observedAt
+        )
         XCTAssertEqual(LiveTelemetrySampleEmphasis.evaluate(sample), expected, "evaluate(\(value))", file: file, line: line)
         XCTAssertEqual(LiveTelemetrySampleEmphasis(sample: sample), expected, "init(\(value))", file: file, line: line)
     }
@@ -48,17 +57,34 @@ final class LiveTelemetrySampleEmphasisTests: XCTestCase {
         assertEmphasis(pid: 0x5C, service: 0x22, value: 140.0, expected: .normal)
     }
 
-    /// ZD8 AT 油温 `21 17` は 120.0°C 以上で `.caution`、それ未満は `.normal` です。
+    /// ZD8 AT 油温（旧 `21 17`・検証済み `22 10D2`・`at_fluid_temperature`）は 120.0°C 以上で `.caution`、それ未満は `.normal` です。
     ///
-    /// 責務: 車種専用サービス 0x21 PID 0x17 の閾値 120.0 とサービス 0x01 非対象を確かめます。
+    /// 責務: 車種専用サービス 0x21 PID 0x17、0x22 PID 0x10D2、および共通指標キー `at_fluid_temperature` の閾値 120.0 を確かめます。
     func testZD8ATFluidTemperatureThreshold() {
         for value in [-10.0, 0.0, 95.0, 119.9, 119.999] {
             assertEmphasis(pid: 0x17, service: 0x21, value: value, expected: .normal)
+            assertEmphasis(pid: 0x10D2, service: 0x22, value: value, expected: .normal)
+            assertEmphasis(
+                pid: 0x9999,
+                service: 0x22,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                value: value,
+                expected: .normal
+            )
         }
         for value in [120.0, 120.01, 140.0] {
             assertEmphasis(pid: 0x17, service: 0x21, value: value, expected: .caution)
+            assertEmphasis(pid: 0x10D2, service: 0x22, value: value, expected: .caution)
+            assertEmphasis(
+                pid: 0x9999,
+                service: 0x22,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                value: value,
+                expected: .caution
+            )
         }
         assertEmphasis(pid: 0x17, service: 0x01, value: 130.0, expected: .normal)
+        assertEmphasis(pid: 0x10D2, service: 0x01, value: 130.0, expected: .normal)
     }
 
     /// 制御モジュール電圧 `01 42` は 11.8V 未満または 15.0V 超過で `.caution`、両端を含む範囲内は `.normal` です。
@@ -92,7 +118,7 @@ final class LiveTelemetrySampleEmphasisTests: XCTestCase {
     ///
     /// 責務: 対象外 PID で極端な正値・0・負値でも誤強調しないことを確かめます。
     func testUnmonitoredPIDsAreAlwaysNormal() {
-        let unmonitoredPIDs: [UInt8] = [0x0D, 0x11, 0x0F, 0x10, 0x04]
+        let unmonitoredPIDs: [UInt16] = [0x0D, 0x11, 0x0F, 0x10, 0x04]
         for pid in unmonitoredPIDs {
             for value in [-100.0, 0.0, 250.0, 10_000.0] {
                 assertEmphasis(pid: pid, value: value, expected: .normal)
@@ -104,10 +130,11 @@ final class LiveTelemetrySampleEmphasisTests: XCTestCase {
     ///
     /// 責務: `isFinite == false` のガードが全監視対象 PID で機能することを確かめます。
     func testNonFiniteValuesAreNeverCaution() {
-        let monitoredTargets: [(UInt8, UInt8)] = [
+        let monitoredTargets: [(UInt8, UInt16)] = [
             (0x01, 0x05),
             (0x01, 0x5C),
             (0x21, 0x17),
+            (0x22, 0x10D2),
             (0x01, 0x42),
             (0x01, 0x0C)
         ]
@@ -115,6 +142,15 @@ final class LiveTelemetrySampleEmphasisTests: XCTestCase {
             for value in [Double.nan, .signalingNaN, .infinity, -.infinity] {
                 assertEmphasis(pid: pid, service: service, value: value, expected: .normal)
             }
+        }
+        for value in [Double.nan, .infinity] {
+            assertEmphasis(
+                pid: 0x9999,
+                service: 0x22,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                value: value,
+                expected: .normal
+            )
         }
     }
 }

@@ -125,20 +125,21 @@ final class ELM327ChannelConfiguratorAndExtendedAdapterTests: XCTestCase {
         XCTAssertEqual(failingTransport.closeCount, 1)
     }
 
-    /// `DemoAwareOBDPIDTelemetryAdapter` の拡張PID観測振分けと非対応デモ応答を検証します。
+    /// `DemoAwareOBDPIDTelemetryAdapter` の拡張PID観測振分けとデモ応答委譲を検証します。
     ///
-    /// 責務: デモ終端では `.unsupportedPID` となり、実終端は注入先 `live` の `readVehicleSpecificObservations` へ委譲することを確認します。
+    /// 責務: デモ終端では注入先 `demo` へ委譲されて拡張PID応答が返り、実終端は注入先 `live` へ委譲されることを確認します。
     func testDemoAwareAdapterRoutesVehicleSpecificObservations() async throws {
         let demoAdapter = DemoAwareOBDPIDTelemetryAdapter(
             live: OBDLinkEXPIDTelemetryAdapter(makeTransport: { _ in ScriptedOBDCommandTransportFake(responses: []) }),
             demo: DemoOBDPIDTelemetryAdapter()
         )
         let demoEndpoint = OBDConnectionEndpoint(adapter: DemoOBDAdapter.candidate)
-        do {
-            _ = try await demoAdapter.readVehicleSpecificObservations([steeringDef], using: demoEndpoint)
-            XCTFail("デモ終端は拡張PID観測を拒否すべきです")
-        } catch let error as OBDPIDTelemetryError {
-            XCTAssertEqual(error, .unsupportedPID)
+        let demoSpecificObs = try await demoAdapter.readVehicleSpecificObservations([steeringDef], using: demoEndpoint)
+        XCTAssertEqual(demoSpecificObs.count, 1)
+        if case let .responded(bytes) = demoSpecificObs[0].outcome {
+            XCTAssertEqual(bytes.count, 2)
+        } else {
+            XCTFail("デモ終端の拡張PID観測は .responded を返すべきです")
         }
 
         let liveTransport = ScriptedOBDCommandTransportFake(responses: [
@@ -165,12 +166,8 @@ final class ELM327ChannelConfiguratorAndExtendedAdapterTests: XCTestCase {
         XCTAssertFalse(demoStd.isEmpty)
         let demoObs = try await demoAdapter.readObservations([OBDPIDRequest(service: 0x01, pid: 0x0C)], using: demoEndpoint)
         XCTAssertEqual(demoObs.count, 1)
-        do {
-            _ = try await demoAdapter.readVehicleSpecific([steeringDef], using: demoEndpoint)
-            XCTFail("デモ終端は拡張PID読み取りを拒否すべきです")
-        } catch let error as OBDPIDTelemetryError {
-            XCTAssertEqual(error, .unsupportedPID)
-        }
+        let demoSpec = try await demoAdapter.readVehicleSpecific([steeringDef], using: demoEndpoint)
+        XCTAssertEqual(demoSpec[steeringDef.request]?.count, 2)
         await demoAdapter.endSession()
         await liveAware.endSession()
     }

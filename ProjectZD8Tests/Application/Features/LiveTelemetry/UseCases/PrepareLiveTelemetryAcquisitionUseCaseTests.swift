@@ -121,6 +121,61 @@ final class PrepareLiveTelemetryAcquisitionUseCaseTests: XCTestCase {
         XCTAssertEqual(telemetry.endSessionCount, 1)
     }
 
+    /// 取得準備が `metricPreferenceRepository` の手動採用元選択を適用し、`.experimental` PID も収集対象に残すことを検証します。
+    ///
+    /// 責務: 表示設定とは無関係に手動採用元選択が定義・capability双方へ反映され、実験的PIDも裏収集されることを確認します。
+    func testAppliesMetricPreferenceRepositoryAndRetainsExperimentalInCollection() async throws {
+        let stdOdo = OBDPIDDefinition(
+            service: 0x01, pid: 0xA6, canonicalMetricKey: "odometer",
+            nameKey: "pid.a6", requiredByteCount: 4, formula: "(A*16777216+B*65536+C*256+D)/10",
+            unit: "km", minimumValue: 0, maximumValue: nil, sourceURI: "test://a6", revision: 1
+        )
+        let zd8Odo = OBDPIDDefinition(
+            service: 0x22, pid: 0x10E5, header: 0x7A2, responseHeader: 0x7AA,
+            vehicleModelCode: "ZD8", canonicalMetricKey: "odometer",
+            nameKey: "pid.10e5", requiredByteCount: 2, formula: "(A*256+B)*2",
+            unit: "km", minimumValue: 0, maximumValue: 131_070, sourceURI: "test://10e5", revision: 2
+        )
+        let experimental = OBDPIDDefinition(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, responseHeader: 0x7AB,
+            vehicleModelCode: "ZD8", nameKey: "pid.10cb", requiredByteCount: 1, formula: "A",
+            unit: "raw", minimumValue: nil, maximumValue: nil,
+            verificationStatus: .experimental, sourceURI: "test://10cb", revision: 2
+        )
+        let catalog = [stdOdo, zd8Odo, experimental]
+        let capabilities = catalog.map {
+            StubVehiclePIDCapabilityRepository.capability($0, enabled: true)
+        }
+        let prefRepo = StubPrepareMetricPreferenceRepository(preferences: [
+            CanonicalMetricPreference(
+                vehicleID: LiveTelemetryTestDefinitions.vehicleID,
+                canonicalMetricKey: "odometer",
+                preferredRequest: zd8Odo.request,
+                updatedAt: Date(timeIntervalSince1970: 200)
+            )
+        ])
+        let telemetry = ScriptedOBDPIDTelemetryFake()
+        let useCase = PrepareLiveTelemetryAcquisitionUseCase(
+            readMajorPIDs: ReadMajorOBDPIDsUseCase(
+                definitionRepository: StubOBDPIDDefinitionRepository(definitions: catalog),
+                telemetry: telemetry
+            ),
+            loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase(
+                repository: StubVehiclePIDCapabilityRepository(capabilities: capabilities),
+                telemetry: telemetry
+            ),
+            discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
+            metricPreferenceRepository: prefRepo
+        )
+
+        let prepared = try await useCase.execute(
+            vehicle: .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: "ZD8"),
+            endpoint: LiveTelemetryTestDefinitions.endpoint
+        )
+        XCTAssertEqual(prepared.definitions.map(\.request), [zd8Odo.request, experimental.request])
+        XCTAssertEqual(prepared.capabilities.map(\.request), [zd8Odo.request, experimental.request])
+    }
+
     /// 保存済みcapabilityを使う取得準備を生成します。
     ///
     /// 責務: 初回探索を起こさないcapability読込を持つ取得準備を返します。
@@ -157,4 +212,21 @@ final class PrepareLiveTelemetryAcquisitionUseCaseTests: XCTestCase {
             endpoint: LiveTelemetryTestDefinitions.endpoint
         )
     }
+}
+
+@MainActor
+private final class StubPrepareMetricPreferenceRepository: VehiclePIDMetricPreferenceRepository {
+    private let stored: [CanonicalMetricPreference]
+
+    init(preferences: [CanonicalMetricPreference]) {
+        self.stored = preferences
+    }
+
+    func preferences(for vehicleID: VehicleID) throws -> [CanonicalMetricPreference] {
+        stored.filter { $0.typedVehicleID == vehicleID }
+    }
+
+    func savePreference(_ preference: CanonicalMetricPreference) throws {}
+    func deletePreference(for canonicalMetricKey: String, vehicleID: VehicleID) throws {}
+    func deletePreferences(for vehicleID: VehicleID) throws {}
 }

@@ -76,6 +76,8 @@ extension VehicleManagementModel {
         persistenceTask?.cancel(); persistenceTask = nil
         photoImportTask?.cancel(); photoImportTask = nil
         cancelSpecificationLookupTasks()
+        reprobeTask?.cancel()
+        reprobeGeneration &+= 1
         analysisPreferencesTasks.values.forEach { $0.cancel() }; analysisPreferencesTasks.removeAll()
         publicMasterSyncTasks.values.forEach { $0.cancel() }; publicMasterSyncTasks.removeAll()
         setConnectionIdentificationActive(false)

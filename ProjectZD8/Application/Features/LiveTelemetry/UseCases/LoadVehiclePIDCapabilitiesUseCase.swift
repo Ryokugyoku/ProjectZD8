@@ -1,10 +1,10 @@
 import Foundation
 import ZD8Domain
 
-/// 車両別の保存済み対応PIDを再利用し、未収集時やマスタ改訂・車両属性変更時だけ初回プローブを実行します。
+/// 車両別の保存済み対応PIDを再利用し、未収集時・マスタ改訂・車両属性変更時の初回プローブ、および手動再プローブを実行します。
 struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
     /// 同一送信ヘッダー ECU で許容する連続タイムアウト回数上限です。
-    static let maxConsecutiveTimeoutsPerECU = 3
+    static let maxConsecutiveTimeoutsPerECU = VehiclePIDSpecificProbeRunner.maxConsecutiveTimeoutsPerECU
     /// 1回の接続準備で初回プローブに許容する最大経過時間（秒）です。
     static let defaultMaxProbeDurationSeconds: TimeInterval = 15
 
@@ -18,16 +18,14 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
     private let probeStateRepository: (any VehiclePIDProbeStateRepository)?
     /// 車両型式正規化ポリシーです。
     private let matchingPolicy = VehicleConnectionMatchingPolicy()
-    /// プローブ総経過時間の上限秒数です。
-    private let maxProbeDurationSeconds: TimeInterval
     /// 対応確認日時を供給するクロックです。
     private let now: @Sendable () -> Date
-    /// 経過時間測定に使用する単調時計です。
-    private let clock: (any MonotonicClockPort)?
+    /// 拡張PIDプローブの送信・タイムアウト・生存確認ランナーです。
+    private let probeRunner: VehiclePIDSpecificProbeRunner
 
     /// 永続化、通信、プローブ状態、時刻境界を固定します。
     ///
-    /// 責務: 車両別対応PIDの再利用・初回プローブ・安全弁制御に必要な境界を保持します。
+    /// 責務: 車両別対応PIDの再利用・初回プローブ・手動再プローブ・安全弁制御に必要な境界を保持します。
     /// - Parameters:
     ///   - repository: 車両別対応PID保存先。
     ///   - telemetry: 対応ビットマップ・拡張PID読取境界。
@@ -49,9 +47,13 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         self.telemetry = telemetry
         self.definitionRepository = definitionRepository
         self.probeStateRepository = probeStateRepository
-        self.maxProbeDurationSeconds = max(0, maxProbeDurationSeconds)
-        self.clock = clock
         self.now = now
+        self.probeRunner = VehiclePIDSpecificProbeRunner(
+            telemetry: telemetry,
+            maxProbeDurationSeconds: maxProbeDurationSeconds,
+            clock: clock,
+            now: now
+        )
     }
 
     /// 保存済み設定を返し、未探索の標準PIDや再プローブ条件該当時の車種専用PIDを確定・登録します。
@@ -71,6 +73,56 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         modelYear: Int? = nil,
         vinPrefix: String? = nil,
         endpoint: OBDConnectionEndpoint
+    ) async throws -> [VehiclePIDCapability] {
+        try await runProbeFlow(
+            vehicleID: vehicleID,
+            vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear,
+            vinPrefix: vinPrefix,
+            endpoint: endpoint,
+            forceReprobeAll: false
+        )
+    }
+
+    /// 過去の `noData` 確定結果や既知改訂も含めた全適格候補を再送信して再確定し、手動収集OFF設定を保ったまま非破壊マージします。
+    ///
+    /// 責務: 車両PID設定画面からの手動再探索として、15 秒上限・ECU 3 連続タイムアウト・`NO DATA` 生存確認保護を再利用し、
+    /// 既存の `isCollectionEnabled == false` 設定を上書きせず新規発見PIDだけを追加します。
+    /// - Parameters:
+    ///   - vehicleID: 再プローブ対象のアプリ内車両ID。
+    ///   - vehicleModelCode: 車種専用PID探索を許可する確認済み型式。
+    ///   - modelYear: 車両モデル年。
+    ///   - vinPrefix: VIN 接頭辞一致検証に使用する VIN 文字列。
+    ///   - endpoint: 再プローブに使用するOBD終端。
+    /// - Returns: 非破壊マージ後の最新対応PID設定一覧。
+    /// - Throws: 永続化、通信、またはビットマップ応答が不正な場合のエラー。
+    func reprobe(
+        vehicleID: VehicleID,
+        vehicleModelCode: String? = nil,
+        modelYear: Int? = nil,
+        vinPrefix: String? = nil,
+        endpoint: OBDConnectionEndpoint
+    ) async throws -> [VehiclePIDCapability] {
+        try await runProbeFlow(
+            vehicleID: vehicleID,
+            vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear,
+            vinPrefix: vinPrefix,
+            endpoint: endpoint,
+            forceReprobeAll: true
+        )
+    }
+
+    /// 標準PID読込・必要時探索と車種専用PIDプローブ（初回または全候補再探索）を共通実行します。
+    ///
+    /// 責務: 標準PIDの初回確保と、車種専用PIDの非破壊 `mergeDiscovered`・決定的ソートを一元化します。
+    private func runProbeFlow(
+        vehicleID: VehicleID,
+        vehicleModelCode: String?,
+        modelYear: Int?,
+        vinPrefix: String?,
+        endpoint: OBDConnectionEndpoint,
+        forceReprobeAll: Bool
     ) async throws -> [VehiclePIDCapability] {
         let stored = try repository.capabilities(for: vehicleID)
         var capabilities = stored
@@ -99,6 +151,7 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
             excluding: Set(capabilities.map(\.id.request)),
             storedStandard: storedStandard,
             didDiscoverStandardInSession: didDiscoverStandardInSession,
+            forceReprobeAll: forceReprobeAll,
             endpoint: endpoint
         )
         if !added.isEmpty {
@@ -108,7 +161,7 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         return capabilities.sorted { VehiclePIDProbePlanner.sortTuple($0.id.request) < VehiclePIDProbePlanner.sortTuple($1.id.request) }
     }
 
-    /// 型式・条件に一致する専用PIDについてプローブ要否 A〜D を判定し、未確定候補のみプローブします。
+    /// 型式・条件に一致する専用PIDについて候補を抽出し、初回または手動再プローブを実行します。
     ///
     /// 責務: `NO DATA` 安全弁（同セッション正応答必須）・ECU 連続タイムアウト打切り・総時間上限を適用して確定結果を保存します。
     private func discoverVehicleSpecific(
@@ -119,6 +172,7 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         excluding: Set<OBDPIDRequest>,
         storedStandard: [VehiclePIDCapability],
         didDiscoverStandardInSession: Bool,
+        forceReprobeAll: Bool,
         endpoint: OBDConnectionEndpoint
     ) async throws -> [VehiclePIDCapability] {
         guard let normalizedCode = matchingPolicy.normalizedModelCode(vehicleModelCode),
@@ -136,6 +190,7 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
                 candidates: candidates,
                 vehicleID: vehicleID,
                 excluding: excluding,
+                forceReprobeAll: forceReprobeAll,
                 endpoint: endpoint
             )
         }
@@ -147,14 +202,15 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
             excluding: excluding,
             storedStandard: storedStandard,
             didDiscoverStandardInSession: didDiscoverStandardInSession,
+            forceReprobeAll: forceReprobeAll,
             probeStateRepository: probeStateRepository,
             endpoint: endpoint
         )
     }
 
-    /// プローブ状態リポジトリを用いて条件 A〜D を評価し、必要時のみ初回プローブを実行・永続化します。
+    /// プローブ状態リポジトリを用いてプローブ対象を選別・送信し、確定結果を永続化します。
     ///
-    /// 責務: 既定確定済み車両では車両通信を完全スキップし、差分・属性変更時・改訂未反映候補がある時のみプローブします。
+    /// 責務: 通常時は未確定・改訂更新候補のみをプローブし、`forceReprobeAll == true` 時は `noData` や既知改訂も含む全候補を再送信します。
     private func probeWithStateTracking(
         candidates: [OBDPIDDefinition],
         vehicleID: VehicleID,
@@ -163,6 +219,7 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         excluding: Set<OBDPIDRequest>,
         storedStandard: [VehiclePIDCapability],
         didDiscoverStandardInSession: Bool,
+        forceReprobeAll: Bool,
         probeStateRepository: any VehiclePIDProbeStateRepository,
         endpoint: OBDConnectionEndpoint
     ) async throws -> [VehiclePIDCapability] {
@@ -170,24 +227,18 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         let existingOutcomes = try probeStateRepository.probeOutcomes(for: vehicleID)
         let currentMasterRevision = candidates.map(\.revision).max() ?? 0
         let conditionC = existingState?.vehicleModelCode != modelCode || existingState?.modelYear != modelYear
-        let outcomeByRequest = conditionC
-            ? [:]
-            : Dictionary(existingOutcomes.map { ($0.request, $0) }, uniquingKeysWith: { latest, _ in latest })
-        let hasStaleOrMissingCandidate = candidates.contains {
-            (outcomeByRequest[$0.request]?.probedRevision ?? 0) < $0.revision
+        guard let toProbe = selectCandidatesToProbe(
+            candidates: candidates,
+            existingState: existingState,
+            existingOutcomes: existingOutcomes,
+            currentMasterRevision: currentMasterRevision,
+            conditionC: conditionC,
+            forceReprobeAll: forceReprobeAll
+        ) else {
+            return []
         }
-        let needsProbe = existingState == nil
-            || (existingState?.probedMasterRevision ?? 0) < currentMasterRevision
-            || conditionC
-            || hasStaleOrMissingCandidate
-        guard needsProbe else { return [] }
-
-        let toProbe = candidates.filter { candidate in
-            guard let existing = outcomeByRequest[candidate.request] else { return true }
-            return existing.probedRevision < candidate.revision
-        }
-        let observed = toProbe.isEmpty ? [:] : try await probeCandidates(toProbe, endpoint: endpoint)
-        let hasSessionResponse = try await verifySessionAliveIfNeeded(
+        let observed = toProbe.isEmpty ? [:] : try await probeRunner.probeCandidates(toProbe, endpoint: endpoint)
+        let hasSessionResponse = try await probeRunner.verifySessionAliveIfNeeded(
             observed: observed,
             didDiscoverStandardInSession: didDiscoverStandardInSession,
             storedStandard: storedStandard,
@@ -215,21 +266,56 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
         return classified.capabilities
     }
 
+    /// プローブ状態と改訂番号から今回送信すべき候補配列を選別します（スキップ時は `nil`）。
+    ///
+    /// 責務: `forceReprobeAll == true` 時は全候補を返し、通常時は未確認・改訂更新・属性変化該当候補のみ抽出します。
+    private func selectCandidatesToProbe(
+        candidates: [OBDPIDDefinition],
+        existingState: VehiclePIDProbeState?,
+        existingOutcomes: [VehiclePIDProbeOutcome],
+        currentMasterRevision: Int,
+        conditionC: Bool,
+        forceReprobeAll: Bool
+    ) -> [OBDPIDDefinition]? {
+        if forceReprobeAll {
+            return candidates
+        }
+        let outcomeByRequest = conditionC
+            ? [:]
+            : Dictionary(existingOutcomes.map { ($0.request, $0) }, uniquingKeysWith: { latest, _ in latest })
+        let hasStaleOrMissingCandidate = candidates.contains {
+            (outcomeByRequest[$0.request]?.probedRevision ?? 0) < $0.revision
+        }
+        let needsProbe = existingState == nil
+            || (existingState?.probedMasterRevision ?? 0) < currentMasterRevision
+            || conditionC
+            || hasStaleOrMissingCandidate
+        guard needsProbe else { return nil }
+        return candidates.filter { candidate in
+            guard let existing = outcomeByRequest[candidate.request] else { return true }
+            return existing.probedRevision < candidate.revision
+        }
+    }
+
     /// プローブ状態リポジトリ未注入環境（後方互換テスト等）向けの探索を実行します。
     ///
-    /// 責務: 未登録候補のみ送信し、正応答を確認した項目を対応 PID として返します。
+    /// 責務: 初回時は未登録候補、手動再プローブ時は全候補を送信し、既存の収集OFF設定を上書きしない新規対応PIDだけを返します。
     private func probeLegacyWithoutState(
         candidates: [OBDPIDDefinition],
         vehicleID: VehicleID,
         excluding: Set<OBDPIDRequest>,
+        forceReprobeAll: Bool,
         endpoint: OBDConnectionEndpoint
     ) async throws -> [VehiclePIDCapability] {
-        let toProbe = candidates.filter { !excluding.contains($0.request) }
+        let toProbe = forceReprobeAll ? candidates : candidates.filter { !excluding.contains($0.request) }
         guard !toProbe.isEmpty else { return [] }
-        let observed = try await probeCandidates(toProbe, endpoint: endpoint)
+        let observed = try await probeRunner.probeCandidates(toProbe, endpoint: endpoint)
         let discoveredAt = now()
         return toProbe.compactMap { definition in
-            guard case .responded = observed[definition.request] else { return nil }
+            guard case .responded = observed[definition.request],
+                  !excluding.contains(definition.request) else {
+                return nil
+            }
             return VehiclePIDCapability(
                 vehicleID: vehicleID,
                 request: definition.request,
@@ -237,136 +323,6 @@ struct LoadVehiclePIDCapabilitiesUseCase: Sendable {
                 discoveredAt: discoveredAt
             )
         }
-    }
-
-    /// 候補定義を順次プローブし、ECU 連続タイムアウト打切りと総時間上限を制御します。
-    ///
-    /// 責務: タイムアウト時は同一ヘッダー連続 3 回で当該 ECU を打ち切り、15 秒上限超過時は残候補を未確定のまま持ち越します。
-    private func probeCandidates(
-        _ candidates: [OBDPIDDefinition],
-        endpoint: OBDConnectionEndpoint
-    ) async throws -> [OBDPIDRequest: OBDPIDSpecificTransportOutcome] {
-        let startDate = now()
-        let startNanoseconds = clock?.nowNanoseconds()
-        var remaining = candidates
-        var results: [OBDPIDRequest: OBDPIDSpecificTransportOutcome] = [:]
-        var consecutiveTimeoutsByHeader: [UInt16: Int] = [:]
-
-        while !remaining.isEmpty {
-            if hasExceededProbeDuration(startDate: startDate, startNanoseconds: startNanoseconds) {
-                break
-            }
-            let batch = remaining
-            let observations = try await telemetry.readVehicleSpecificObservations(batch, using: endpoint)
-            guard !observations.isEmpty else { break }
-            let shouldContinue = consumeObservations(
-                observations,
-                batchCount: batch.count,
-                remaining: &remaining,
-                results: &results,
-                consecutiveTimeoutsByHeader: &consecutiveTimeoutsByHeader
-            )
-            if !shouldContinue { break }
-        }
-        return results
-    }
-
-    /// 1 バッチ分の観測結果を反映し、後続プローブを継続すべきかを判定します。
-    ///
-    /// 責務: 連続 3 回タイムアウトの ECU を除外し、`transportFailure`/`cancelled` またはタイムアウト以外の完了時は停止します。
-    private func consumeObservations(
-        _ observations: [OBDPIDSpecificTransportObservation],
-        batchCount: Int,
-        remaining: inout [OBDPIDDefinition],
-        results: inout [OBDPIDRequest: OBDPIDSpecificTransportOutcome],
-        consecutiveTimeoutsByHeader: inout [UInt16: Int]
-    ) -> Bool {
-        var processedRequests: Set<OBDPIDRequest> = []
-        var abortedByTransport = false
-        for observation in observations {
-            results[observation.request] = observation.outcome
-            processedRequests.insert(observation.request)
-            updateTimeoutBudget(
-                for: observation,
-                consecutiveTimeoutsByHeader: &consecutiveTimeoutsByHeader,
-                remaining: &remaining
-            )
-            if Self.isAbortedOutcome(observation.outcome) {
-                abortedByTransport = true
-            }
-        }
-        remaining.removeAll { processedRequests.contains($0.request) }
-        guard !abortedByTransport, !remaining.isEmpty else { return false }
-        if case .timedOut = observations.last?.outcome { return true }
-        return observations.count == batchCount
-    }
-
-    /// 観測結果に応じて送信ヘッダーごとの連続タイムアウト回数を更新し、上限到達 ECU を除外します。
-    ///
-    /// 責務: 同一送信ヘッダーで連続 3 回タイムアウトが発生した ECU の残候補を即時打ち切ります。
-    private func updateTimeoutBudget(
-        for observation: OBDPIDSpecificTransportObservation,
-        consecutiveTimeoutsByHeader: inout [UInt16: Int],
-        remaining: inout [OBDPIDDefinition]
-    ) {
-        guard let header = observation.request.header else { return }
-        guard case .timedOut = observation.outcome else {
-            consecutiveTimeoutsByHeader[header] = 0
-            return
-        }
-        let count = consecutiveTimeoutsByHeader[header, default: 0] + 1
-        consecutiveTimeoutsByHeader[header] = count
-        if count >= Self.maxConsecutiveTimeoutsPerECU {
-            remaining.removeAll { $0.header == header }
-        }
-    }
-
-    /// プローブ全体を直ちに中断すべき致命的結果かを判定します。
-    ///
-    /// 責務: 通信切断および呼び出し元キャンセルを早期中断トリガーとして識別します。
-    private static func isAbortedOutcome(_ outcome: OBDPIDSpecificTransportOutcome) -> Bool {
-        outcome == .transportFailure || outcome == .cancelled
-    }
-
-    /// セッション内で正応答・確定 NRC が未観測かつ `NO DATA` を含む場合に軽量生存確認を行います。
-    ///
-    /// 責務: 2 回目以降の接続で新規候補が全件 `NO DATA`（例: MT 車への AT DID）だった場合に永久再プローブを防ぎつつ、IG-OFF 時は非対応誤確定を抑止します。
-    private func verifySessionAliveIfNeeded(
-        observed: [OBDPIDRequest: OBDPIDSpecificTransportOutcome],
-        didDiscoverStandardInSession: Bool,
-        storedStandard: [VehiclePIDCapability],
-        endpoint: OBDConnectionEndpoint
-    ) async throws -> Bool {
-        if didDiscoverStandardInSession || observed.values.contains(where: VehiclePIDProbePlanner.isAliveEvidence) {
-            return true
-        }
-        guard observed.values.contains(where: { $0 == .noData }) else { return false }
-        let livenessRequest = storedStandard.first?.id.request ?? OBDPIDRequest(service: 0x01, pid: 0x00)
-        do {
-            let liveness = try await telemetry.readObservations([livenessRequest], using: endpoint)
-            return liveness.contains {
-                if case .responded = $0.outcome { return true }
-                return false
-            }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            return false
-        }
-    }
-
-    /// プローブ開始からの総経過時間が上限を超過したかを判定します。
-    ///
-    /// 責務: 単調時計優先（未注入時は `now()` 差分）で総プローブ時間上限を検査します。
-    private func hasExceededProbeDuration(startDate: Date, startNanoseconds: UInt64?) -> Bool {
-        if let clock, let startNanoseconds {
-            let current = clock.nowNanoseconds()
-            let elapsed = current >= startNanoseconds
-                ? Double(current - startNanoseconds) / 1_000_000_000.0
-                : 0
-            return elapsed >= maxProbeDurationSeconds
-        }
-        return now().timeIntervalSince(startDate) >= maxProbeDurationSeconds
     }
 
     /// 対応PIDビットマップから標準PIDを探索します。

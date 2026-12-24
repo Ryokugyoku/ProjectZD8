@@ -17,18 +17,120 @@ final class OBDPIDPayloadDecoderTests: XCTestCase {
         let decoding = OBDPIDPayloadDecoder().decode([50], definition: definition, observedAt: observedAt)
 
         XCTAssertEqual(decoding.valueOutcome, .decodedValid)
+        XCTAssertEqual(decoding.masterSource, .bundled)
         XCTAssertEqual(decoding.sample, OBDPIDSample(
             request: OBDPIDRequest(service: 0x01, pid: 0x0C),
             nameKey: "test.name",
             value: 50,
             unit: "unit",
             vehicleModelCode: "ZD8",
+            category: .engine,
+            verificationStatus: .verified,
+            rawPayload: nil,
             observedAt: observedAt,
             summaryKey: "test.summary",
             highValueKey: "test.high",
             lowValueKey: "test.low",
             correlationKey: "test.correlation"
         ))
+    }
+
+    /// `.experimental` 定義のみ `rawPayload` を保持し、`.verified` 定義は `nil` に抑えること、および3段カテゴリ解決と `masterSource` 引継を検証します。
+    ///
+    /// 責務: メモリ負荷抑制のための `rawPayload` 保持境界、3段カテゴリ解決、`masterSource` 引き継ぎを確認します。
+    func testCategoryResolutionVerificationStatusAndRawPayloadRetention() {
+        let experimental = OBDPIDDefinition(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, vehicleModelCode: "ZD8",
+            category: .drivetrain, nameKey: "test.exp",
+            requiredByteCount: 2, formula: "u16(A, B)", unit: "raw",
+            minimumValue: nil, maximumValue: nil, verificationStatus: .experimental,
+            masterSource: .cloudkitPublic, sourceURI: "test://exp", revision: 2
+        )
+        let expDecoding = OBDPIDPayloadDecoder().decode([0x0A, 0x1F], definition: experimental, observedAt: observedAt)
+        XCTAssertEqual(expDecoding.valueOutcome, .decodedValid)
+        XCTAssertEqual(expDecoding.masterSource, .cloudkitPublic)
+        XCTAssertEqual(expDecoding.sample?.category, .drivetrain)
+        XCTAssertEqual(expDecoding.sample?.verificationStatus, .experimental)
+        XCTAssertEqual(expDecoding.sample?.rawPayload, [0x0A, 0x1F])
+
+        let verifiedCatalog = OBDPIDDefinition(
+            service: 0x22, pid: 0x1029, header: 0x7B0, vehicleModelCode: "ZD8",
+            canonicalMetricKey: "steering_angle", category: .electrical,
+            nameKey: "test.steering", requiredByteCount: 2, formula: "s16(A, B)",
+            unit: "°", minimumValue: -720, maximumValue: 720, verificationStatus: .verified,
+            masterSource: .cloudkitPublic, sourceURI: "test://steering", revision: 2
+        )
+        let verDecoding = OBDPIDPayloadDecoder().decode([0x00, 0x10], definition: verifiedCatalog, observedAt: observedAt)
+        XCTAssertEqual(verDecoding.valueOutcome, .decodedValid)
+        XCTAssertEqual(verDecoding.masterSource, .cloudkitPublic)
+        XCTAssertEqual(verDecoding.sample?.category, .drivingBehavior)
+        XCTAssertEqual(verDecoding.sample?.verificationStatus, .verified)
+        XCTAssertNil(verDecoding.sample?.rawPayload)
+    }
+
+    /// `previewDecode` がDB保存なしで仮数式・単位・値域・`masterSource` を安全にプレビューできることを検証します。
+    ///
+    /// 責務: 正常デコード、範囲外 `.invalidValue`、構文/バイト不足 `.decodeFailure`、非有限 `.invalidValue` すべてで `masterSource` が保持されることを確認します。
+    func testPreviewDecodePreservesMasterSourceAndEvaluatesBounds() {
+        let decoder = OBDPIDPayloadDecoder()
+        let ok = decoder.previewDecode(
+            bytes: [0x01, 0x02],
+            formula: "A * 256 + B",
+            requiredByteCount: 2,
+            unit: "rpm",
+            minimumValue: 0,
+            maximumValue: 1000,
+            masterSource: .cloudkitPublic,
+            observedAt: observedAt
+        )
+        XCTAssertEqual(ok.valueOutcome, .decodedValid)
+        XCTAssertEqual(ok.masterSource, .cloudkitPublic)
+        XCTAssertEqual(ok.sample?.value, 258)
+        XCTAssertEqual(ok.sample?.unit, "rpm")
+        XCTAssertEqual(ok.sample?.rawPayload, [0x01, 0x02])
+        XCTAssertEqual(ok.sample?.verificationStatus, .experimental)
+
+        let outOfRange = decoder.previewDecode(
+            bytes: [0x01, 0x02],
+            formula: "A * 256 + B",
+            requiredByteCount: 2,
+            unit: "rpm",
+            minimumValue: 0,
+            maximumValue: 100,
+            masterSource: .cloudkitPublic,
+            observedAt: observedAt
+        )
+        XCTAssertEqual(outOfRange.valueOutcome, .invalidValue)
+        XCTAssertEqual(outOfRange.masterSource, .cloudkitPublic)
+        XCTAssertEqual(outOfRange.sample?.value, 258)
+
+        let badSyntax = decoder.previewDecode(
+            bytes: [0x01],
+            formula: "A +",
+            requiredByteCount: 1,
+            unit: "raw",
+            minimumValue: nil,
+            maximumValue: nil,
+            masterSource: .cloudkitPublic,
+            observedAt: observedAt
+        )
+        XCTAssertEqual(badSyntax.valueOutcome, .decodeFailure)
+        XCTAssertEqual(badSyntax.masterSource, .cloudkitPublic)
+        XCTAssertNil(badSyntax.sample)
+
+        let nonFinite = decoder.previewDecode(
+            bytes: [0xFF],
+            formula: "1e200 * 1e200",
+            requiredByteCount: 1,
+            unit: "raw",
+            minimumValue: nil,
+            maximumValue: nil,
+            masterSource: .bundled,
+            observedAt: observedAt
+        )
+        XCTAssertEqual(nonFinite.valueOutcome, .invalidValue)
+        XCTAssertEqual(nonFinite.masterSource, .bundled)
+        XCTAssertNil(nonFinite.sample)
     }
 
     /// 範囲の両端ちょうどの値は有効値です。

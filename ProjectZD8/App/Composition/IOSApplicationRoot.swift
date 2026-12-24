@@ -327,6 +327,9 @@ struct IOSApplicationRoot {
             vehicleRepository: foundation.vehicleRepository,
             connectionSessionRepository: foundation.storage.sessions,
             localeProvider: localeProvider,
+            isReprobeConnectionActive: { [weak liveTelemetry, weak coordinator] in
+                (liveTelemetry?.state.isConnectionActive ?? false) || (coordinator?.phase == .recording)
+            },
             performSynchronizedHistoryOperation: {
                 try await foundation.logHistorySynchronizationCoordinator.perform($0)
             },

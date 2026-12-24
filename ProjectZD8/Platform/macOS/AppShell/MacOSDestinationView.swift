@@ -163,7 +163,10 @@ struct MacOSDestinationView: View {
                 send: sendVehicleManagementAction,
                 onOpenAnalysisHub: openAnalysisHub,
                 externalSelectedVehicleID: selectedVehicleID,
-                onSelectVehicle: onSelectVehicle
+                onSelectVehicle: onSelectVehicle,
+                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
+                isConnectionActive: liveTelemetryState.isConnectionActive,
+                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) }
             )
         case .settings:
             settingsContent
@@ -185,7 +188,11 @@ struct MacOSDestinationView: View {
             respondingPIDCount: respondingPIDCount,
             send: sendHomeAction
         ) {
-            MacOSLiveTelemetryPanel(state: liveTelemetryState, send: sendLiveTelemetryAction)
+            MacOSLiveTelemetryPanel(
+                state: liveTelemetryState,
+                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
+                send: sendLiveTelemetryAction
+            )
         }
     }
 

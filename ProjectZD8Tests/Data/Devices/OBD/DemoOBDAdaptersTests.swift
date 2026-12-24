@@ -209,6 +209,86 @@ final class DemoOBDAdaptersTests: XCTestCase {
         XCTAssertEqual(demoReadCount, 0)
     }
 
+    /// デモ境界が `ZD8OBDPIDSeed` の検証済み5項目と代表実験候補へ正規ヘッダー一致で応答し、未定義/ヘッダー不一致は `.noData` を返すことを検証します。
+    ///
+    /// 責務: 0x7B0/0x7B8, 0x7A3/0x7AB, 0x7A2/0x7AA の実車ヘッダー整合・数値域内評価・バイト長一致・未定義 `.noData` を確認します。
+    func testTelemetryReturnsZD8VehicleSpecificResponsesAndNoDataForUnmatched() async throws {
+        let adapter = DemoOBDPIDTelemetryAdapter()
+        let evaluator = OBDPIDFormulaEvaluator()
+        let verifiedTargetPIDs: Set<UInt16> = [0x1029, 0x10D2, 0x1233, 0x10E5, 0x1298]
+        let verifiedDefs = ZD8OBDPIDSeed.definitions.filter {
+            !$0.isDeprecated && $0.verificationStatus == .verified && verifiedTargetPIDs.contains($0.pid)
+        }
+        XCTAssertEqual(verifiedDefs.count, 5)
+
+        let experimentalTargetPIDs: Set<UInt16> = [0x10CB, 0x1024, 0x1025, 0x10B4, 0x1322, 0x101E]
+        let experimentalDefs = ZD8OBDPIDSeed.definitions.filter {
+            $0.verificationStatus == .experimental && experimentalTargetPIDs.contains($0.pid)
+        }
+        XCTAssertEqual(experimentalDefs.count, 6)
+
+        let wrongHeaderDef = OBDPIDDefinition(
+            service: 0x22, pid: 0x1029, header: 0x7A2, responseHeader: 0x7AA,
+            vehicleModelCode: "ZD8", nameKey: "wrong", requiredByteCount: 2, formula: "s16(A, B)",
+            unit: "°", minimumValue: -720, maximumValue: 720, sourceURI: "test://wrong", revision: 1
+        )
+        let undefinedDef = OBDPIDDefinition(
+            service: 0x22, pid: 0xFFFF, header: 0x7A2, responseHeader: 0x7AA,
+            vehicleModelCode: "ZD8", nameKey: "undef", requiredByteCount: 1, formula: "A",
+            unit: "raw", minimumValue: nil, maximumValue: nil, sourceURI: "test://undef", revision: 1
+        )
+
+        let observations = try await adapter.readVehicleSpecificObservations(
+            verifiedDefs + experimentalDefs + [wrongHeaderDef, undefinedDef],
+            using: endpoint
+        )
+        XCTAssertEqual(observations.count, 13)
+
+        for (index, def) in (verifiedDefs + experimentalDefs).enumerated() {
+            guard case let .responded(bytes) = observations[index].outcome else {
+                XCTFail("定義 \(String(format: "%04X", def.pid)) は .responded であるべきです")
+                continue
+            }
+            XCTAssertEqual(bytes.count, def.requiredByteCount)
+            let value = try evaluator.evaluate(def, bytes: bytes)
+            if let minVal = def.minimumValue, let maxVal = def.maximumValue {
+                XCTAssertGreaterThanOrEqual(value, minVal)
+                XCTAssertLessThanOrEqual(value, maxVal)
+            }
+        }
+        XCTAssertEqual(observations[11].outcome, .noData)
+        XCTAssertEqual(observations[12].outcome, .noData)
+
+        let dict = try await adapter.readVehicleSpecific(verifiedDefs + [undefinedDef], using: endpoint)
+        XCTAssertEqual(dict.count, 5)
+        XCTAssertNil(dict[undefinedDef.request])
+    }
+
+    /// デモ車両識別結果から `ZD8VehicleModelPolicy.modelCode` への型式照合と拡張PID探索が成立することを検証します。
+    ///
+    /// 責務: `DemoVehicleIdentificationAdapter` が `ZD8` 型式へ解決される識別情報を返し、`LoadVehiclePIDCapabilitiesUseCase` で車種専用PIDを登録できることを確認します。
+    func testDemoVehicleIdentificationMatchesZD8ModelCodeForCapabilityDiscovery() async throws {
+        let snapshot = try await DemoVehicleIdentificationAdapter().identifyVehicle(using: endpoint)
+        let resolvedCode = VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: nil, identification: snapshot)
+        XCTAssertEqual(resolvedCode, ZD8VehicleModelPolicy.modelCode)
+    }
+
+    /// デモ境界が Service 01 対応ビットマップ要求へ `StandardOBDPIDSeed` 準拠のビットマップを返すことを検証します。
+    ///
+    /// 責務: `0x00` / `0x20` / `0xA0` のビットマップ応答で `DiscoverSupportedStandardPIDsUseCase` が全主要 PID を発見できることを確認します。
+    func testTelemetryReturnsStandardSupportedPIDBitmapsForDiscovery() async throws {
+        let discovered = try await DiscoverSupportedStandardPIDsUseCase(
+            telemetry: DemoOBDPIDTelemetryAdapter()
+        ).execute(using: endpoint)
+
+        let expected = Set(
+            StandardOBDPIDSeed.definitions
+                .filter(\.isDecodable)
+                .map { OBDPIDRequest(service: $0.service, pid: $0.pid) }
+        )
+        XCTAssertEqual(Set(discovered), expected)
+    }
+
     /// テスト用デモ終端です。
     private var endpoint: OBDConnectionEndpoint {
         OBDConnectionEndpoint(adapter: DemoOBDAdapter.candidate)

@@ -23,8 +23,10 @@ struct DemoVehicleIdentificationAdapter: VehicleIdentificationPort {
     func identifyVehicle(using endpoint: OBDConnectionEndpoint) async throws -> VehicleIdentificationSnapshot {
         guard DemoOBDAdapter.matches(endpoint) else { throw VehicleIdentificationError.transportUnsupported }
         let syntheticVIN = DemoOBDAdapter.syntheticVIN(for: endpoint)
+        let syntheticOBDIdentifier = "\(ZD8VehicleModelPolicy.modelCode)-DEMO-\(syntheticVIN.suffix(7))"
         return VehicleIdentificationSnapshot(
             vin: syntheticVIN,
+            obdIdentifier: syntheticOBDIdentifier,
             fields: [
                 .init(id: "manufacturer", label: "Manufacturer", value: "RevTorque Demo Motors", source: endpoint.displayName),
                 .init(id: "engineModel", label: "Engine Model", value: "ZD8-SIM-24", source: endpoint.displayName),

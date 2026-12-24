@@ -6,6 +6,8 @@ import ZD8Domain
 struct MacOSLiveTelemetryPanel: View {
     /// Application が公開する PID 読取状態です。
     let state: LiveTelemetryState
+    /// 未校正（`.experimental`）PID を表示に含めるかどうかです。
+    let showsExperimentalPIDs: Bool
     /// PID 読取操作の通知先です。
     let send: (LiveTelemetryAction) -> Void
     /// 分類一覧で選択している分類です。表示時に表示できる分類へ補正します。
@@ -13,11 +15,31 @@ struct MacOSLiveTelemetryPanel: View {
     /// PID 説明のポップオーバーを表示している PID です。
     @State private var helpSampleID: OBDPIDSample.ID?
 
+    /// リアルタイム表示パネルを生成します。
+    ///
+    /// 責務: 状態・実験 PID 表示設定・操作送信クロージャを保持します。
+    /// - Parameters:
+    ///   - state: Application が公開する PID 読取状態。
+    ///   - showsExperimentalPIDs: `.experimental` サンプルを表示に含めるかどうか（既定は `false`）。
+    ///   - send: PID 読取操作の通知先。
+    init(
+        state: LiveTelemetryState,
+        showsExperimentalPIDs: Bool = false,
+        send: @escaping (LiveTelemetryAction) -> Void
+    ) {
+        self.state = state
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.send = send
+    }
+
     /// 表示する内容がある時だけパネルを描画します。
     ///
     /// 責務: 共通の表示内容に従って部品を配置し、分類の選択、PID 説明、再試行操作を接続します。
     var body: some View {
-        let content = LiveTelemetryPanelContent(state: state)
+        let content = LiveTelemetryPanelContent(
+            state: state,
+            showsExperimentalPIDs: showsExperimentalPIDs
+        )
         if !content.isEmpty {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
                 if let banner = content.banner {
@@ -66,6 +88,7 @@ struct MacOSLiveTelemetryPanel: View {
             MacOSLiveTelemetryPanelVehicleSpecificSection(
                 samples: content.groups.vehicleSpecificSamples,
                 modelCode: content.groups.vehicleSpecificModelCode,
+                showsExperimentalPIDs: showsExperimentalPIDs,
                 helpSampleID: helpSampleID,
                 onHelpRequested: showHelp,
                 onHelpDismissed: dismissHelp
@@ -74,6 +97,7 @@ struct MacOSLiveTelemetryPanel: View {
         MacOSLiveTelemetryPanelCategoryWorkspace(
             groups: content.groups,
             selectedCategory: content.groups.resolvedCategory(selectedCategory),
+            showsExperimentalPIDs: showsExperimentalPIDs,
             helpSampleID: helpSampleID,
             onSelectCategory: { selectedCategory = $0 },
             onHelpRequested: showHelp,

@@ -95,4 +95,41 @@ final class LiveTelemetrySampleGroupsCategoryTests: XCTestCase {
 
         XCTAssertEqual(groups.resolvedCategory(.electrical), .electrical)
     }
+
+    /// 3段カテゴリ解決（カタログ → 明示カテゴリ → 要求既定系統）と5系統全分類が機能することを検証します。
+    ///
+    /// 責務: `OBDPIDCategoryResolver` 経由の `steering_angle`（`.drivingBehavior`）と独自カテゴリ解決を確認します。
+    func testFiveSystemCategoriesUseThreeStageResolverAndExperimentalFilter() {
+        let steering = OBDPIDSample(
+            request: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0),
+            nameKey: "steering",
+            value: 12,
+            unit: "°",
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "steering_angle",
+            category: nil,
+            observedAt: Fixture.observedAt
+        )
+        let customExperimental = OBDPIDSample(
+            request: OBDPIDRequest(service: 0x22, pid: 0x10B4, header: 0x7A2),
+            nameKey: "exp.vvt",
+            value: 20,
+            unit: "raw",
+            vehicleModelCode: "ZD8",
+            category: .engine,
+            verificationStatus: .experimental,
+            rawPayload: [0x14],
+            observedAt: Fixture.observedAt
+        )
+
+        let hiddenExp = LiveTelemetrySampleGroups(samples: [steering, customExperimental], showsExperimentalPIDs: false)
+        XCTAssertEqual(hiddenExp.availableCategories, [.drivingBehavior])
+        XCTAssertEqual(hiddenExp.samples(in: .engine), [])
+
+        let shownExp = LiveTelemetrySampleGroups(samples: [steering, customExperimental], showsExperimentalPIDs: true)
+        XCTAssertEqual(shownExp.availableCategories, [.engine, .drivingBehavior])
+        XCTAssertEqual(shownExp.samples(in: .engine), [customExperimental])
+        XCTAssertEqual(shownExp.samples(in: .drivingBehavior), [steering])
+        XCTAssertEqual(shownExp.experimentalSamples, [customExperimental])
+    }
 }

@@ -1,4 +1,5 @@
 import XCTest
+import ZD8Domain
 @testable import ProjectZD8
 
 /// 表示状態からパネルのバナー・値の表示・再試行・応答 PID 数・空判定を決める規則を検証します。
@@ -203,5 +204,35 @@ final class LiveTelemetryPanelContentTests: XCTestCase {
         XCTAssertEqual(failed.banner?.key, "telemetry.failed")
         XCTAssertFalse(failed.showsSamples)
         XCTAssertNil(failed.respondingPIDCount)
+    }
+
+    /// `showsExperimentalPIDs` の真偽に応じて `.experimental` サンプルの表示可否が切り替わることを検証します。
+    ///
+    /// 責務: 既定（`false`）では実験サンプルのみ時に `showsSamples == false` となり、`true` で表示されることを確認します。
+    func testShowsExperimentalPIDsControlsExperimentalSampleVisibility() {
+        let experimental = OBDPIDSample(
+            request: OBDPIDRequest(service: 0x22, pid: 0x10CB, header: 0x7A3),
+            nameKey: "obd.pid.zd8.22.10CB.name",
+            value: 42,
+            unit: "raw",
+            vehicleModelCode: "ZD8",
+            category: .drivetrain,
+            verificationStatus: .experimental,
+            rawPayload: [0x2A],
+            observedAt: Fixture.observedAt
+        )
+        let stateOnlyExp = Fixture.state(phase: .loaded, samples: [experimental], supportedPIDCount: 1)
+        let defaultContent = LiveTelemetryPanelContent(state: stateOnlyExp)
+        XCTAssertFalse(defaultContent.showsExperimentalPIDs)
+        XCTAssertFalse(defaultContent.showsSamples)
+        XCTAssertTrue(defaultContent.groups.samples.isEmpty)
+
+        let enabledContent = LiveTelemetryPanelContent(state: stateOnlyExp, showsExperimentalPIDs: true)
+        XCTAssertTrue(enabledContent.showsExperimentalPIDs)
+        XCTAssertTrue(enabledContent.showsSamples)
+        XCTAssertEqual(enabledContent.groups.samples, [experimental])
+        XCTAssertEqual(enabledContent.groups.experimentalSamples, [experimental])
+        XCTAssertEqual(enabledContent.groups.samples(in: .drivetrain), [experimental])
+        XCTAssertTrue(enabledContent.groups.primarySamples.isEmpty)
     }
 }

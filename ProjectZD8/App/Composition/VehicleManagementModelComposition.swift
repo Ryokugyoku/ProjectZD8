@@ -14,6 +14,8 @@ enum VehicleManagementModelComposition {
         identifyForConnection: IdentifyVehicleForConnectionUseCase,
         pidCapabilityRepository: any VehiclePIDCapabilityRepository & AccountVehiclePIDCapabilityErasureRepository,
         pidDefinitionRepository: any OBDPIDDefinitionRepository,
+        pidMetricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
+        pidReprobePort: (any VehiclePIDReprobePort)? = nil,
         publicPIDMasterRemotePort: (any PublicPIDMasterRemotePort)? = nil,
         publicPIDMasterSyncStateRepository: (any PublicPIDMasterSyncStateRepository)? = nil,
         localeProvider: @escaping @Sendable () -> Locale,
@@ -37,12 +39,9 @@ enum VehicleManagementModelComposition {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void,
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void
     ) -> VehicleManagementModel {
-        let synchronizeVehicles = SynchronizeVehiclesUseCase(
-            localRepository: vehicleRepository,
-            remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
-            legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
-            accountDeletionCheck: AccountDeletionMarkerComposition.check
-        )
+        let synchronizeVehicles = makeSynchronizeVehiclesUseCase(vehicleRepository: vehicleRepository)
+        let metricPreferenceRepository = pidMetricPreferenceRepository
+            ?? VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database)
         let deleteVehicleWithSessions = makeDeleteVehicleWithSessionsUseCase(
             database: database,
             vehicleRepository: vehicleRepository,
@@ -69,6 +68,8 @@ enum VehicleManagementModelComposition {
             localeProvider: localeProvider,
             pidCapabilityRepository: pidCapabilityRepository,
             pidDefinitionRepository: pidDefinitionRepository,
+            pidMetricPreferenceRepository: metricPreferenceRepository,
+            pidReprobePort: pidReprobePort,
             loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase(
                 repository: connectionSessionRepository
             ),
@@ -84,6 +85,20 @@ enum VehicleManagementModelComposition {
             vehicleDidRegister: vehicleDidRegister,
             connectionIdentificationWillBegin: connectionIdentificationWillBegin,
             connectionIdentificationDidEnd: connectionIdentificationDidEnd
+        )
+    }
+
+    /// 車両同期ユースケースを生成します。
+    ///
+    /// 責務: `makeModel` の関数長を抑えつつローカル車両保存先と CloudKit 同期・旧キャッシュ移行を組み立てます。
+    private static func makeSynchronizeVehiclesUseCase(
+        vehicleRepository: any VehicleRepository
+    ) -> SynchronizeVehiclesUseCase {
+        SynchronizeVehiclesUseCase(
+            localRepository: vehicleRepository,
+            remoteStore: CloudKitVehicleRemoteStore(accountDeletionCheck: AccountDeletionMarkerComposition.check),
+            legacyMigration: UserDefaultsLegacyVehicleCatalogStore(),
+            accountDeletionCheck: AccountDeletionMarkerComposition.check
         )
     }
 

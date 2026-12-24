@@ -8,6 +8,8 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
     let groups: LiveTelemetrySampleGroups
     /// 一覧を表示する分類です。表示できる分類へ補正済みの値を受け取ります。
     let selectedCategory: OBDPIDCategory
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
     /// PID 説明を表示中の PID です。表示していなければ `nil` です。
     let helpSampleID: OBDPIDSample.ID?
     /// 分類の選択を通知するクロージャです。
@@ -16,6 +18,27 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
     let onHelpRequested: (OBDPIDSample) -> Void
     /// PID 説明を閉じたことを通知するクロージャです。
     let onHelpDismissed: (OBDPIDSample) -> Void
+
+    /// 5系統詳細ワークスペースを生成します。
+    ///
+    /// 責務: サンプル群・選択中分類・実験 PID 表示設定・操作コールバックを保持します。
+    init(
+        groups: LiveTelemetrySampleGroups,
+        selectedCategory: OBDPIDCategory,
+        showsExperimentalPIDs: Bool = false,
+        helpSampleID: OBDPIDSample.ID?,
+        onSelectCategory: @escaping (OBDPIDCategory) -> Void,
+        onHelpRequested: @escaping (OBDPIDSample) -> Void,
+        onHelpDismissed: @escaping (OBDPIDSample) -> Void
+    ) {
+        self.groups = groups
+        self.selectedCategory = selectedCategory
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.helpSampleID = helpSampleID
+        self.onSelectCategory = onSelectCategory
+        self.onHelpRequested = onHelpRequested
+        self.onHelpDismissed = onHelpDismissed
+    }
 
     /// 見出し、横に並ぶカテゴリフィルタチップ、選択分類の詳細 PID グリッドを描画します。
     ///
@@ -38,6 +61,7 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
                     MacOSLiveTelemetryPanelSampleCard(
                         sample: sample,
                         isVehicleSpecific: LiveTelemetrySampleGroups.isVehicleSpecific(sample),
+                        showsExperimentalPIDs: showsExperimentalPIDs,
                         isShowingHelp: helpSampleID == sample.id,
                         onHelpRequested: { onHelpRequested(sample) },
                         onHelpDismissed: { onHelpDismissed(sample) }
@@ -65,6 +89,7 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
                     MacOSLiveTelemetryPanelCategoryButton(
                         category: category,
                         representative: groups.representativeSample(in: category),
+                        showsExperimentalPIDs: showsExperimentalPIDs,
                         isSelected: category == selectedCategory,
                         onSelect: { onSelectCategory(category) }
                     )

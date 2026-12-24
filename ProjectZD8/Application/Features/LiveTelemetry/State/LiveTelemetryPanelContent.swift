@@ -3,9 +3,11 @@ import ZD8Domain
 ///
 /// iOSとmacOSで共通の判定です。接続中でない時は古い値を出さず、失敗の理由と再試行だけを出します。
 struct LiveTelemetryPanelContent: Equatable {
+    /// 実験的PIDを表示に含める設定かどうかです。
+    let showsExperimentalPIDs: Bool
     /// 状態バナーです。表示する状態がなければ `nil` です。
     let banner: LiveTelemetryStatusBanner?
-    /// 現在値を表示するかどうかです。接続中で、サンプルが1件以上ある時だけ `true` です。
+    /// 現在値を表示するかどうかです。接続中で、表示可能なサンプルが1件以上ある時だけ `true` です。
     let showsSamples: Bool
     /// 再試行操作を表示するかどうかです。失敗中で、再試行に必要な接続先と車両がそろう時だけ `true` です。
     let showsRetry: Bool
@@ -20,15 +22,21 @@ struct LiveTelemetryPanelContent: Equatable {
 
     /// リアルタイム表示の状態からパネルの表示内容を生成します。
     ///
-    /// 責務: 取得状態をバナー・現在値・再試行・応答件数・注意件数の表示可否へ変換します。
-    /// - Parameter state: 現在のリアルタイム表示状態。
-    init(state: LiveTelemetryState) {
+    /// 責務: 取得状態をバナー・現在値・再試行・応答件数・注意件数の表示可否へ変換し、`showsExperimentalPIDs` に応じた表示境界を適用します。
+    /// - Parameters:
+    ///   - state: 現在のリアルタイム表示状態。
+    ///   - showsExperimentalPIDs: `.experimental` サンプルを表示に含めるかどうか（既定は `false`）。
+    init(state: LiveTelemetryState, showsExperimentalPIDs: Bool = false) {
+        self.showsExperimentalPIDs = showsExperimentalPIDs
         banner = LiveTelemetryStatusBanner(state: state)
-        let shouldShowSamples = state.isConnectionActive && !state.samples.isEmpty
+        let sampleGroups = LiveTelemetrySampleGroups(
+            samples: state.samples,
+            showsExperimentalPIDs: showsExperimentalPIDs
+        )
+        let shouldShowSamples = state.isConnectionActive && !sampleGroups.samples.isEmpty
         showsSamples = shouldShowSamples
         showsRetry = state.phase == .failed && state.endpoint != nil && state.vehicle != nil
         respondingPIDCount = state.isConnectionActive && state.supportedPIDCount > 0 ? state.supportedPIDCount : nil
-        let sampleGroups = LiveTelemetrySampleGroups(samples: state.samples)
         groups = sampleGroups
         cautionCount = shouldShowSamples
             ? sampleGroups.samples.count { Self.emphasis(for: $0) == .caution }
