@@ -18,9 +18,13 @@ struct IOSSessionLogAnalysisView: View {
     let roadRegulationReviewState: SessionRoadRegulationReviewState
     /// 交通規制の照合の型付き操作を Application へ通知します。
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
 
     /// 現在選択中の解析表示モードです（初期表示は `.overview`）。
     @State private var mode: SessionLogAnalysisMode = .overview
+    /// 定義リビジョン `ⓘ` シート表示用アイテムです。
+    @State private var selectedInspectorItem: DesignCalculationInspectorItem?
     /// 折れ線グラフへ表示する PID です。
     @State private var selectedSeriesID: OBDPIDRequest?
     /// 折れ線グラフ上で強調・選択する時刻です。
@@ -52,7 +56,9 @@ struct IOSSessionLogAnalysisView: View {
                         session: session,
                         sampleCount: state.timeline.count,
                         decodedCount: state.decodedSampleCount,
-                        rawOnlyCount: state.rawOnlySampleCount
+                        rawOnlyCount: state.rawOnlySampleCount,
+                        appliedInspector: state.appliedInspectorPresentation,
+                        onOpenInspector: openAppliedDefinitionInspector
                     )
                     selectedContent
                 }
@@ -82,6 +88,9 @@ struct IOSSessionLogAnalysisView: View {
         .onDisappear { cleanupAnalysis() }
         .onChange(of: state.pidSeries.map(\.id)) { _, _ in selectDefaults() }
         .onChange(of: state.relationships.map(\.id)) { _, _ in selectDefaults() }
+        .sheet(item: $selectedInspectorItem) { item in
+            DesignCalculationInspectorSheet(item: item)
+        }
         .accessibilityIdentifier("ios-session-log-analysis")
     }
 
@@ -165,7 +174,32 @@ struct IOSSessionLogAnalysisView: View {
                 )
             }
             modeContent
+            experimentalPIDSection
         }
+    }
+
+    /// `showsExperimentalPIDs == true` かつ実験的サンプル存在時に表示する検証用セクションです。
+    @ViewBuilder
+    private var experimentalPIDSection: some View {
+        let experimental = SessionExperimentalPIDSectionPresentation.build(
+            from: state.timeline,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            locale: locale
+        )
+        if !experimental.isEmpty {
+            IOSSessionLogAnalysisExperimentalSection(presentation: experimental)
+        }
+    }
+
+    /// 適用 PID 定義リビジョン・採用ソースの `ⓘ` インスペクターシートを開きます。
+    ///
+    /// 責務: `SessionLogAnalysisState.appliedInspectorPresentation` を `IOSAnalysisInspectorAdapter` 経由で提示します。
+    private func openAppliedDefinitionInspector() {
+        guard let inspector = state.appliedInspectorPresentation else { return }
+        selectedInspectorItem = IOSAnalysisInspectorAdapter.makeItem(
+            from: inspector,
+            id: "session-applied-definitions"
+        )
     }
 
     /// 失敗・部分失敗・取得確認待ちのカードまたはコンパクトバナーを構築します。

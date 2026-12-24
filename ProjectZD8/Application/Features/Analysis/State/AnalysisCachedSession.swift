@@ -5,6 +5,8 @@ import ZD8Domain
 nonisolated struct AnalysisCachedSession: Equatable, Sendable {
     /// 再利用判定用のセッション指紋です。
     let fingerprint: AnalysisSessionFingerprint
+    /// セッション Raw 内に出現したユニークな `OBDPIDRequest` 集合です（定義変更検知用）。
+    let observedPIDRequests: Set<OBDPIDRequest>
     /// 対象接続セッション概要です。
     let session: ConnectionSession
     /// 対象 PID のみ抽出しデコードしたテレメトリサンプル列です。
@@ -23,6 +25,35 @@ nonisolated struct AnalysisCachedSession: Equatable, Sendable {
     let environmentSnapshot: DrivingEnvironmentSnapshot?
     /// WeatherKit 全 8 項目＋OBD 外気温から構築した座標なし環境要約です。
     let environmentSummary: AnalysisEnvironmentSessionSummary?
+
+    /// 既存呼び出し元互換のデフォルト `observedPIDRequests` 付き初期化を提供します。
+    ///
+    /// 責務: セッション単位の中間解析データを保持します。
+    init(
+        fingerprint: AnalysisSessionFingerprint,
+        observedPIDRequests: Set<OBDPIDRequest> = [],
+        session: ConnectionSession,
+        telemetrySamples: [SessionTelemetrySampleInput],
+        electricalSamples: [ElectricalHealthSample],
+        milOnDistanceKilometers: Double?,
+        distanceSinceCodesClearedKilometers: Double?,
+        elevationSpeedSamples: [SessionElevationSpeedSample],
+        obdAmbientCelsius: Double?,
+        environmentSnapshot: DrivingEnvironmentSnapshot?,
+        environmentSummary: AnalysisEnvironmentSessionSummary?
+    ) {
+        self.fingerprint = fingerprint
+        self.observedPIDRequests = observedPIDRequests
+        self.session = session
+        self.telemetrySamples = telemetrySamples
+        self.electricalSamples = electricalSamples
+        self.milOnDistanceKilometers = milOnDistanceKilometers
+        self.distanceSinceCodesClearedKilometers = distanceSinceCodesClearedKilometers
+        self.elevationSpeedSamples = elevationSpeedSamples
+        self.obdAmbientCelsius = obdAmbientCelsius
+        self.environmentSnapshot = environmentSnapshot
+        self.environmentSummary = environmentSummary
+    }
 
     /// セッションがローカル Raw ログを保持しており解析計算の対象となるかを示します。
     var hasLocalRawLogs: Bool {

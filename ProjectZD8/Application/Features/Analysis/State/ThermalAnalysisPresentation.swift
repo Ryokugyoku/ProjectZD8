@@ -200,22 +200,27 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
             isSavingPreferences: isSavingPreferences,
             preferencesFailureKey: preferencesFailureKey
         )
+        let defs = snapshot.resolvedDefinitions
         let oilSection = buildOilThermalLoadSection(
             thermal.oilThermalLoad,
             appliedProfile: snapshot.oilThermalResolution.profile,
-            isVisible: supportsOil
+            isVisible: supportsOil,
+            definitions: defs
         )
         let coldSection = buildColdRunSection(
             thermal.coldRunStress,
-            isVisible: thermal.coldRunStress.sampleCount > 0 || supportsOil || supportsCoolant
+            isVisible: thermal.coldRunStress.sampleCount > 0 || supportsOil || supportsCoolant,
+            definitions: defs
         )
         let recoverySection = buildCoolingRecoverySection(
             thermal.coolingRecovery,
-            isVisible: thermal.coolingRecovery.sampleCount > 0 || supportsCoolant
+            isVisible: thermal.coolingRecovery.sampleCount > 0 || supportsCoolant,
+            definitions: defs
         )
         let cruiseSection = buildCruiseCoolantSection(
             thermal.cruiseCoolantStability,
-            isVisible: thermal.cruiseCoolantStability.sampleCount > 0 || supportsCoolant
+            isVisible: thermal.cruiseCoolantStability.sampleCount > 0 || supportsCoolant,
+            definitions: defs
         )
         let maintenance = AnalysisMaintenanceCarePresentation.domainSection(
             for: .thermalManagement,
@@ -272,7 +277,8 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
     private static func buildOilThermalLoadSection(
         _ oil: ThermalManagementAnalysisResult.OilThermalLoadObservation?,
         appliedProfile: OilThermalThresholdProfile,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> OilThermalLoadSection {
         guard isVisible else {
             return OilThermalLoadSection(
@@ -319,7 +325,7 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
                 warningRatioPercentText: "--",
                 severeRatioPercentText: "--",
                 sampleCount: 0,
-                inspector: AnalysisCalculationInspectorPresentation.build(from: fallbackEvidence)
+                inspector: AnalysisCalculationInspectorPresentation.build(from: fallbackEvidence, definitions: definitions)
             )
         }
         return OilThermalLoadSection(
@@ -340,7 +346,7 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
             warningRatioPercentText: AnalysisMetricFormatter.percentText(oil.warningRatio, fractionDigits: 1),
             severeRatioPercentText: AnalysisMetricFormatter.percentText(oil.severeRatio, fractionDigits: 1),
             sampleCount: oil.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: oil.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: oil.evidence, definitions: definitions)
         )
     }
 
@@ -349,7 +355,8 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
     /// 責務: 発生回数・累積継続時間・最大回転数/負荷・しきい値を整形します。
     private static func buildColdRunSection(
         _ coldRun: ThermalManagementAnalysisResult.ColdRunStressObservation,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> ColdRunStressSection {
         ColdRunStressSection(
             isVisible: isVisible,
@@ -361,7 +368,7 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
             thresholdText: AnalysisMetricFormatter.unitTextOrDash(coldRun.coldRunThresholdCelsius, unit: "°C"),
             sampleCount: coldRun.sampleCount,
             matchedSampleCount: coldRun.matchedSampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: coldRun.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: coldRun.evidence, definitions: definitions)
         )
     }
 
@@ -370,7 +377,8 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
     /// 責務: 水温・油温の降下速度とエピソード数を整形します。
     private static func buildCoolingRecoverySection(
         _ recovery: ThermalManagementAnalysisResult.CoolingRecoveryObservation,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> CoolingRecoverySection {
         CoolingRecoverySection(
             isVisible: isVisible,
@@ -397,7 +405,7 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
                 fractionDigits: 1
             ),
             sampleCount: recovery.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: recovery.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: recovery.evidence, definitions: definitions)
         )
     }
 
@@ -406,7 +414,8 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
     /// 責務: サーモ/WP 傾向に対応する客観的観察バッジ・詳細キーと統計値を整形します。
     private static func buildCruiseCoolantSection(
         _ cruise: ThermalManagementAnalysisResult.CruiseCoolantStabilityObservation,
-        isVisible: Bool
+        isVisible: Bool,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> CruiseCoolantSection {
         let tendencySnake = switch cruise.tendency {
         case .insufficientData: "insufficient_data"
@@ -426,7 +435,7 @@ nonisolated struct ThermalAnalysisPresentation: Equatable, Sendable {
             tendencyBadgeKey: "analysis.thermal.cruise_tendency.\(tendencySnake).badge",
             tendencyDetailKey: "analysis.thermal.cruise_tendency.\(tendencySnake).detail",
             sampleCount: cruise.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: cruise.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: cruise.evidence, definitions: definitions)
         )
     }
 }

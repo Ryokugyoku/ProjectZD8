@@ -158,4 +158,63 @@ final class AnalysisCalculationInspectorPresentationTests: XCTestCase {
             "maintenance.work_type.troubleshooting"
         ])
     }
+
+    /// 算出根拠インスペクターが `PIDReference` または `definitions` 辞書から定義リビジョン・採用ソース・16 進 DID を補完することを検証します。
+    ///
+    /// 責務: 等幅シアンリビジョン文字列（`rev.X`）、`.bundled` / `.cloudkitPublic` キー、および `ref` 側優先の補完を確認します。
+    func testBuildsDefinitionRevisionSourceKeysAndExtendedHexCodes() {
+        let stdReq = OBDPIDRequest(service: 0x01, pid: 0x5C)
+        let extReq = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let missingReq = OBDPIDRequest(service: 0x21, pid: 0x17)
+
+        let stdDef = OBDPIDDefinition(
+            service: 0x01, pid: 0x5C, nameKey: "obd.pid.01.5C.name",
+            requiredByteCount: 1, formula: "A-40", unit: "°C",
+            minimumValue: nil, maximumValue: nil,
+            masterSource: .bundled, sourceURI: "t://std", revision: 2
+        )
+        let extDef = OBDPIDDefinition(
+            service: 0x22, pid: 0x10D2, header: 0x7A3, vehicleModelCode: "ZD8",
+            nameKey: "obd.pid.22.10D2.name",
+            requiredByteCount: 1, formula: "A-40", unit: "°C",
+            minimumValue: nil, maximumValue: nil,
+            masterSource: .bundled, sourceURI: "t://ext", revision: 1
+        )
+        let descriptor = CalculationEvidenceDescriptor(
+            title: "analysis.drivetrain.atf.title",
+            usedPIDs: [
+                .init(request: stdReq, label: "obd.pid.01.5C.name"),
+                .init(
+                    request: extReq,
+                    label: "obd.pid.22.10D2.name",
+                    definitionRevision: 5,
+                    masterSource: .cloudkitPublic
+                ),
+                .init(request: missingReq, label: "obd.pid.21.17.name")
+            ],
+            formulaExpression: "ATF = A - 40",
+            sampleCount: 10
+        )
+
+        let presentation = AnalysisCalculationInspectorPresentation.build(
+            from: descriptor,
+            definitions: [stdReq: stdDef, extReq: extDef]
+        )
+
+        XCTAssertEqual(presentation.pidItems.count, 3)
+        XCTAssertEqual(presentation.pidItems[0].hexCode, "01/5C")
+        XCTAssertEqual(presentation.pidItems[0].definitionRevision, 2)
+        XCTAssertEqual(presentation.pidItems[0].revisionText, "rev.2")
+        XCTAssertEqual(presentation.pidItems[0].masterSourceKey, "analysis.inspector.source.bundled")
+
+        XCTAssertEqual(presentation.pidItems[1].hexCode, "7A3 / 22 10D2")
+        XCTAssertEqual(presentation.pidItems[1].definitionRevision, 5)
+        XCTAssertEqual(presentation.pidItems[1].revisionText, "rev.5")
+        XCTAssertEqual(presentation.pidItems[1].masterSourceKey, "analysis.inspector.source.cloudkit_public")
+
+        XCTAssertEqual(presentation.pidItems[2].hexCode, "21/17")
+        XCTAssertNil(presentation.pidItems[2].definitionRevision)
+        XCTAssertNil(presentation.pidItems[2].revisionText)
+        XCTAssertNil(presentation.pidItems[2].masterSourceKey)
+    }
 }

@@ -15,10 +15,21 @@ nonisolated enum SessionLogObservationBuilder {
     /// - Returns: `SessionTelemetryObservationPolicy` へ投入する入力サンプル配列。
     static func makeSampleInputs(
         from timeline: [SessionLogAnalysisState.TimelineSample],
-        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        definitions: [OBDPIDRequest: OBDPIDDefinition] = [:],
+        metricPreferences: [String: OBDPIDRequest] = [:]
     ) -> [SessionTelemetrySampleInput] {
-        timeline.map { sample in
+        let verifiedTimeline = timeline.filter { sample in
+            let status = sample.verificationStatus ?? definitions[sample.request]?.verificationStatus ?? .verified
+            return status != .experimental
+        }
+        let adoptedRequests = AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(
+            for: Set(verifiedTimeline.map(\.request)),
+            definitions: definitionsForResolution(from: verifiedTimeline, base: definitions),
+            preferences: metricPreferences
+        )
+        return verifiedTimeline.compactMap { sample in
             let request = sample.request
+            guard adoptedRequests.contains(request) else { return nil }
             let definition = definitions[request]
             let isDecodable = resolveIsDecodable(sample: sample, definition: definition)
             return SessionTelemetrySampleInput(
@@ -31,6 +42,8 @@ nonisolated enum SessionLogObservationBuilder {
                 vehicleModelCode: sample.vehicleModelCode ?? definition?.vehicleModelCode,
                 minimumValue: definition?.minimumValue,
                 maximumValue: definition?.maximumValue,
+                canonicalMetricKey: sample.canonicalMetricKey ?? definition?.canonicalMetricKey,
+                verificationStatus: sample.verificationStatus ?? definition?.verificationStatus ?? .verified,
                 isDecodable: isDecodable
             )
         }
@@ -51,13 +64,18 @@ nonisolated enum SessionLogObservationBuilder {
     static func buildObservation(
         from timeline: [SessionLogAnalysisState.TimelineSample],
         definitions: [OBDPIDRequest: OBDPIDDefinition] = [:],
+        metricPreferences: [String: OBDPIDRequest] = [:],
         session: ConnectionSession? = nil,
         estimatedDistanceKilometers: Double? = nil,
         environmentSnapshot: DrivingEnvironmentSnapshot? = nil,
         environmentSummary: SessionTelemetryEnvironmentSummary? = nil,
         policy: SessionTelemetryObservationPolicy = SessionTelemetryObservationPolicy()
     ) -> SessionTelemetryObservation {
-        let samples = makeSampleInputs(from: timeline, definitions: definitions)
+        let samples = makeSampleInputs(
+            from: timeline,
+            definitions: definitions,
+            metricPreferences: metricPreferences
+        )
         let startedAt = session?.startedAt ?? timeline.map(\.observedAt).min() ?? Date(timeIntervalSince1970: 0)
         let distanceKilometers = session?.recordedDistanceKilometers ?? estimatedDistanceKilometers
         let isInterrupted = session?.status == .interrupted
@@ -140,6 +158,37 @@ nonisolated enum SessionLogObservationBuilder {
         case .none:
             return definition?.isDecodable ?? (sample.value != nil)
         }
+    }
+
+    /// タイムラインサンプルの `canonicalMetricKey` を補完した重複解決用定義辞書を構築します。
+    ///
+    /// 責務: `definitions` 未指定のテストや単体呼出でもサンプル保持の `canonicalMetricKey` で重複排除できるようにします。
+    private static func definitionsForResolution(
+        from timeline: [SessionLogAnalysisState.TimelineSample],
+        base: [OBDPIDRequest: OBDPIDDefinition]
+    ) -> [OBDPIDRequest: OBDPIDDefinition] {
+        var resolved = base
+        for sample in timeline where resolved[sample.request] == nil {
+            guard let metricKey = sample.canonicalMetricKey else { continue }
+            resolved[sample.request] = OBDPIDDefinition(
+                service: sample.service,
+                pid: sample.pid,
+                header: sample.header,
+                vehicleModelCode: sample.vehicleModelCode,
+                canonicalMetricKey: metricKey,
+                nameKey: sample.nameKey ?? "",
+                requiredByteCount: nil,
+                formula: nil,
+                unit: sample.unit ?? "",
+                minimumValue: nil,
+                maximumValue: nil,
+                verificationStatus: sample.verificationStatus ?? .verified,
+                masterSource: sample.masterSource ?? .bundled,
+                sourceURI: "local://timeline",
+                revision: sample.appliedDefinitionRevision ?? 1
+            )
+        }
+        return resolved
     }
 
     /// 車両プロフィールの動力構成・エネルギー源のみから一般車両分類ラベルを生成します。

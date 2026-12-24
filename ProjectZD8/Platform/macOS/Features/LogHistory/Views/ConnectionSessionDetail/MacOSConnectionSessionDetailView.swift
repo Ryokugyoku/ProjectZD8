@@ -32,6 +32,8 @@ struct MacOSConnectionSessionDetailView: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 表示対象を全端末から削除している途中かを示します。
     let isDeleting: Bool
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
     /// 戻るボタンを表示するかを示します（2 ペイン埋め込み時は `false`、ドリルダウン時は `true`）。
     var showsBackButton = false
     /// 指定車両の PID 設定シートを開くコールバックです。
@@ -170,7 +172,8 @@ struct MacOSConnectionSessionDetailView: View {
             routeAnalysisState: routeAnalysisState,
             sendRouteAnalysis: sendRouteAnalysis,
             roadRegulationReviewState: roadRegulationReviewState,
-            sendRoadRegulationReview: sendRoadRegulationReview
+            sendRoadRegulationReview: sendRoadRegulationReview,
+            showsExperimentalPIDs: showsExperimentalPIDs
         )
     }
 

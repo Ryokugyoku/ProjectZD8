@@ -17,6 +17,8 @@ final class SessionLogAnalysisModel {
     @ObservationIgnored let narrativePort: (any SessionAnalysisNarrativePort)?
     /// 車両一般分類を取得するための登録車両リポジトリです（未注入時は `nil`）。
     @ObservationIgnored let vehicleRepository: (any VehicleRepository)?
+    /// 同義指標の手動採用元設定を読み込むリポジトリです（未注入時は `nil`）。
+    @ObservationIgnored let metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)?
     /// セッションの保存済み走行環境スナップショットを読み込むポートです（未注入時は `nil`）。
     @ObservationIgnored let environmentPort: (any SessionEnvironmentWeatherPort)?
     /// 現在実行中の逐次解析処理です。
@@ -58,6 +60,7 @@ final class SessionLogAnalysisModel {
         rawLogRestored: @escaping @MainActor () -> Void = {},
         narrativePort: (any SessionAnalysisNarrativePort)? = nil,
         vehicleRepository: (any VehicleRepository)? = nil,
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
         environmentPort: (any SessionEnvironmentWeatherPort)? = nil
     ) {
         self.state = state
@@ -66,6 +69,7 @@ final class SessionLogAnalysisModel {
         self.rawLogRestored = rawLogRestored
         self.narrativePort = narrativePort
         self.vehicleRepository = vehicleRepository
+        self.metricPreferenceRepository = metricPreferenceRepository
         self.environmentPort = environmentPort
     }
 
@@ -231,14 +235,15 @@ final class SessionLogAnalysisModel {
                 expectedLoadGeneration: expectedLoadGeneration
             )
             guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
-            try await decodeSessionTimeline(
+            guard let decodingContext = try await decodeSessionTimeline(
                 sessionID: sessionID,
                 expectedAccountGeneration: expectedAccountGeneration,
                 expectedLoadGeneration: expectedLoadGeneration
-            )
-            guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
+            ),
+            isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
             await applyVisualization(
                 sessionID: sessionID,
+                decodingContext: decodingContext,
                 expectedAccountGeneration: expectedAccountGeneration,
                 expectedLoadGeneration: expectedLoadGeneration
             )
@@ -300,9 +305,18 @@ final class SessionLogAnalysisModel {
         sessionID: ConnectionSessionID,
         expectedAccountGeneration: UInt,
         expectedLoadGeneration: UInt
-    ) async throws {
+    ) async throws -> SessionDecodingContext? {
+        let decodingContext = await resolveSessionDecodingContext(for: currentSession)
+        guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else {
+            return nil
+        }
         try await decodeTimeline.execute(
             sessionID: sessionID,
+            vehicleModelCode: decodingContext.vehicleContext.vehicleModelCode,
+            modelYear: decodingContext.vehicleContext.modelYear,
+            vinPrefix: decodingContext.vehicleContext.vinPrefix,
+            transmissionType: decodingContext.vehicleContext.transmissionType,
+            metricPreferences: decodingContext.metricPreferences,
             prepared: { [weak self] count in
                 self?.applyPreparedSampleCount(
                     count,
@@ -320,23 +334,27 @@ final class SessionLogAnalysisModel {
                 )
             }
         )
+        return decodingContext
     }
 
     /// デコード済み時系列から可視化スナップショットと 5 系統観察を構築して状態へ反映します。
     ///
     /// 責務: バックグラウンドでの集計完了後、世代とセッションIDが一致する場合のみ表示結果を確定し、必要時は AI 生成を起動します。
-    /// - Parameters:
-    ///   - sessionID: 反映対象のセッションID。
-    ///   - expectedAccountGeneration: 開始時点のアカウント世代番号。
-    ///   - expectedLoadGeneration: 開始時点の読込世代番号。
     private func applyVisualization(
         sessionID: ConnectionSessionID,
+        decodingContext: SessionDecodingContext,
         expectedAccountGeneration: UInt,
         expectedLoadGeneration: UInt
     ) async {
         let timeline = state.timeline
         let session = currentSession
-        let definitions = (try? decodeTimeline.definitionMap()) ?? [:]
+        guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
+        let definitions = (try? decodeTimeline.definitionMap(
+            vehicleModelCode: decodingContext.vehicleContext.vehicleModelCode,
+            modelYear: decodingContext.vehicleContext.modelYear,
+            vinPrefix: decodingContext.vehicleContext.vinPrefix,
+            transmissionType: decodingContext.vehicleContext.transmissionType
+        )) ?? [:]
         let environmentSnapshot = await loadSavedEnvironmentSnapshot(
             sessionID: sessionID,
             accountIdentifier: accountIdentifier
@@ -345,48 +363,18 @@ final class SessionLogAnalysisModel {
         let result = await buildVisualizationAndObservation(
             from: timeline,
             definitions: definitions,
+            metricPreferences: decodingContext.metricPreferences,
             session: session,
             environmentSnapshot: environmentSnapshot
         )
         guard let result,
               isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
-        state.apply(visualization: result.visualization, observation: result.observation)
+        state.apply(
+            visualization: result.visualization,
+            observation: result.observation,
+            appliedInspectorPresentation: result.inspector
+        )
         startNarrativeGenerationIfNeeded()
-    }
-
-    /// 時系列データから可視化スナップショットと決定論的観察結果をメインスレッド外で構築します。
-    ///
-    /// 責務: キャンセル伝播付きでバックグラウンド集計および 5 系統観察の生成を実行します。
-    /// - Parameters:
-    ///   - timeline: 集計元の時系列サンプル一覧。
-    ///   - definitions: 値域検証用の PID 定義マップ。
-    ///   - session: 対象の接続セッション概要。
-    ///   - environmentSnapshot: 保存済みの走行環境スナップショット。
-    /// - Returns: 生成された可視化スナップショットと観察結果。キャンセル時は `nil`。
-    private func buildVisualizationAndObservation(
-        from timeline: [SessionLogAnalysisState.TimelineSample],
-        definitions: [OBDPIDRequest: OBDPIDDefinition],
-        session: ConnectionSession?,
-        environmentSnapshot: DrivingEnvironmentSnapshot?
-    ) async -> (visualization: SessionLogVisualizationSnapshot, observation: SessionTelemetryObservation)? {
-        let analysisTask = Task.detached(priority: .userInitiated) { () -> (SessionLogVisualizationSnapshot, SessionTelemetryObservation)? in
-            guard !Task.isCancelled else { return nil }
-            let snapshot = SessionLogVisualizationBuilder.build(from: timeline)
-            guard !Task.isCancelled else { return nil }
-            let observation = SessionLogObservationBuilder.buildObservation(
-                from: timeline,
-                definitions: definitions,
-                session: session,
-                estimatedDistanceKilometers: snapshot.performanceSummary.estimatedDistanceKilometers,
-                environmentSnapshot: environmentSnapshot
-            )
-            return Task.isCancelled ? nil : (snapshot, observation)
-        }
-        return await withTaskCancellationHandler {
-            await analysisTask.value
-        } onCancel: {
-            analysisTask.cancel()
-        }
     }
 
     /// ダウンロード進捗率を現在セッション・世代が一致する場合のみ更新します。

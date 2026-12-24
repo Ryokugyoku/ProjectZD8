@@ -157,7 +157,8 @@ struct MacOSDestinationView: View {
                 sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
                 openAnalysisHub: openAnalysisHub,
                 openVehiclePIDSettings: openVehiclePIDSettings,
-                metrics: metrics
+                metrics: metrics,
+                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
             )
         case .maintenance:
             MacOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)

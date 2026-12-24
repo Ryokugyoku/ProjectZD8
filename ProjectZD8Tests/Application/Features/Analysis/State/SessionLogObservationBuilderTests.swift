@@ -264,6 +264,62 @@ final class SessionLogObservationBuilderTests: XCTestCase {
         XCTAssertEqual(fallbackInput.vehicleClassificationLabel, "車両区分未登録")
     }
 
+    /// `.experimental` サンプルが観察結果・注目イベント・走行タイプ・`makeNarrativeInput` から完全に除外され、
+    /// 同義指標（`0x22 0x10D2` vs `0x21 0x17`）が重複排除されることを検証します。
+    ///
+    /// 責務: 未校正 PID の統計/AI 入力汚染防止と、拡張/旧 ATF PID の単一採用を確認します。
+    func testExcludesExperimentalFromObservationAndNarrativeAndDeduplicatesATF() throws {
+        let baseDate = Date(timeIntervalSince1970: 8_000)
+        let extendedATF = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let legacyATF = OBDPIDRequest(service: 0x21, pid: 0x17)
+        let experimentalCoolant = OBDPIDRequest(service: 0x01, pid: 0x05)
+        let rpmRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
+
+        let timeline: [SessionLogAnalysisState.TimelineSample] = [
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 1, observedAt: baseDate, service: 0x01, pid: 0x0C,
+                nameKey: "pid.rpm", value: 1_800, unit: "rpm", payload: [], decodingFailure: nil
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 2, observedAt: baseDate.addingTimeInterval(1), service: 0x01, pid: 0x05,
+                nameKey: "pid.coolant.exp", value: 140.0, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 1, verificationStatus: .experimental
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 3, observedAt: baseDate.addingTimeInterval(2), service: 0x21, pid: 0x17,
+                nameKey: "pid.atf.legacy", value: 82.0, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 1, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 4, observedAt: baseDate.addingTimeInterval(3), service: 0x22, pid: 0x10D2, header: 0x7A3,
+                nameKey: "pid.atf.ext", value: 96.0, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 2, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue
+            )
+        ]
+
+        let inputs = SessionLogObservationBuilder.makeSampleInputs(from: timeline, definitions: [:])
+        XCTAssertEqual(inputs.map(\.request), [rpmRequest, extendedATF])
+        XCTAssertFalse(inputs.contains { $0.request == experimentalCoolant })
+        XCTAssertFalse(inputs.contains { $0.request == legacyATF })
+
+        let observation = SessionLogObservationBuilder.buildObservation(from: timeline, definitions: [:])
+        XCTAssertEqual(observation.totalInputRowCount, 2)
+        XCTAssertNil(observation.metricObservation(for: experimentalCoolant))
+        XCTAssertFalse(observation.highlightEvents.contains { $0.eventKind == .coolantTemperaturePeak })
+        let atfHighlight = try XCTUnwrap(observation.highlightEvents.first { $0.eventKind == .atfTemperaturePeak })
+        XCTAssertEqual(atfHighlight.evidenceValue, 96.0, accuracy: 0.01)
+
+        let narrative = SessionLogObservationBuilder.makeNarrativeInput(from: observation)
+        XCTAssertFalse(narrative.systemFacts.contains { $0.pidLabel == "pid.coolant.exp" })
+        XCTAssertFalse(
+            narrative.highlightEvents.contains {
+                $0.label == SessionTelemetryHighlightEvent.EventKind.coolantTemperaturePeak.localizationKey
+            }
+        )
+    }
+
     private func makeTimelineSample(
         sequence: Int64,
         at observedAt: Date,

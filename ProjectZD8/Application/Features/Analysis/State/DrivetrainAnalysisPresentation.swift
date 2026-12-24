@@ -214,14 +214,16 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
         preferencesFailureKey: String? = nil
     ) -> DrivetrainAnalysisPresentation {
         let drivetrain = snapshot.drivetrain
+        let defs = snapshot.resolvedDefinitions
         let modeSection = buildModeSection(
             drivetrain: drivetrain,
             configuredProfile: vehicleProfile?.analysisPreferences?.transmissionProfile,
             isSavingPreferences: isSavingPreferences,
-            preferencesFailureKey: preferencesFailureKey
+            preferencesFailureKey: preferencesFailureKey,
+            definitions: defs
         )
-        let stepped = drivetrain.steppedResult.map(buildSteppedSection(from:))
-        let cvt = drivetrain.cvtResult.map(buildCVTSection(from:))
+        let stepped = drivetrain.steppedResult.map { buildSteppedSection(from: $0, definitions: defs) }
+        let cvt = drivetrain.cvtResult.map { buildCVTSection(from: $0, definitions: defs) }
         let throttle = buildThrottleSection(drivetrain.throttleResponse, snapshot: snapshot)
         let atf = buildATFSection(drivetrain.atfTemperature, snapshot: snapshot)
         let maintenance = AnalysisMaintenanceCarePresentation.domainSection(
@@ -246,7 +248,8 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
         drivetrain: DrivetrainAnalysisResult,
         configuredProfile: TransmissionAnalysisProfile?,
         isSavingPreferences: Bool,
-        preferencesFailureKey: String?
+        preferencesFailureKey: String?,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> TransmissionModeSection {
         let ratiosText: String? = if let ratios = configuredProfile?.gearRatios, !ratios.isEmpty {
             ratios.map { AnalysisMetricFormatter.fixedDecimal($0, fractionDigits: 3) }.joined(separator: " / ")
@@ -279,14 +282,17 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
             validDrivingDurationText: AnalysisMetricFormatter.durationText(drivetrain.validDrivingDurationSeconds),
             isSavingPreferences: isSavingPreferences,
             preferencesFailureKey: preferencesFailureKey,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: drivetrain.classificationEvidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: drivetrain.classificationEvidence, definitions: definitions)
         )
     }
 
     /// 有段トランスミッション集計セクションを構築します。
     ///
     /// 責務: 各ギア段の滞在時間・比率・回転数レンジを段数昇順で整形します。
-    private static func buildSteppedSection(from result: DrivetrainSteppedAnalysisResult) -> SteppedSection {
+    private static func buildSteppedSection(
+        from result: DrivetrainSteppedAnalysisResult,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
+    ) -> SteppedSection {
         let ratioSourceKey = result.ratioSource == .configuredGearRatios
             ? "analysis.drivetrain.stepped.source.configured"
             : "analysis.drivetrain.stepped.source.clustered"
@@ -313,14 +319,17 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
             totalShiftCount: result.totalShiftCount,
             shiftsPerMinuteText: AnalysisMetricFormatter.optionalUnitText(result.shiftsPerMinute, unit: "/min", fractionDigits: 1),
             gearRows: rows,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: result.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: result.evidence, definitions: definitions)
         )
     }
 
     /// CVT 連続レシオ・張り付き・巡航ドリフトセクションを構築します。
     ///
     /// 責務: 張り付き比率と定速巡航回転数ドリフトの客観的観察指標を整形します。
-    private static func buildCVTSection(from result: DrivetrainCVTAnalysisResult) -> CVTSection {
+    private static func buildCVTSection(
+        from result: DrivetrainCVTAnalysisResult,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
+    ) -> CVTSection {
         let unitKey = result.ratioUnitKind == .effectiveTransmissionRatio
             ? "analysis.drivetrain.cvt.unit.effective_ratio"
             : "analysis.drivetrain.cvt.unit.speed_per_1000rpm"
@@ -338,7 +347,7 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
             ratioStickingDurationText: AnalysisMetricFormatter.durationText(result.ratioStickingDurationSeconds),
             stickingStatusKey: stickingKey,
             cruiseDrift: result.cruiseRPMDrift.map(makeCruiseDriftView(from:)),
-            inspector: AnalysisCalculationInspectorPresentation.build(from: result.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: result.evidence, definitions: definitions)
         )
     }
 
@@ -397,7 +406,7 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
             peakThrottlePercentText: AnalysisMetricFormatter.optionalUnitText(throttle.peakThrottlePercent, unit: "%", fractionDigits: 1),
             stepEventCount: throttle.stepEventCount,
             sampleCount: throttle.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: throttle.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: throttle.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -408,7 +417,9 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
         _ atf: ATFTemperatureSummary?,
         snapshot: AnalysisWorkspaceSnapshot
     ) -> ATFTemperatureSection {
-        let isVisible = atf != nil || snapshot.supportsPID(service: 0x21, pid: 0x17)
+        let isVisible = atf != nil
+            || snapshot.supportsPID(service: 0x21, pid: 0x17)
+            || snapshot.supportsCanonicalMetric(.atFluidTemperature)
         guard let atf else {
             return ATFTemperatureSection(
                 isVisible: isVisible,
@@ -435,7 +446,7 @@ nonisolated struct DrivetrainAnalysisPresentation: Equatable, Sendable {
             highTemperatureRatio: atf.highTemperatureRatio,
             highTemperaturePercentText: AnalysisMetricFormatter.percentText(atf.highTemperatureRatio, fractionDigits: 1),
             sampleCount: atf.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: atf.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: atf.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 

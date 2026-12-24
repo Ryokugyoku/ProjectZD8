@@ -39,6 +39,8 @@ struct IOSConnectionHistoryView: View {
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
     /// 指定車両の PID 設定シートを開くコールバックです。
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
+    /// 実験的 PID（検証用）を表示するかどうかです。
+    var showsExperimentalPIDs: Bool = false
 
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
@@ -197,7 +199,8 @@ struct IOSConnectionHistoryView: View {
                 isDeleting: state.deletingSessionID == session.id,
                 drivingKPIState: drivingKPIState,
                 sendDrivingKPI: sendDrivingKPI,
-                openVehiclePIDSettings: openVehiclePIDSettings
+                openVehiclePIDSettings: openVehiclePIDSettings,
+                showsExperimentalPIDs: showsExperimentalPIDs
             )
         }
     }

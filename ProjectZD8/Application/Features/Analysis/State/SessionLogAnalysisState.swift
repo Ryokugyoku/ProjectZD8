@@ -64,6 +64,16 @@ struct SessionLogAnalysisState: Equatable {
         let decodingFailure: DecodingFailure?
         /// Rawログの単調時刻(ナノ秒)です。旧い行では `nil` です。
         let monotonicNanoseconds: UInt64?
+        /// このサンプルの変換に適用した PID 定義の改訂番号です。
+        let appliedDefinitionRevision: Int?
+        /// このサンプルに適用した PID 定義の校正・検証状態です。
+        let verificationStatus: OBDPIDVerificationStatus?
+        /// このサンプルに適用した PID 定義の共通指標キーです。
+        let canonicalMetricKey: String?
+        /// このサンプルに適用した PID 定義の配信元区分です。
+        let masterSource: OBDPIDMasterSource?
+        /// 実験的 PID 検証表示用の生バイト列です（`.experimental` 時のみ保持してメモリ負荷を抑制します）。
+        let rawPayload: [UInt8]?
 
         /// SwiftUIの行識別子です。
         var id: Int64 { sequence }
@@ -108,7 +118,12 @@ struct SessionLogAnalysisState: Equatable {
             vehicleModelCode: String? = nil,
             payload: [UInt8],
             decodingFailure: DecodingFailure?,
-            monotonicNanoseconds: UInt64? = nil
+            monotonicNanoseconds: UInt64? = nil,
+            appliedDefinitionRevision: Int? = nil,
+            verificationStatus: OBDPIDVerificationStatus? = nil,
+            canonicalMetricKey: String? = nil,
+            masterSource: OBDPIDMasterSource? = nil,
+            rawPayload: [UInt8]? = nil
         ) {
             self.sequence = sequence
             self.observedAt = observedAt
@@ -122,6 +137,11 @@ struct SessionLogAnalysisState: Equatable {
             self.payload = payload
             self.decodingFailure = decodingFailure
             self.monotonicNanoseconds = monotonicNanoseconds
+            self.appliedDefinitionRevision = appliedDefinitionRevision
+            self.verificationStatus = verificationStatus
+            self.canonicalMetricKey = canonicalMetricKey
+            self.masterSource = masterSource
+            self.rawPayload = rawPayload
         }
     }
 
@@ -151,6 +171,8 @@ struct SessionLogAnalysisState: Equatable {
     var relationships: [SessionPIDRelationship] = []
     /// 単一セッションに対する決定論的な5系統観察結果です。
     var observation: SessionTelemetryObservation?
+    /// 単一セッションのデコードに適用した PID 定義リビジョン・採用ソースのインスペクター表示です。
+    var appliedInspectorPresentation: AnalysisCalculationInspectorPresentation?
     /// オンデバイス AI サマリーの生成段階です。
     var narrativePhase: SessionAnalysisNarrativePhase = .idle
     /// 保存元または変換定義の読込失敗を示すキーです。
@@ -203,13 +225,15 @@ struct SessionLogAnalysisState: Equatable {
     ///   - observation: バックグラウンドで構築された決定論的5系統観察結果。
     mutating func apply(
         visualization: SessionLogVisualizationSnapshot,
-        observation: SessionTelemetryObservation? = nil
+        observation: SessionTelemetryObservation? = nil,
+        appliedInspectorPresentation: AnalysisCalculationInspectorPresentation? = nil
     ) {
         pidSeries = visualization.series
         performanceSummary = visualization.performanceSummary
         componentInsights = visualization.componentInsights
         relationships = visualization.relationships
         self.observation = observation
+        self.appliedInspectorPresentation = appliedInspectorPresentation
         phase = .loaded
     }
 

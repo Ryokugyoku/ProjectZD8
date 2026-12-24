@@ -154,6 +154,7 @@ enum ApplicationRootAssembly {
             definitionRepository: definitionRepository,
             repository: storage.sessions,
             vehicleRepository: vehicleRepository,
+            metricPreferenceRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDMetricPreferenceRepository(database: database),
             environmentPort: sessionEnvironmentWeather,
             narrativePort: narrativeGenerator,
             rawLogRestored: { [weak history] in history?.send(.localDataChanged) },
@@ -306,6 +307,7 @@ enum ApplicationRootAssembly {
         definitionRepository: any OBDPIDDefinitionRepository,
         repository: ConnectionSessionStorageDependencies.SessionStorage,
         vehicleRepository: any VehicleRepository,
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
         environmentPort: any SessionEnvironmentWeatherPort,
         narrativePort: any SessionAnalysisNarrativePort,
         rawLogRestored: @escaping @MainActor () -> Void = {},
@@ -326,6 +328,7 @@ enum ApplicationRootAssembly {
             rawLogRestored: rawLogRestored,
             narrativePort: narrativePort,
             vehicleRepository: vehicleRepository,
+            metricPreferenceRepository: metricPreferenceRepository,
             environmentPort: environmentPort
         )
     }

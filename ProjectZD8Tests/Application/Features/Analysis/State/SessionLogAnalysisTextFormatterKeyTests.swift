@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import ProjectZD8
+import ZD8Domain
 
 /// 解析画面のローカライズキーとシンボルの選択(部品・相関・系列名)を検証します。
 @MainActor
@@ -148,5 +149,42 @@ final class SessionLogAnalysisTextFormatterKeyTests: XCTestCase {
         XCTAssertEqual(jaName, "エンジン回転数")
         XCTAssertEqual(enName, "Engine speed")
         XCTAssertEqual(esName, "Régimen del motor")
+    }
+
+    /// 拡張 PID の `pidLabel` 整形と `at_fluid_temperature` 相関案内キーを検証します。
+    ///
+    /// 責務: `7A3 / 22 10D2` 形式の 16 進表記および `0x22 0x10D2` / `canonicalMetricKey` での AT 油温相関案内を確認します。
+    func testExtendedPIDLabelAndCanonicalATFRelationshipGuideKey() {
+        XCTAssertEqual(formatter.pidLabel(service: 0x22, pid: 0x10D2, header: 0x7A3), "7A3 / 22 10D2")
+        XCTAssertEqual(formatter.pidLabel(service: 0x22, pid: 0x10D2, header: nil), "22 10D2")
+
+        let speed = SessionPIDSeries(
+            id: OBDPIDRequest(service: 0x01, pid: 0x0D), nameKey: nil, unit: "km/h", vehicleModelCode: nil,
+            totalPointCount: 1, minimumValue: 40, averageValue: 40, maximumValue: 40, latestValue: 40,
+            interpretationKey: "analysis.trend.guide.speed", points: []
+        )
+        let extATF = SessionPIDSeries(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3), nameKey: nil, unit: "°C", vehicleModelCode: "ZD8",
+            totalPointCount: 1, minimumValue: 80, averageValue: 80, maximumValue: 80, latestValue: 80,
+            interpretationKey: "analysis.trend.guide.zd8_atf",
+            canonicalMetricKey: nil,
+            points: []
+        )
+        let customCanonicalATF = SessionPIDSeries(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10D9, header: 0x7A3), nameKey: nil, unit: "°C", vehicleModelCode: "ZD8",
+            totalPointCount: 1, minimumValue: 80, averageValue: 80, maximumValue: 80, latestValue: 80,
+            interpretationKey: "analysis.trend.guide.zd8_atf",
+            canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+            points: []
+        )
+
+        XCTAssertEqual(
+            formatter.relationshipGuideKey(SessionPIDRelationship(id: "ext", xSeries: speed, ySeries: extATF, points: [])),
+            "analysis.relationship.guide.speed_zd8_atf"
+        )
+        XCTAssertEqual(
+            formatter.relationshipGuideKey(SessionPIDRelationship(id: "canon", xSeries: speed, ySeries: customCanonicalATF, points: [])),
+            "analysis.relationship.guide.speed_zd8_atf"
+        )
     }
 }

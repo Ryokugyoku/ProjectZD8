@@ -92,6 +92,38 @@ final class SessionAnalysisSummaryStatsTests: XCTestCase {
         XCTAssertEqual(fahrenheit.items.map(\.isHighlightedPeak), [false])
     }
 
+    /// 16bit 拡張 `at_fluid_temperature`（`0x22 0x10D2`）系列が `max-atf` へ統合集計されることを検証します。
+    ///
+    /// 責務: `canonicalMetricKey` 一致による `max-atf` 抽出と高温閾値（`110°C`）強調を確認します。
+    func testCanonicalATFluidTemperatureExtendedSeriesIntegratesIntoMaxATF() {
+        let extendedATF = SessionPIDSeries(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3),
+            nameKey: "obd.pid.zd8.atf",
+            unit: "°C",
+            vehicleModelCode: "ZD8",
+            totalPointCount: 3,
+            minimumValue: 85,
+            averageValue: 95,
+            maximumValue: 112.5,
+            latestValue: 112.5,
+            interpretationKey: "analysis.trend.guide.zd8_atf",
+            canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+            points: []
+        )
+
+        let stats = SessionAnalysisSummaryStats(pidSeries: [extendedATF])
+
+        XCTAssertEqual(stats.items, [
+            .init(
+                id: "max-atf",
+                titleKey: "analysis.summary_stats.max_atf",
+                value: 112.5,
+                unit: "°C",
+                isHighlightedPeak: true
+            )
+        ])
+    }
+
     private func makeSeries(
         service: UInt8,
         pid: UInt8,

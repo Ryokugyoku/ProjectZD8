@@ -41,32 +41,55 @@ struct DecodeSessionLogTimelineUseCase {
         Self.definitionLookup(from: try definitionRepository.definitions())
     }
 
+    /// 車両属性を考慮した登録済み PID 定義マップを取得します。
+    ///
+    /// 責務: 型式・年式・VIN・変速機区分に適合する PID 定義マップを返します。
+    func definitionMap(
+        vehicleModelCode: String?,
+        modelYear: Int?,
+        vinPrefix: String?,
+        transmissionType: OBDPIDTransmissionFilter?
+    ) throws -> [OBDPIDRequest: OBDPIDDefinition] {
+        Self.definitionLookup(
+            from: try definitionRepository.definitions(),
+            vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear,
+            vinPrefix: vinPrefix,
+            transmissionType: transmissionType
+        )
+    }
+
     /// 登録済み定義配列から `!isDeprecated` 優先・`revision` 降順の非クラッシュ辞書を構築します。
     ///
     /// 責務: 同一 `(service, pid, header)` に複数条件・改訂の定義があっても決定的に1件へ統合します。
     /// - Parameter definitions: 定義一覧。
     /// - Returns: `OBDPIDRequest` をキーとする解決済み定義辞書。
     static func definitionLookup(from definitions: [OBDPIDDefinition]) -> [OBDPIDRequest: OBDPIDDefinition] {
-        var resolved: [OBDPIDRequest: OBDPIDDefinition] = [:]
-        for definition in definitions {
-            let key = definition.request
-            guard let existing = resolved[key] else {
-                resolved[key] = definition
-                continue
-            }
-            let preferCandidate = (candidate: definition, existing: existing)
-            if preferCandidate.candidate.isDeprecated != preferCandidate.existing.isDeprecated {
-                if !preferCandidate.candidate.isDeprecated { resolved[key] = definition }
-            } else if preferCandidate.candidate.revision > preferCandidate.existing.revision {
-                resolved[key] = definition
-            }
-        }
-        return resolved
+        AnalysisWorkspaceDefinitionResolver.definitionLookup(from: definitions, vehicleContext: nil)
     }
 
-    /// 指定セッションの全Raw PIDを小分けに変換して通知します。
+    /// 車両属性（型式・年式・VIN 接頭辞・変速機区分）を考慮した解決済み定義辞書を構築します。
     ///
-    /// 責務: 1件のセッションRawログを時系列順の変換済みバッチとして順次公開します。
+    /// 責務: 他車種や対象外年式・不一致 VIN/変速機条件を除外し、最適改訂定義を1件へ解決します。
+    static func definitionLookup(
+        from definitions: [OBDPIDDefinition],
+        vehicleModelCode: String?,
+        modelYear: Int?,
+        vinPrefix: String?,
+        transmissionType: OBDPIDTransmissionFilter?
+    ) -> [OBDPIDRequest: OBDPIDDefinition] {
+        let context = AnalysisWorkspaceDefinitionResolver.VehicleContext(
+            fallbackModelCode: vehicleModelCode,
+            explicitModelYear: modelYear,
+            explicitVINPrefix: vinPrefix,
+            explicitTransmissionType: transmissionType
+        )
+        return AnalysisWorkspaceDefinitionResolver.definitionLookup(from: definitions, vehicleContext: context)
+    }
+
+    /// 指定セッションの全Raw PIDを小分けに変換して通知します（既存呼び出し元互換ラッパー）。
+    ///
+    /// 責務: 車両属性未指定の従来呼び出し元に対して最新確定定義での時系列変換を提供します。
     /// - Parameters:
     ///   - sessionID: 解析する保存済み接続セッションID。
     ///   - prepared: Rawログ総件数の読込完了通知。
@@ -77,9 +100,41 @@ struct DecodeSessionLogTimelineUseCase {
         prepared: (Int) -> Void,
         batchDecoded: ([SessionLogAnalysisState.TimelineSample]) -> Void
     ) async throws {
+        try await execute(
+            sessionID: sessionID,
+            vehicleModelCode: nil,
+            modelYear: nil,
+            vinPrefix: nil,
+            transmissionType: nil,
+            metricPreferences: [:],
+            prepared: prepared,
+            batchDecoded: batchDecoded
+        )
+    }
+
+    /// 車両属性と採用元選択を考慮し、指定セッションの全Raw PIDを最新確定定義で小分けに変換します。
+    ///
+    /// 責務: `connection_session_acquisition_*` manifest を一切変更せず、車両適合定義で最新再デコードします。
+    func execute(
+        sessionID: ConnectionSessionID,
+        vehicleModelCode: String?,
+        modelYear: Int?,
+        vinPrefix: String?,
+        transmissionType: OBDPIDTransmissionFilter?,
+        metricPreferences: [String: OBDPIDRequest] = [:],
+        prepared: (Int) -> Void,
+        batchDecoded: ([SessionLogAnalysisState.TimelineSample]) -> Void
+    ) async throws {
+        _ = metricPreferences
         try Task.checkCancellation()
         let definitions = try definitionRepository.definitions()
-        let lookup = Self.definitionLookup(from: definitions)
+        let lookup = Self.definitionLookup(
+            from: definitions,
+            vehicleModelCode: vehicleModelCode,
+            modelYear: modelYear,
+            vinPrefix: vinPrefix,
+            transmissionType: transmissionType
+        )
         prepared(try rawLogRepository.entryCount(for: sessionID))
         var lastSequence: Int64?
         while true {
@@ -135,7 +190,10 @@ struct DecodeSessionLogTimelineUseCase {
         value: Double?,
         failure: SessionLogAnalysisState.TimelineSample.DecodingFailure?
     ) -> SessionLogAnalysisState.TimelineSample {
-        .init(
+        let experimentalRawPayload: [UInt8]? = definition?.verificationStatus == .experimental
+            ? entry.payload
+            : nil
+        return .init(
             sequence: entry.sequence,
             observedAt: entry.observedAt,
             service: entry.service,
@@ -147,7 +205,12 @@ struct DecodeSessionLogTimelineUseCase {
             vehicleModelCode: definition?.vehicleModelCode,
             payload: entry.payload,
             decodingFailure: failure,
-            monotonicNanoseconds: entry.monotonicNanoseconds
+            monotonicNanoseconds: entry.monotonicNanoseconds,
+            appliedDefinitionRevision: definition?.revision,
+            verificationStatus: definition?.verificationStatus,
+            canonicalMetricKey: definition?.canonicalMetricKey,
+            masterSource: definition?.masterSource,
+            rawPayload: experimentalRawPayload
         )
     }
 }

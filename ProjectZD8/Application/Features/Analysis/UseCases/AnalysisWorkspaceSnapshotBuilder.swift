@@ -21,6 +21,12 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         let referenceDate: Date
         /// 期間フィルタ計算に用いるカレンダーです。
         let calendar: Calendar
+        /// 車両属性考慮済みの PID 定義マップです。
+        var resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        /// 車両別の手動採用元選択辞書です。
+        var metricPreferences: [String: OBDPIDRequest] = [:]
+        /// 対応 PID 群がカバーする共通指標キー集合です。
+        var supportedCanonicalMetricKeys: Set<String> = []
     }
 
     /// 共通フィルタ適用・6 系統ポリシー実行・環境/交通規制/整備統合を行い `AnalysisWorkspaceSnapshot` を生成します。
@@ -52,7 +58,8 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         )
         let drivetrainResult = buildDrivetrainResult(
             analyzedSessions: analyzedSessions,
-            profile: input.vehicle.analysisPreferences?.transmissionProfile
+            profile: input.vehicle.analysisPreferences?.transmissionProfile,
+            preferredATFRequest: input.metricPreferences[CanonicalMetricKey.atFluidTemperature.rawValue]
         )
         let drivingResult = buildDrivingResult(analyzedSessions: analyzedSessions)
         let electricalResult = buildElectricalResult(analyzedSessions: analyzedSessions)
@@ -98,6 +105,8 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             roadRegulationSummary: filteredRoadReg,
             maintenanceSummary: input.maintenanceSummary,
             vehicleCapabilities: input.vehicleCapabilities,
+            resolvedDefinitions: input.resolvedDefinitions,
+            supportedCanonicalMetricKeys: input.supportedCanonicalMetricKeys,
             computedAt: input.referenceDate
         )
     }
@@ -177,10 +186,11 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
 
     /// 駆動・トランスミッション解析を実行します。
     ///
-    /// 責務: 車両の手動/自動トランスミッション設定を適用してギア段/CVT・電スロ・AT 油温を算出します。
+    /// 責務: 車両の手動/自動トランスミッション設定と AT 油温採用元選択を適用して集計します。
     private static func buildDrivetrainResult(
         analyzedSessions: [AnalysisCachedSession],
-        profile: TransmissionAnalysisProfile?
+        profile: TransmissionAnalysisProfile?,
+        preferredATFRequest: OBDPIDRequest?
     ) -> DrivetrainAnalysisResult {
         let inputs = analyzedSessions.map { cached in
             DrivetrainAnalysisSessionInput(
@@ -190,7 +200,11 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
                 samples: cached.telemetrySamples
             )
         }
-        return DrivetrainAnalysisPolicy().analyze(sessions: inputs, profile: profile)
+        return DrivetrainAnalysisPolicy().analyze(
+            sessions: inputs,
+            profile: profile,
+            preferredATFRequest: preferredATFRequest
+        )
     }
 
     /// 走行・ドライビング解析を実行します。

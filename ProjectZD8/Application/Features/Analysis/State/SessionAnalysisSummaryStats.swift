@@ -25,6 +25,8 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         let id: String
         /// 参照する OBD Service / PID です。
         let request: OBDPIDRequest
+        /// 同義指標で一致させる共通指標キーです（任意）。
+        let canonicalMetricKey: String?
         /// 項目の見出しを表すローカライズキーです。
         let titleKey: String
         /// PID 定義側の単位が空の場合に補う既定単位です。
@@ -40,6 +42,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "max-rpm",
             request: ConnectionSessionDrivingKPIExtractor.rpmRequest,
+            canonicalMetricKey: nil,
             titleKey: "analysis.summary_stats.max_rpm",
             fallbackUnit: "rpm",
             usesAverage: false,
@@ -50,6 +53,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "avg-speed",
             request: ConnectionSessionDrivingKPIExtractor.speedRequest,
+            canonicalMetricKey: nil,
             titleKey: "analysis.summary_stats.avg_speed",
             fallbackUnit: "km/h",
             usesAverage: true,
@@ -60,6 +64,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "max-speed",
             request: ConnectionSessionDrivingKPIExtractor.speedRequest,
+            canonicalMetricKey: nil,
             titleKey: "analysis.summary_stats.max_speed",
             fallbackUnit: "km/h",
             usesAverage: false,
@@ -70,6 +75,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "max-coolant",
             request: ConnectionSessionDrivingKPIExtractor.coolantTemperatureRequest,
+            canonicalMetricKey: nil,
             titleKey: "analysis.summary_stats.max_coolant",
             fallbackUnit: "°C",
             usesAverage: false,
@@ -80,6 +86,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "max-oil",
             request: ConnectionSessionDrivingKPIExtractor.oilTemperatureRequest,
+            canonicalMetricKey: nil,
             titleKey: "analysis.summary_stats.max_oil",
             fallbackUnit: "°C",
             usesAverage: false,
@@ -90,6 +97,7 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
         Spec(
             id: "max-atf",
             request: OBDPIDRequest(service: 0x21, pid: 0x17),
+            canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
             titleKey: "analysis.summary_stats.max_atf",
             fallbackUnit: "°C",
             usesAverage: false,
@@ -118,7 +126,10 @@ nonisolated struct SessionAnalysisSummaryStats: Equatable, Sendable {
     init(pidSeries: [SessionPIDSeries]) {
         let indexed = Dictionary(pidSeries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.items = Self.specs.compactMap { spec in
-            guard let series = indexed[spec.request], series.totalPointCount > 0 else { return nil }
+            let matchedSeries = spec.canonicalMetricKey.flatMap { metricKey in
+                pidSeries.first { $0.canonicalMetricKey == metricKey }
+            } ?? indexed[spec.request]
+            guard let series = matchedSeries, series.totalPointCount > 0 else { return nil }
             let value = spec.usesAverage ? series.averageValue : series.maximumValue
             guard value.isFinite else { return nil }
             let unit = series.unit.isEmpty ? spec.fallbackUnit : series.unit

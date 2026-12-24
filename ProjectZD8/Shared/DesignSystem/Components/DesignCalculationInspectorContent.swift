@@ -69,11 +69,7 @@ struct DesignCalculationInspectorContent: View {
     /// 使用 PID バッジ一覧セクションです。
     private var pidSection: some View {
         sectionContainer(titleKey: "analysis.inspector.pids.title") {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 148), spacing: DesignSpacingTokens.xs, alignment: .leading)],
-                alignment: .leading,
-                spacing: DesignSpacingTokens.xs
-            ) {
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                 ForEach(item.pidItems) { pid in
                     pidBadge(pid)
                 }
@@ -81,22 +77,39 @@ struct DesignCalculationInspectorContent: View {
         }
     }
 
-    /// 1 件の PID コード＋ラベルバッジを構築します。
+    /// 1 件の PID コード＋ラベル＋定義リビジョンピル＋採用ソース行を構築します。
     ///
-    /// 責務: 等幅 16進コードとローカライズ済みラベルを 1 つのカプセル風行にまとめます。
+    /// 責務: 等幅 16 進コード・名称・等幅シアンリビジョンピル・採用ソースを崩れなく配置します。
     private func pidBadge(_ pid: DesignCalculationInspectorItem.PIDEntry) -> some View {
-        HStack(spacing: DesignSpacingTokens.xs) {
-            Text(verbatim: pid.hexCode)
-                .font(.system(.caption, design: .monospaced).weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(DesignColorTokens.accentCyan)
-            Text(LocalizedStringKey(pid.labelKey))
-                .font(DesignTypographyTokens.caption)
-                .foregroundStyle(DesignColorTokens.textPrimary)
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            HStack(alignment: .center, spacing: DesignSpacingTokens.xs) {
+                Text(verbatim: pid.hexCode)
+                    .font(.system(.caption, design: .monospaced).weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                Text(LocalizedStringKey(pid.labelKey))
+                    .font(DesignTypographyTokens.caption.weight(.medium))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                    .lineLimit(2)
+                Spacer(minLength: DesignSpacingTokens.xs)
+                if let revisionText = pid.revisionText {
+                    Text(verbatim: revisionText)
+                        .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.accentCyan)
+                        .padding(.horizontal, DesignSpacingTokens.sm)
+                        .padding(.vertical, 2)
+                        .background(DesignColorTokens.accentCyan.opacity(0.14), in: Capsule())
+                }
+            }
+            if let sourceKey = pid.sourceKey {
+                Text(LocalizedStringKey(sourceKey))
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+            }
         }
         .padding(.horizontal, DesignSpacingTokens.sm)
         .padding(.vertical, DesignSpacingTokens.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(DesignColorTokens.backgroundGrouped, in: DesignRadiusTokens.shape(DesignRadiusTokens.standard))
         .accessibilityElement(children: .combine)
     }

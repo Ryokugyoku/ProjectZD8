@@ -17,16 +17,34 @@ nonisolated enum AnalysisSessionCacheBuilder {
 
     /// 単一セッションのデコード済み中間キャッシュ要素を構築します。
     ///
-    /// 責務: 1 セッション分の Raw デコード・OBD 外気温・環境要約・電装サンプルを組み立てます。
+    /// 責務: `.experimental` の完全除外、同一セッション内同義指標重複排除、定義ダイジェスト計算を一貫実行します。
     static func makeCachedSession(
         session: ConnectionSession,
         rawEntries: [ConnectionSessionRawLogEntry],
         snapshot: DrivingEnvironmentSnapshot?,
         elevations: [SessionElevationSpeedSample],
         definitions: [OBDPIDRequest: OBDPIDDefinition],
-        evaluator: OBDPIDFormulaEvaluator
+        evaluator: OBDPIDFormulaEvaluator,
+        metricPreferences: [String: OBDPIDRequest] = [:],
+        metricPreferencesDigest: UInt64? = nil,
+        requiredRequests: Set<OBDPIDRequest> = []
     ) -> AnalysisCachedSession {
-        let samples = rawEntries.map { decodeSample($0, definitions: definitions, evaluator: evaluator) }
+        let observedRequests = Set(rawEntries.map(\.request))
+        let verifiedObservedRequests = observedRequests.filter {
+            definitions[$0]?.verificationStatus != .experimental
+        }
+        let adoptedRequests = AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(
+            for: verifiedObservedRequests,
+            definitions: definitions,
+            preferences: metricPreferences
+        )
+        let samples = rawEntries.compactMap { entry -> SessionTelemetrySampleInput? in
+            guard adoptedRequests.contains(entry.request) else { return nil }
+            if definitions[entry.request]?.verificationStatus == .experimental {
+                return nil
+            }
+            return decodeSample(entry, definitions: definitions, evaluator: evaluator)
+        }
         let series = AnalysisTelemetrySeries(samples: samples)
         let obdAmbientValues = series.values(for: OBDPIDRequest(service: 0x01, pid: 0x46))
         let obdAmbient = AnalysisTelemetrySeries.mean(of: obdAmbientValues)
@@ -36,13 +54,22 @@ nonisolated enum AnalysisSessionCacheBuilder {
         let electricalSamples = buildElectricalSamples(from: series)
         let milDistance = series.values(for: OBDPIDRequest(service: 0x01, pid: 0x21)).last
         let clearedDistance = series.values(for: OBDPIDRequest(service: 0x01, pid: 0x31)).last
+        let defDigest = AnalysisWorkspaceDefinitionResolver.definitionDigest(
+            for: observedRequests.union(requiredRequests),
+            definitions: definitions
+        )
+        let prefDigest = metricPreferencesDigest
+            ?? AnalysisWorkspaceDefinitionResolver.metricPreferencesDigest(preferenceMap: metricPreferences)
         let fingerprint = AnalysisSessionFingerprint(
             session: session,
             snapshot: snapshot,
-            elevationSampleCount: elevations.count
+            elevationSampleCount: elevations.count,
+            definitionDigest: defDigest,
+            metricPreferencesDigest: prefDigest
         )
         return AnalysisCachedSession(
             fingerprint: fingerprint,
+            observedPIDRequests: observedRequests,
             session: session,
             telemetrySamples: samples,
             electricalSamples: electricalSamples,
@@ -57,7 +84,7 @@ nonisolated enum AnalysisSessionCacheBuilder {
 
     /// 1 件の Raw ログエントリを定義照合・数式評価済みの `SessionTelemetrySampleInput` へ変換します。
     ///
-    /// 責務: 未定義・未復号・範囲外値の 0 埋めを防ぎつつデコード結果を構築します。
+    /// 責務: 未定義・未復号・範囲外値の 0 埋めを防ぎつつ `canonicalMetricKey` と `verificationStatus` を保持します。
     private static func decodeSample(
         _ entry: ConnectionSessionRawLogEntry,
         definitions: [OBDPIDRequest: OBDPIDDefinition],
@@ -84,6 +111,8 @@ nonisolated enum AnalysisSessionCacheBuilder {
                 vehicleModelCode: definition.vehicleModelCode,
                 minimumValue: definition.minimumValue,
                 maximumValue: definition.maximumValue,
+                canonicalMetricKey: definition.canonicalMetricKey,
+                verificationStatus: definition.verificationStatus,
                 isDecodable: false
             )
         }
@@ -98,6 +127,8 @@ nonisolated enum AnalysisSessionCacheBuilder {
             vehicleModelCode: definition.vehicleModelCode,
             minimumValue: definition.minimumValue,
             maximumValue: definition.maximumValue,
+            canonicalMetricKey: definition.canonicalMetricKey,
+            verificationStatus: definition.verificationStatus,
             isDecodable: true
         )
     }

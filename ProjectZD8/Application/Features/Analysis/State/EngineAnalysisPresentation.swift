@@ -158,6 +158,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
     ) -> EngineAnalysisPresentation {
         let result = snapshot.engineCombustion
         let engineModel = normalizedNonEmpty(vehicleProfile?.engineModel)
+        let defs = snapshot.resolvedDefinitions
         let ltft = buildLTFTSection(
             result.ltftAirDensity,
             snapshot: snapshot,
@@ -166,7 +167,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
         let warmIdle = buildWarmIdleSection(result.warmIdle, snapshot: snapshot)
         let decel = buildDecelSection(result.decelerationVacuum, snapshot: snapshot)
         let ignition = buildIgnitionSection(result.ignitionMargin, snapshot: snapshot)
-        let o2 = buildOxygenSection(result.oxygenSensorFluctuation)
+        let o2 = buildOxygenSection(result.oxygenSensorFluctuation, definitions: defs)
         let maintenance = AnalysisMaintenanceCarePresentation.domainSection(
             for: .engine,
             from: snapshot.maintenanceSummary
@@ -217,7 +218,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
             tendencyDetailKey: "analysis.engine.ltft.tendency.\(ltft.tendency.rawValue).detail",
             weatherCorrectedSampleCount: ltft.weatherCorrectedSampleCount,
             uncorrectedSampleCount: ltft.uncorrectedSampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: ltft.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: ltft.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -240,7 +241,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
             averageSTFTText: AnalysisMetricFormatter.signedPercentText(warmIdle.averageSTFTPercent),
             averageTimingAdvanceText: AnalysisMetricFormatter.optionalUnitText(warmIdle.averageTimingAdvanceDegrees, unit: "°", fractionDigits: 1),
             sampleCount: warmIdle.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: warmIdle.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: warmIdle.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -259,7 +260,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
             minimumMAPText: AnalysisMetricFormatter.optionalUnitText(decel.minimumIntakeManifoldPressureKPa, unit: "kPa", fractionDigits: 1),
             averageMAPText: AnalysisMetricFormatter.optionalUnitText(decel.averageIntakeManifoldPressureKPa, unit: "kPa", fractionDigits: 1),
             sampleCount: decel.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: decel.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: decel.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -279,7 +280,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
             minimumAdvanceText: AnalysisMetricFormatter.optionalUnitText(ignition.minimumTimingAdvanceDegrees, unit: "°", fractionDigits: 1),
             maximumAdvanceText: AnalysisMetricFormatter.optionalUnitText(ignition.maximumTimingAdvanceDegrees, unit: "°", fractionDigits: 1),
             sampleCount: ignition.sampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: ignition.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: ignition.evidence, definitions: snapshot.resolvedDefinitions)
         )
     }
 
@@ -287,7 +288,8 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
     ///
     /// 責務: 上流・下流のいずれか未取得時は非表示とし、揃った場合のみ揺らぎ比と算出根拠を提示します。
     private static func buildOxygenSection(
-        _ o2: EngineCombustionAnalysisResult.OxygenSensorFluctuationObservation?
+        _ o2: EngineCombustionAnalysisResult.OxygenSensorFluctuationObservation?,
+        definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> OxygenSensorSection {
         guard let o2 else {
             return OxygenSensorSection(
@@ -313,7 +315,7 @@ nonisolated struct EngineAnalysisPresentation: Equatable, Sendable {
             fluctuationRatioText: AnalysisMetricFormatter.fixedDecimal(o2.fluctuationRatio, fractionDigits: 2),
             upstreamSampleCount: o2.upstreamSampleCount,
             downstreamSampleCount: o2.downstreamSampleCount,
-            inspector: AnalysisCalculationInspectorPresentation.build(from: o2.evidence)
+            inspector: AnalysisCalculationInspectorPresentation.build(from: o2.evidence, definitions: definitions)
         )
     }
 

@@ -18,7 +18,9 @@ enum IOSAnalysisInspectorAdapter {
             DesignCalculationInspectorItem.PIDEntry(
                 id: pid.id,
                 hexCode: pid.hexCode,
-                labelKey: pid.labelKey
+                labelKey: pid.labelKey,
+                revisionText: pid.revisionText,
+                sourceKey: pid.masterSourceKey
             )
         }
         let thresholds = presentation.referenceThresholds.map { threshold in

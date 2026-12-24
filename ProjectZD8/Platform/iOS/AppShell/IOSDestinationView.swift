@@ -180,7 +180,8 @@ struct IOSDestinationView: View {
             sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
             drivingKPIState: drivingKPIState,
             sendDrivingKPI: sendDrivingKPIAction,
-            openVehiclePIDSettings: openVehiclePIDSettings
+            openVehiclePIDSettings: openVehiclePIDSettings,
+            showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
         )
     }
 
