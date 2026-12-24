@@ -76,7 +76,7 @@ final class OBDPIDSingleRequestReaderTests: XCTestCase {
     /// 責務: 車種専用定義が標準経路を使わず、応答の有無とエラーが分類されることを確認します。
     func testVehicleSpecificPIDUsesDedicatedPath() async {
         let specific = vehicleSpecificDefinition
-        let specificRequest = OBDPIDRequest(service: specific.service, pid: specific.pid)
+        let specificRequest = specific.request
         let cases: [(Result<[OBDPIDRequest: [UInt8]], any Error>, OBDPIDRequestTransportOutcome)] = [
             (.success([specificRequest: [9, 8, 7, 6]]), .responded([9, 8, 7, 6])),
             (.success([:]), .unclassifiedResponse),

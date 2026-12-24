@@ -68,6 +68,36 @@ struct ProductDatabaseRepositoryFactory {
         }
     }
 
+    /// 車両別拡張PID初回プローブ状態の保存先を生成します。
+    ///
+    /// 責務: プローブ状態と確定結果の永続化を利用可能なGRDB実装または明示的な利用不能境界へ変換します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: プローブ状態 Repository。準備失敗時は利用不能Repository。
+    func makeVehiclePIDProbeStateRepository(
+        database: ApplicationDatabaseConnection
+    ) -> any VehiclePIDProbeStateRepository {
+        prepare(.vehiclePIDProbeStates) {
+            try GRDBVehiclePIDProbeStateRepository(databaseQueue: database.databaseQueue())
+        } unavailable: {
+            UnavailableVehiclePIDProbeStateRepository()
+        }
+    }
+
+    /// Public DB 共通PIDマスタ同期状態の保存先を生成します。
+    ///
+    /// 責務: 型式別同期状態とネガティブキャッシュの永続化を利用可能なGRDB実装または利用不能境界へ変換します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: Public DB 同期状態 Repository。準備失敗時は利用不能Repository。
+    func makePublicPIDMasterSyncStateRepository(
+        database: ApplicationDatabaseConnection
+    ) -> any PublicPIDMasterSyncStateRepository {
+        prepare(.publicPIDMasterSyncStates) {
+            try GRDBPublicPIDMasterSyncStateRepository(databaseQueue: database.databaseQueue())
+        } unavailable: {
+            UnavailablePublicPIDMasterSyncStateRepository()
+        }
+    }
+
     /// 整備記録の保存先を生成します。
     ///
     /// 責務: 整備記録の永続化を利用可能なGRDB実装または明示的な利用不能境界へ変換します。

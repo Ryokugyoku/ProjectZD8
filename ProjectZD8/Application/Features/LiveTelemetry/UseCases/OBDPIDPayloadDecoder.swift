@@ -50,11 +50,12 @@ nonisolated struct OBDPIDPayloadDecoder: Sendable {
     /// - Returns: 表示用の数値観測。
     private func makeSample(value: Double, definition: OBDPIDDefinition, observedAt: Date) -> OBDPIDSample {
         OBDPIDSample(
-            request: OBDPIDRequest(service: definition.service, pid: definition.pid),
+            request: definition.request,
             nameKey: definition.nameKey,
             value: value,
             unit: definition.unit,
             vehicleModelCode: definition.vehicleModelCode,
+            canonicalMetricKey: definition.canonicalMetricKey,
             observedAt: observedAt,
             summaryKey: definition.summaryKey,
             highValueKey: definition.highValueKey,

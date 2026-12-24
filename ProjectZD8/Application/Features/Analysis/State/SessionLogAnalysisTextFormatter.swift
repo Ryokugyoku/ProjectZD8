@@ -123,7 +123,7 @@ struct SessionLogAnalysisTextFormatter {
     /// - Returns: 定義名。定義名が無ければ Service/PID 識別子。
     func seriesName(_ series: SessionPIDSeries) -> String {
         series.nameKey.map { bundle.localizedString(forKey: $0, value: nil, table: nil) }
-            ?? pidLabel(service: series.id.service, pid: series.id.pid)
+            ?? pidLabel(service: series.id.service, pid: series.id.pid, header: series.id.header)
     }
 
     /// 散布図の2軸名を短い組名へ変換します。
@@ -137,12 +137,16 @@ struct SessionLogAnalysisTextFormatter {
 
     /// PID 識別子を16進表現へ変換します。
     ///
-    /// 責務: 1件の Service/PID をローカライズ可能な表示識別子へ変換します。
+    /// 責務: 1件の Service/PID/ヘッダーをローカライズ可能な表示識別子へ変換します。
     /// - Parameters:
     ///   - service: OBD Service 番号。
-    ///   - pid: Service 内 PID 番号。
-    /// - Returns: Service と PID を16進表記した文字列。
-    func pidLabel(service: UInt8, pid: UInt8) -> String {
+    ///   - pid: Service 内 PID 番号（`0...65535`）。
+    ///   - header: 送信先 ECU ヘッダー（標準 PID 時は `nil`）。
+    /// - Returns: Service と PID（または拡張 DID＋ECU ヘッダー）を16進表記した文字列。
+    func pidLabel(service: UInt8, pid: UInt16, header: UInt16? = nil) -> String {
+        if service == 0x22 || pid > 0xFF || header != nil {
+            return OBDPIDRequest(service: service, pid: pid, header: header).formattedCode
+        }
         let format = bundle.localizedString(forKey: "analysis.pid.identifier", value: nil, table: nil)
         return String(format: format, locale: locale, service, pid)
     }

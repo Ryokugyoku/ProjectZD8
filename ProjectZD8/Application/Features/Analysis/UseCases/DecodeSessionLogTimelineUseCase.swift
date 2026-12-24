@@ -38,11 +38,30 @@ struct DecodeSessionLogTimelineUseCase {
     /// - Returns: Service/PID で索引化した PID 定義マップ。
     /// - Throws: 定義リポジトリの読込エラー。
     func definitionMap() throws -> [OBDPIDRequest: OBDPIDDefinition] {
-        let definitions = try definitionRepository.definitions()
-        return Dictionary(
-            definitions.map { (OBDPIDRequest(service: $0.service, pid: $0.pid), $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        Self.definitionLookup(from: try definitionRepository.definitions())
+    }
+
+    /// 登録済み定義配列から `!isDeprecated` 優先・`revision` 降順の非クラッシュ辞書を構築します。
+    ///
+    /// 責務: 同一 `(service, pid, header)` に複数条件・改訂の定義があっても決定的に1件へ統合します。
+    /// - Parameter definitions: 定義一覧。
+    /// - Returns: `OBDPIDRequest` をキーとする解決済み定義辞書。
+    static func definitionLookup(from definitions: [OBDPIDDefinition]) -> [OBDPIDRequest: OBDPIDDefinition] {
+        var resolved: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        for definition in definitions {
+            let key = definition.request
+            guard let existing = resolved[key] else {
+                resolved[key] = definition
+                continue
+            }
+            let preferCandidate = (candidate: definition, existing: existing)
+            if preferCandidate.candidate.isDeprecated != preferCandidate.existing.isDeprecated {
+                if !preferCandidate.candidate.isDeprecated { resolved[key] = definition }
+            } else if preferCandidate.candidate.revision > preferCandidate.existing.revision {
+                resolved[key] = definition
+            }
+        }
+        return resolved
     }
 
     /// 指定セッションの全Raw PIDを小分けに変換して通知します。
@@ -60,7 +79,7 @@ struct DecodeSessionLogTimelineUseCase {
     ) async throws {
         try Task.checkCancellation()
         let definitions = try definitionRepository.definitions()
-        let lookup = Dictionary(uniqueKeysWithValues: definitions.map { (OBDPIDRequest(service: $0.service, pid: $0.pid), $0) })
+        let lookup = Self.definitionLookup(from: definitions)
         prepared(try rawLogRepository.entryCount(for: sessionID))
         var lastSequence: Int64?
         while true {
@@ -88,7 +107,7 @@ struct DecodeSessionLogTimelineUseCase {
         _ entry: ConnectionSessionRawLogEntry,
         definitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> SessionLogAnalysisState.TimelineSample {
-        guard let definition = definitions[OBDPIDRequest(service: entry.service, pid: entry.pid)] else {
+        guard let definition = definitions[entry.request] else {
             return sample(for: entry, definition: nil, value: nil, failure: .missingDefinition)
         }
         guard definition.isDecodable else {
@@ -121,6 +140,7 @@ struct DecodeSessionLogTimelineUseCase {
             observedAt: entry.observedAt,
             service: entry.service,
             pid: entry.pid,
+            header: entry.header,
             nameKey: definition?.nameKey,
             value: value,
             unit: definition?.unit,

@@ -12,7 +12,7 @@ final class LiveTelemetrySamplePresentationSupportTests: XCTestCase {
 
     private func makeSample(service: UInt8, pid: UInt8, value: Double, modelCode: String? = nil) -> OBDPIDSample {
         OBDPIDSample(
-            request: OBDPIDRequest(service: service, pid: pid),
+            request: OBDPIDRequest(service: service, pid: UInt16(pid)),
             nameKey: "pid.\(service).\(pid)",
             value: value,
             unit: "km",

@@ -15,7 +15,7 @@ enum TestSessionLogAnalysisFixtures {
     /// - Returns: 検証用のPID系列。
     static func makeSeries(service: UInt8, pid: UInt8, nameKey: String? = nil, unit: String = "u") -> SessionPIDSeries {
         SessionPIDSeries(
-            id: OBDPIDRequest(service: service, pid: pid),
+            id: OBDPIDRequest(service: service, pid: UInt16(pid)),
             nameKey: nameKey,
             unit: unit,
             vehicleModelCode: nil,

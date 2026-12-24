@@ -58,6 +58,9 @@ extension GRDBConnectionSessionRepository {
                 manifestDigest: transfer.manifestDigest,
                 existing: existing.session.rawLogSummary
             )
+            if package.entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+                restored.requiresExtendedPIDFormat = true
+            }
             try ConnectionSessionRecord(
                 session: restored,
                 metadataPendingPublish: existing.record.metadataPendingPublish
@@ -215,6 +218,7 @@ extension GRDBConnectionSessionRepository {
                 && storedEntry.batchElapsedNanoseconds == transferredEntry.batchElapsedNanoseconds
                 && storedEntry.service == transferredEntry.service
                 && storedEntry.pid == transferredEntry.pid
+                && storedEntry.header == transferredEntry.header
                 && storedEntry.payload == transferredEntry.payload
         }
     }

@@ -83,17 +83,28 @@ enum VehiclePIDSelectionContent {
     ) -> Bool {
         guard !query.isEmpty else { return true }
         let name = item.nameKey.map(localizedName) ?? ""
+        let pidHex = (item.id.service == 0x22 || item.id.pid > 0xFF)
+            ? String(format: "%04X", item.id.pid)
+            : String(format: "%02X", item.id.pid)
         return name.localizedCaseInsensitiveContains(query)
             || servicePIDText(item.id).localizedCaseInsensitiveContains(query)
-            || String(format: "%02X", item.id.pid).localizedCaseInsensitiveContains(query)
+            || item.id.formattedCode.localizedCaseInsensitiveContains(query)
+            || pidHex.localizedCaseInsensitiveContains(query)
     }
 
-    /// Service と PID を固定幅 16 進表記へ変換します。
+    /// Service と PID/DID・任意送信ヘッダーを固定幅 16 進表記へ変換します。
     ///
-    /// 責務: 1 件の OBD 読取要求を等幅表示・検索向けの標準ラベルへ整形します。
-    /// - Parameter request: 表示対象の Service / PID 要求。
-    /// - Returns: `MODE 01 · PID 0C` 形式の文字列。
+    /// 責務: 標準 1 バイト PID は `MODE 01 · PID 0C`、拡張 2 バイト DID や送信ヘッダー付き要求は ECU・DID 表記へ整形します。
+    /// - Parameter request: 表示対象の Service / PID / ヘッダー要求。
+    /// - Returns: 等幅表示・検索向けの識別子ラベル文字列。
     static func servicePIDText(_ request: OBDPIDRequest) -> String {
-        String(format: "MODE %02X · PID %02X", request.service, request.pid)
+        let isExtendedPID = request.service == 0x22 || request.pid > 0xFF
+        let pidText = isExtendedPID
+            ? String(format: "%04X", request.pid)
+            : String(format: "%02X", request.pid)
+        let kind = request.service == 0x22 ? "DID" : "PID"
+        let base = String(format: "MODE %02X · %@ %@", request.service, kind, pidText)
+        guard let header = request.header else { return base }
+        return String(format: "ECU %03X · %@", header, base)
     }
 }

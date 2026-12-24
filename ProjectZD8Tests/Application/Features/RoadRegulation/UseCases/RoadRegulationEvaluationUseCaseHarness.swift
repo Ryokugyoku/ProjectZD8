@@ -77,7 +77,7 @@ final class RoadRegulationEvaluationUseCaseHarness {
                 observedAt: Self.baseDate.addingTimeInterval(Double(index)),
                 batchElapsedNanoseconds: 0,
                 service: 0x01,
-                pid: pid,
+                pid: UInt16(pid),
                 payload: [kph],
                 monotonicNanoseconds: UInt64((Self.monotonicStartSeconds + Double(index)) * 1_000_000_000)
             )

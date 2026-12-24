@@ -233,7 +233,7 @@ final class GRDBConnectionSessionAcquisitionRepositoryTests: XCTestCase {
                 arguments: [key]
             ))
             XCTAssertThrowsError(try database.execute(
-                sql: "INSERT INTO connection_session_acquisition_ordered_pids VALUES (?, 2, 1, 12)",
+                sql: "INSERT INTO connection_session_acquisition_ordered_pids (sessionID, ordinal, service, pid) VALUES (?, 2, 1, 12)",
                 arguments: [key]
             ))
             XCTAssertThrowsError(try database.execute(
@@ -283,29 +283,25 @@ final class GRDBConnectionSessionAcquisitionRepositoryTests: XCTestCase {
                     """,
                 arguments: [key]
             )
+            let cols = "(sessionID, service, pid, capabilitySupport, isCollectionEnabled, definitionRevision, " +
+                "requiredByteCount, formulaCanonicalizationVersion, formulaExpression, unit, validityRangeKind, minimumValue, maximumValue)"
             try database.execute(
-                sql: """
-                    INSERT INTO connection_session_acquisition_pid_definitions VALUES
-                    (?, 1, 12, 'supported', 1, 1, 2, 1, 'A', 'rpm', 'notDeclared', NULL, NULL)
-                    """,
+                sql: "INSERT INTO connection_session_acquisition_pid_definitions \(cols) " +
+                    "VALUES (?, 1, 12, 'supported', 1, 1, 2, 1, 'A', 'rpm', 'notDeclared', NULL, NULL)",
                 arguments: [key]
             )
             XCTAssertThrowsError(try database.execute(
-                sql: """
-                    INSERT INTO connection_session_acquisition_pid_definitions VALUES
-                    (?, 1, 13, 'supported', 1, 1, 1, 1, 'A', 'unit', 'inclusive', NULL, NULL)
-                    """,
+                sql: "INSERT INTO connection_session_acquisition_pid_definitions \(cols) " +
+                    "VALUES (?, 1, 13, 'supported', 1, 1, 1, 1, 'A', 'unit', 'inclusive', NULL, NULL)",
                 arguments: [key]
             ))
             XCTAssertThrowsError(try database.execute(
-                sql: """
-                    INSERT INTO connection_session_acquisition_pid_definitions VALUES
-                    (?, 1, 14, 'supported', 1, 1, 1, 1, 'A', 'unit', 'notDeclared', 0, 1)
-                    """,
+                sql: "INSERT INTO connection_session_acquisition_pid_definitions \(cols) " +
+                    "VALUES (?, 1, 14, 'supported', 1, 1, 1, 1, 'A', 'unit', 'notDeclared', 0, 1)",
                 arguments: [key]
             ))
             try database.execute(
-                sql: "INSERT INTO connection_session_acquisition_ordered_pids VALUES (?, 1, 1, 12)",
+                sql: "INSERT INTO connection_session_acquisition_ordered_pids (sessionID, ordinal, service, pid) VALUES (?, 1, 1, 12)",
                 arguments: [key]
             )
             try database.execute(
@@ -317,11 +313,11 @@ final class GRDBConnectionSessionAcquisitionRepositoryTests: XCTestCase {
                 arguments: [key]
             ))
             XCTAssertThrowsError(try database.execute(
-                sql: "INSERT INTO connection_session_acquisition_ordered_pids VALUES (?, 1, 1, 12)",
+                sql: "INSERT INTO connection_session_acquisition_ordered_pids (sessionID, ordinal, service, pid) VALUES (?, 1, 1, 12)",
                 arguments: [key]
             ))
             XCTAssertThrowsError(try database.execute(
-                sql: "INSERT INTO connection_session_acquisition_ordered_pids VALUES (?, 2, 1, 12)",
+                sql: "INSERT INTO connection_session_acquisition_ordered_pids (sessionID, ordinal, service, pid) VALUES (?, 2, 1, 12)",
                 arguments: [key]
             ))
         }

@@ -165,7 +165,7 @@ nonisolated enum SessionLogVisualizationBuilder {
     static func series(from timeline: [SessionLogAnalysisState.TimelineSample]) -> [SessionPIDSeries] {
         let decoded = timeline.compactMap { sample -> (OBDPIDRequest, SessionLogAnalysisState.TimelineSample, Double)? in
             guard let value = sample.value else { return nil }
-            return (.init(service: sample.service, pid: sample.pid), sample, value)
+            return (sample.request, sample, value)
         }
         return Dictionary(grouping: decoded, by: { $0.0 })
             .map { request, samples in
@@ -188,9 +188,8 @@ nonisolated enum SessionLogVisualizationBuilder {
                 )
             }
             .sorted { lhs, rhs in
-                lhs.id.service == rhs.id.service
-                    ? lhs.id.pid < rhs.id.pid
-                    : lhs.id.service < rhs.id.service
+                (lhs.id.service, lhs.id.pid, lhs.id.header.map(Int.init) ?? -1)
+                    < (rhs.id.service, rhs.id.pid, rhs.id.header.map(Int.init) ?? -1)
             }
     }
 
@@ -267,7 +266,7 @@ nonisolated enum SessionLogVisualizationBuilder {
         from timeline: [SessionLogAnalysisState.TimelineSample]
     ) -> [SessionPIDSeries.Point] {
         timeline.compactMap { sample in
-            guard sample.service == request.service, sample.pid == request.pid,
+            guard sample.request == request,
                   let value = sample.value, value.isFinite else { return nil }
             return SessionPIDSeries.Point(id: sample.sequence, observedAt: sample.observedAt, value: value)
         }

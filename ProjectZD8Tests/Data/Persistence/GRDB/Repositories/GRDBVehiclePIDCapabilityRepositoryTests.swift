@@ -102,11 +102,11 @@ final class GRDBVehiclePIDCapabilityRepositoryTests: XCTestCase {
 
     /// PID範囲外の保存行も明示的な失敗にします。
     ///
-    /// 責務: 車両IDが有効でもPIDがUInt8範囲外なら復元せずエラーにすることを確認します。
+    /// 責務: 車両IDが有効でもPIDがUInt16範囲外なら復元せずエラーにすることを確認します。
     func testCapabilitiesThrowsForOutOfRangePID() throws {
         let queue = try DatabaseQueue()
         let repository = try GRDBVehiclePIDCapabilityRepository(databaseQueue: queue)
-        try insertRaw(queue, vehicleID: vehicleID.rawValue.uuidString.lowercased(), service: 1, pid: 256)
+        try insertRaw(queue, vehicleID: vehicleID.rawValue.uuidString.lowercased(), service: 1, pid: 70_000)
 
         XCTAssertThrowsError(try repository.capabilities(for: vehicleID)) { error in
             XCTAssertTrue(error is DatabaseError)
@@ -231,7 +231,7 @@ final class GRDBVehiclePIDCapabilityRepositoryTests: XCTestCase {
     /// - Parameter pid: Service 01 PID番号。
     /// - Returns: 固定車両へ属する対応PID設定。
     private func capability(pid: UInt8) -> VehiclePIDCapability {
-        .init(vehicleID: vehicleID, request: .init(service: 0x01, pid: pid), isCollectionEnabled: true, discoveredAt: Date(timeIntervalSince1970: 100))
+        .init(vehicleID: vehicleID, request: .init(service: 0x01, pid: UInt16(pid)), isCollectionEnabled: true, discoveredAt: Date(timeIntervalSince1970: 100))
     }
 
     /// 主テスト車両IDです。

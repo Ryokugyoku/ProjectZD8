@@ -28,7 +28,7 @@ enum RouteAnalysisTimelineSampleFixtures {
             sequence: sequence,
             observedAt: observedAt,
             service: service,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: nil,
             value: value,
             unit: unit,

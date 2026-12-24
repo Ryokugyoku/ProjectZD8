@@ -20,7 +20,7 @@ enum LiveTelemetryTestDefinitions {
     static func standard(_ pid: UInt8, maximumValue: Double = 255) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: "test.pid.\(pid)",
             requiredByteCount: 1,
             formula: "A",
@@ -43,11 +43,11 @@ enum LiveTelemetryTestDefinitions {
 
     /// 定義から要求を取り出します。
     ///
-    /// 責務: 定義のService/PIDを要求へ変換します。
+    /// 責務: 定義のService/PID/送信ヘッダーを要求へ変換します。
     /// - Parameter definition: PID定義。
-    /// - Returns: 同じService/PIDの要求。
+    /// - Returns: 同じService/PID/送信ヘッダーの要求。
     static func request(_ definition: OBDPIDDefinition) -> OBDPIDRequest {
-        OBDPIDRequest(service: definition.service, pid: definition.pid)
+        definition.request
     }
 
     /// Service 01 の要求を生成します。
@@ -56,7 +56,7 @@ enum LiveTelemetryTestDefinitions {
     /// - Parameter pid: Service 01 内のPID番号。
     /// - Returns: 要求。
     static func request(_ pid: UInt8) -> OBDPIDRequest {
-        OBDPIDRequest(service: 0x01, pid: pid)
+        OBDPIDRequest(service: 0x01, pid: UInt16(pid))
     }
 
     /// 定義ごとに収集有効の対応済みcapabilityを生成します。

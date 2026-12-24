@@ -11,7 +11,8 @@ nonisolated enum ConnectionSessionAcquisitionEvidenceSchema {
         try createManifestAndDefinitionTables(in: database)
         try createOrderedPIDAndRawBoundaryTables(in: database)
         try createManifestUpdateGuard(in: database)
-        try createDefinitionAndOrderedPIDGuards(in: database)
+        try createPIDDefinitionAndOrderedPIDGuards(in: database)
+        try createRawBoundaryUpdateGuard(in: database)
         try createBoundaryInsertGuards(in: database)
     }
 
@@ -145,12 +146,12 @@ nonisolated enum ConnectionSessionAcquisitionEvidenceSchema {
             """)
     }
 
-    /// PID定義・要求順・Raw境界の不変性triggerを作成します。
+    /// PID定義・要求順の不変性triggerを作成します。
     ///
-    /// 責務: 封印後のinsertと全updateを拒否するtriggerを追加します。
+    /// 責務: 封印後のinsertと全updateを拒否するtriggerを追加し、マイグレーション再作成からも再利用可能にします。
     /// - Parameter database: SQLite接続。
     /// - Throws: 文の実行に失敗した場合のGRDBエラー。
-    private static func createDefinitionAndOrderedPIDGuards(in database: Database) throws {
+    static func createPIDDefinitionAndOrderedPIDGuards(in database: Database) throws {
         try database.execute(sql: """
             CREATE TRIGGER acquisition_pid_definition_insert_guard
             BEFORE INSERT ON connection_session_acquisition_pid_definitions
@@ -177,7 +178,16 @@ nonisolated enum ConnectionSessionAcquisitionEvidenceSchema {
             BEGIN
                 SELECT RAISE(ABORT, 'acquisition ordered PID is immutable');
             END;
+            """)
+    }
 
+    /// Raw境界の更新不変性triggerを作成します。
+    ///
+    /// 責務: Raw開始/終了境界に対する全updateを拒否するtriggerを追加します。
+    /// - Parameter database: SQLite接続。
+    /// - Throws: 文の実行に失敗した場合のGRDBエラー。
+    private static func createRawBoundaryUpdateGuard(in database: Database) throws {
+        try database.execute(sql: """
             CREATE TRIGGER acquisition_raw_boundary_update_guard
             BEFORE UPDATE ON connection_session_acquisition_raw_boundaries
             BEGIN

@@ -1,3 +1,5 @@
+import ZD8Domain
+
 /// Production取得証拠へ適用する明示的な契約version authorityです。
 nonisolated struct ProductionConnectionSessionAcquisitionConfiguration: Sendable {
     /// manifest構造versionです。
@@ -20,6 +22,25 @@ nonisolated struct ProductionConnectionSessionAcquisitionConfiguration: Sendable
         pollingPolicyVersion: 2,
         modelInputManifestVersion: 1,
         formulaCanonicalizationVersion: 1
+    )
+
+    /// 拡張PID（UDS 0x22）3段階ポーリングへ対応したPhase 5 Production契約です。
+    ///
+    /// polling policy契約は `.high` / `.normal` / `.low` の3階層ポーリングを適用する version 3 です。
+    static let phase5 = ProductionConnectionSessionAcquisitionConfiguration(
+        manifestVersion: 1,
+        schemaContractVersion: 1,
+        pollingPolicyVersion: 3,
+        modelInputManifestVersion: 1,
+        formulaCanonicalizationVersion: 1
+    )
+
+    /// 互換性検証で現行 reader が理解できる契約 version 集合です。
+    static let supportedContractVersions = SupportedAcquisitionContractVersions(
+        manifestVersions: [1],
+        schemaContractVersions: [1],
+        pollingPolicyVersions: [2, 3],
+        modelInputManifestVersions: [1]
     )
 
     /// 各version authorityを固定します。

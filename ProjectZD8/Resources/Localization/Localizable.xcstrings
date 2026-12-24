@@ -34883,6 +34883,1190 @@
         }
       }
     },
+    "obd.pid.zd8.22.101E.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip Counter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トリップカウンター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1024.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front-Right Wheel Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右前車輪速"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1025.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front-Left Wheel Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左前車輪速"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1026.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rear-Right Wheel Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右後車輪速"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1027.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rear-Left Wheel Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左後車輪速"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1029.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare together with individual wheel speeds and vehicle speed during cornering."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋回時は4輪車輪速や車速と合わせて変化を比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1029.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large positive values indicate steering turned further in one direction. Check alignment and straight-ahead zero point if values are offset while driving straight."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絶対値が大きいほど大きく操舵されている状態です。直進走行中に原点が大きくずれている場合はアライメントや舵角センサー中立点を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1029.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large negative values indicate steering turned further in the opposite direction. Near zero corresponds to straight-ahead driving."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "負の絶対値が大きいほど逆方向へ操舵されている状態です。0°付近が直進状態に対応します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1029.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steering Angle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステアリング舵角"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1029.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steering wheel angle reported by the ZD8 steering/ABS ECU (positive or negative from center)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZD8の操舵・ABS系ECUが報告するステアリング舵角（直進基準の符号付き角度）です。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10A5.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auxiliary Odometer Candidate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オドメーター補助候補"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10AB.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Radiator Fan Control"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラジエーターファン制御"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10B2.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternator Duty"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オルタネーターデューティ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10B4.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake VVT Actual Angle (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気VVT実角（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10B5.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake VVT Actual Angle (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気VVT実角（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10B6.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake OCV Duty (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気OCVデューティ（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10B7.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake OCV Duty (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気OCVデューティ（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10CB.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turbine Speed (TCM)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タービン回転数（TCM）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10D2.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with coolant temperature, engine oil temperature, and sustained load duration."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冷却水温やエンジン油温、高負荷走行の継続時間と合わせて比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10D2.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sustained high fluid temperature increases transmission thermal load. Reduce load safely and inspect if warnings appear."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高油温の持続はATの熱負荷を高めます。安全に負荷を下げ、警告表示時は点検を受けてください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10D2.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low values reflect cold-start or ambient temperature. Allow normal warm-up before high-load driving."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低値は冷間始動直後や外気温の影響を反映します。高負荷走行前は十分に暖機状態を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10D2.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AT Fluid Temperature"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ATフルード油温"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10D2.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic transmission fluid temperature reported by the ZD8 transmission ECU."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZD8変速機ECUが報告するATフルード油温です。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E3.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruise Set Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クルーズ設定速度"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E5.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with session duration and vehicle speed integration."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "セッション走行時間や車速推移と合わせて確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E5.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A high value alone does not indicate a fault; it represents cumulative vehicle distance."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "値の大きさ自体は異常ではなく累積走行距離を示します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E5.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare start and end values within the same session."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同一セッション内の開始値と終了値の差分を確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E5.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vehicle Distance (ZD8)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "総走行距離（ZD8）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10E5.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZD8 cumulative vehicle distance reported by the engine ECU (used when standard odometer PID 01 A6 is unavailable)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エンジンECUが報告するZD8専用の累積走行距離です（標準PID 01 A6非対応時のフォールバックに使用）。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10EC.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust VVT Actual Angle (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気VVT実角（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10ED.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust VVT Actual Angle (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気VVT実角（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10EE.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust OCV Duty (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気OCVデューティ（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.10EF.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust OCV Duty (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気OCVデューティ（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.110B.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 1 Roughness Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第1気筒ラフネスモニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.110C.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 2 Roughness Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第2気筒ラフネスモニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.110D.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 3 Roughness Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第3気筒ラフネスモニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.110E.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 4 Roughness Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第4気筒ラフネスモニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1121.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target Engine Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目標エンジン回転数"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.11BE.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake VVT Cleaning Recovery Counter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気VVTクリーニング回復カウンター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.11BF.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust VVT Cleaning Recovery Counter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気VVTクリーニング回復カウンター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.11D0.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knock Signal"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノック信号"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1231.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruise Main Switch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クルーズメインスイッチ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1232.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruise Set/Coast Switch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クルーズ セット/コースト スイッチ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1233.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with vehicle speed deceleration, throttle position, and wheel speeds."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "減速時の車速変化やスロットル開度、車輪速と合わせて確認してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1233.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 indicates the brake pedal switch is active."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1はブレーキペダルが踏まれている状態を示します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1233.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 indicates the brake pedal is released."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0はブレーキペダルが離されている状態を示します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1233.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brake Switch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブレーキスイッチ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1233.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brake pedal input state reported by the ZD8 engine ECU (0 = released, 1 = pressed)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZD8エンジンECUが報告するブレーキペダル操作状態です（0 = 解放、1 = 踏込み）。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1234.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruise Cancel Switch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クルーズキャンセルスイッチ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.124A.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cruise Resume/Accelerate Switch"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クルーズ リジューム/アクセラレート スイッチ"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1289.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle Intake Air Amount"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイドル吸入空気量"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128A.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle Air Feedback Correction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイドル空気量FB補正"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128B.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISC Learned Value"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ISC学習値"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128C.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle A/C Load Correction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイドルA/C負荷補正"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128D.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Electrical Load Feedback Value"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電気負荷FB値"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128E.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle Throttle Deposit Correction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイドルスロットル汚れ補正"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.128F.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake VVT Target Angle (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気VVT目標角（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1290.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intake VVT Target Angle (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吸気VVT目標角（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1291.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust VVT Target Angle (Right Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気VVT目標角（右バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1292.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust VVT Target Angle (Left Bank)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排気VVT目標角（左バンク）"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1295.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purge Concentration Learned Value"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パージ濃度学習値"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1298.correlation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with engine speed (01 0C), vehicle speed (01 0D), and lock-up status."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エンジン回転数（01 0C）、車速（01 0D）、ロックアップ状態と合わせて比較してください。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1298.high" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Higher turbine speed accompanies higher vehicle speed or downshifts under acceleration."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加速時やシフトダウン時に車速・エンジン回転数に応じて上昇します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1298.low" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Near zero at standstill in gear, or matches idle speed in neutral/park."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停車中のDレンジでは低下し、N/Pレンジやロックアップ時はエンジン回転数と連動します。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1298.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turbine Speed"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タービン回転数"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1298.summary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torque converter turbine shaft speed reported by the ZD8 engine ECU."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZD8エンジンECUが報告するトルクコンバーター・タービン軸回転数です。"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1299.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Torque Converter Lock-up Status"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トルクコンバーター ロックアップ状態"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1314.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 1 Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第1気筒モニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1315.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 2 Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第2気筒モニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1316.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 3 Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第3気筒モニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1317.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cylinder 4 Monitor"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第4気筒モニター"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1322.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery Charge/Discharge Current"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー充放電電流"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1323.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated Battery Temperature"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー推定温度"
+          }
+        }
+      }
+    },
+    "obd.pid.zd8.22.1324.name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery State of Charge"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー残容量"
+          }
+        }
+      }
+    },
     "road_regulation.attribution.disclaimer" : {
       "localizations" : {
         "en" : {

@@ -234,7 +234,7 @@ final class LiveTelemetryAcquisitionLoopRecordingTests: XCTestCase {
         self.fixture = fixture
         let collector = await fixture.start(definitions: LiveTelemetryTestDefinitions.standard([0x0C, 0x0D]), capabilities: [])
 
-        await fixture.telemetry.answer(3) { .responded([$0.pid]) }
+        await fixture.telemetry.answer(3) { .responded([UInt8(truncatingIfNeeded: $0.pid)]) }
         await LiveTelemetryBoundedWaiter.waitUntil("観測3件") { collector.samples.count >= 3 }
 
         XCTAssertFalse(fixture.loop.recordsAcquisition)

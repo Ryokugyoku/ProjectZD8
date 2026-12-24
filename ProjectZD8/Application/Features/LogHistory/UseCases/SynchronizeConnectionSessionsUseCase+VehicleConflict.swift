@@ -158,10 +158,13 @@ extension SynchronizeConnectionSessionsUseCase {
               ) else {
             return local
         }
-        return ConnectionSessionMetadataReconciliationPolicy.reconcile(
+        var reconciled = ConnectionSessionMetadataReconciliationPolicy.reconcile(
             existing: local,
             transferred: existingRemote.session
         )
+        reconciled.requiresExtendedPIDFormat = local.requiresExtendedPIDFormat
+            || existingRemote.session.requiresExtendedPIDFormat
+        return reconciled
     }
 
     /// ローカルの車両変更を既存CloudKit概要へ再公開すべきかを競合解決規則で判定します。

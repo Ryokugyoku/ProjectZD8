@@ -15,6 +15,7 @@ enum LiveTelemetryModelAssembly {
     ///   - linkRecovery: 途切れた後の回復操作の境界。
     ///   - definitionRepository: PID定義の保存先。
     ///   - capabilityRepository: 車両別対応PIDの保存先。
+    ///   - probeStateRepository: 車両別拡張PIDプローブ状態の保存先。
     ///   - storage: 接続session・取得証拠・チャンク・区間・欠損の保存先。
     ///   - acquisitionPlatform: manifestへ記録する取得platform。
     ///   - activeSessionID: 現在Logging sessionの識別子を返す境界。
@@ -29,6 +30,7 @@ enum LiveTelemetryModelAssembly {
         linkRecovery: any LiveTelemetryLinkRecoveryPort,
         definitionRepository: any OBDPIDDefinitionRepository,
         capabilityRepository: any VehiclePIDCapabilityRepository,
+        probeStateRepository: (any VehiclePIDProbeStateRepository)? = nil,
         storage: ConnectionSessionStorageDependencies,
         acquisitionPlatform: ConnectionSessionAcquisitionPlatform,
         activeSessionID: @escaping @Sendable () async -> ConnectionSessionID?,
@@ -55,7 +57,9 @@ enum LiveTelemetryModelAssembly {
                 loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase(
                     repository: capabilityRepository,
                     telemetry: telemetry,
-                    definitionRepository: definitionRepository
+                    definitionRepository: definitionRepository,
+                    probeStateRepository: probeStateRepository,
+                    clock: clock
                 ),
                 discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry)
             ),
@@ -92,7 +96,7 @@ enum LiveTelemetryModelAssembly {
         clock: any MonotonicClockPort,
         performanceEvents: any AcquisitionPerformanceEventPort
     ) -> ConnectionSessionAcquisitionRecorder {
-        let configuration = ProductionConnectionSessionAcquisitionConfiguration.phase4G
+        let configuration = ProductionConnectionSessionAcquisitionConfiguration.phase5
         let sessions = storage.sessions
         let acquisition = storage.acquisition
         return ConnectionSessionAcquisitionRecorder(

@@ -932,7 +932,7 @@ private struct Phase4FIntegrity {
             startedAt: Date(timeIntervalSince1970: 1)
         )
         requests = (0..<requestCount).map { ordinal in
-            OBDPIDRequest(service: 240, pid: UInt8(ordinal))
+            OBDPIDRequest(service: 240, pid: UInt16(ordinal))
         }
         try sessions.save(session)
         try acquisition.saveStartOnce(

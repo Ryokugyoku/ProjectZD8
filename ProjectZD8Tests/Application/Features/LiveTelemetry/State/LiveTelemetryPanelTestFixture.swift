@@ -31,7 +31,7 @@ enum LiveTelemetryPanelTestFixture {
     ) -> OBDPIDSample {
         let suffix = String(format: "%02X.%02X", service, pid)
         return OBDPIDSample(
-            request: OBDPIDRequest(service: service, pid: pid),
+            request: OBDPIDRequest(service: service, pid: UInt16(pid)),
             nameKey: "test.pid.\(suffix).name",
             value: value,
             unit: unit,

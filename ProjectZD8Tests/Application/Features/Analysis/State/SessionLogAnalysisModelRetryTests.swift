@@ -377,7 +377,7 @@ final class SessionLogAnalysisModelRetryTests: XCTestCase {
             observedAt: Date(timeIntervalSince1970: 100 + Double(sequence)),
             batchElapsedNanoseconds: UInt64(sequence),
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             payload: payload
         )
     }

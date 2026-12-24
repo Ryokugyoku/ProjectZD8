@@ -29,10 +29,10 @@ public protocol VehiclePIDCapabilityRepository: Sendable {
 
     /// 1件の対応PIDの収集選択を更新します。
     ///
-    /// 責務: 指定車両の指定PIDだけの収集有効状態を変更します。
+    /// 責務: 指定車両と `(service, pid, header)` 複合キーに一致するPIDだけの収集有効状態を変更します。
     /// - Parameters:
     ///   - isEnabled: 新しい収集有効状態。
-    ///   - request: 更新するService/PID。
+    ///   - request: 更新するService/PID/送信ヘッダー要求。
     ///   - vehicleID: 更新対象の車両識別子。
     /// - Throws: 対象不在または永続書込失敗の場合のエラー。
     func setCollectionEnabled(_ isEnabled: Bool, for request: OBDPIDRequest, vehicleID: VehicleID) throws

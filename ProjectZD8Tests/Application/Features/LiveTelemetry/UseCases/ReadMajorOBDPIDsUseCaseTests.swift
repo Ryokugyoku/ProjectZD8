@@ -154,7 +154,7 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
     /// - Returns: 数値化できない定義。
     private func undecodable(pid: UInt8, requiredByteCount: Int? = 1, formula: String? = "A") -> OBDPIDDefinition {
         OBDPIDDefinition(
-            service: 0x01, pid: pid, nameKey: "test.undecodable.\(pid)", requiredByteCount: requiredByteCount, formula: formula,
+            service: 0x01, pid: UInt16(pid), nameKey: "test.undecodable.\(pid)", requiredByteCount: requiredByteCount, formula: formula,
             unit: "unit", minimumValue: nil, maximumValue: nil, sourceURI: "test://pid", revision: 1
         )
     }
@@ -166,7 +166,7 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
     /// - Returns: 車種専用の定義。
     private func vehicleSpecific(pid: UInt8) -> OBDPIDDefinition {
         OBDPIDDefinition(
-            service: 0x22, pid: pid, header: 0x7E0, vehicleModelCode: "ZD8", nameKey: "test.vehicle.\(pid)", requiredByteCount: 1,
+            service: 0x22, pid: UInt16(pid), header: 0x7E0, vehicleModelCode: "ZD8", nameKey: "test.vehicle.\(pid)", requiredByteCount: 1,
             formula: "A", unit: "unit", minimumValue: 0, maximumValue: 255, sourceURI: "test://pid", revision: 1
         )
     }

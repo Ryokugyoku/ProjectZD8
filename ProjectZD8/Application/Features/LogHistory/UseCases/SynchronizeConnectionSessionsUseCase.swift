@@ -124,10 +124,13 @@ struct SynchronizeConnectionSessionsUseCase {
         )
         let uploadedMetadata = uploadedTransfers.compactMap { transfer in
             localSessionsByID[transfer.package.sessionID].map { local in
-                let merged = reconciledSessionForMetadataPublish(
+                var merged = reconciledSessionForMetadataPublish(
                     local: local,
                     existingRemote: remoteMetadataByID[transfer.package.sessionID]
                 )
+                if transfer.package.entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+                    merged.requiresExtendedPIDFormat = true
+                }
                 return ConnectionSessionCloudMetadata(
                     session: metadataSession(merged, manifestDigest: transfer.manifestDigest),
                     manifestDigest: transfer.manifestDigest
@@ -321,10 +324,13 @@ struct SynchronizeConnectionSessionsUseCase {
                 for: accountIdentifier,
                 progress: progress
             )
-            let publishableSession = reconciledSessionForMetadataPublish(
+            var publishableSession = reconciledSessionForMetadataPublish(
                 local: session,
                 existingRemote: existingRemote
             )
+            if entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+                publishableSession.requiresExtendedPIDFormat = true
+            }
             try await transferRepository.publishMetadata(
                 ConnectionSessionCloudMetadata(
                     session: metadataSession(publishableSession, manifestDigest: digest),

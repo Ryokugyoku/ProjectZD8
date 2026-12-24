@@ -1,4 +1,5 @@
 import ZD8Domain
+
 /// 車両別の対応PID収集設定と車種専用PIDの登録状態を、PID保存先から車両管理状態へ反映します。
 struct VehiclePIDSettingsFlow {
     /// 車両別対応PID設定の永続化境界です。
@@ -35,16 +36,17 @@ struct VehiclePIDSettingsFlow {
     func specialModelCodes(for vehicles: [VehicleProfile]) -> [VehicleID: String]? {
         guard let pidCapabilityRepository, let pidDefinitionRepository,
               let definitions = try? pidDefinitionRepository.definitions() else { return nil }
-        let modelCodes = Dictionary(uniqueKeysWithValues: definitions.compactMap { definition in
-            definition.vehicleModelCode.map {
-                (OBDPIDRequest(service: definition.service, pid: definition.pid), $0)
-            }
-        })
+        let matchingPolicy = VehicleConnectionMatchingPolicy()
         var registrations: [VehicleID: String] = [:]
-        for vehicle in vehicles where ZD8VehicleModelPolicy().matches(vehicle) {
-            guard let capabilities = try? pidCapabilityRepository.capabilities(for: vehicle.id),
-                  let modelCode = capabilities.lazy.compactMap({ modelCodes[$0.id.request] }).first else { continue }
-            registrations[vehicle.id] = modelCode
+        for vehicle in vehicles {
+            guard let expectedCode = matchingPolicy.vehicleModelCode(vehicle: vehicle),
+                  let capabilities = try? pidCapabilityRepository.capabilities(for: vehicle.id) else {
+                continue
+            }
+            let lookup = Self.definitionLookup(from: definitions, matchingModelCode: expectedCode)
+            if let modelCode = capabilities.lazy.compactMap({ lookup[$0.id.request]?.vehicleModelCode }).first {
+                registrations[vehicle.id] = modelCode
+            }
         }
         return registrations
     }
@@ -62,18 +64,16 @@ struct VehiclePIDSettingsFlow {
         }
         do {
             let definitions = try pidDefinitionRepository.definitions()
-            let names = Dictionary(uniqueKeysWithValues: definitions.map {
-                (OBDPIDRequest(service: $0.service, pid: $0.pid), $0.nameKey)
-            })
-            let modelCodes = Dictionary(uniqueKeysWithValues: definitions.map {
-                (OBDPIDRequest(service: $0.service, pid: $0.pid), $0.vehicleModelCode)
-            })
-            state.pidSelectionItems = try pidCapabilityRepository.capabilities(for: vehicleID).map {
-                VehiclePIDSelectionItem(
-                    id: $0.id.request,
-                    nameKey: names[$0.id.request],
-                    isEnabled: $0.isCollectionEnabled,
-                    vehicleModelCode: modelCodes[$0.id.request] ?? nil
+            let vehicle = state.vehicles.first(where: { $0.id == vehicleID })
+            let modelCode = vehicle.flatMap { VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: $0) }
+            let lookup = Self.definitionLookup(from: definitions, matchingModelCode: modelCode)
+            state.pidSelectionItems = try pidCapabilityRepository.capabilities(for: vehicleID).map { capability in
+                let definition = lookup[capability.id.request]
+                return VehiclePIDSelectionItem(
+                    id: capability.id.request,
+                    nameKey: definition?.nameKey,
+                    isEnabled: capability.isCollectionEnabled,
+                    vehicleModelCode: definition?.vehicleModelCode
                 )
             }
             state.pidSettingsVehicleID = vehicleID
@@ -100,5 +100,56 @@ struct VehiclePIDSettingsFlow {
         } catch {
             state.failureKey = "garage.pid_settings.error"
         }
+    }
+
+    /// 対象車両の型式コードと標準 PID を優先し、`!isDeprecated`・`revision` 降順で辞書を構築します。
+    ///
+    /// 責務: 複数車種の定義が同一 `OBDPIDRequest` に共存しても、対象車両の型式に一致する定義が他型式より確実に優先されるようにします。
+    private static func definitionLookup(
+        from definitions: [OBDPIDDefinition],
+        matchingModelCode: String?
+    ) -> [OBDPIDRequest: OBDPIDDefinition] {
+        let matchingPolicy = VehicleConnectionMatchingPolicy()
+        var resolved: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        for definition in definitions {
+            let key = definition.request
+            guard let existing = resolved[key] else {
+                resolved[key] = definition
+                continue
+            }
+            if isPreferred(
+                definition,
+                over: existing,
+                matchingModelCode: matchingModelCode,
+                matchingPolicy: matchingPolicy
+            ) {
+                resolved[key] = definition
+            }
+        }
+        return resolved
+    }
+
+    /// 同一要求キーの定義同士で優先採用すべき定義を判定します。
+    ///
+    /// 責務: 対象型式一致（または標準 PID）→ 有効定義（`!isDeprecated`）→ 改訂番号降順の順で優先定義を選択します。
+    private static func isPreferred(
+        _ candidate: OBDPIDDefinition,
+        over existing: OBDPIDDefinition,
+        matchingModelCode: String?,
+        matchingPolicy: VehicleConnectionMatchingPolicy
+    ) -> Bool {
+        if let matchingModelCode {
+            let candidateMatch = !candidate.isVehicleSpecific
+                || matchingPolicy.normalizedModelCode(candidate.vehicleModelCode) == matchingModelCode
+            let existingMatch = !existing.isVehicleSpecific
+                || matchingPolicy.normalizedModelCode(existing.vehicleModelCode) == matchingModelCode
+            if candidateMatch != existingMatch {
+                return candidateMatch
+            }
+        }
+        if candidate.isDeprecated != existing.isDeprecated {
+            return !candidate.isDeprecated
+        }
+        return candidate.revision > existing.revision
     }
 }

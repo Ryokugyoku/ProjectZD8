@@ -221,7 +221,7 @@ final class ConnectionSessionDrivingKPIExtractorTests: XCTestCase {
         XCTAssertFalse(ConnectionSessionDrivingKPIExtractor.isPeakExceeded(value: 200, unit: "°C", threshold: nil))
     }
 
-    private func rawEntry(sequence: Int64, pid: UInt8, payload: [UInt8]) -> ConnectionSessionRawLogEntry {
+    private func rawEntry(sequence: Int64, pid: UInt16, payload: [UInt8]) -> ConnectionSessionRawLogEntry {
         ConnectionSessionRawLogEntry(
             sequence: sequence,
             observedAt: Date(timeIntervalSince1970: TimeInterval(sequence)),
@@ -232,7 +232,7 @@ final class ConnectionSessionDrivingKPIExtractorTests: XCTestCase {
         )
     }
 
-    private func makeDefinition(pid: UInt8, requiredByteCount: Int?, formula: String?, unit: String) -> OBDPIDDefinition {
+    private func makeDefinition(pid: UInt16, requiredByteCount: Int?, formula: String?, unit: String) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: 0x01,
             pid: pid,

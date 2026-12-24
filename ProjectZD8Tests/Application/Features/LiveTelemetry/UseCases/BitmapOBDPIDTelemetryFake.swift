@@ -51,9 +51,13 @@ final class BitmapOBDPIDTelemetryFake: OBDPIDTelemetryPort {
     /// - Returns: 予約した応答。
     /// - Throws: 予約した失敗。
     func read(_ requests: [OBDPIDRequest], using endpoint: OBDConnectionEndpoint) async throws -> [OBDPIDRequest: [UInt8]] {
-        queriedPIDs += requests.map(\.pid)
+        queriedPIDs += requests.map { UInt8(truncatingIfNeeded: $0.pid) }
         if let failure { throw failure }
-        return Dictionary(uniqueKeysWithValues: requests.compactMap { request in bitmaps[request.pid].map { (request, $0) } })
+        return Dictionary(
+            uniqueKeysWithValues: requests.compactMap { request in
+                bitmaps[UInt8(truncatingIfNeeded: request.pid)].map { (request, $0) }
+            }
+        )
     }
 
     /// 車種専用PIDの問い合わせを記録します。

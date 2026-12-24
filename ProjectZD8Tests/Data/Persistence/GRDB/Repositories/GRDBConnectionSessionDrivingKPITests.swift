@@ -169,7 +169,7 @@ final class GRDBConnectionSessionDrivingKPITests: XCTestCase {
             let obs = OBDRawResponseObservation(
                 observedAt: Date(timeIntervalSince1970: TimeInterval(100 + index)),
                 batchElapsedNanoseconds: UInt64(index * 1_000),
-                request: OBDPIDRequest(service: 0x01, pid: item.0),
+                request: OBDPIDRequest(service: 0x01, pid: UInt16(item.0)),
                 payload: item.1
             )
             try fixture.rawAppender.append(obs, to: sessionID)

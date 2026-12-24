@@ -335,7 +335,7 @@ final class VehicleTelemetryTrendComparisonPolicyTests: XCTestCase {
             macImportReceipt: nil
         )
 
-        let metricSpecs: [(UInt8, Double?)] = [(0x05, coolant), (0x0C, rpm), (0x04, engineLoad)]
+        let metricSpecs: [(UInt16, Double?)] = [(0x05, coolant), (0x0C, rpm), (0x04, engineLoad)]
         let samples = metricSpecs.enumerated().compactMap { index, spec -> SessionTelemetrySampleInput? in
             guard let value = spec.1 else { return nil }
             return SessionTelemetrySampleInput(

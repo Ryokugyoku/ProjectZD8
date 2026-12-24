@@ -121,6 +121,6 @@ final class AcquisitionRecordingSessionTests: XCTestCase {
     /// - Parameter pid: PID番号。
     /// - Returns: 要求。
     private func request(_ pid: UInt8) -> OBDPIDRequest {
-        OBDPIDRequest(service: 0x01, pid: pid)
+        OBDPIDRequest(service: 0x01, pid: UInt16(pid))
     }
 }

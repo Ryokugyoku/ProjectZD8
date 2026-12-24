@@ -19,8 +19,8 @@ struct StaticSessionLogDefinitionRepository: OBDPIDDefinitionRepository {
     /// 一致する PID 定義を返します。
     ///
     /// 責務: Service と PID に一致する先頭要素を返します。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? {
-        definitionsList.first { $0.service == service && $0.pid == pid }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
+        definitionsList.first { $0.service == service && $0.pid == pid && $0.header == header }
     }
 }
 

@@ -1,22 +1,40 @@
 import Foundation
 import ZD8Domain
 
-/// OBDLink EXまたはMX+でPID定義DB由来のService 01要求を読み取り、途絶時の回復操作を提供します。
+/// OBDLink EXまたはMX+でPID定義DB由来のService 01および車種専用拡張PID要求を読み取り、途絶時の回復操作を提供します。
 ///
 /// 要求が期限切れになった場合は応答境界を失ったチャネルだけを捨て、トランスポートは開いたまま保持します。
 /// 次の通常の要求は従来どおりトランスポートを開き直して初期化し、回復操作のプロンプト再同期と
 /// `ATZ` 再初期化は保持したトランスポートを使います。
 actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecoveryPort {
+    /// 車種専用PIDの検証済み送信単位です。
+    private struct PreparedVehicleSpecificRequest {
+        /// 11bit送信CANヘッダーです。
+        let header: UInt16
+        /// 11bit受信CANヘッダーフィルタです。未指定時は `nil`。
+        let responseHeader: UInt16?
+        /// 送信するELMコマンドです。
+        let command: ELM327VehicleSpecificPIDCommand
+    }
+
+    /// 1件の拡張PID観測ループ継続指示です。
+    private enum ObservationStepResult {
+        case continueWith(OBDPIDSpecificTransportObservation)
+        case stopWith(OBDPIDSpecificTransportObservation)
+    }
+
     /// ELM/STNバイトストリームTransportを生成するFactoryです。
     private let makeTransport: @MainActor @Sendable (OBDConnectionEndpoint) throws -> any OBDCommandTransport
+    /// チャネル初期化とヘッダー設定を実行します。
+    private let configurator = ELM327ChannelConfigurator()
     /// 現在開いているELM/STNバイトストリームTransportです。
     private var activeTransport: (any OBDCommandTransport)?
     /// 現在の単一inflightコマンドチャネルです。
     private var activeChannel: SerializedELMCommandChannel?
     /// 現在の接続資源が属するOBD終端です。
     private var activeEndpoint: OBDConnectionEndpoint?
-    /// 現在ELMへ設定している11bit送信ヘッダーです。
-    private var activeTransmitHeader: UInt16?
+    /// 現在のチャネルの送受信ヘッダーおよび受信フィルタ状態です。
+    private var headerState = ELM327ChannelHeaderState()
 
     /// Transport Factoryを固定して生成します。
     ///
@@ -48,6 +66,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         guard !commands.isEmpty else { return [] }
         let channel = try await channel(for: endpoint)
         try await setTransmitHeader(0x7DF, using: channel)
+        try await setReceiveHeader(nil, using: channel)
         var observations: [OBDPIDRequestTransportObservation] = []
         for command in commands {
             do {
@@ -100,6 +119,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         do {
             let activeChannel = try await channel(for: endpoint)
             try await setTransmitHeader(0x7DF, using: activeChannel)
+            try await setReceiveHeader(nil, using: activeChannel)
             return try await read(commands, using: activeChannel)
         } catch VehicleIdentificationError.responseTimedOut {
             await closeActiveSession()
@@ -113,35 +133,64 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         }
     }
 
+    /// 型式確認済み専用PID定義を順番に送信し、要求単位の構造化観測結果を返します。
+    ///
+    /// 責務: 車種専用・拡張PID定義群を正応答、NRC、NO DATA、拒否、タイムアウト等の詳細観測へ変換します。
+    /// - Parameters:
+    ///   - definitions: 11bit送信ヘッダーと型式を持つ専用PID定義。
+    ///   - endpoint: ELM/STNバイトストリーム終端。
+    /// - Returns: 実際に送信開始した要求ごとの入力順観測。
+    /// - Throws: 要求送信前の終端、定義、接続、または初期化失敗。
+    func readVehicleSpecificObservations(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDSpecificTransportObservation] {
+        guard endpoint.transport.supportsELMByteStream else { throw OBDPIDTelemetryError.unavailable }
+        let prepared = try prepareVehicleSpecificRequests(definitions)
+        guard !prepared.isEmpty else { return [] }
+        let channel = try await channel(for: endpoint)
+        var observations: [OBDPIDSpecificTransportObservation] = []
+        for item in prepared {
+            switch try await executeVehicleSpecificObservation(item, using: channel) {
+            case .continueWith(let observation):
+                observations.append(observation)
+            case .stopWith(let observation):
+                observations.append(observation)
+                return observations
+            }
+        }
+        return observations
+    }
+
     /// 型式確認済み定義を指定ECUへ1件ずつ送信します。
     ///
     /// 責務: 車種専用PID定義群をヘッダー切替済みの応答辞書へ変換します。
     /// - Parameters:
     ///   - definitions: 11bitヘッダーと型式を持つ専用PID定義。
     ///   - endpoint: EXが公開するUSBシリアル終端。
-    /// - Returns: 正応答を確認できたService/PIDごとのデータバイト。
+    /// - Returns: 正応答を確認できたService/PID/ヘッダーごとのデータバイト。
     /// - Throws: 定義、ヘッダー、接続、または応答処理に失敗した場合のエラー。
     func readVehicleSpecific(
         _ definitions: [OBDPIDDefinition],
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDRequest: [UInt8]] {
         guard endpoint.transport.supportsELMByteStream else { throw OBDPIDTelemetryError.unavailable }
-        let prepared = try definitions.map { definition -> (UInt16, ELM327VehicleSpecificPIDCommand) in
-            guard let header = definition.header,
-                  let command = ELM327VehicleSpecificPIDCommand(definition: definition) else {
-                throw OBDPIDTelemetryError.unsupportedPID
-            }
-            return (header, command)
-        }
+        let prepared = try prepareVehicleSpecificRequests(definitions)
         guard !prepared.isEmpty else { return [:] }
         do {
             let channel = try await channel(for: endpoint)
             var result: [OBDPIDRequest: [UInt8]] = [:]
-            for (header, command) in prepared {
-                try await setTransmitHeader(header, using: channel)
-                let response = try await channel.execute(command)
-                if let payload = try? ELM327PIDResponseParser().parse(response, request: command.request) {
-                    result[command.request] = payload
+            for item in prepared {
+                try await setTransmitHeader(item.header, using: channel)
+                try await setReceiveHeader(item.responseHeader, using: channel)
+                let response = try await channel.execute(item.command)
+                let outcome = ELM327PIDResponseParser().parseDetailed(
+                    response,
+                    request: item.command.request,
+                    expectedResponseHeader: item.responseHeader
+                )
+                if case .responded(let payload) = outcome {
+                    result[item.command.request] = payload
                 }
             }
             return result
@@ -157,33 +206,103 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         }
     }
 
+    /// 専用PID定義列を検証済み送信単位へ変換します。
+    ///
+    /// 責務: 全定義の送信ヘッダー、応答ヘッダー、読取専用Service範囲を送信前に検証します。
+    /// - Parameter definitions: 検証対象の車種専用PID定義列。
+    /// - Returns: 送信用ヘッダーとコマンドの組。
+    /// - Throws: いずれかの定義が読取専用または11bit範囲外の場合は `OBDPIDTelemetryError.unsupportedPID`。
+    private func prepareVehicleSpecificRequests(
+        _ definitions: [OBDPIDDefinition]
+    ) throws -> [PreparedVehicleSpecificRequest] {
+        try definitions.map { definition in
+            guard let header = definition.header,
+                  let command = ELM327VehicleSpecificPIDCommand(definition: definition) else {
+                throw OBDPIDTelemetryError.unsupportedPID
+            }
+            return PreparedVehicleSpecificRequest(
+                header: header,
+                responseHeader: definition.responseHeader,
+                command: command
+            )
+        }
+    }
+
+    /// 1件の車種専用PID要求をヘッダー・フィルタ切替付きで実行し、構造化観測を返します。
+    ///
+    /// 責務: 1要求の送受信とタイムアウト時のチャネル放棄（トランスポート維持）を実行します。
+    /// - Parameters:
+    ///   - item: 送信するヘッダー・コマンド組。
+    ///   - channel: 初期化済みELMチャネル。
+    /// - Returns: ループ継続または中断を伴う構造化観測結果。
+    /// - Throws: 予期しない非通信エラー。
+    private func executeVehicleSpecificObservation(
+        _ item: PreparedVehicleSpecificRequest,
+        using channel: SerializedELMCommandChannel
+    ) async throws -> ObservationStepResult {
+        let request = item.command.request
+        do {
+            try await setTransmitHeader(item.header, using: channel)
+            try await setReceiveHeader(item.responseHeader, using: channel)
+            let response = try await channel.execute(item.command)
+            let parsed = ELM327PIDResponseParser().parseDetailed(
+                response,
+                request: request,
+                expectedResponseHeader: item.responseHeader
+            )
+            return .continueWith(.init(request: request, outcome: parsed.specificTransportOutcome))
+        } catch OBDPIDTelemetryError.commandRejected {
+            if activeChannel == nil {
+                return .stopWith(.init(request: request, outcome: .rejected))
+            }
+            return .continueWith(.init(request: request, outcome: .rejected))
+        } catch VehicleIdentificationError.responseTimedOut {
+            abandonChannelKeepingTransport()
+            return .stopWith(.init(request: request, outcome: .timedOut))
+        } catch VehicleIdentificationError.connectionFailed {
+            await closeActiveSession()
+            return .stopWith(.init(request: request, outcome: .transportFailure))
+        } catch is CancellationError {
+            await closeActiveSession()
+            return .stopWith(.init(request: request, outcome: .cancelled))
+        } catch {
+            await closeActiveSession()
+            throw error
+        }
+    }
+
     /// 必要な場合だけELM送信ヘッダーを切り替えます。
     ///
-    /// 責務: 現在値と異なる1件の11bit CAN IDをELMへ設定します。
+    /// 責務: 現在値と異なる11bit CAN IDをELMへ設定し、ヘッダー状態を更新します。
     /// - Parameters:
     ///   - header: 設定する11bit CAN ID。
     ///   - channel: 初期化済みELMチャネル。
-    /// - Throws: ヘッダー範囲不正またはELM拒否時のエラー。
+    /// - Throws: ヘッダー範囲不正、ELM拒否、または通信失敗時のエラー。
     private func setTransmitHeader(_ header: UInt16, using channel: SerializedELMCommandChannel) async throws {
-        guard activeTransmitHeader != header,
-              let command = ELM327TransmitHeaderCommand(header: header) else {
-            if activeTransmitHeader == header { return }
-            throw OBDPIDTelemetryError.unsupportedPID
-        }
-        let response = try await channel.execute(command)
-        guard isAccepted(response) else { throw OBDPIDTelemetryError.commandRejected }
-        activeTransmitHeader = header
+        headerState = try await configurator.applyTransmitHeader(header, currentState: headerState, using: channel)
     }
 
-    /// ELM設定応答が既知の拒否文字列を含まないか判定します。
+    /// 必要な場合だけELM受信CAN IDフィルタを設定または解除します。
     ///
-    /// 責務: 1件のELM設定応答を受理可否へ変換します。
-    /// - Parameter response: プロンプトを除いたELM設定応答。
-    /// - Returns: 空でなく既知の拒否文字列を含まない場合は `true`。
-    private func isAccepted(_ response: String) -> Bool {
-        let normalized = response.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let rejected = ["?", "ERROR", "UNABLE", "OUT OF MEMORY", "NO DATA", "STOPPED", "BUFFER FULL"]
-        return !normalized.isEmpty && !rejected.contains(where: normalized.contains)
+    /// 責務: `ATCRA` 送信前の追跡記録と設定・解除（クローン拒否時はフォールバック）を行います。
+    /// - Parameters:
+    ///   - targetHeader: 設定する11bit応答CAN ID。解除する場合は `nil`。
+    ///   - channel: 初期化済みELMチャネル。
+    /// - Throws: ヘッダー範囲不正またはチャネル通信エラー。
+    private func setReceiveHeader(_ targetHeader: UInt16?, using channel: SerializedELMCommandChannel) async throws {
+        if targetHeader != nil && !headerState.isReceiveFilterUnsupported {
+            headerState.markReceiveFilterAttempted()
+        }
+        do {
+            headerState = try await configurator.applyReceiveHeader(
+                targetHeader,
+                currentState: headerState,
+                using: channel
+            )
+        } catch OBDPIDTelemetryError.commandRejected {
+            await closeActiveSession()
+            throw OBDPIDTelemetryError.commandRejected
+        }
     }
 
     /// 指定終端の再利用可能なコマンドチャネルを返します。
@@ -199,7 +318,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         try await transport.open()
         let channel = SerializedELMCommandChannel(transport: transport)
         do {
-            try await initialize(channel)
+            try await configurator.initialize(channel)
         } catch {
             await transport.close()
             throw error
@@ -210,21 +329,9 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         return channel
     }
 
-    /// `ATZ` から始まるELM327初期化手順を実行します。
-    ///
-    /// 責務: 接続開始と回復の両方で使う初期化コマンド列を1か所で実行します。
-    /// - Parameter channel: 初期化するELMチャネル。
-    /// - Throws: 送受信失敗、または初期化コマンドを拒否された場合は `OBDPIDTelemetryError.commandRejected`。
-    private func initialize(_ channel: SerializedELMCommandChannel) async throws {
-        for command in [ELM327Command.reset, .echoOff, .linefeedsOff, .spacesOn, .headersOff, .automaticProtocol] {
-            let response = try await channel.execute(command)
-            guard isAccepted(response) else { throw OBDPIDTelemetryError.commandRejected }
-        }
-    }
-
     /// リンクを保ったまま、次のプロンプトまで読み捨てて応答の境界を合わせ直します。
     ///
-    /// 責務: 保持中のトランスポートで `ATI` の応答まで読み、新しい応答境界のチャネルへ置き換えます。
+    /// 責務: 保持中のトランスポートで `ATI` の応答まで読み、送信・受信ヘッダー状態を再同期対象へ戻します。
     /// - Parameter endpoint: 取得に使っているOBD終端。
     /// - Throws: 保持中のトランスポートが無い場合は `.linkUnavailable`、期限切れは `.timedOut`、取消は `CancellationError`。
     func promptResync(using endpoint: OBDConnectionEndpoint) async throws {
@@ -232,6 +339,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
             throw LiveTelemetryLinkRecoveryError.linkUnavailable
         }
         activeChannel = nil
+        headerState.resetForResyncOrAbandon()
         do {
             try await ELM327PromptResynchronizer().resync(transport)
         } catch {
@@ -242,7 +350,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
 
     /// リンクを保ったまま、`ATZ` からアダプターを初期化し直します。
     ///
-    /// 責務: 保持中のトランスポートの新しいチャネルで初期化手順を実行し、送信ヘッダーを未設定へ戻します。
+    /// 責務: 保持中のトランスポートの新しいチャネルで初期化手順を実行し、送受信ヘッダー状態を完全初期化します。
     /// 初期化に失敗した場合は壊れたトランスポートを残さないようセッションを閉じてからエラーを返します。
     /// 保持中のトランスポートが無い場合はトランスポートを開いて初期化します。
     /// - Parameter endpoint: 取得に使っているOBD終端。
@@ -254,9 +362,9 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         }
         let channel = SerializedELMCommandChannel(transport: transport)
         activeChannel = nil
-        activeTransmitHeader = nil
+        headerState.resetForFullAdapterReset()
         do {
-            try await initialize(channel)
+            try await configurator.initialize(channel)
         } catch {
             await closeActiveSession()
             throw recoveryError(from: error)
@@ -332,9 +440,10 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
 
     /// 応答境界を失ったチャネルだけを捨て、トランスポートは開いたまま保持します。
     ///
-    /// 責務: 次の通常の要求では開き直させ、回復操作では保持したトランスポートを使えるようにします。
+    /// 責務: 送受信ヘッダー状態をリセットし、次の通常要求や回復処理でヘッダー・フィルタを再同期できるようにします。
     private func abandonChannelKeepingTransport() {
         activeChannel = nil
+        headerState.resetForResyncOrAbandon()
     }
 
     /// 保持中のTransportを閉じて再利用状態を解除します。
@@ -345,6 +454,6 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         activeTransport = nil
         activeChannel = nil
         activeEndpoint = nil
-        activeTransmitHeader = nil
+        headerState.resetForFullAdapterReset()
     }
 }

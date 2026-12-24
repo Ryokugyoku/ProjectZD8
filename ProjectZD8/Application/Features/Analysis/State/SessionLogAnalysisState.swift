@@ -46,8 +46,10 @@ struct SessionLogAnalysisState: Equatable {
         let observedAt: Date
         /// OBD Service番号です。
         let service: UInt8
-        /// Service内PID番号です。
-        let pid: UInt8
+        /// Service内PID（標準1バイトまたはUDS 2バイトDID）番号です。
+        let pid: UInt16
+        /// 送信先ECUを識別する11bit CANヘッダーです。標準PIDでは `nil` です。
+        let header: UInt16?
         /// PID定義が提供する表示名キーです。
         let nameKey: String?
         /// 数式変換後の数値です。変換できない場合は `nil` です。
@@ -65,6 +67,8 @@ struct SessionLogAnalysisState: Equatable {
 
         /// SwiftUIの行識別子です。
         var id: Int64 { sequence }
+        /// 送信ヘッダーを含むOBD要求識別子です。
+        var request: OBDPIDRequest { OBDPIDRequest(service: service, pid: pid, header: header) }
 
         /// 数値化不能なPIDの理由です。
         enum DecodingFailure: Equatable, Sendable {
@@ -83,7 +87,8 @@ struct SessionLogAnalysisState: Equatable {
         ///   - sequence: セッション内の記録順序。
         ///   - observedAt: 応答観測時刻。
         ///   - service: OBD Service番号。
-        ///   - pid: Service内PID番号。
+        ///   - pid: Service内PID番号（`0...65535`）。
+        ///   - header: 送信先ECUヘッダー（標準PID時は `nil`）。
         ///   - nameKey: PID表示名キー。
         ///   - value: 数式変換後の値。
         ///   - unit: 数値単位。
@@ -95,7 +100,8 @@ struct SessionLogAnalysisState: Equatable {
             sequence: Int64,
             observedAt: Date,
             service: UInt8,
-            pid: UInt8,
+            pid: UInt16,
+            header: UInt16? = nil,
             nameKey: String?,
             value: Double?,
             unit: String?,
@@ -108,6 +114,7 @@ struct SessionLogAnalysisState: Equatable {
             self.observedAt = observedAt
             self.service = service
             self.pid = pid
+            self.header = header
             self.nameKey = nameKey
             self.value = value
             self.unit = unit

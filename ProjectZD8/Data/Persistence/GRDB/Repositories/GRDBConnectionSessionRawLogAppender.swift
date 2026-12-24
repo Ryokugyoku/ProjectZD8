@@ -37,6 +37,7 @@ struct GRDBConnectionSessionRawLogAppender {
             batchElapsedNanoseconds: UInt64(elapsed),
             service: observation.request.service,
             pid: observation.request.pid,
+            header: observation.request.header,
             payload: observation.payload
         )
         try insertNumbered([entry], into: session, in: database)
@@ -68,6 +69,9 @@ struct GRDBConnectionSessionRawLogAppender {
         session.rawLogSummary.manifestDigest = nil
         session.rawLogSummary.macImportReceipt = nil
         session.rawLogSummary.lastAccessedAt = nil
+        if entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+            session.requiresExtendedPIDFormat = true
+        }
         try ConnectionSessionRecord(session: session).update(database)
     }
 

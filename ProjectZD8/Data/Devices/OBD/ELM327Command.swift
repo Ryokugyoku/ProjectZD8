@@ -39,6 +39,8 @@ enum ELM327Command: String, CaseIterable, Sendable, ELM327CommandEncoding {
     case headersOn = "ATH1"
     /// STN系チップの拡張受信監視を開始します。
     case stnMonitor = "STM"
+    /// CAN受信アドレスフィルタを解除し標準受信へ戻します。
+    case clearReceiveAddress = "ATCRA"
     /// ELM327純正/クローン判別の追加プローブとして、プログラマブルパラメーター一覧を要求します。
     ///
     /// 純正ELM327は応答し、多くのクローンは`?`を返すという想定に基づく仮のプローブで、実機では未確認です。
@@ -61,12 +63,12 @@ nonisolated struct ELM327CurrentDataCommand: Sendable, ELM327CommandEncoding {
     /// 責務: 1件のService/PIDを固定許可リスト内の読取コマンドへ変換します。
     /// - Parameter request: 変換するService/PID。
     init?(request: OBDPIDRequest) {
-        guard request.service == 0x01 else { return nil }
+        guard request.service == 0x01, request.pid <= UInt16(UInt8.max) else { return nil }
         self.request = request
     }
 
     /// 未加工観測で使用する安定要求識別子です。
-    var requestID: String { String(format: "%02X%02X", request.service, request.pid) }
+    var requestID: String { String(format: "%02X%02X", request.service, UInt8(request.pid)) }
 
     /// 復帰文字を付けた送信用ASCIIデータです。
     var encodedData: Data { Data((requestID + "\r").utf8) }
@@ -77,17 +79,37 @@ nonisolated struct ELM327VehicleSpecificPIDCommand: Sendable, ELM327CommandEncod
     /// Service/PIDの複合識別子です。
     let request: OBDPIDRequest
 
-    /// 定義済みの車種専用Service/PIDを固定します。
+    /// 定義済みの車種専用Service 21またはService 22（UDS DID）を固定します。
     ///
-    /// 責務: 1件の専用PID定義を読取りコマンドへ変換します。
+    /// 責務: 1件の専用PID定義を読取り専用コマンドへ変換します。
     /// - Parameter definition: 型式と11bitヘッダーを持つ専用PID定義。
     init?(definition: OBDPIDDefinition) {
-        guard definition.isVehicleSpecific, definition.service == 0x21 else { return nil }
-        request = OBDPIDRequest(service: definition.service, pid: definition.pid)
+        guard definition.isVehicleSpecific,
+              let header = definition.header,
+              header <= 0x7FF else {
+            return nil
+        }
+        if let responseHeader = definition.responseHeader, responseHeader > 0x7FF {
+            return nil
+        }
+        switch definition.service {
+        case 0x21:
+            guard definition.pid <= UInt16(UInt8.max) else { return nil }
+        case 0x22:
+            break
+        default:
+            return nil
+        }
+        request = definition.request
     }
 
     /// 未加工観測で使用する安定要求識別子です。
-    var requestID: String { String(format: "%02X%02X", request.service, request.pid) }
+    var requestID: String {
+        if request.service == 0x22 {
+            return String(format: "%02X%04X", request.service, request.pid)
+        }
+        return String(format: "%02X%02X", request.service, UInt8(request.pid))
+    }
 
     /// 復帰文字を付けた送信用ASCIIデータです。
     var encodedData: Data { Data((requestID + "\r").utf8) }

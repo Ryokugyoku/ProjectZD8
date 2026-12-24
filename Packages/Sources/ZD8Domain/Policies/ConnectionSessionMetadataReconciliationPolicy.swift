@@ -52,6 +52,7 @@ nonisolated public enum ConnectionSessionMetadataReconciliationPolicy {
             existing: existing.drivingKPI,
             transferred: transferred.drivingKPI
         )
+        reconciled.requiresExtendedPIDFormat = existing.requiresExtendedPIDFormat || transferred.requiresExtendedPIDFormat
         return reconciled
     }
 

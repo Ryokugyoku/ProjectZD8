@@ -54,6 +54,7 @@ nonisolated struct AcquisitionBufferedRaw: Equatable, Sendable {
             batchElapsedNanoseconds: elapsedNanoseconds,
             service: request.service,
             pid: request.pid,
+            header: request.header,
             payload: payload,
             monotonicNanoseconds: monotonicNanoseconds,
             segmentOrdinal: segmentOrdinal

@@ -31,7 +31,7 @@ final class LiveTelemetryAcquisitionLoopRoundTests: XCTestCase {
         let silent = LiveTelemetryTestDefinitions.request(0x0F)
 
         await fixture.telemetry.answer(expectedRounds.joined().count) { request in
-            request == silent ? .timedOut : .responded([request.pid])
+            request == silent ? .timedOut : .responded([UInt8(truncatingIfNeeded: request.pid)])
         }
         await fixture.waitForSentRequests(expectedRounds.joined().count + 1)
 
@@ -73,7 +73,7 @@ final class LiveTelemetryAcquisitionLoopRoundTests: XCTestCase {
         )
 
         _ = await fixture.start(definitions: prepared.definitions, capabilities: prepared.capabilities)
-        await fixture.telemetry.answer(3 + 2 * 8) { .responded([$0.pid]) }
+        await fixture.telemetry.answer(3 + 2 * 8) { .responded([UInt8(truncatingIfNeeded: $0.pid)]) }
         await fixture.waitForSentRequests(3 + 2 * 8 + 1)
 
         XCTAssertFalse(fixture.telemetry.sentRequests.contains(disabled))

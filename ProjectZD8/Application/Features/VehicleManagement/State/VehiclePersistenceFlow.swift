@@ -102,20 +102,35 @@ struct VehiclePersistenceFlow {
             updatedAt: updatedAt,
             deletedAt: vehicle.deletedAt,
             analysisPreferences: vehicle.analysisPreferences,
-            modelCode: normalizedOptionalText(vehicle.modelCode),
+            modelCode: matchingPolicy.normalizedModelCode(vehicle.modelCode),
             inspectionDueDate: vehicle.inspectionDueDate
         )
     }
 
-    /// 任意文字列の前後空白・改行を除去し、空文字なら `nil` を返します。
+    /// 車両保存完了直後に 24 時間 TTL を無視した Public DB 即時同期を起動すべきかを判定します。
     ///
-    /// 責務: `modelCode` などの任意テキスト入力を空白のみの文字列として保存しないよう正規化します。
-    private func normalizedOptionalText(_ value: String?) -> String? {
-        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !trimmed.isEmpty else {
-            return nil
+    /// 責務: 型式コードが解決でき、かつ新規登録・未同期・`modelCode` 変更・`modelYear` 変更のいずれかに該当する場合に `true` を返します。
+    /// - Parameters:
+    ///   - saved: 保存完了した最新車両プロフィール。
+    ///   - previous: 保存前の既存車両プロフィール（新規登録時は `nil`）。
+    ///   - isRegistration: 新規登録操作であれば `true`。
+    ///   - hasExistingSyncAttempt: 解決済み型式に同期試行履歴が既にある場合は `true`。
+    /// - Returns: 即時同期を起動すべきであれば `true`。
+    func shouldTriggerImmediatePublicMasterSync(
+        saved: VehicleProfile,
+        previous: VehicleProfile?,
+        isRegistration: Bool,
+        hasExistingSyncAttempt: Bool
+    ) -> Bool {
+        guard let modelCode = matchingPolicy.vehicleModelCode(vehicle: saved) else {
+            return false
         }
-        return trimmed
+        if isRegistration || !hasExistingSyncAttempt {
+            return true
+        }
+        guard let previous else { return true }
+        let previousModelCode = matchingPolicy.vehicleModelCode(vehicle: previous)
+        return previousModelCode != modelCode || previous.modelYear != saved.modelYear
     }
 
     /// 未登録接続中の新規保存に対する途中登録通知方針を判定します。

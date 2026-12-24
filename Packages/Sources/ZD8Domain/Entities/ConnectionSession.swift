@@ -52,6 +52,8 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
     public var rawLogSummary: ConnectionSessionRawLogSummary
     /// セッションの走行KPI（最高回転数・最高速度・最高油温・最高水温）と算出日時です。未集計時は `nil` です。
     public var drivingKPI: ConnectionSessionDrivingKPI?
+    /// 拡張PID（16bit DID または送信ヘッダー付き応答）を含む転送v3形式が必要なセッションかを示します。
+    public var requiresExtendedPIDFormat: Bool
 
     /// 終了情報から履歴表示用の現在状態を返します。
     public var status: Status {
@@ -89,6 +91,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
     ///   - observedVIN: 車両未確定のまま観測したVIN。前後の空白を除き、空なら `nil` として保持します。
     ///   - vehicleUpdatedAt: 接続車両情報の最終更新日時。後付け紐付け時以外は `nil`。
     ///   - drivingKPI: 集計済みの走行KPI。未集計時は `nil`。
+    ///   - requiresExtendedPIDFormat: 拡張PID用v3転送形式が必要かどうか。
     public init(
         id: ConnectionSessionID = ConnectionSessionID(),
         accountIdentifier: String,
@@ -97,7 +100,8 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         acquisitionDevice: ConnectionSessionAcquisitionDevice? = nil,
         observedVIN: String? = nil,
         vehicleUpdatedAt: Date? = nil,
-        drivingKPI: ConnectionSessionDrivingKPI? = nil
+        drivingKPI: ConnectionSessionDrivingKPI? = nil,
+        requiresExtendedPIDFormat: Bool = false
     ) {
         self.id = id
         self.accountIdentifier = accountIdentifier
@@ -114,6 +118,7 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         distanceSourceModelCode = nil
         rawLogSummary = .empty
         self.drivingKPI = drivingKPI
+        self.requiresExtendedPIDFormat = requiresExtendedPIDFormat
     }
 
     /// 符号化キーです。合成Codableと同じキー名を明示し、既存の符号化形式を維持します。
@@ -148,12 +153,14 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         case rawLogSummary
         /// 走行KPI（最高回転数・最高速度・最高油温・最高水温・算出日時）のキーです。旧データには存在しません。
         case drivingKPI
+        /// 拡張PID転送形式v3要否フラグのキーです。旧データには存在しません。
+        case requiresExtendedPIDFormat
     }
 
-    /// 符号化済みセッションを復号し、観測VINを正規化します。
+    /// 符号化済みセッションを復号し、観測VINと拡張PIDフラグを正規化・補完します。
     ///
-    /// 責務: 合成Codableと同じキーで復号し、観測VINだけを初期化子と同じ規則で正規化します。
-    /// - Parameter decoder: 復号元のdecoder。`observedVIN` キーが無い旧データは `nil` として扱います。
+    /// 責務: 合成Codableと同じキーで復号し、観測VINを正規化・旧データの `requiresExtendedPIDFormat` 欠落時は `false` として補完します。
+    /// - Parameter decoder: 復号元のdecoder。`observedVIN` や `requiresExtendedPIDFormat` が無い旧データはそれぞれ `nil` / `false` として扱います。
     /// - Throws: 必須キー欠落または値の型不一致の場合の `DecodingError`。
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -172,6 +179,34 @@ nonisolated public struct ConnectionSession: Identifiable, Equatable, Codable, S
         distanceSourceModelCode = try container.decodeIfPresent(String.self, forKey: .distanceSourceModelCode)
         rawLogSummary = try container.decode(ConnectionSessionRawLogSummary.self, forKey: .rawLogSummary)
         drivingKPI = try container.decodeIfPresent(ConnectionSessionDrivingKPI.self, forKey: .drivingKPI)
+        requiresExtendedPIDFormat = try container.decodeIfPresent(Bool.self, forKey: .requiresExtendedPIDFormat) ?? false
+    }
+
+    /// セッションを符号化します。`requiresExtendedPIDFormat == false` 時はキーを省略して旧形式との互換性を保ちます。
+    ///
+    /// 責務: 既定値 `false` の拡張フラグキーを省略し、既存テストおよび旧形式JSONとの構造互換性を維持します。
+    /// - Parameter encoder: 符号化先のencoder。
+    /// - Throws: 符号化に失敗した場合の `EncodingError`。
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(accountIdentifier, forKey: .accountIdentifier)
+        try container.encode(startedAt, forKey: .startedAt)
+        try container.encodeIfPresent(endedAt, forKey: .endedAt)
+        try container.encodeIfPresent(endReason, forKey: .endReason)
+        try container.encodeIfPresent(stopReviewDecision, forKey: .stopReviewDecision)
+        try container.encodeIfPresent(vehicle, forKey: .vehicle)
+        try container.encodeIfPresent(vehicleUpdatedAt, forKey: .vehicleUpdatedAt)
+        try container.encodeIfPresent(observedVIN, forKey: .observedVIN)
+        try container.encodeIfPresent(acquisitionDevice, forKey: .acquisitionDevice)
+        try container.encodeIfPresent(startingOdometerKilometers, forKey: .startingOdometerKilometers)
+        try container.encodeIfPresent(endingOdometerKilometers, forKey: .endingOdometerKilometers)
+        try container.encodeIfPresent(distanceSourceModelCode, forKey: .distanceSourceModelCode)
+        try container.encode(rawLogSummary, forKey: .rawLogSummary)
+        try container.encodeIfPresent(drivingKPI, forKey: .drivingKPI)
+        if requiresExtendedPIDFormat {
+            try container.encode(true, forKey: .requiresExtendedPIDFormat)
+        }
     }
 
     /// 観測VINを保存可能な正規形へ変換します。

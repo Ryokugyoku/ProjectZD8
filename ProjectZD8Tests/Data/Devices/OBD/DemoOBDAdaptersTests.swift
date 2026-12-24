@@ -85,12 +85,12 @@ final class DemoOBDAdaptersTests: XCTestCase {
         for pid in UInt8(0x49)...0x4C { expected[pid] = [37] }
         let requests = (UInt8(0)...0xFF)
             .filter { $0 % 0x20 != 0 }
-            .map { OBDPIDRequest(service: 0x01, pid: $0) }
+            .map { OBDPIDRequest(service: 0x01, pid: UInt16($0)) }
 
         let readings = try await DemoOBDPIDTelemetryAdapter().read(requests, using: endpoint)
 
         for request in requests {
-            XCTAssertEqual(readings[request], expected[request.pid], "PID \(request.pid)")
+            XCTAssertEqual(readings[request], expected[UInt8(request.pid)], "PID \(request.pid)")
         }
     }
 

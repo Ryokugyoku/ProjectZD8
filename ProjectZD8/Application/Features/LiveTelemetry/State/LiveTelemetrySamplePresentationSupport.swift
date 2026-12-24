@@ -9,20 +9,34 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
     /// - Parameter samples: 反映した数値化済み PID 観測。受信順に並びます。
     /// - Returns: 優先順位が最も高い累積距離観測。該当 PID が含まれなければ `nil`。
     static func distanceObservation(from samples: [OBDPIDSample]) -> ConnectionSessionDistanceObservation? {
-        let candidates: [(OBDPIDRequest, ConnectionSessionDistanceSource)] = [
-            (OBDPIDRequest(service: 0x21, pid: 0x02), .vehicleSpecificOdometer),
-            (OBDPIDRequest(service: 0x01, pid: 0xA6), .odometer),
-            (OBDPIDRequest(service: 0x01, pid: 0x31), .distanceSinceCodesCleared)
-        ]
-        return candidates.compactMap { request, source in
-            samples.last(where: { $0.request == request }).map {
-                ConnectionSessionDistanceObservation(
-                    source: source,
-                    kilometers: $0.value,
-                    vehicleModelCode: $0.vehicleModelCode
-                )
-            }
-        }.first
+        if let sample = samples.last(where: {
+            ($0.canonicalMetricKey == "odometer" && $0.request.service != 0x01)
+                || ($0.request.service == 0x21 && $0.request.pid == 0x02)
+        }) {
+            return ConnectionSessionDistanceObservation(
+                source: .vehicleSpecificOdometer,
+                kilometers: sample.value,
+                vehicleModelCode: sample.vehicleModelCode
+            )
+        }
+        if let sample = samples.last(where: {
+            $0.request == OBDPIDRequest(service: 0x01, pid: 0xA6)
+                || ($0.canonicalMetricKey == "odometer" && $0.request.service == 0x01)
+        }) {
+            return ConnectionSessionDistanceObservation(
+                source: .odometer,
+                kilometers: sample.value,
+                vehicleModelCode: sample.vehicleModelCode
+            )
+        }
+        if let sample = samples.last(where: { $0.request == OBDPIDRequest(service: 0x01, pid: 0x31) }) {
+            return ConnectionSessionDistanceObservation(
+                source: .distanceSinceCodesCleared,
+                kilometers: sample.value,
+                vehicleModelCode: sample.vehicleModelCode
+            )
+        }
+        return nil
     }
 
     /// 観測値を優先度付き定義順へ並べます。
@@ -38,9 +52,7 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
         supportedDefinitions: [OBDPIDDefinition],
         pollingPolicy: OBDPIDPollingPolicy
     ) -> [OBDPIDSample] {
-        let order = pollingPolicy.definitionsToPoll(from: supportedDefinitions, tick: 0).map {
-            OBDPIDRequest(service: $0.service, pid: $0.pid)
-        }
+        let order = pollingPolicy.definitionsToPoll(from: supportedDefinitions, tick: 0).map(\.request)
         let ranks = Dictionary(order.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         return samples.sorted { ranks[$0.request, default: .max] < ranks[$1.request, default: .max] }
     }

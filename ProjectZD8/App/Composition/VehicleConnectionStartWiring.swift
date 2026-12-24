@@ -26,7 +26,7 @@ enum VehicleConnectionStartWiring {
         let hasSession = StartVehicleRecordingSessionUseCase(lifecycle: lifecycle).execute(request)
         guard hasSession || requirement == .optional else { return false }
         let vehicle: LiveTelemetryVehicleContext = request.vehicle.map {
-            .registered($0.id, vehicleModelCode: request.vehicleModelCode)
+            .registered($0.id, vehicleModelCode: request.vehicleModelCode, modelYear: $0.modelYear)
         } ?? .unregistered
         liveTelemetry.send(
             .startRequested(request.endpoint, vehicle, adapterProbeEvidence: request.adapterProbeEvidence)
@@ -145,7 +145,7 @@ enum VehicleConnectionStartWiring {
         if lifecycle.activeSession?.vehicle?.id == vehicle.id {
             lifecycle.send(.vehicleResolved(vehicle))
         }
-        if case let .registered(vehicleID, _) = liveTelemetry.state.vehicle, vehicleID == vehicle.id {
+        if case let .registered(vehicleID, _, _) = liveTelemetry.state.vehicle, vehicleID == vehicle.id {
             liveTelemetry.send(.vehicleUpdated(registeredTelemetryContext(for: vehicle)))
         }
     }
@@ -165,7 +165,7 @@ enum VehicleConnectionStartWiring {
         lifecycle: ConnectionSessionLifecycleModel,
         vehicleManagement: () -> VehicleManagementModel?
     ) {
-        guard case let .registered(vehicleID, _) = vehicleContext,
+        guard case let .registered(vehicleID, _, _) = vehicleContext,
               lifecycle.activeSession != nil,
               let profile = vehicleManagement()?.state.vehicles.first(where: { $0.id == vehicleID }) else {
             return
@@ -186,7 +186,8 @@ enum VehicleConnectionStartWiring {
     static func registeredTelemetryContext(for vehicle: VehicleProfile) -> LiveTelemetryVehicleContext {
         .registered(
             vehicle.id,
-            vehicleModelCode: VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: vehicle)
+            vehicleModelCode: VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: vehicle),
+            modelYear: vehicle.modelYear
         )
     }
 }

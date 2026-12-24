@@ -259,9 +259,7 @@ actor LiveTelemetryAcquisitionLoop {
                 generation: input.generation,
                 definitions: input.definitions,
                 capabilities: input.capabilities,
-                orderedRequests: pollingPolicy.definitionsToPoll(from: input.definitions, tick: 0).map {
-                    OBDPIDRequest(service: $0.service, pid: $0.pid)
-                },
+                orderedRequests: pollingPolicy.definitionsToPoll(from: input.definitions, tick: 0).map(\.request),
                 adapterProbeEvidence: input.adapterProbeEvidence
             )
         )
@@ -367,7 +365,7 @@ actor LiveTelemetryAcquisitionLoop {
         input: LiveTelemetryAcquisitionLoopInput,
         continuation: AsyncStream<LiveTelemetryAcquisitionEvent>.Continuation
     ) async throws -> LiveTelemetryRoundResult {
-        let requests = round.map { OBDPIDRequest(service: $0.service, pid: $0.pid) }
+        let requests = round.map(\.request)
         try await recorder?.beginRound(
             LiveTelemetryAcquisitionRoundInput(
                 generation: input.generation,
@@ -426,7 +424,7 @@ actor LiveTelemetryAcquisitionLoop {
                 generation: input.generation,
                 batchOrdinal: batchOrdinal,
                 requestOrdinal: requestOrdinal,
-                request: OBDPIDRequest(service: definition.service, pid: definition.pid),
+                request: definition.request,
                 outcome: transport,
                 valueOutcome: decoding?.valueOutcome ?? .notEvaluated,
                 elapsedNanoseconds: ended >= started ? ended - started : 0

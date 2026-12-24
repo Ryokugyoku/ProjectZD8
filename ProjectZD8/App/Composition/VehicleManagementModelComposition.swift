@@ -14,6 +14,8 @@ enum VehicleManagementModelComposition {
         identifyForConnection: IdentifyVehicleForConnectionUseCase,
         pidCapabilityRepository: any VehiclePIDCapabilityRepository & AccountVehiclePIDCapabilityErasureRepository,
         pidDefinitionRepository: any OBDPIDDefinitionRepository,
+        publicPIDMasterRemotePort: (any PublicPIDMasterRemotePort)? = nil,
+        publicPIDMasterSyncStateRepository: (any PublicPIDMasterSyncStateRepository)? = nil,
         localeProvider: @escaping @Sendable () -> Locale,
         performSynchronizedHistoryOperation: @escaping @MainActor (
             @escaping @MainActor () async throws -> Void
@@ -49,6 +51,12 @@ enum VehicleManagementModelComposition {
             synchronizeVehicles: synchronizeVehicles,
             performSynchronizedHistoryOperation: performSynchronizedHistoryOperation
         )
+        let synchronizePublicPIDMaster = makeSynchronizePublicPIDMasterUseCase(
+            database: database,
+            pidDefinitionRepository: pidDefinitionRepository,
+            publicPIDMasterRemotePort: publicPIDMasterRemotePort,
+            publicPIDMasterSyncStateRepository: publicPIDMasterSyncStateRepository
+        )
         return VehicleManagementModel(
             state: VehicleManagementState(),
             repository: vehicleRepository,
@@ -66,6 +74,7 @@ enum VehicleManagementModelComposition {
             ),
             deleteVehicleWithSessions: deleteVehicleWithSessions,
             synchronizeVehicles: synchronizeVehicles,
+            synchronizePublicPIDMaster: synchronizePublicPIDMaster,
             vehicleSessionsDidDelete: vehicleSessionsDidDelete,
             vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
             connectionVehicleDidResolve: connectionVehicleDidResolve,
@@ -109,6 +118,25 @@ enum VehicleManagementModelComposition {
             ),
             synchronizeVehicles: synchronizeVehicles,
             performSynchronized: performSynchronizedHistoryOperation
+        )
+    }
+
+    /// Public PID マスタ同期ユースケースを生成します。
+    ///
+    /// 責務: `makeModel` の関数長を抑えつつ Public DB 読取・同期状態永続化・診断出力ポートを組み立てます。
+    private static func makeSynchronizePublicPIDMasterUseCase(
+        database: ApplicationDatabaseConnection,
+        pidDefinitionRepository: any OBDPIDDefinitionRepository,
+        publicPIDMasterRemotePort: (any PublicPIDMasterRemotePort)?,
+        publicPIDMasterSyncStateRepository: (any PublicPIDMasterSyncStateRepository)?
+    ) -> SynchronizePublicPIDMasterUseCase {
+        let syncStateRepository = publicPIDMasterSyncStateRepository
+            ?? ProductDatabaseRepositoryFactory().makePublicPIDMasterSyncStateRepository(database: database)
+        return SynchronizePublicPIDMasterUseCase(
+            remotePort: publicPIDMasterRemotePort ?? CloudKitPublicPIDMasterStore(),
+            syncStateRepository: syncStateRepository,
+            definitionRepository: pidDefinitionRepository,
+            diagnostics: OSLogPublicPIDMasterSyncDiagnosticsAdapter()
         )
     }
 

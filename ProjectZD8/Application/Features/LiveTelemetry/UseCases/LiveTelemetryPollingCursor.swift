@@ -33,7 +33,7 @@ nonisolated struct LiveTelemetryPollingCursor: Equatable, Sendable {
         }
         guard !outcome.respondedRequests.isEmpty else { return nil }
         let responded = Set(outcome.respondedRequests)
-        targets = targets.filter { responded.contains(OBDPIDRequest(service: $0.service, pid: $0.pid)) }
+        targets = targets.filter { responded.contains($0.request) }
         isConfirmed = true
         tick &+= 1
         return targets

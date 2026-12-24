@@ -395,7 +395,7 @@ private struct EmptyDefinitionRepository: OBDPIDDefinitionRepository {
     ///   - service: 使用しないOBD Service番号。
     ///   - pid: 使用しないPID番号。
     /// - Returns: 常に `nil`。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? { nil }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? { nil }
 }
 
 /// 単一セッションのCloudKit Raw取得をメモリ上で再現します。

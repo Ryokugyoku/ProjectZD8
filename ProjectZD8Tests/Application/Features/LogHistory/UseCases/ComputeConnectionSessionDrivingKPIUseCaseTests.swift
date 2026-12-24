@@ -236,7 +236,7 @@ final class ComputeConnectionSessionDrivingKPIUseCaseTests: XCTestCase {
             observedAt: Date(timeIntervalSince1970: TimeInterval(seq)),
             batchElapsedNanoseconds: UInt64(seq) * 1_000,
             service: 0x01,
-            pid: pid,
+            pid: UInt16(pid),
             payload: payload
         )
     }

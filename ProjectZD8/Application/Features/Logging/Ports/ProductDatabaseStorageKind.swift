@@ -6,6 +6,10 @@ nonisolated enum ProductDatabaseStorageKind: String, Equatable, Sendable, CaseIt
     case obdPIDDefinitions
     /// 車両別対応PIDの保存先です。
     case vehiclePIDCapabilities
+    /// 車両別拡張PIDプローブ状態と確定結果の保存先です。
+    case vehiclePIDProbeStates
+    /// Public DB 共通PIDマスタ同期状態・ネガティブキャッシュの保存先です。
+    case publicPIDMasterSyncStates
     /// 整備記録の保存先です。
     case maintenanceRecords
     /// 接続セッションの位置サンプルと位置記録事象の保存先です。

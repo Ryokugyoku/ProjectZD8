@@ -244,11 +244,7 @@ struct LoadVehicleConditionSummaryUseCase {
     ///
     /// 責務: `@MainActor` な `OBDPIDDefinitionRepository` から値域・数式検証用の定義辞書を構築します。
     private func loadDefinitionMap() throws -> [OBDPIDRequest: OBDPIDDefinition] {
-        let definitions = try definitionRepository.definitions()
-        return Dictionary(
-            definitions.map { (OBDPIDRequest(service: $0.service, pid: $0.pid), $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
+        DecodeSessionLogTimelineUseCase.definitionLookup(from: try definitionRepository.definitions())
     }
 
     /// `nonisolated` な環境・整備リポジトリをバックグラウンドで読み込みます。
@@ -427,7 +423,7 @@ struct LoadVehicleConditionSummaryUseCase {
         definitions: [OBDPIDRequest: OBDPIDDefinition],
         evaluator: OBDPIDFormulaEvaluator
     ) -> SessionTelemetrySampleInput {
-        let request = OBDPIDRequest(service: entry.service, pid: entry.pid)
+        let request = entry.request
         guard let definition = definitions[request] else {
             return SessionTelemetrySampleInput(
                 sequence: entry.sequence,

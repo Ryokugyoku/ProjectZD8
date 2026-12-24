@@ -79,7 +79,7 @@ private final class OBDPIDDefinitionRepositoryFake: OBDPIDDefinitionRepository {
     ///   - service: 検索されたService番号。
     ///   - pid: 検索されたPID番号。
     /// - Returns: 初期化時に指定された定義。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? {
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
         lastLookup = Lookup(service: service, pid: pid)
         return storedDefinition
     }
@@ -89,7 +89,7 @@ private final class OBDPIDDefinitionRepositoryFake: OBDPIDDefinitionRepository {
         /// OBD Service番号です。
         let service: UInt8
         /// Service内PID番号です。
-        let pid: UInt8
+        let pid: UInt16
 
         /// Service/PID複合キーを生成します。
         ///
@@ -97,7 +97,7 @@ private final class OBDPIDDefinitionRepositoryFake: OBDPIDDefinitionRepository {
         /// - Parameters:
         ///   - service: OBD Service番号。
         ///   - pid: Service内PID番号。
-        init(service: UInt8, pid: UInt8) {
+        init(service: UInt8, pid: UInt16) {
             self.service = service
             self.pid = pid
         }

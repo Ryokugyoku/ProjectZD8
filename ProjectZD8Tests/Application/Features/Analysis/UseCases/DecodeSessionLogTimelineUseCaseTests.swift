@@ -167,7 +167,7 @@ final class DecodeSessionLogTimelineUseCaseTests: XCTestCase {
             sequence: sequence,
             observedAt: date,
             service: service,
-            pid: pid,
+            pid: UInt16(pid),
             nameKey: nil,
             value: value,
             unit: unit,
@@ -227,5 +227,7 @@ private struct DefinitionRepositoryFake: OBDPIDDefinitionRepository {
     /// 対応する固定定義を返します。
     ///
     /// 責務: Service/PID検索を対応する固定定義へ変換します。
-    func definition(service: UInt8, pid: UInt8) throws -> OBDPIDDefinition? { storedDefinitions.first { $0.service == service && $0.pid == pid } }
+    func definition(service: UInt8, pid: UInt16, header: UInt16?) throws -> OBDPIDDefinition? {
+        storedDefinitions.first { $0.service == service && $0.pid == pid && $0.header == header }
+    }
 }

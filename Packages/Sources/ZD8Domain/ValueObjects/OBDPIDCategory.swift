@@ -33,7 +33,8 @@ public enum OBDPIDCategory: String, CaseIterable, Equatable, Hashable, Sendable 
     /// - Parameter request: 分類するService/PID要求。
     /// - Returns: 要求に対応する表示分類。
     public static func category(for request: OBDPIDRequest) -> OBDPIDCategory {
-        switch request.pid {
+        guard request.service == 0x01 else { return .diagnostics }
+        return switch request.pid {
         case 0x04, 0x0C, 0x0E, 0x43:
             .engine
         case 0x05, 0x0F, 0x3C...0x3F, 0x46:

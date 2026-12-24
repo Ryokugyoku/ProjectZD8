@@ -3,7 +3,7 @@ import GRDB
 import ZD8Domain
 
 /// GRDBへ保存する未デコードOBD応答の永続化表現です。
-struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecord {
+nonisolated struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecord {
     /// Rawログテーブル名です。
     static let databaseTableName = "connection_session_raw_logs"
 
@@ -17,8 +17,10 @@ struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecor
     let batchElapsedNanoseconds: Int64
     /// OBD Service番号です。
     let service: Int
-    /// Service内PID番号です。
+    /// Service内PID番号（`0...65535`）です。
     let pid: Int
+    /// 送信先11bit CANヘッダーです。標準PIDでは `nil` です。
+    let header: Int?
     /// 数値化前の応答データバイトです。
     let payload: Data
     /// 観測時点の単調時計ナノ秒値です。記録していない既存行では `nil` です。
@@ -28,7 +30,7 @@ struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecor
 
     /// Domain RawログをGRDB保存値へ変換します。
     ///
-    /// 責務: 1件の未デコードOBD応答を列指向の永続化表現へ変換します。
+    /// 責務: 1件の未デコードOBD応答を16bit `pid` と任意ヘッダーを含む列指向表現へ変換します。
     /// - Parameters:
     ///   - entry: 保存する順序付きRawログ。
     ///   - sessionID: 親接続セッションID。
@@ -39,6 +41,7 @@ struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecor
         batchElapsedNanoseconds = Int64(clamping: entry.batchElapsedNanoseconds)
         service = Int(entry.service)
         pid = Int(entry.pid)
+        header = entry.header.map(Int.init)
         payload = Data(entry.payload)
         monotonicNanoseconds = entry.monotonicNanoseconds.map { Int64(clamping: $0) }
         segmentOrdinal = entry.segmentOrdinal.map(Int64.init)
@@ -47,11 +50,12 @@ struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecor
     /// GRDB列からDomain Rawログを復元します。
     ///
     /// 責務: 1件の検証済みGRDB RawログをDomain転送表現へ復元します。
-    /// - Returns: Service、PID、経過時間、単調時計値、区間番号が有効範囲の場合のRawログ。
+    /// - Returns: Service、16bit PID、11bitヘッダー、経過時間、単調時計値、区間番号が有効範囲の場合のRawログ。
     func makeDomainEntry() -> ConnectionSessionRawLogEntry? {
         guard batchElapsedNanoseconds >= 0,
               let service = UInt8(exactly: service),
-              let pid = UInt8(exactly: pid),
+              let pid = UInt16(exactly: pid),
+              let header = restoredHeader,
               let monotonic = restoredMonotonicNanoseconds,
               let segment = restoredSegmentOrdinal else {
             return nil
@@ -62,10 +66,21 @@ struct ConnectionSessionRawLogRecord: Codable, FetchableRecord, PersistableRecor
             batchElapsedNanoseconds: UInt64(batchElapsedNanoseconds),
             service: service,
             pid: pid,
+            header: header,
             payload: [UInt8](payload),
             monotonicNanoseconds: monotonic,
             segmentOrdinal: segment
         )
+    }
+
+    /// 保存済み任意CANヘッダー値をDomainの値へ復元します。
+    ///
+    /// 責務: `NULL` は未設定として保持し、11bit範囲外は復元不能として区別します。
+    /// - Returns: 未設定なら `.some(nil)`、有効値なら `.some(UInt16)`、範囲外なら `nil`。
+    private var restoredHeader: UInt16?? {
+        guard let header else { return .some(nil) }
+        guard let value = UInt16(exactly: header), value <= 0x7FF else { return nil }
+        return .some(value)
     }
 
     /// 保存済み単調時計値をDomainの値へ復元します。

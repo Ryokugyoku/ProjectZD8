@@ -24,8 +24,6 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
     private static let sessionIDKey = "sessionID"
     /// Rawと概要の非互換Payload形式を識別するフィールドです。
     private static let payloadFormatVersionKey = "payloadFormatVersion"
-    /// セッションIDとRawログだけを保持する現在のPayload形式です。
-    private static let currentPayloadFormatVersion: Int64 = 2
     /// AssetバイトSHA-256フィールドです。
     private static let manifestDigestKey = "manifestDigest"
 
@@ -89,7 +87,9 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         record[Self.accountFingerprintKey] = fingerprint(for: accountIdentifier) as CKRecordValue
         record[Self.sessionIDKey] = metadata.session.id.rawValue.uuidString.lowercased() as CKRecordValue
         record[Self.manifestDigestKey] = metadata.manifestDigest as CKRecordValue
-        record[Self.payloadFormatVersionKey] = NSNumber(value: Self.currentPayloadFormatVersion)
+        record[Self.payloadFormatVersionKey] = NSNumber(
+            value: ConnectionSessionTransferFormatPolicy.payloadFormatVersion(for: metadata.session)
+        )
         record[Self.metadataDataKey] = try encoder.encode(metadata) as CKRecordValue
         record["endedAt"] = metadata.session.endedAt as CKRecordValue?
         _ = try await privateDatabase.save(record)
@@ -114,8 +114,8 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         )
         var metadataByID: [ConnectionSessionID: ConnectionSessionCloudMetadata] = [:]
         for record in metadataRecords {
-            guard (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
-                == Self.currentPayloadFormatVersion else {
+            let formatVersion = (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
+            guard ConnectionSessionTransferFormatPolicy.isSupportedPayloadFormatVersion(formatVersion) else {
                 continue
             }
             guard let data = record[Self.metadataDataKey] as? Data else {
@@ -154,8 +154,8 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         )
         var manifests: [ConnectionSessionID: String] = [:]
         for record in transferRecords {
-            guard (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
-                == Self.currentPayloadFormatVersion else {
+            let formatVersion = (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
+            guard ConnectionSessionTransferFormatPolicy.isSupportedPayloadFormatVersion(formatVersion) else {
                 continue
             }
             guard let sessionIDString = record[Self.sessionIDKey] as? String,
@@ -263,7 +263,9 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         record[Self.accountFingerprintKey] = fingerprint(for: accountIdentifier) as CKRecordValue
         record[Self.sessionIDKey] = package.sessionID.rawValue.uuidString.lowercased() as CKRecordValue
         record[Self.manifestDigestKey] = digest as CKRecordValue
-        record[Self.payloadFormatVersionKey] = NSNumber(value: Self.currentPayloadFormatVersion)
+        record[Self.payloadFormatVersionKey] = NSNumber(
+            value: ConnectionSessionTransferFormatPolicy.payloadFormatVersion(for: package)
+        )
         record[Self.payloadAssetKey] = CKAsset(fileURL: temporaryURL)
         progress(0)
         _ = try await save(record, progress: progress)
@@ -300,8 +302,9 @@ final class CloudKitConnectionSessionTransferRepository: ConnectionSessionTransf
         guard let asset = record[Self.payloadAssetKey] as? CKAsset,
               let url = asset.fileURL,
               let expectedDigest = record[Self.manifestDigestKey] as? String,
-              (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
-                == Self.currentPayloadFormatVersion else {
+              ConnectionSessionTransferFormatPolicy.isSupportedPayloadFormatVersion(
+                (record[Self.payloadFormatVersionKey] as? NSNumber)?.int64Value
+              ) else {
             throw ConnectionSessionRepositoryError.integrityConflict
         }
         let data = try Data(contentsOf: url)

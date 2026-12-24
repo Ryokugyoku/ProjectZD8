@@ -71,6 +71,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     let maxCoolantTemperatureCelsius: Double?
     /// 走行KPIを集計確定した日時です。未集計時は `nil` です。
     let drivingKPIComputedAt: Date?
+    /// 拡張PID転送形式v3が必要なセッションかどうかです。
+    let requiresExtendedPIDFormat: Bool
 
     /// DomainセッションをGRDB保存値へ変換します。
     ///
@@ -111,6 +113,7 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         maxOilTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxOilTemperatureCelsius)
         maxCoolantTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxCoolantTemperatureCelsius)
         drivingKPIComputedAt = session.drivingKPI?.computedAt
+        requiresExtendedPIDFormat = session.requiresExtendedPIDFormat
     }
 
     /// 永続化済み列からDomainセッションを復元します。
@@ -133,7 +136,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
             acquisitionDevice: acquisitionDevice,
             observedVIN: observedVIN,
             vehicleUpdatedAt: vehicleUpdatedAt,
-            drivingKPI: decodedDrivingKPI
+            drivingKPI: decodedDrivingKPI,
+            requiresExtendedPIDFormat: requiresExtendedPIDFormat
         )
         session.endedAt = endedAt
         session.endReason = reason

@@ -93,7 +93,7 @@ struct IOSSessionLogAnalysisTrendCard: View {
     private func trendGuide(_ series: SessionPIDSeries, formatter: SessionLogAnalysisTextFormatter) -> some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack(spacing: DesignSpacingTokens.sm) {
-                Text(verbatim: formatter.pidLabel(service: series.id.service, pid: series.id.pid))
+                Text(verbatim: formatter.pidLabel(service: series.id.service, pid: series.id.pid, header: series.id.header))
                     .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
                     .foregroundStyle(DesignColorTokens.accentCyan)
                 if let modelCode = series.vehicleModelCode {

@@ -1097,12 +1097,14 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
     ) throws -> Bool {
         guard let row = try Row.fetchOne(
             database,
-            sql: "SELECT service, pid FROM connection_session_acquisition_ordered_pids WHERE sessionID = ? AND ordinal = ?",
+            sql: """
+                SELECT service, pid, header, headerKey
+                FROM connection_session_acquisition_ordered_pids
+                WHERE sessionID = ? AND ordinal = ?
+                """,
             arguments: [sessionKey, manifestPIDOrdinal]
         ) else { return false }
-        let service: Int = row["service"]
-        let pid: Int = row["pid"]
-        return service == Int(request.service) && pid == Int(request.pid)
+        return Self.orderedRowMatches(row, request: request)
     }
 
     /// 既存responded terminalへのretryをduplicateまたはconflictへ分類します。
@@ -1134,8 +1136,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
               let raw = try rawEntryForSequence(sequence, sessionID: sessionID, database: database),
               raw.observedAt.databaseValue == observation.observedAt.databaseValue,
               raw.batchElapsedNanoseconds == observation.batchElapsedNanoseconds,
-              raw.service == observation.request.service,
-              raw.pid == observation.request.pid,
+              raw.request == observation.request,
               raw.payload == observation.payload else {
             throw ConnectionSessionAcquisitionRepositoryError.conflict
         }
@@ -1435,11 +1436,10 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
             try pidDefinitionRecord(definition, sessionID: sessionID).insert(database)
         }
         for (ordinal, request) in orderedRequestedPIDs.requests.enumerated() {
-            try ConnectionSessionAcquisitionOrderedPIDRecord(
+            try Self.makeOrderedPIDRecord(
                 sessionID: sessionID,
                 ordinal: ordinal,
-                service: Int(request.service),
-                pid: Int(request.pid)
+                request: request
             ).insert(database)
         }
         try ConnectionSessionAcquisitionRawBoundaryRecord(
@@ -1480,10 +1480,13 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
             throw ConnectionSessionAcquisitionRepositoryError.unavailable
         }
         let rangeKind = validityRange.minimum == nil ? "notDeclared" : "inclusive"
+        let header = definition.request.header.map(Int.init)
         return ConnectionSessionAcquisitionPIDDefinitionRecord(
             sessionID: sessionID,
             service: Int(definition.request.service),
             pid: Int(definition.request.pid),
+            header: header,
+            headerKey: header ?? -1,
             capabilitySupport: capabilitySupport.rawValue,
             isCollectionEnabled: isCollectionEnabled,
             definitionRevision: definitionRevision,
@@ -1513,7 +1516,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
         let manifestRecord = try ConnectionSessionAcquisitionManifestRecord.fetchOne(database, key: key)
         let definitions = try ConnectionSessionAcquisitionPIDDefinitionRecord
             .filter(Column("sessionID") == key)
-            .order(Column("service"), Column("pid"))
+            .order(Column("service"), Column("pid"), Column("headerKey"))
             .fetchAll(database)
         let ordered = try ConnectionSessionAcquisitionOrderedPIDRecord
             .filter(Column("sessionID") == key)
@@ -1535,13 +1538,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
             throw ConnectionSessionAcquisitionRepositoryError.unavailable
         }
         let domainDefinitions = try definitions.map(makeDomainPIDDefinition)
-        let requests = try ordered.map { record -> OBDPIDRequest in
-            guard let service = UInt8(exactly: record.service),
-                  let pid = UInt8(exactly: record.pid) else {
-                throw ConnectionSessionAcquisitionRepositoryError.unavailable
-            }
-            return OBDPIDRequest(service: service, pid: pid)
-        }
+        let requests = try ordered.map(Self.makeDomainOrderedRequest)
         let applicationVersion = try AcquisitionApplicationVersion(
             marketingVersion: manifestRecord.applicationMarketingVersion,
             buildVersion: manifestRecord.applicationBuildVersion
@@ -1603,9 +1600,8 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
     private func makeDomainPIDDefinition(
         _ record: ConnectionSessionAcquisitionPIDDefinitionRecord
     ) throws -> AcquisitionPIDDefinitionSnapshot {
-        guard let service = UInt8(exactly: record.service),
-              let pid = UInt8(exactly: record.pid),
-              let capability = AcquisitionPIDCapabilitySupport(rawValue: record.capabilitySupport) else {
+        let request = try Self.makeDomainDefinitionRequest(record)
+        guard let capability = AcquisitionPIDCapabilitySupport(rawValue: record.capabilitySupport) else {
             throw ConnectionSessionAcquisitionRepositoryError.unavailable
         }
         let validityRange: AcquisitionPIDValidityRange
@@ -1621,7 +1617,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
             throw ConnectionSessionAcquisitionRepositoryError.unavailable
         }
         return try AcquisitionPIDDefinitionSnapshot(
-            request: OBDPIDRequest(service: service, pid: pid),
+            request: request,
             capabilitySupport: capability,
             isCollectionEnabled: record.isCollectionEnabled,
             definitionRevision: record.definitionRevision,
@@ -1712,7 +1708,7 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
         _ lhs: AcquisitionPIDDefinitionSnapshot,
         _ rhs: AcquisitionPIDDefinitionSnapshot
     ) -> Bool {
-        (lhs.request.service, lhs.request.pid) < (rhs.request.service, rhs.request.pid)
+        Self.requestPrecedes(lhs.request, rhs.request)
     }
 
     /// Domain session IDをDB keyへ変換します。
