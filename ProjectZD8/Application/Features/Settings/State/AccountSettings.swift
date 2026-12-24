@@ -12,37 +12,44 @@ struct AccountSettings: Codable, Equatable, Sendable {
     /// 走行終了後に気象データを自動取得するかを示します。
     var automaticWeatherFetchEnabled: Bool
 
+    /// 未校正（`experimental`）PIDの生値・バイト列を表示するかを示します。
+    var showsExperimentalPIDs: Bool
+
     /// エンコードおよびデコードに使用するキー定義です。
     private enum CodingKeys: String, CodingKey {
         case language
         case appearance
         case automaticSessionUploadEnabled
         case automaticWeatherFetchEnabled
+        case showsExperimentalPIDs
     }
 
     /// アカウント設定を構成する値を指定して生成します。
     ///
-    /// 責務: 同期対象である表示設定・自動送信設定・気象自動取得設定を1件のアカウント設定へまとめます。
+    /// 責務: 同期対象である表示設定・自動送信設定・気象自動取得設定・実験的PID表示設定を1件のアカウント設定へまとめます。
     /// - Parameters:
     ///   - language: アプリ内表示に使用する言語。
     ///   - appearance: アプリ全体へ適用する外観。
     ///   - automaticSessionUploadEnabled: セッション終了時にiCloudへ自動送信する場合は `true`。
     ///   - automaticWeatherFetchEnabled: 走行終了後に気象データを自動取得する場合は `true`。
+    ///   - showsExperimentalPIDs: 未校正の実験的PIDを表示する場合は `true`。
     init(
         language: SettingsLanguage = .japanese,
         appearance: SettingsAppearance = .system,
         automaticSessionUploadEnabled: Bool = false,
-        automaticWeatherFetchEnabled: Bool = true
+        automaticWeatherFetchEnabled: Bool = true,
+        showsExperimentalPIDs: Bool = false
     ) {
         self.language = language
         self.appearance = appearance
         self.automaticSessionUploadEnabled = automaticSessionUploadEnabled
         self.automaticWeatherFetchEnabled = automaticWeatherFetchEnabled
+        self.showsExperimentalPIDs = showsExperimentalPIDs
     }
 
     /// 旧JSONとの後方互換を保ちながらアカウント設定を復元します。
     ///
-    /// 責務: `automaticWeatherFetchEnabled` キー欠落時は既定値 `true` を補完してデコードします。
+    /// 責務: `automaticWeatherFetchEnabled` 欠落時は `true`、`showsExperimentalPIDs` 欠落時は `false` を補完してデコードします。
     /// - Parameter decoder: 永続化または同期データのデコーダ。
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,6 +61,8 @@ struct AccountSettings: Codable, Equatable, Sendable {
         )
         self.automaticWeatherFetchEnabled =
             try container.decodeIfPresent(Bool.self, forKey: .automaticWeatherFetchEnabled) ?? true
+        self.showsExperimentalPIDs =
+            try container.decodeIfPresent(Bool.self, forKey: .showsExperimentalPIDs) ?? false
     }
 }
 

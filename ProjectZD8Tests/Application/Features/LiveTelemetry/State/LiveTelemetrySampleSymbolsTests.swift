@@ -50,10 +50,10 @@ final class LiveTelemetrySampleSymbolsTests: XCTestCase {
     func testCategorySymbolForEachCategory() {
         let expected: [OBDPIDCategory: String] = [
             .engine: "engine.combustion",
-            .temperature: "thermometer.medium",
-            .fuelAndAir: "wind",
-            .driving: "steeringwheel",
-            .diagnostics: "stethoscope"
+            .thermalManagement: "thermometer.medium",
+            .drivetrain: "gearshape.2",
+            .drivingBehavior: "road.lanes",
+            .electrical: "bolt.car"
         ]
         XCTAssertEqual(expected.count, OBDPIDCategory.allCases.count)
         for category in OBDPIDCategory.allCases {

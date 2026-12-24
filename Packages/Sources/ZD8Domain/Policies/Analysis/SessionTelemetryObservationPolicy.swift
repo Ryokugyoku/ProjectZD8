@@ -11,39 +11,17 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
         let value: Double
         let unit: String
         let vehicleModelCode: String?
+        let canonicalMetricKey: String?
     }
 
     /// 検証・分類結果の集計中間データです。
     private struct ValidationBucket {
         var validByRequest: [OBDPIDRequest: [ValidSample]] = [:]
+        var canonicalKeyByRequest: [OBDPIDRequest: String] = [:]
         var outOfRangeBySystem: [TelemetryObservationSystem: Int] = [:]
         var validCount = 0
         var outOfRangeCount = 0
         var nonDecodableCount = 0
-    }
-
-    /// 注目イベント抽出ルール1件の定義です。
-    private struct HighlightRule {
-        let request: OBDPIDRequest
-        let eventKind: SessionTelemetryHighlightEvent.EventKind
-        let picksMinimum: Bool
-        let attentionThreshold: Double
-        let matchesGreaterOrEqual: Bool
-
-        init(
-            _ service: UInt8,
-            _ pid: UInt8,
-            _ eventKind: SessionTelemetryHighlightEvent.EventKind,
-            picksMinimum: Bool = false,
-            threshold: Double,
-            greaterOrEqual: Bool = true
-        ) {
-            self.request = OBDPIDRequest(service: service, pid: UInt16(pid))
-            self.eventKind = eventKind
-            self.picksMinimum = picksMinimum
-            self.attentionThreshold = threshold
-            self.matchesGreaterOrEqual = greaterOrEqual
-        }
     }
 
     /// ポリシーを初期化します。
@@ -74,17 +52,22 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
         environmentSnapshot: DrivingEnvironmentSnapshot? = nil,
         environmentSummary: SessionTelemetryEnvironmentSummary? = nil
     ) -> SessionTelemetryObservation {
-        let bucket = validateAndGroup(samples: samples)
-        let metricsBySystem = buildMetricsBySystem(from: bucket.validByRequest)
+        let verifiedSamples = samples.filter { $0.verificationStatus == .verified }
+        let bucket = validateAndGroup(samples: verifiedSamples)
+        let metricsBySystem = buildMetricsBySystem(
+            from: bucket.validByRequest,
+            canonicalKeyByRequest: bucket.canonicalKeyByRequest
+        )
         let systemObservations = buildSystemObservations(
             metricsBySystem: metricsBySystem,
-            outOfRangeBySystem: bucket.outOfRangeBySystem
+            outOfRangeBySystem: bucket.outOfRangeBySystem,
+            canonicalKeyByRequest: bucket.canonicalKeyByRequest
         )
         let coverage = TelemetryObservationCoverage(systemCoverages: systemObservations.map(\.coverage))
         let durationSeconds = resolveDurationSeconds(
             startedAt: startedAt,
             endedAt: endedAt,
-            samples: samples
+            samples: verifiedSamples
         )
         let validDistance = validDistanceKilometers(distanceKilometers)
         let drivingType = classifyDrivingType(
@@ -92,7 +75,10 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
             durationSeconds: durationSeconds,
             distanceKilometers: validDistance
         )
-        let highlightEvents = extractHighlightEvents(from: metricsBySystem)
+        let highlightEvents = extractHighlightEvents(
+            from: metricsBySystem,
+            canonicalKeyByRequest: bucket.canonicalKeyByRequest
+        )
         let resolvedEnvironment = resolveEnvironmentSummary(
             explicitSummary: environmentSummary,
             snapshot: environmentSnapshot,
@@ -126,13 +112,20 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     private func validateAndGroup(samples: [SessionTelemetrySampleInput]) -> ValidationBucket {
         var bucket = ValidationBucket()
         for sample in samples {
+            guard sample.verificationStatus == .verified else { continue }
+            let cleanCanonicalKey = sample.canonicalMetricKey?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let canonicalKey = (cleanCanonicalKey?.isEmpty == false) ? cleanCanonicalKey : nil
+            if let canonicalKey, bucket.canonicalKeyByRequest[sample.request] == nil {
+                bucket.canonicalKeyByRequest[sample.request] = canonicalKey
+            }
             guard sample.isDecodable, let value = sample.value else {
                 bucket.nonDecodableCount += 1
                 continue
             }
             guard isWithinValidRange(value: value, minimum: sample.minimumValue, maximum: sample.maximumValue) else {
                 bucket.outOfRangeCount += 1
-                let system = TelemetryObservationSystem.system(for: sample.request)
+                let system = TelemetryObservationSystem.system(for: sample.request, canonicalMetricKey: canonicalKey)
                 bucket.outOfRangeBySystem[system, default: 0] += 1
                 continue
             }
@@ -146,7 +139,8 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
                 nameKey: resolvedNameKey,
                 value: value,
                 unit: sample.unit ?? "",
-                vehicleModelCode: sample.vehicleModelCode
+                vehicleModelCode: sample.vehicleModelCode,
+                canonicalMetricKey: canonicalKey
             )
             bucket.validByRequest[sample.request, default: []].append(validSample)
             bucket.validCount += 1
@@ -175,7 +169,8 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     /// - Parameter validByRequest: PID別の有効サンプル辞書。
     /// - Returns: 系統別の未整列指標観察配列辞書。
     private func buildMetricsBySystem(
-        from validByRequest: [OBDPIDRequest: [ValidSample]]
+        from validByRequest: [OBDPIDRequest: [ValidSample]],
+        canonicalKeyByRequest: [OBDPIDRequest: String]
     ) -> [TelemetryObservationSystem: [SessionTelemetryObservation.MetricObservation]] {
         var result: [TelemetryObservationSystem: [SessionTelemetryObservation.MetricObservation]] = [:]
         for (request, group) in validByRequest {
@@ -191,7 +186,8 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
                   let minSample = sortedGroup.min(by: { $0.value < $1.value }) else {
                 continue
             }
-            let system = TelemetryObservationSystem.system(for: request)
+            let canonicalKey = canonicalKeyByRequest[request] ?? first.canonicalMetricKey
+            let system = TelemetryObservationSystem.system(for: request, canonicalMetricKey: canonicalKey)
             let metric = SessionTelemetryObservation.MetricObservation(
                 request: request,
                 system: system,
@@ -214,16 +210,22 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     /// - Parameters:
     ///   - metricsBySystem: 系統別の指標配列辞書。
     ///   - outOfRangeBySystem: 系統別の範囲外除外件数辞書。
+    ///   - canonicalKeyByRequest: `OBDPIDRequest` ごとの共通指標キー辞書。
     /// - Returns: 5系統分の観察結果配列。
     private func buildSystemObservations(
         metricsBySystem: [TelemetryObservationSystem: [SessionTelemetryObservation.MetricObservation]],
-        outOfRangeBySystem: [TelemetryObservationSystem: Int]
+        outOfRangeBySystem: [TelemetryObservationSystem: Int],
+        canonicalKeyByRequest: [OBDPIDRequest: String]
     ) -> [SessionTelemetryObservation.SystemObservation] {
         TelemetryObservationSystem.allCases
             .sorted { $0.displayOrder < $1.displayOrder }
             .map { system in
                 let rawMetrics = metricsBySystem[system] ?? []
-                let partitioned = system.partitionMetrics(rawMetrics, requestOf: \.request)
+                let partitioned = system.partitionMetrics(
+                    rawMetrics,
+                    requestOf: \.request,
+                    canonicalMetricKeyOf: { canonicalKeyByRequest[$0.request] }
+                )
                 let primary = partitioned.primary.map { markPrimary($0, isPrimary: true) }
                 let secondary = partitioned.secondary.map { markPrimary($0, isPrimary: false) }
                 let observedRequests = Set(rawMetrics.map(\.request))
@@ -408,16 +410,20 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
 
     /// 主要な注目イベントと根拠実時刻を抽出します。
     ///
-    /// 責務: 定義された注目ルールを各指標へ適用し、時刻ジャンプ可能なイベント一覧を返します。
+    /// 責務: `SessionTelemetryHighlightRule` を各指標へ適用し、時刻ジャンプ可能なイベント一覧を返します。
     private func extractHighlightEvents(
-        from metricsBySystem: [TelemetryObservationSystem: [SessionTelemetryObservation.MetricObservation]]
+        from metricsBySystem: [TelemetryObservationSystem: [SessionTelemetryObservation.MetricObservation]],
+        canonicalKeyByRequest: [OBDPIDRequest: String]
     ) -> [SessionTelemetryHighlightEvent] {
-        let metricByRequest = Dictionary(
-            uniqueKeysWithValues: metricsBySystem.values.flatMap { $0 }.map { ($0.request, $0) }
-        )
+        let allMetrics = metricsBySystem.values.flatMap { $0 }
         var events: [SessionTelemetryHighlightEvent] = []
-        for rule in Self.highlightRules {
-            guard let metric = metricByRequest[rule.request] else { continue }
+        for rule in SessionTelemetryHighlightRule.defaultRules {
+            guard let metric = rule.resolveMetric(
+                in: allMetrics,
+                canonicalKeyByRequest: canonicalKeyByRequest
+            ) else {
+                continue
+            }
             if let event = makeHighlightEvent(from: metric, rule: rule) {
                 events.append(event)
             }
@@ -438,7 +444,7 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     /// 責務: ピーク値・最小値と注意閾値を照合してイベント（または `nil`）を返します。
     private func makeHighlightEvent(
         from metric: SessionTelemetryObservation.MetricObservation,
-        rule: HighlightRule
+        rule: SessionTelemetryHighlightRule
     ) -> SessionTelemetryHighlightEvent? {
         let targetValue = rule.picksMinimum ? metric.statistics.minimum : metric.statistics.maximum
         let targetDate = rule.picksMinimum ? metric.minimumObservedAt : metric.peakObservedAt
@@ -481,20 +487,9 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     ///
     /// 責務: `nameKey` が空または未指定の場合でも一意な識別キーを補います。
     private func fallbackNameKey(for request: OBDPIDRequest) -> String {
-        String(format: "obd.pid.%02X.%02X.name", request.service, request.pid)
+        let pidHex = request.pid > 0xFF
+            ? String(format: "%04X", request.pid)
+            : String(format: "%02X", request.pid)
+        return String(format: "obd.pid.%02X.%@.name", request.service, pidHex)
     }
-
-    /// 注目時刻抽出ルール一覧です。
-    private static let highlightRules: [HighlightRule] = [
-        HighlightRule(0x01, 0x05, .coolantTemperaturePeak, threshold: 105.0),
-        HighlightRule(0x01, 0x5C, .oilTemperaturePeak, threshold: 120.0),
-        HighlightRule(0x21, 0x17, .atfTemperaturePeak, threshold: 115.0),
-        HighlightRule(0x01, 0x3C, .catalystTemperaturePeak, threshold: 850.0),
-        HighlightRule(0x01, 0x0C, .engineSpeedPeak, threshold: 6500.0),
-        HighlightRule(0x01, 0x04, .engineLoadPeak, threshold: 90.0),
-        HighlightRule(0x01, 0x0D, .vehicleSpeedPeak, threshold: Double.infinity),
-        HighlightRule(0x01, 0x42, .batteryVoltageLow, picksMinimum: true, threshold: 11.8, greaterOrEqual: false),
-        HighlightRule(0x01, 0x0F, .intakeAirTemperaturePeak, threshold: 55.0),
-        HighlightRule(0x01, 0x21, .milDistanceDetected, threshold: 0.1)
-    ]
 }

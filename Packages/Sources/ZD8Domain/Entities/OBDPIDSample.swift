@@ -14,6 +14,12 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
     public let vehicleModelCode: String?
     /// 同義指標を解決するための共通指標キーです。
     public let canonicalMetricKey: String?
+    /// 3段解決により確定した5系統カテゴリです。未設定時は `nil` です。
+    public let category: OBDPIDCategory?
+    /// 定義の校正・検証状態です。
+    public let verificationStatus: OBDPIDVerificationStatus
+    /// 未校正定義確認用の生応答バイト列です。通常（`.verified`）時はメモリ負荷抑制のため `nil` です。
+    public let rawPayload: [UInt8]?
     /// 観測完了日時です。
     public let observedAt: Date
     /// 項目概要のローカライズキーです。
@@ -38,6 +44,9 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
     ///   - unit: 数値の単位。
     ///   - vehicleModelCode: 車種専用PIDの適用型式。
     ///   - canonicalMetricKey: 同義指標統合用の共通キー。
+    ///   - category: 解決済み5系統カテゴリ。
+    ///   - verificationStatus: 校正・検証状態（既定は `.verified`）。
+    ///   - rawPayload: 実験的定義確認用の生バイト列（既定は `nil`）。
     ///   - observedAt: 観測完了日時。
     ///   - summaryKey: 項目概要のローカライズキー。
     ///   - highValueKey: 高値時説明のローカライズキー。
@@ -50,6 +59,9 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
         unit: String,
         vehicleModelCode: String? = nil,
         canonicalMetricKey: String? = nil,
+        category: OBDPIDCategory? = nil,
+        verificationStatus: OBDPIDVerificationStatus = .verified,
+        rawPayload: [UInt8]? = nil,
         observedAt: Date,
         summaryKey: String = "obd.pid.help.unconfirmed.summary",
         highValueKey: String = "obd.pid.help.unconfirmed.high",
@@ -62,6 +74,9 @@ nonisolated public struct OBDPIDSample: Equatable, Identifiable, Sendable {
         self.unit = unit
         self.vehicleModelCode = vehicleModelCode
         self.canonicalMetricKey = canonicalMetricKey
+        self.category = category
+        self.verificationStatus = verificationStatus
+        self.rawPayload = rawPayload
         self.observedAt = observedAt
         self.summaryKey = summaryKey
         self.highValueKey = highValueKey

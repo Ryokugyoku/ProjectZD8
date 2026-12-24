@@ -105,15 +105,43 @@ enum StandardOBDPIDSeed {
 
     /// 標準PIDと拡張PIDの間で同義指標統合に使用する共通指標キーです。
     private static let canonicalMetricKeys: [UInt8: String] = [
-        0x05: "engine_coolant_temperature",
-        0x0C: "engine_speed",
-        0x0D: "vehicle_speed",
-        0x0F: "intake_air_temperature",
-        0x11: "absolute_throttle_position",
-        0x42: "battery_voltage",
-        0x5C: "engine_oil_temperature",
-        0xA4: "current_gear",
-        0xA6: "odometer"
+        0x04: CanonicalMetricKey.calculatedEngineLoad.rawValue,
+        0x05: CanonicalMetricKey.engineCoolantTemperature.rawValue,
+        0x06: CanonicalMetricKey.shortTermFuelTrimBank1.rawValue,
+        0x07: CanonicalMetricKey.longTermFuelTrimBank1.rawValue,
+        0x08: CanonicalMetricKey.shortTermFuelTrimBank2.rawValue,
+        0x09: CanonicalMetricKey.longTermFuelTrimBank2.rawValue,
+        0x0B: CanonicalMetricKey.intakeManifoldPressure.rawValue,
+        0x0C: CanonicalMetricKey.engineSpeed.rawValue,
+        0x0D: CanonicalMetricKey.vehicleSpeed.rawValue,
+        0x0E: CanonicalMetricKey.timingAdvance.rawValue,
+        0x0F: CanonicalMetricKey.intakeAirTemperature.rawValue,
+        0x10: CanonicalMetricKey.massAirFlowRate.rawValue,
+        0x11: CanonicalMetricKey.absoluteThrottlePosition.rawValue,
+        0x1F: CanonicalMetricKey.runTimeSinceEngineStart.rawValue,
+        0x21: CanonicalMetricKey.distanceWithMILOn.rawValue,
+        0x22: CanonicalMetricKey.fuelRailPressureRelative.rawValue,
+        0x23: CanonicalMetricKey.fuelRailGaugePressure.rawValue,
+        0x2C: CanonicalMetricKey.commandedEGR.rawValue,
+        0x2F: CanonicalMetricKey.fuelTankLevel.rawValue,
+        0x31: CanonicalMetricKey.distanceSinceCodesCleared.rawValue,
+        0x33: CanonicalMetricKey.absoluteBarometricPressure.rawValue,
+        0x3C: CanonicalMetricKey.catalystTemperatureB1S1.rawValue,
+        0x42: CanonicalMetricKey.batteryVoltage.rawValue,
+        0x45: CanonicalMetricKey.relativeThrottlePosition.rawValue,
+        0x46: CanonicalMetricKey.ambientAirTemperature.rawValue,
+        0x49: CanonicalMetricKey.acceleratorPedalPositionD.rawValue,
+        0x4A: CanonicalMetricKey.acceleratorPedalPositionE.rawValue,
+        0x4B: CanonicalMetricKey.acceleratorPedalPositionF.rawValue,
+        0x59: CanonicalMetricKey.fuelRailAbsolutePressure.rawValue,
+        0x5A: CanonicalMetricKey.relativeAcceleratorPedalPosition.rawValue,
+        0x5C: CanonicalMetricKey.engineOilTemperature.rawValue,
+        0x5E: CanonicalMetricKey.engineFuelRate.rawValue,
+        0x62: CanonicalMetricKey.actualEngineTorque.rawValue,
+        0x63: CanonicalMetricKey.engineReferenceTorque.rawValue,
+        0x7C: CanonicalMetricKey.dieselParticulateFilterTemperature.rawValue,
+        0xA4: CanonicalMetricKey.currentGear.rawValue,
+        0xA6: CanonicalMetricKey.odometer.rawValue
     ]
 
     /// 指定資料にPID番号が掲載されているService 01範囲です。
@@ -142,11 +170,13 @@ enum StandardOBDPIDSeed {
         _ maximumValue: Double
     ) -> OBDPIDDefinition {
         let request = OBDPIDRequest(service: 0x01, pid: UInt16(pid))
-        let category = OBDPIDCategory.category(for: request).rawValue
+        let resolvedCategory = OBDPIDCategory.category(for: request)
+        let categoryKey = resolvedCategory.rawValue
         return OBDPIDDefinition(
             service: 0x01,
             pid: UInt16(pid),
             canonicalMetricKey: canonicalMetricKeys[pid],
+            category: resolvedCategory,
             nameKey: String(format: "obd.pid.01.%02X.name", pid),
             requiredByteCount: requiredByteCount,
             formula: formula,
@@ -154,11 +184,11 @@ enum StandardOBDPIDSeed {
             minimumValue: minimumValue,
             maximumValue: maximumValue,
             sourceURI: sourceURI,
-            revision: 3,
-            summaryKey: "obd.pid.help.\(category).summary",
-            highValueKey: "obd.pid.help.\(category).high",
-            lowValueKey: "obd.pid.help.\(category).low",
-            correlationKey: "obd.pid.help.\(category).correlation"
+            revision: 4,
+            summaryKey: "obd.pid.help.\(categoryKey).summary",
+            highValueKey: "obd.pid.help.\(categoryKey).high",
+            lowValueKey: "obd.pid.help.\(categoryKey).low",
+            correlationKey: "obd.pid.help.\(categoryKey).correlation"
         )
     }
 
@@ -168,11 +198,13 @@ enum StandardOBDPIDSeed {
     /// - Parameter pid: Service 01内のPID番号。
     /// - Returns: 数式未確認の表示用PID定義。
     private static func metadataOnlyDefinition(_ pid: UInt8) -> OBDPIDDefinition {
-        let category = OBDPIDCategory.category(for: .init(service: 0x01, pid: UInt16(pid))).rawValue
+        let resolvedCategory = OBDPIDCategory.category(for: .init(service: 0x01, pid: UInt16(pid)))
+        let categoryKey = resolvedCategory.rawValue
         return OBDPIDDefinition(
             service: 0x01,
             pid: UInt16(pid),
             canonicalMetricKey: canonicalMetricKeys[pid],
+            category: resolvedCategory,
             nameKey: String(format: "obd.pid.01.%02X.name", pid),
             requiredByteCount: nil,
             formula: nil,
@@ -180,11 +212,11 @@ enum StandardOBDPIDSeed {
             minimumValue: nil,
             maximumValue: nil,
             sourceURI: sourceURI,
-            revision: 3,
-            summaryKey: "obd.pid.help.\(category).summary",
-            highValueKey: "obd.pid.help.\(category).high",
-            lowValueKey: "obd.pid.help.\(category).low",
-            correlationKey: "obd.pid.help.\(category).correlation"
+            revision: 4,
+            summaryKey: "obd.pid.help.\(categoryKey).summary",
+            highValueKey: "obd.pid.help.\(categoryKey).high",
+            lowValueKey: "obd.pid.help.\(categoryKey).low",
+            correlationKey: "obd.pid.help.\(categoryKey).correlation"
         )
     }
 

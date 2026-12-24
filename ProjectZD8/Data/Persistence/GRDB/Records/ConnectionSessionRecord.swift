@@ -71,6 +71,22 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     let maxCoolantTemperatureCelsius: Double?
     /// 走行KPIを集計確定した日時です。未集計時は `nil` です。
     let drivingKPIComputedAt: Date?
+    /// 取得負荷要約: 完了バッチの有効経過時間（秒）です。
+    let acquisitionLoadValidElapsedSeconds: Double?
+    /// 取得負荷要約: 完了バッチ件数です。
+    let acquisitionLoadCompletedBatchCount: Int?
+    /// 取得負荷要約: 1周回あたりの平均所要時間（秒）です。
+    let acquisitionLoadAverageRoundDurationSeconds: Double?
+    /// 取得負荷要約: 実測高頻度更新レート（Hz）です。
+    let acquisitionLoadEffectiveStandardHighRateHz: Double?
+    /// 取得負荷要約: 拡張CANヘッダー付きPIDの有無です。
+    let acquisitionLoadHasExtendedHeaderPID: Bool?
+    /// 取得負荷要約: 有効収集PID総数です。
+    let acquisitionLoadActivePIDCount: Int?
+    /// 取得負荷要約: 高頻度PID件数です。
+    let acquisitionLoadHighFrequencyPIDCount: Int?
+    /// 取得負荷要約: 実測レート低下・高負荷判定フラグです。
+    let acquisitionLoadIsRateDegradedOrHighLoad: Bool?
     /// 拡張PID転送形式v3が必要なセッションかどうかです。
     let requiresExtendedPIDFormat: Bool
 
@@ -113,6 +129,15 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         maxOilTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxOilTemperatureCelsius)
         maxCoolantTemperatureCelsius = ConnectionSessionDrivingKPI.normalizedMetricValue(session.drivingKPI?.maxCoolantTemperatureCelsius)
         drivingKPIComputedAt = session.drivingKPI?.computedAt
+        let load = session.acquisitionLoadSummary
+        acquisitionLoadValidElapsedSeconds = Self.nonNegativeFinite(load?.validElapsedSeconds)
+        acquisitionLoadCompletedBatchCount = Self.nonNegativeInt(load?.completedBatchCount)
+        acquisitionLoadAverageRoundDurationSeconds = Self.nonNegativeFinite(load?.averageRoundDurationSeconds)
+        acquisitionLoadEffectiveStandardHighRateHz = Self.nonNegativeFinite(load?.effectiveStandardHighRateHz)
+        acquisitionLoadHasExtendedHeaderPID = load?.hasExtendedHeaderPID
+        acquisitionLoadActivePIDCount = Self.nonNegativeInt(load?.activePIDCount)
+        acquisitionLoadHighFrequencyPIDCount = Self.nonNegativeInt(load?.highFrequencyPIDCount)
+        acquisitionLoadIsRateDegradedOrHighLoad = load?.isRateDegradedOrHighLoad
         requiresExtendedPIDFormat = session.requiresExtendedPIDFormat
     }
 
@@ -137,6 +162,7 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
             observedVIN: observedVIN,
             vehicleUpdatedAt: vehicleUpdatedAt,
             drivingKPI: decodedDrivingKPI,
+            acquisitionLoadSummary: decodedAcquisitionLoadSummary,
             requiresExtendedPIDFormat: requiresExtendedPIDFormat
         )
         session.endedAt = endedAt
@@ -162,6 +188,47 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
             maxCoolantTemperatureCelsius: maxCoolantTemperatureCelsius,
             computedAt: drivingKPIComputedAt
         )
+    }
+
+    /// 保存済み列からローカル専用の取得負荷要約を復元します。
+    ///
+    /// 責務: 必須6列がすべて揃って非負かつ有限な場合のみ `ConnectionSessionAcquisitionLoadSummary` を復元し、未記録時は `nil` を返します。
+    /// - Returns: 復元できた取得負荷要約。未集計または欠落時は `nil`。
+    private var decodedAcquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary? {
+        guard let validElapsed = Self.nonNegativeFinite(acquisitionLoadValidElapsedSeconds),
+              let completedBatchCount = Self.nonNegativeInt(acquisitionLoadCompletedBatchCount),
+              let hasExtendedHeader = acquisitionLoadHasExtendedHeaderPID,
+              let activePIDCount = Self.nonNegativeInt(acquisitionLoadActivePIDCount),
+              let highFrequencyPIDCount = Self.nonNegativeInt(acquisitionLoadHighFrequencyPIDCount),
+              let isDegraded = acquisitionLoadIsRateDegradedOrHighLoad else {
+            return nil
+        }
+        return ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: validElapsed,
+            completedBatchCount: completedBatchCount,
+            averageRoundDurationSeconds: Self.nonNegativeFinite(acquisitionLoadAverageRoundDurationSeconds),
+            effectiveStandardHighRateHz: Self.nonNegativeFinite(acquisitionLoadEffectiveStandardHighRateHz),
+            hasExtendedHeaderPID: hasExtendedHeader,
+            activePIDCount: activePIDCount,
+            highFrequencyPIDCount: highFrequencyPIDCount,
+            isRateDegradedOrHighLoad: isDegraded
+        )
+    }
+
+    /// 有限かつ非負の浮動小数値を返します。
+    ///
+    /// 責務: `nil`・非有限・負数をすべて `nil` へ正規化します。
+    private static func nonNegativeFinite(_ value: Double?) -> Double? {
+        guard let value, value.isFinite, value >= 0 else { return nil }
+        return value
+    }
+
+    /// 非負の整数値を返します。
+    ///
+    /// 責務: `nil` または負数を `nil` へ正規化します。
+    private static func nonNegativeInt(_ value: Int?) -> Int? {
+        guard let value, value >= 0 else { return nil }
+        return value
     }
 
     /// 保存済み終了原因列を復元します。

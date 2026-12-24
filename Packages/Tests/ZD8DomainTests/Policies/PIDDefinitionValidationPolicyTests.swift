@@ -114,7 +114,11 @@ final class PIDDefinitionValidationPolicyTests: XCTestCase {
     ///
     /// 責務: `vinPrefix`（ASCII英数字1〜17文字）と `unit`（最大32文字・制御文字禁止）の境界が守られることを確認します。
     func testValidateVINPrefixUnitAndVehicleScopeBoundaries() throws {
-        let validBoundary = makeSpecific(vinPrefix: "JF1ZD8A11P9000001", unit: String(repeating: "u", count: 32))
+        let validBoundary = makeSpecific(
+            canonicalMetricKey: nil,
+            vinPrefix: "JF1ZD8A11P9000001",
+            unit: String(repeating: "u", count: 32)
+        )
         try policy.validatePublicMaster(validBoundary)
 
         for badVIN in ["JF1-ZD8", " JF1ZD", String(repeating: "A", count: 18), "JF1\nZD"] {
@@ -142,12 +146,119 @@ final class PIDDefinitionValidationPolicyTests: XCTestCase {
         }
     }
 
+    /// 検証済みかつデコード可能な共通指標定義の単位契約と `.experimental` バイパス・安全制限継続を検証します。
+    ///
+    /// 責務: `.verified` 時は不一致単位を拒否し、`.experimental` 時は単位契約のみバイパスして書込み遮断と11bitヘッダー上限を維持することを確認します。
+    func testCanonicalUnitContractAndExperimentalBypassWithSafetyChecks() throws {
+        // 1. .verified && isDecodable && canonicalMetricKey != nil で不一致単位は拒否
+        let mismatch = makeSpecific(
+            canonicalMetricKey: CanonicalMetricKey.steeringAngle.rawValue,
+            formula: "s16(A, B)",
+            bytes: 2,
+            unit: "raw",
+            verificationStatus: .verified
+        )
+        XCTAssertThrowsError(try policy.validate(mismatch)) {
+            XCTAssertEqual(
+                $0 as? PIDDefinitionValidationError,
+                .unitContractMismatch(metricKey: "steering_angle", expectedUnit: "°", actualUnit: "raw")
+            )
+        }
+
+        // 2. カタログ期待単位に一致する場合は許可、未登録キーはバイパス
+        let matched = makeSpecific(
+            canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+            formula: "A - 40",
+            bytes: 1,
+            unit: CanonicalMetricUnit.celsius,
+            verificationStatus: .verified
+        )
+        try policy.validate(matched)
+
+        let unknownKey = makeSpecific(
+            canonicalMetricKey: "custom_unregistered_metric",
+            formula: "A",
+            bytes: 1,
+            unit: "raw",
+            verificationStatus: .verified
+        )
+        try policy.validate(unknownKey)
+
+        // 3. .experimental では仮単位（"raw" や矛盾単位 "°C"）がバイパスされる
+        for provisionalUnit in ["raw", "°C"] {
+            let experimental = makeSpecific(
+                canonicalMetricKey: CanonicalMetricKey.steeringAngle.rawValue,
+                formula: "s16(A, B)",
+                bytes: 2,
+                unit: provisionalUnit,
+                verificationStatus: .experimental
+            )
+            try policy.validate(experimental)
+        }
+
+        // 4. .experimental でも書込み系 Service 遮断・11bit ヘッダー上限は引き続き強制される
+        let experimentalWriteService = makeSpecific(
+            service: 0x2E,
+            canonicalMetricKey: CanonicalMetricKey.steeringAngle.rawValue,
+            formula: "A",
+            bytes: 1,
+            unit: "raw",
+            verificationStatus: .experimental
+        )
+        XCTAssertThrowsError(try policy.validate(experimentalWriteService)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .unsupportedService(0x2E))
+        }
+
+        let experimentalInvalidHeader = makeSpecific(
+            header: 0x800,
+            canonicalMetricKey: CanonicalMetricKey.steeringAngle.rawValue,
+            formula: "A",
+            bytes: 1,
+            unit: "raw",
+            verificationStatus: .experimental
+        )
+        XCTAssertThrowsError(try policy.validate(experimentalInvalidHeader)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .invalidHeader(0x800))
+        }
+    }
+
+    /// 数式契約・値域片側欠落・非有限値・`header` 欠落の異常系を検証します。
+    ///
+    /// 責務: `requiredByteCount`/`formula` の不整合、`minimumValue`/`maximumValue` の片側欠落や NaN、および `header == nil` を拒否することを確認します。
+    func testRejectsIncompleteFormulaContractValueRangeAndMissingHeader() {
+        let missingBytes = makeSpecific(formula: "A", bytes: nil, unit: "°")
+        XCTAssertThrowsError(try policy.validate(missingBytes)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .invalidFormulaContract)
+        }
+
+        let outOfRangeBytes = makeSpecific(formula: "A", bytes: 9, unit: "°")
+        XCTAssertThrowsError(try policy.validate(outOfRangeBytes)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .invalidFormulaContract)
+        }
+
+        let halfRange = makeSpecific(min: -40, max: nil)
+        XCTAssertThrowsError(try policy.validate(halfRange)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .invalidValueRange)
+        }
+
+        let nanRange = makeSpecific(min: .nan, max: 100)
+        XCTAssertThrowsError(try policy.validate(nanRange)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .invalidValueRange)
+        }
+
+        let missingHeader = makeSpecific(header: nil, modelCode: "ZD8")
+        XCTAssertThrowsError(try policy.validate(missingHeader)) {
+            XCTAssertEqual($0 as? PIDDefinitionValidationError, .incompleteVehicleSpecificIdentity)
+        }
+    }
+
     private func makeSpecific(
         service: UInt8 = 0x22,
         pid: UInt16 = 0x1029,
         header: UInt16? = 0x7B0,
         responseHeader: UInt16? = 0x7B8,
         modelCode: String? = "ZD8",
+        canonicalMetricKey: String? = "steering_angle",
         modelYearFrom: Int? = nil,
         modelYearTo: Int? = nil,
         vinPrefix: String? = nil,
@@ -157,6 +268,7 @@ final class PIDDefinitionValidationPolicyTests: XCTestCase {
         unit: String = "°",
         min: Double? = -720,
         max: Double? = 720,
+        verificationStatus: OBDPIDVerificationStatus = .verified,
         sourceURI: String = "projectzd8://verification/zd8/2026-12-23",
         revision: Int = 2
     ) -> OBDPIDDefinition {
@@ -166,7 +278,7 @@ final class PIDDefinitionValidationPolicyTests: XCTestCase {
             header: header,
             responseHeader: responseHeader,
             vehicleModelCode: modelCode,
-            canonicalMetricKey: "steering_angle",
+            canonicalMetricKey: canonicalMetricKey,
             modelYearFrom: modelYearFrom,
             modelYearTo: modelYearTo,
             vinPrefix: vinPrefix,
@@ -176,6 +288,7 @@ final class PIDDefinitionValidationPolicyTests: XCTestCase {
             unit: unit,
             minimumValue: min,
             maximumValue: max,
+            verificationStatus: verificationStatus,
             sourceURI: sourceURI,
             revision: revision
         )

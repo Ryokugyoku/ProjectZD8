@@ -27,6 +27,23 @@ final class ConnectionSessionRecordTests: XCTestCase {
         session.startingOdometerKilometers = 1_200.5
         session.endingOdometerKilometers = 1_250.25
         session.distanceSourceModelCode = "ZD8"
+        session.drivingKPI = ConnectionSessionDrivingKPI(
+            maxRPM: 6_800,
+            maxSpeedKilometersPerHour: 120.5,
+            maxOilTemperatureCelsius: 98.0,
+            maxCoolantTemperatureCelsius: 90.0,
+            computedAt: Date(timeIntervalSince1970: 1_800)
+        )
+        session.acquisitionLoadSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 240.0,
+            completedBatchCount: 120,
+            averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 28,
+            highFrequencyPIDCount: 9,
+            isRateDegradedOrHighLoad: true
+        )
         session.rawLogSummary = ConnectionSessionRawLogSummary(
             recordCount: 12,
             byteCount: 240,
@@ -125,6 +142,93 @@ final class ConnectionSessionRecordTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(emptyDeviceName.makeDomainSession()).acquisitionDevice)
     }
 
+    /// 取得負荷要約の全フィールドと任意値・欠落・不正値の復元境界を検証します。
+    ///
+    /// 責務: 未集計時は `nil`、必須6列揃い時は任意レート有無を含めて復元、一部欠落や負値時は `nil` にフォールバックすることを確認します。
+    func testAcquisitionLoadSummaryRoundTripAndValidationBoundaries() throws {
+        var minimalLoadSession = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        minimalLoadSession.acquisitionLoadSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 60.0,
+            completedBatchCount: 30,
+            averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: nil,
+            hasExtendedHeaderPID: false,
+            activePIDCount: 5,
+            highFrequencyPIDCount: 0,
+            isRateDegradedOrHighLoad: false
+        )
+        let minimalRestored = ConnectionSessionRecord(session: minimalLoadSession).makeDomainSession()
+        XCTAssertEqual(minimalRestored, minimalLoadSession)
+
+        let missingRequiredColumn = try mutatedRecord { dictionary in
+            dictionary.removeValue(forKey: "acquisitionLoadCompletedBatchCount")
+        }
+        XCTAssertNil(try XCTUnwrap(missingRequiredColumn.makeDomainSession()).acquisitionLoadSummary)
+
+        let negativeElapsed = try mutatedRecord { dictionary in
+            dictionary["acquisitionLoadValidElapsedSeconds"] = -1.0
+        }
+        XCTAssertNil(try XCTUnwrap(negativeElapsed.makeDomainSession()).acquisitionLoadSummary)
+
+        var emptyLoadSession = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        emptyLoadSession.acquisitionLoadSummary = nil
+        let emptyRecord = ConnectionSessionRecord(session: emptyLoadSession)
+        XCTAssertNil(emptyRecord.acquisitionLoadValidElapsedSeconds)
+        XCTAssertNil(emptyRecord.acquisitionLoadCompletedBatchCount)
+        XCTAssertNil(emptyRecord.acquisitionLoadAverageRoundDurationSeconds)
+        XCTAssertNil(emptyRecord.acquisitionLoadEffectiveStandardHighRateHz)
+        XCTAssertNil(emptyRecord.acquisitionLoadHasExtendedHeaderPID)
+        XCTAssertNil(emptyRecord.acquisitionLoadActivePIDCount)
+        XCTAssertNil(emptyRecord.acquisitionLoadHighFrequencyPIDCount)
+        XCTAssertNil(emptyRecord.acquisitionLoadIsRateDegradedOrHighLoad)
+        XCTAssertNil(try XCTUnwrap(emptyRecord.makeDomainSession()).acquisitionLoadSummary)
+    }
+
+    /// `ConnectionSessionRecord(session:)` へ負値や NaN・Infinity を含む負荷要約を渡した際に非負正規化されることを検証します。
+    ///
+    /// 責務: 書込側コンストラクタが任意列の異常値を `nil` へ正規化し、必須列異常時は全体 `nil` に丸め込むこと（m-2）を確認します。
+    func testRecordInitNormalizesNegativeAndNonFiniteAcquisitionLoadSummary() throws {
+        var partialInvalid = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        partialInvalid.acquisitionLoadSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 180.0,
+            completedBatchCount: 60,
+            averageRoundDurationSeconds: -0.5,
+            effectiveStandardHighRateHz: .nan,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 20,
+            highFrequencyPIDCount: 5,
+            isRateDegradedOrHighLoad: false
+        )
+        let partialRecord = ConnectionSessionRecord(session: partialInvalid)
+        XCTAssertEqual(partialRecord.acquisitionLoadValidElapsedSeconds, 180.0)
+        XCTAssertNil(partialRecord.acquisitionLoadAverageRoundDurationSeconds)
+        XCTAssertNil(partialRecord.acquisitionLoadEffectiveStandardHighRateHz)
+        let restoredPartial = try XCTUnwrap(partialRecord.makeDomainSession()?.acquisitionLoadSummary)
+        XCTAssertNil(restoredPartial.averageRoundDurationSeconds)
+        XCTAssertNil(restoredPartial.effectiveStandardHighRateHz)
+        XCTAssertEqual(restoredPartial.validElapsedSeconds, 180.0)
+
+        var requiredInvalid = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 100))
+        requiredInvalid.acquisitionLoadSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: .infinity,
+            completedBatchCount: -10,
+            averageRoundDurationSeconds: .infinity,
+            effectiveStandardHighRateHz: -1.0,
+            hasExtendedHeaderPID: false,
+            activePIDCount: -1,
+            highFrequencyPIDCount: -2,
+            isRateDegradedOrHighLoad: false
+        )
+        let invalidRecord = ConnectionSessionRecord(session: requiredInvalid)
+        XCTAssertNil(invalidRecord.acquisitionLoadValidElapsedSeconds)
+        XCTAssertNil(invalidRecord.acquisitionLoadCompletedBatchCount)
+        XCTAssertNil(invalidRecord.acquisitionLoadAverageRoundDurationSeconds)
+        XCTAssertNil(invalidRecord.acquisitionLoadEffectiveStandardHighRateHz)
+        XCTAssertNil(invalidRecord.acquisitionLoadActivePIDCount)
+        XCTAssertNil(invalidRecord.acquisitionLoadHighFrequencyPIDCount)
+        XCTAssertNil(try XCTUnwrap(invalidRecord.makeDomainSession()).acquisitionLoadSummary)
+    }
+
     // MARK: - Helper
 
     /// 有効な全項目レコードを JSON 経由で部分改変して生成します。
@@ -141,6 +245,16 @@ final class ConnectionSessionRecordTests: XCTestCase {
         session.endedAt = Date(timeIntervalSince1970: 200)
         session.endReason = .connectionLost
         session.stopReviewDecision = .userInitiated
+        session.acquisitionLoadSummary = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 180.0,
+            completedBatchCount: 90,
+            averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 25,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true
+        )
         session.rawLogSummary = ConnectionSessionRawLogSummary(
             recordCount: 1,
             byteCount: 2,

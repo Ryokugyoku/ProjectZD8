@@ -15,6 +15,9 @@ enum AccountSettingsAction: Equatable {
     /// 走行終了後の気象データ自動取得設定変更を通知します。
     case automaticWeatherFetchChanged(Bool)
 
+    /// 未校正（実験的）PIDの表示設定変更を通知します。
+    case showsExperimentalPIDsChanged(Bool)
+
     /// 前面復帰などに伴うアカウント設定の再読込要求を通知します。
     case refreshRequested
 }

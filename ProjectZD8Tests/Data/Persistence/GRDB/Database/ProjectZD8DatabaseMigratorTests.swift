@@ -45,7 +45,8 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                 "release_v1_add_connection_session_vehicle_sync_columns",
                 "release_v1_add_driving_environment_snapshots",
                 "release_v1_add_connection_session_driving_kpi",
-                "release_v2_extended_pid_and_public_master"
+                "release_v2_extended_pid_and_public_master",
+                "release_v3_extended_pid_phase3"
             ]
         )
     }
@@ -106,6 +107,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
                     "release_v1_cascade_acquisition_pid_requests_raw_fk",
                     "release_v1_create_schema",
                     "release_v2_extended_pid_and_public_master",
+                    "release_v3_extended_pid_phase3",
                     "v8_add_connection_session_raw_last_accessed_at"
                 ]
             )

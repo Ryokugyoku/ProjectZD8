@@ -14,6 +14,8 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
     public let vehicleModelCode: String?
     /// 同義指標を標準PID優先でフォールバック統合するための共通指標キーです。
     public let canonicalMetricKey: String?
+    /// カタログ未登録または独自PID向けの明示5系統カテゴリです。未指定時は `nil` です。
+    public let category: OBDPIDCategory?
     /// 対象トランスミッション区分です。
     public let transmissionType: OBDPIDTransmissionFilter
     /// 対象モデル年式の下限（両端含む）です。
@@ -67,6 +69,7 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
     ///   - responseHeader: 受信フィルタに用いる11bit CANヘッダー。
     ///   - vehicleModelCode: この定義を使用できる車両型式。
     ///   - canonicalMetricKey: 同義指標統合用の共通キー。
+    ///   - category: 5系統カテゴリの明示指定（未指定時は `nil`）。
     ///   - transmissionType: 対象トランスミッション区分。
     ///   - modelYearFrom: 適用開始年式。
     ///   - modelYearTo: 適用終了年式。
@@ -95,6 +98,7 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
         responseHeader: UInt16? = nil,
         vehicleModelCode: String? = nil,
         canonicalMetricKey: String? = nil,
+        category: OBDPIDCategory? = nil,
         transmissionType: OBDPIDTransmissionFilter = .any,
         modelYearFrom: Int? = nil,
         modelYearTo: Int? = nil,
@@ -123,6 +127,7 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
         self.responseHeader = responseHeader
         self.vehicleModelCode = vehicleModelCode
         self.canonicalMetricKey = canonicalMetricKey
+        self.category = category
         self.transmissionType = transmissionType
         self.modelYearFrom = modelYearFrom
         self.modelYearTo = modelYearTo

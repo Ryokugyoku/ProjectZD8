@@ -150,7 +150,15 @@ final class ProjectZD8DatabaseMigratorRoadRegulationTests: XCTestCase {
             "maxSpeedKilometersPerHour",
             "maxOilTemperatureCelsius",
             "maxCoolantTemperatureCelsius",
-            "drivingKPIComputedAt"
+            "drivingKPIComputedAt",
+            "acquisitionLoadValidElapsedSeconds",
+            "acquisitionLoadCompletedBatchCount",
+            "acquisitionLoadAverageRoundDurationSeconds",
+            "acquisitionLoadEffectiveStandardHighRateHz",
+            "acquisitionLoadHasExtendedHeaderPID",
+            "acquisitionLoadActivePIDCount",
+            "acquisitionLoadHighFrequencyPIDCount",
+            "acquisitionLoadIsRateDegradedOrHighLoad"
         ]
         XCTAssertEqual(after.count, before.count)
         for (beforeRow, afterRow) in zip(before, after) {

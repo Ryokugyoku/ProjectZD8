@@ -66,6 +66,9 @@ final class AccountSettingsModel {
         case let .automaticWeatherFetchChanged(isEnabled):
             settings.automaticWeatherFetchEnabled = isEnabled
             saveIfAccountIsActive()
+        case let .showsExperimentalPIDsChanged(isEnabled):
+            settings.showsExperimentalPIDs = isEnabled
+            saveIfAccountIsActive()
         case .refreshRequested:
             refreshIfAccountIsActive()
         }

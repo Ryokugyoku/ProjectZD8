@@ -36,30 +36,48 @@ final class TelemetryObservationSystemTests: XCTestCase {
         let threePIDs = [
             OBDPIDRequest(service: 0x01, pid: 0x3C),
             OBDPIDRequest(service: 0x01, pid: 0x05),
-            OBDPIDRequest(service: 0x21, pid: 0x17)
+            OBDPIDRequest(service: 0x01, pid: 0x5C)
         ]
         let threePart = system.partitionMetrics(threePIDs, requestOf: { $0 })
         XCTAssertEqual(threePart.primary, [
             OBDPIDRequest(service: 0x01, pid: 0x05),
-            OBDPIDRequest(service: 0x21, pid: 0x17),
+            OBDPIDRequest(service: 0x01, pid: 0x5C),
             OBDPIDRequest(service: 0x01, pid: 0x3C)
         ])
         XCTAssertTrue(threePart.secondary.isEmpty)
 
         let fivePIDs = threePIDs + [
-            OBDPIDRequest(service: 0x01, pid: 0x5C),
+            OBDPIDRequest(service: 0x01, pid: 0x3D),
             OBDPIDRequest(service: 0x01, pid: 0x7C)
         ]
         let fivePart = system.partitionMetrics(fivePIDs, requestOf: { $0 })
         XCTAssertEqual(fivePart.primary, [
             OBDPIDRequest(service: 0x01, pid: 0x05),
             OBDPIDRequest(service: 0x01, pid: 0x5C),
-            OBDPIDRequest(service: 0x21, pid: 0x17)
+            OBDPIDRequest(service: 0x01, pid: 0x3C)
         ])
         XCTAssertEqual(fivePart.secondary, [
-            OBDPIDRequest(service: 0x01, pid: 0x3C),
+            OBDPIDRequest(service: 0x01, pid: 0x3D),
             OBDPIDRequest(service: 0x01, pid: 0x7C)
         ])
+
+        let extendedATF = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let canonicalPart = system.partitionMetrics(
+            [
+                OBDPIDRequest(service: 0x01, pid: 0x3C),
+                extendedATF,
+                OBDPIDRequest(service: 0x01, pid: 0x05),
+                OBDPIDRequest(service: 0x01, pid: 0x7C)
+            ],
+            requestOf: { $0 },
+            canonicalMetricKeyOf: { $0 == extendedATF ? CanonicalMetricKey.atFluidTemperature.rawValue : nil }
+        )
+        XCTAssertEqual(canonicalPart.primary, [
+            OBDPIDRequest(service: 0x01, pid: 0x05),
+            OBDPIDRequest(service: 0x01, pid: 0x3C),
+            extendedATF
+        ])
+        XCTAssertEqual(canonicalPart.secondary, [OBDPIDRequest(service: 0x01, pid: 0x7C)])
     }
 
     /// `maxPrimaryCount` が0以下および未定義優先PIDのタイブレーク順序を検証します。
@@ -141,5 +159,95 @@ final class TelemetryObservationSystemTests: XCTestCase {
         XCTAssertEqual(sufficientOverall.systemCoverages.map(\.system.displayOrder), [0, 1, 2, 3, 4])
         XCTAssertEqual(sufficientOverall.observedPIDCount, 15)
         XCTAssertEqual(sufficientOverall.totalSampleCount, 60)
+    }
+
+    /// `OBDPIDCategory` と `AnalysisHubSystemKind` の双方向写像が全 5 系統で整合することを検証します。
+    ///
+    /// 責務: `category`・`analysisHubSystemKind`・`system(for category:)`・`system(for kind:)` の全分岐を確認します。
+    func testCategoryAndHubSystemKindMappings() {
+        XCTAssertEqual(TelemetryObservationSystem.thermalManagement.category, .thermalManagement)
+        XCTAssertEqual(TelemetryObservationSystem.intakeCombustionIgnition.category, .engine)
+        XCTAssertEqual(TelemetryObservationSystem.drivetrainLoadThrottle.category, .drivetrain)
+        XCTAssertEqual(TelemetryObservationSystem.powerAndEnvironment.category, .electrical)
+        XCTAssertEqual(TelemetryObservationSystem.diagnosticsAndRuntime.category, .electrical)
+        for system in TelemetryObservationSystem.allCases {
+            XCTAssertEqual(system.analysisHubSystemKind, system.category.analysisSystemKind)
+        }
+
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDCategory.engine), .intakeCombustionIgnition)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDCategory.thermalManagement), .thermalManagement)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDCategory.drivetrain), .drivetrainLoadThrottle)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDCategory.drivingBehavior), .drivetrainLoadThrottle)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDCategory.electrical), .diagnosticsAndRuntime)
+
+        XCTAssertEqual(TelemetryObservationSystem.system(for: AnalysisHubSystemKind.engine), .intakeCombustionIgnition)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: AnalysisHubSystemKind.thermalManagement), .thermalManagement)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: AnalysisHubSystemKind.drivetrain), .drivetrainLoadThrottle)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: AnalysisHubSystemKind.drivingBehavior), .drivetrainLoadThrottle)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: AnalysisHubSystemKind.electrical), .diagnosticsAndRuntime)
+    }
+
+    /// `system(for definition:)`, `system(for request:canonicalMetricKey:)`, 旧 `0x21 0x17`/`0x21 0x02` 互換を検証します。
+    ///
+    /// 責務: 共通指標キー優先 → 明示カテゴリ → 旧互換・未登録フォールバックが仕様通り解決されることを確認します。
+    func testDefinitionRequestAndLegacySystemMappings() {
+        let defByCanonical = makeTestDefinition(
+            service: 0x22, pid: 0x10D2, header: 0x7A3,
+            canonicalMetricKey: " at_fluid_temperature ", category: .electrical
+        )
+        XCTAssertEqual(TelemetryObservationSystem.system(for: defByCanonical), .thermalManagement)
+
+        let defByExplicitCategory = makeTestDefinition(
+            service: 0x22, pid: 0x1099, header: 0x7A2,
+            canonicalMetricKey: "unknown_metric", category: .drivingBehavior
+        )
+        XCTAssertEqual(TelemetryObservationSystem.system(for: defByExplicitCategory), .drivetrainLoadThrottle)
+
+        let defByLegacy = makeTestDefinition(
+            service: 0x21, pid: 0x17, header: nil,
+            canonicalMetricKey: nil, category: nil
+        )
+        XCTAssertEqual(TelemetryObservationSystem.system(for: defByLegacy), .thermalManagement)
+
+        let customReq = OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)
+        XCTAssertEqual(
+            TelemetryObservationSystem.system(for: customReq, canonicalMetricKey: "steering_angle"),
+            .drivetrainLoadThrottle
+        )
+        XCTAssertEqual(
+            TelemetryObservationSystem.system(for: OBDPIDRequest(service: 0x21, pid: 0x17), canonicalMetricKey: nil),
+            .thermalManagement
+        )
+        XCTAssertEqual(
+            TelemetryObservationSystem.system(for: OBDPIDRequest(service: 0x21, pid: 0x02), canonicalMetricKey: " "),
+            .diagnosticsAndRuntime
+        )
+        XCTAssertEqual(TelemetryObservationSystem.system(for: OBDPIDRequest(service: 0x01, pid: 0xFE)), .diagnosticsAndRuntime)
+        XCTAssertEqual(TelemetryObservationSystem.system(for: customReq), .diagnosticsAndRuntime)
+    }
+
+    private func makeTestDefinition(
+        service: UInt8,
+        pid: UInt16,
+        header: UInt16?,
+        canonicalMetricKey: String?,
+        category: OBDPIDCategory?
+    ) -> OBDPIDDefinition {
+        OBDPIDDefinition(
+            service: service,
+            pid: pid,
+            header: header,
+            vehicleModelCode: header == nil ? nil : "ZD8",
+            canonicalMetricKey: canonicalMetricKey,
+            category: category,
+            nameKey: "test",
+            requiredByteCount: 1,
+            formula: "A",
+            unit: "°C",
+            minimumValue: nil,
+            maximumValue: nil,
+            sourceURI: "projectzd8://test",
+            revision: 1
+        )
     }
 }

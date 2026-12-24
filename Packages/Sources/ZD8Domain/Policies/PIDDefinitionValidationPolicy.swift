@@ -32,6 +32,8 @@ nonisolated public enum PIDDefinitionValidationError: Error, Equatable, Sendable
     case invalidRevision
     /// 対象モデル年式の上下限が逆転しています。
     case invalidModelYearRange
+    /// 検証済み定義の単位が共通項目カタログの期待単位契約と一致しません。
+    case unitContractMismatch(metricKey: String, expectedUnit: String, actualUnit: String)
 }
 
 /// Public DB や外部マスタから取り込むPID定義の安全性・整合性を検証します。
@@ -55,6 +57,7 @@ nonisolated public struct PIDDefinitionValidationPolicy: Sendable {
         try validateServiceAndHeaders(definition)
         try validateVehicleScope(definition)
         try validateFormulaAndUnit(definition)
+        try validateCanonicalUnitContract(definition)
         try validateValueRange(definition)
         try validateMetadataAndKeys(definition)
     }
@@ -141,6 +144,25 @@ nonisolated public struct PIDDefinitionValidationPolicy: Sendable {
         guard unit.count <= 32,
               !unit.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
             throw PIDDefinitionValidationError.invalidUnit
+        }
+    }
+
+    /// 検証済みかつデコード可能な共通指標定義の単位契約を検査します。
+    ///
+    /// 責務: `.verified && isDecodable && canonicalMetricKey != nil` 時のみカタログ期待単位との一致を必須とし、`.experimental` はバイパスします。
+    private func validateCanonicalUnitContract(_ definition: OBDPIDDefinition) throws {
+        guard definition.verificationStatus == .verified,
+              definition.isDecodable,
+              let canonicalKey = definition.canonicalMetricKey,
+              let descriptor = CanonicalMetricCatalog.descriptor(for: canonicalKey) else {
+            return
+        }
+        guard descriptor.acceptsUnit(definition.unit) else {
+            throw PIDDefinitionValidationError.unitContractMismatch(
+                metricKey: descriptor.key.rawValue,
+                expectedUnit: descriptor.expectedUnit,
+                actualUnit: definition.unit
+            )
         }
     }
 

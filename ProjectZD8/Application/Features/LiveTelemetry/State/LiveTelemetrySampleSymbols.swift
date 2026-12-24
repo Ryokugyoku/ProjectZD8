@@ -30,10 +30,10 @@ enum LiveTelemetrySampleSymbols {
     static func categorySymbol(for category: OBDPIDCategory) -> String {
         switch category {
         case .engine: "engine.combustion"
-        case .temperature: "thermometer.medium"
-        case .fuelAndAir: "wind"
-        case .driving: "steeringwheel"
-        case .diagnostics: "stethoscope"
+        case .thermalManagement: "thermometer.medium"
+        case .drivetrain: "gearshape.2"
+        case .drivingBehavior: "road.lanes"
+        case .electrical: "bolt.car"
         }
     }
 }

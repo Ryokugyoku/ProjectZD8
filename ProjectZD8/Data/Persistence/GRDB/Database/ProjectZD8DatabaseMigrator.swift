@@ -70,6 +70,9 @@ enum ProjectZD8DatabaseMigrator {
         ) { database in
             try ExtendedPIDSchemaMigration.migrate(in: database)
         }
+        migrator.registerMigration("release_v3_extended_pid_phase3") { database in
+            try ExtendedPIDPhase3Migration.migrate(in: database)
+        }
         return migrator
     }
 
