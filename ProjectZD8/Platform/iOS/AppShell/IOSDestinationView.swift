@@ -52,6 +52,9 @@ struct IOSDestinationView: View {
     /// HOMEの操作をAppShellへ通知するクロージャです。
     let sendHomeAction: (IOSHomeAction) -> Void
 
+    /// アカウント同期対象の設定操作を通知するクロージャです。
+    let sendAccountSettingsAction: (AccountSettingsAction) -> Void
+
     /// 車両登録・編集操作をVehicleManagementへ通知します。
     let sendVehicleManagementAction: (VehicleManagementAction) -> Void
 
@@ -146,7 +149,10 @@ struct IOSDestinationView: View {
             IOSGarageView(
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
-                onOpenAnalysisHub: openAnalysisHub
+                onOpenAnalysisHub: openAnalysisHub,
+                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
+                isConnectionActive: liveTelemetryState.isConnectionActive,
+                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) }
             )
                 .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }
@@ -195,7 +201,11 @@ struct IOSDestinationView: View {
                 send: sendHomeAction,
                 openSettings: openSettings
             ) {
-                IOSLiveTelemetryPanel(state: liveTelemetryState, send: sendLiveTelemetryAction)
+                IOSLiveTelemetryPanel(
+                    state: liveTelemetryState,
+                    showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
+                    send: sendLiveTelemetryAction
+                )
             }
             .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }

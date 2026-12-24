@@ -129,8 +129,22 @@ final class VehiclePIDSettingsFlowTests: XCTestCase {
         XCTAssertEqual(result.pidSettingsVehicleID, vehicleID)
         XCTAssertNil(result.failureKey)
         XCTAssertEqual(result.pidSelectionItems, [
-            VehiclePIDSelectionItem(id: standardRequest, nameKey: "test.pid.1.12", isEnabled: true, vehicleModelCode: nil),
-            VehiclePIDSelectionItem(id: specialRequest, nameKey: "test.pid.33.2", isEnabled: false, vehicleModelCode: "ZD8"),
+            VehiclePIDSelectionItem(
+                id: standardRequest,
+                nameKey: "test.pid.1.12",
+                isEnabled: true,
+                vehicleModelCode: nil,
+                masterSource: .bundled,
+                revision: 1
+            ),
+            VehiclePIDSelectionItem(
+                id: specialRequest,
+                nameKey: "test.pid.33.2",
+                isEnabled: false,
+                vehicleModelCode: "ZD8",
+                masterSource: .bundled,
+                revision: 1
+            ),
             VehiclePIDSelectionItem(id: undefinedRequest, nameKey: nil, isEnabled: true, vehicleModelCode: nil)
         ])
     }

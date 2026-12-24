@@ -11,6 +11,8 @@ struct MacOSLiveTelemetryPanelCategoryButton: View {
     let category: OBDPIDCategory
     /// 分類の代表値です。分類にサンプルがなければ `nil` です。
     let representative: OBDPIDSample?
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
     /// この分類を選択中かどうかです。
     let isSelected: Bool
     /// この分類の選択を通知するクロージャです。
@@ -18,6 +20,23 @@ struct MacOSLiveTelemetryPanelCategoryButton: View {
 
     /// 数値の整形に使う現在のロケールです。
     @Environment(\.locale) private var locale
+
+    /// カテゴリフィルタチップを生成します。
+    ///
+    /// 責務: 対象分類・代表値・実験 PID 表示設定・選択状態・選択通知を保持します。
+    init(
+        category: OBDPIDCategory,
+        representative: OBDPIDSample?,
+        showsExperimentalPIDs: Bool = false,
+        isSelected: Bool,
+        onSelect: @escaping () -> Void
+    ) {
+        self.category = category
+        self.representative = representative
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.isSelected = isSelected
+        self.onSelect = onSelect
+    }
 
     /// 記号、分類名、代表値を横に並べたカプセル形のフィルタチップを描画します。
     ///
@@ -44,7 +63,23 @@ struct MacOSLiveTelemetryPanelCategoryButton: View {
                 .font(DesignTypographyTokens.footnote.weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textPrimary)
             if let representative {
-                Text(verbatim: LiveTelemetrySampleFormatter().detailValueWithUnitText(representative, locale: locale))
+                let presentation = LiveTelemetrySampleExperimentalPresentation(
+                    sample: representative,
+                    showsExperimentalPIDs: showsExperimentalPIDs,
+                    locale: locale
+                )
+                if presentation.showsExperimentalBadge {
+                    DesignStatusCapsuleBadge(
+                        titleKey: presentation.badgeTitleKey,
+                        foregroundColor: DesignColorTokens.warningPeakOrange,
+                        backgroundColor: DesignColorTokens.warningPeakOrange.opacity(0.14),
+                        horizontalPadding: DesignSpacingTokens.sm
+                    )
+                }
+                let chipValueText = presentation.unitText.isEmpty
+                    ? presentation.primaryValueText
+                    : "\(presentation.primaryValueText) \(presentation.unitText)"
+                Text(verbatim: chipValueText)
                     .designNumericFont(DesignTypographyTokens.caption.weight(.bold))
                     .foregroundStyle(isSelected ? DesignColorTokens.textPrimary : DesignColorTokens.textSecondary)
             }

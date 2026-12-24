@@ -10,9 +10,26 @@ struct IOSLiveTelemetryPanelCategoryCard: View {
     let count: Int
     /// 分類の代表値です。分類が空なら `nil` です。
     let representative: OBDPIDSample?
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
 
     /// 数値の整形と言語書式に使う現在のロケールです。
     @Environment(\.locale) private var locale
+
+    /// 分類行を生成します。
+    ///
+    /// 責務: 対象分類・件数・代表値・実験 PID 表示設定を保持します。
+    init(
+        category: OBDPIDCategory,
+        count: Int,
+        representative: OBDPIDSample?,
+        showsExperimentalPIDs: Bool = false
+    ) {
+        self.category = category
+        self.count = count
+        self.representative = representative
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+    }
 
     /// 分類のアイコン、名称、項目数、代表値、遷移インジケーターを横に並べます。
     ///
@@ -24,7 +41,7 @@ struct IOSLiveTelemetryPanelCategoryCard: View {
                 Text(LocalizedStringKey(category.nameKey))
                     .font(DesignTypographyTokens.cardTitle)
                     .foregroundStyle(DesignColorTokens.textPrimary)
-                Text(verbatim: countText)
+                Text("telemetry.category.count \(count)")
                     .font(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
             }
@@ -42,12 +59,6 @@ struct IOSLiveTelemetryPanelCategoryCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// 現在のロケール書式で整形した分類内項目数の文字列です。
-    private var countText: String {
-        let format = String(localized: "telemetry.category.count", locale: locale)
-        return String(format: format, locale: locale, Int64(count))
-    }
-
     /// 分類を表す記号を角丸の枠に入れた表示です。
     private var categoryIcon: some View {
         let shape = DesignRadiusTokens.shape(IOSLiveTelemetryPanelMetrics.categoryIconCornerRadius)
@@ -60,19 +71,40 @@ struct IOSLiveTelemetryPanelCategoryCard: View {
 
     /// 代表値の数値と単位を右寄せで示します。
     ///
-    /// 責務: 1件の代表サンプルを等幅数字の数値と単位の縦並び表示へ変換します。
+    /// 責務: 1件の代表サンプルを等幅数字の数値と単位の縦並び表示へ変換し、実験的 PID 時は控えめなバッジと HEX 列を添えます。
     /// - Parameter sample: 分類の代表サンプル。
     /// - Returns: 数値と単位の縦並び。
     private func representativeValue(_ sample: OBDPIDSample) -> some View {
         let isCaution = LiveTelemetrySampleEmphasis.evaluate(sample) == .caution
+        let presentation = LiveTelemetrySampleExperimentalPresentation(
+            sample: sample,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            locale: locale
+        )
         return VStack(alignment: .trailing, spacing: 2) {
-            Text(verbatim: LiveTelemetrySampleFormatter().primaryValueText(sample, locale: locale))
-                .designNumericFont(DesignTypographyTokens.cardTitle)
-                .foregroundStyle(isCaution ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textPrimary)
-            if !sample.unit.isEmpty {
-                Text(verbatim: sample.unit)
+            HStack(spacing: DesignSpacingTokens.xs) {
+                if presentation.showsExperimentalBadge {
+                    DesignStatusCapsuleBadge(
+                        titleKey: presentation.badgeTitleKey,
+                        foregroundColor: DesignColorTokens.warningPeakOrange,
+                        backgroundColor: DesignColorTokens.warningPeakOrange.opacity(0.14),
+                        horizontalPadding: DesignSpacingTokens.sm
+                    )
+                }
+                Text(verbatim: presentation.primaryValueText)
+                    .designNumericFont(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(isCaution ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textPrimary)
+            }
+            if !presentation.unitText.isEmpty {
+                Text(verbatim: presentation.unitText)
                     .font(DesignTypographyTokens.caption)
                     .foregroundStyle(isCaution ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textSecondary)
+            }
+            if let hexText = presentation.rawPayloadHexText {
+                Text(verbatim: hexText)
+                    .designNumericFont(DesignTypographyTokens.caption.monospaced())
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .lineLimit(1)
             }
         }
     }

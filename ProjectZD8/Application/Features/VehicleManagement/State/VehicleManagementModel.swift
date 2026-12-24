@@ -26,6 +26,8 @@ final class VehicleManagementModel {
     @ObservationIgnored let localeProvider: @Sendable () -> Locale
     /// 車両別対応 PID 収集設定と車種専用 PID 登録状態を状態へ反映する処理です。
     @ObservationIgnored let pidSettings: VehiclePIDSettingsFlow
+    /// 非記録中の手動 PID 再プローブを実行する疎結合ポートです。
+    @ObservationIgnored let pidReprobePort: (any VehiclePIDReprobePort)?
     /// 新規登録・編集の入力開始と終了を状態へ反映する処理です。
     @ObservationIgnored let profileEditing = VehicleProfileEditingFlow()
     /// 同期・保存・削除・途中登録判定を担う補助です。
@@ -59,10 +61,22 @@ final class VehicleManagementModel {
         OBDConnectionEndpoint,
         VehicleIdentificationSnapshot
     ) -> Void
+    /// 手動接続識別および手動 PID 再プローブのどちらがアダプター占有を保持しているかを示します。
+    enum AdapterOccupancyOwner: Equatable {
+        case identification(UInt64)
+        case pidReprobe(UInt64)
+    }
+
     /// 現在の車両を所有する Apple アカウント識別子です。
     @ObservationIgnored var accountIdentifier: String?
     /// アカウント切替ごとに更新し、古い世代の非同期結果を破棄するための世代番号です。
     @ObservationIgnored var accountGeneration: UInt = 0
+    /// 手動接続識別要求ごとに更新し、タスク完了時・キャンセル時の世代一致を判定する番号です。
+    @ObservationIgnored var identificationGeneration: UInt64 = 0
+    /// 再プローブ要求・キャンセル・シート閉鎖ごとに更新し、古い再プローブ結果を破棄するための世代番号です。
+    @ObservationIgnored var reprobeGeneration: UInt64 = 0
+    /// 新規再プローブタスク起動ごとに更新し、完了・破棄時の `reprobeTask` 参照一致を判定するトークンです。
+    @ObservationIgnored var activeReprobeTaskToken: UInt64 = 0
     @ObservationIgnored var loadTask: Task<Void, Never>?
     @ObservationIgnored var uploadTargetsTask: Task<Void, Never>?
     @ObservationIgnored var identificationTask: Task<Void, Never>?
@@ -71,6 +85,7 @@ final class VehicleManagementModel {
     @ObservationIgnored var specificationLookupTask: Task<Void, Never>?
     @ObservationIgnored var documentOCRTask: Task<Void, Never>?
     @ObservationIgnored var webSpecificationLookupTask: Task<Void, Never>?
+    @ObservationIgnored var reprobeTask: Task<Void, Never>?
     @ObservationIgnored var analysisPreferencesTasks: [UUID: Task<Void, Never>] = [:]
     /// 型式コード単位で Public DB 共通 PID マスタ同期を重複排除・キャンセル管理するタスク辞書です。
     @ObservationIgnored var publicMasterSyncTasks: [String: Task<Void, Never>] = [:]
@@ -80,6 +95,8 @@ final class VehicleManagementModel {
     @ObservationIgnored var uploadTasksByAccount: [String: Task<Void, Never>] = [:]
     /// 手動接続のための車両識別によるアダプター占有を通知中かどうかを示します。
     @ObservationIgnored var isConnectionIdentificationActive = false
+    /// 現在アダプター占有を保持または引き継ぎ待機している実行主体です。
+    @ObservationIgnored var adapterOccupancyOwner: AdapterOccupancyOwner?
 
     /// 初期状態、注入済み境界、車両確定通知先を使ってモデルを生成します。
     ///
@@ -96,6 +113,8 @@ final class VehicleManagementModel {
         localeProvider: @escaping @Sendable () -> Locale,
         pidCapabilityRepository: (any VehiclePIDCapabilityRepository)? = nil,
         pidDefinitionRepository: (any OBDPIDDefinitionRepository)? = nil,
+        pidMetricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
+        pidReprobePort: (any VehiclePIDReprobePort)? = nil,
         loadVehicleActivitySummaries: LoadVehicleActivitySummariesUseCase? = nil,
         deleteVehicleWithSessions: DeleteVehicleWithSessionsUseCase? = nil,
         synchronizeVehicles: SynchronizeVehiclesUseCase? = nil,
@@ -128,8 +147,10 @@ final class VehicleManagementModel {
         self.localeProvider = localeProvider
         self.pidSettings = VehiclePIDSettingsFlow(
             pidCapabilityRepository: pidCapabilityRepository,
-            pidDefinitionRepository: pidDefinitionRepository
+            pidDefinitionRepository: pidDefinitionRepository,
+            metricPreferenceRepository: pidMetricPreferenceRepository
         )
+        self.pidReprobePort = pidReprobePort
         self.persistenceFlow = VehiclePersistenceFlow(
             repository: repository,
             synchronizeVehicles: synchronizeVehicles,
@@ -158,6 +179,7 @@ final class VehicleManagementModel {
         specificationLookupTask?.cancel()
         documentOCRTask?.cancel()
         webSpecificationLookupTask?.cancel()
+        reprobeTask?.cancel()
         analysisPreferencesTasks.values.forEach { $0.cancel() }
         publicMasterSyncTasks.values.forEach { $0.cancel() }
         if isConnectionIdentificationActive { connectionIdentificationDidEnd() }
@@ -179,7 +201,14 @@ final class VehicleManagementModel {
             startPendingIdentificationMerge(into: vehicleID)
         case .unregisteredConnectionConfirmed: confirmUnregisteredConnection()
         case .registrationCancelled, .editCancelled: cancelEditingAndIdentification(for: action)
-        case .pidSettingsRequested, .pidCollectionChanged, .pidSettingsClosed: pidSettings.apply(action, to: &state)
+        case .pidSettingsRequested,
+             .pidCollectionChanged,
+             .pidMetricGroupCollectionChanged,
+             .selectPIDMetricPreference,
+             .reprobeVehiclePIDs,
+             .cancelVehiclePIDReprobe,
+             .pidSettingsClosed:
+            handlePIDSettingsAction(action)
         case .vehicleSaved, .photoSelected, .vehicleDeleted, .refreshRequested: startPersistenceWorkflow(for: action)
         default: handleAuxiliaryAction(action)
         }

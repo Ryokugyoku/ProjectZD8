@@ -317,6 +317,7 @@ struct IOSAppShellView: View {
             sessionRoadRegulationReviewState: sessionRoadRegulationReviewModel.state,
             analysisWorkspaceState: analysisWorkspaceModel.state,
             sendHomeAction: handleHomeAction,
+            sendAccountSettingsAction: accountSettingsModel.send,
             sendVehicleManagementAction: vehicleManagementModel.send,
             sendMaintenanceAction: maintenanceModel.send,
             sendLiveTelemetryAction: liveTelemetryModel.send,

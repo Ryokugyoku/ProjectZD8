@@ -1,7 +1,7 @@
 import Foundation
 import ZD8Domain
 
-/// iOS / macOS 共通で PID 設定画面の絞り込み・検索・表記整形を担う SwiftUI 非依存の純粋ロジックです。
+/// iOS / macOS 共通で PID 設定画面の 5 系統グループ化・重複解決・負荷算出・検索整形を担う SwiftUI 非依存の純粋ロジックです。
 enum VehiclePIDSelectionContent {
     /// 収集状態による絞り込み条件です。
     enum FilterOption: String, CaseIterable, Identifiable, Sendable {
@@ -47,24 +47,88 @@ enum VehiclePIDSelectionContent {
         items.lazy.filter(\.isEnabled).count
     }
 
-    /// 状態フィルタと検索文字列の両方に一致する PID 一覧を返します。
+    /// 上部負荷インジケータ用の実数サマリーを算出します。
+    ///
+    /// 責務: `showsExperimentalPIDs` の表示設定に左右されず、重複解決後の実効有効件数・`.high` 件数・裏収集実験件数を算出します。
+    /// - Parameters:
+    ///   - items: 車両の対応 PID 項目一覧。
+    ///   - preferences: 車両に保存された `canonicalMetricKey` ごとの採用元辞書。
+    /// - Returns: 実数のみで構成された負荷インジケータ。
+    static func pollingLoadIndicator(
+        from items: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest] = [:]
+    ) -> VehiclePIDPollingLoadIndicator {
+        let enabled = items.filter(\.isEnabled)
+        let effective = effectiveEnabledItems(from: enabled, preferences: preferences)
+        let highCount = effective.filter { $0.pollingTier == .high }.count
+        let experimentalCount = effective.filter { $0.verificationStatus == .experimental }.count
+        return VehiclePIDPollingLoadIndicator(
+            totalEnabledCount: effective.count,
+            highFrequencyEnabledCount: highCount,
+            backgroundExperimentalEnabledCount: experimentalCount
+        )
+    }
+
+    /// 5 系統カテゴリ（エンジン → 熱マネジメント → 駆動 → 走行 → 電装）順で表示セクションを構築します。
+    ///
+    /// 責務: 実験的 PID 表示境界・同一 `canonicalMetricKey` 重複グループ化・状態フィルタ・検索語を一貫適用します。
+    /// - Parameters:
+    ///   - items: 車両の対応 PID 項目一覧。
+    ///   - preferences: 車両に保存された `canonicalMetricKey` ごとの採用元辞書。
+    ///   - filter: 収集状態フィルタ。
+    ///   - query: ユーザー入力の検索語。
+    ///   - showsExperimentalPIDs: `.experimental` 項目を一覧へ表示するかどうか（既定は `false`）。
+    ///   - includeEmptyCategories: 該当項目 0 件のカテゴリもセクションに含めるか（既定は `false`）。
+    ///   - localizedName: ローカライズキーから表示名を取得するクロージャ。
+    /// - Returns: 5 系統順のカテゴリセクション一覧。
+    static func categorizedSections(
+        from items: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest] = [:],
+        filter: FilterOption = .all,
+        query: String = "",
+        showsExperimentalPIDs: Bool = false,
+        includeEmptyCategories: Bool = false,
+        localizedName: (String) -> String
+    ) -> [VehiclePIDCategorySection] {
+        let visibleItems = showsExperimentalPIDs
+            ? items
+            : items.filter { $0.verificationStatus != .experimental }
+        let entries = buildEntries(from: visibleItems, preferences: preferences)
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filteredEntries = entries.filter {
+            matchesEntry($0, filter: filter, query: trimmedQuery, localizedName: localizedName)
+        }
+        let groupedByCategory = Dictionary(grouping: filteredEntries) { entryCategory($0) }
+        return OBDPIDCategory.allCases.compactMap { category in
+            let categoryEntries = groupedByCategory[category] ?? []
+            if categoryEntries.isEmpty && !includeEmptyCategories {
+                return nil
+            }
+            return VehiclePIDCategorySection(id: category, entries: categoryEntries)
+        }
+    }
+
+    /// 状態フィルタ・実験表示設定・検索文字列に一致する PID 一覧を返します。
     ///
     /// 責務: 表示名解決クロージャを用いて iOS / macOS 同一規則で一覧を絞り込みます。
     /// - Parameters:
     ///   - items: 絞り込み対象の全 PID 項目。
     ///   - filter: 収集状態フィルタ。
     ///   - query: ユーザー入力の検索語。
+    ///   - showsExperimentalPIDs: `.experimental` 項目を表示対象に含めるか（既定は `false`）。
     ///   - localizedName: ローカライズキーから表示名を取得するクロージャ。
     /// - Returns: 条件を満たす PID 項目配列。
     static func filteredItems(
         from items: [VehiclePIDSelectionItem],
         filter: FilterOption,
         query: String,
+        showsExperimentalPIDs: Bool = false,
         localizedName: (String) -> String
     ) -> [VehiclePIDSelectionItem] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return items.filter { item in
-            filter.matches(item) && matchesQuery(item, query: trimmedQuery, localizedName: localizedName)
+            guard showsExperimentalPIDs || item.verificationStatus != .experimental else { return false }
+            return filter.matches(item) && matchesQuery(item, query: trimmedQuery, localizedName: localizedName)
         }
     }
 
@@ -106,5 +170,167 @@ enum VehiclePIDSelectionContent {
         let base = String(format: "MODE %02X · %@ %@", request.service, kind, pidText)
         guard let header = request.header else { return base }
         return String(format: "ECU %03X · %@", header, base)
+    }
+
+    /// 可視項目から重複グループと単独エントリを決定的な出現順で組み立てます。
+    ///
+    /// 責務: 同一 `canonicalMetricKey` に 2 件以上ある候補を重複グループへまとめ、1 件のみまたはキーなしを単独項目にします。
+    private static func buildEntries(
+        from items: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest]
+    ) -> [VehiclePIDSelectionEntry] {
+        let groupedByKey = Dictionary(grouping: items) { normalizedMetricKey($0.canonicalMetricKey) ?? "" }
+        var emittedKeys: Set<String> = []
+        var entries: [VehiclePIDSelectionEntry] = []
+        for item in items {
+            guard let key = normalizedMetricKey(item.canonicalMetricKey),
+                  let groupItems = groupedByKey[key],
+                  groupItems.count >= 2 else {
+                entries.append(.single(item))
+                continue
+            }
+            guard emittedKeys.insert(key).inserted else { continue }
+            entries.append(.canonicalGroup(makeCanonicalGroup(key: key, items: groupItems, preferences: preferences)))
+        }
+        return entries
+    }
+
+    /// 同一 `canonicalMetricKey` の候補配列から重複グループを生成します。
+    ///
+    /// 責務: 標準 PID へ推奨フラグを付与し、手動選択または標準優先デフォルトを `selectedRequest` に解決します。
+    private static func makeCanonicalGroup(
+        key: String,
+        items: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest]
+    ) -> VehiclePIDCanonicalMetricGroup {
+        let sortedItems = items.sorted(by: isHigherPriority(_:_:))
+        let candidates = sortedItems.map { item in
+            VehiclePIDCanonicalMetricGroup.Candidate(item: item, isRecommended: !item.isVehicleSpecific)
+        }
+        let selectedRequest = resolveSelectedRequest(key: key, sortedItems: sortedItems, preferences: preferences)
+        let selectedItem = sortedItems.first(where: { $0.id == selectedRequest }) ?? sortedItems[0]
+        let category = CanonicalMetricCatalog.descriptor(for: key)?.category ?? selectedItem.category
+        let displayNameKey = selectedItem.nameKey
+            ?? sortedItems.first(where: { !$0.isVehicleSpecific && $0.nameKey != nil })?.nameKey
+            ?? sortedItems.first(where: { $0.nameKey != nil })?.nameKey
+        return VehiclePIDCanonicalMetricGroup(
+            canonicalMetricKey: key,
+            category: category,
+            displayNameKey: displayNameKey,
+            candidates: candidates,
+            selectedRequest: selectedRequest
+        )
+    }
+
+    /// 有効な PID 一覧に対して同一 `canonicalMetricKey` の重複を 1 件へ解決します。
+    ///
+    /// 責務: `ReadMajorOBDPIDsUseCase` と同じ重複解決規則で実効ポーリング対象を抽出します。
+    private static func effectiveEnabledItems(
+        from enabledItems: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest]
+    ) -> [VehiclePIDSelectionItem] {
+        let activeItems = enabledItems.filter { !$0.isDeprecated }
+        let grouped = Dictionary(grouping: activeItems) { normalizedMetricKey($0.canonicalMetricKey) ?? "" }
+        var chosenByKey: [String: OBDPIDRequest] = [:]
+        for (key, candidates) in grouped where !key.isEmpty {
+            let sorted = candidates.sorted(by: isHigherPriority(_:_:))
+            chosenByKey[key] = resolveSelectedRequest(key: key, sortedItems: sorted, preferences: preferences)
+        }
+        return activeItems.filter { item in
+            guard let key = normalizedMetricKey(item.canonicalMetricKey) else { return true }
+            return chosenByKey[key] == item.id
+        }
+    }
+
+    /// 手動採用元選択または標準優先デフォルトで採用する `OBDPIDRequest` を決定します。
+    ///
+    /// 責務: `preferences[key]` が候補内に存在すれば採用し、未指定時は標準 PID 優先・ソート先頭へフォールバックします。
+    private static func resolveSelectedRequest(
+        key: String,
+        sortedItems: [VehiclePIDSelectionItem],
+        preferences: [String: OBDPIDRequest]
+    ) -> OBDPIDRequest {
+        if let preferred = preferences[key], sortedItems.contains(where: { $0.id == preferred }) {
+            return preferred
+        }
+        if let standard = sortedItems.first(where: { !$0.isVehicleSpecific }) {
+            return standard.id
+        }
+        return sortedItems[0].id
+    }
+
+    /// 1 件の表示エントリが収集状態フィルタと検索文字列を満たすかを判定します。
+    ///
+    /// 責務: 重複グループ時は選択状態によるフィルタ判定と全候補横断の検索語一致を行います。
+    private static func matchesEntry(
+        _ entry: VehiclePIDSelectionEntry,
+        filter: FilterOption,
+        query: String,
+        localizedName: (String) -> String
+    ) -> Bool {
+        switch entry {
+        case let .single(item):
+            return filter.matches(item) && matchesQuery(item, query: query, localizedName: localizedName)
+        case let .canonicalGroup(group):
+            let matchesFilter: Bool = switch filter {
+            case .all: true
+            case .enabled: group.isEnabled
+            case .disabled: !group.isEnabled
+            }
+            guard matchesFilter else { return false }
+            guard !query.isEmpty else { return true }
+            let groupTitleMatch = group.displayNameKey.map(localizedName)?
+                .localizedCaseInsensitiveContains(query) ?? false
+            return groupTitleMatch || group.candidates.contains {
+                matchesQuery($0.item, query: query, localizedName: localizedName)
+            }
+        }
+    }
+
+    /// 表示エントリの所属 5 系統カテゴリを返します。
+    ///
+    /// 責務: 重複グループと単独項目から一様に 5 系統カテゴリを取得します。
+    private static func entryCategory(_ entry: VehiclePIDSelectionEntry) -> OBDPIDCategory {
+        switch entry {
+        case let .canonicalGroup(group): group.category
+        case let .single(item): item.category
+        }
+    }
+
+    /// 同一 `canonicalMetricKey` 候補間の優先順位を比較します。
+    ///
+    /// 責務: 標準 PID 優先 → `.verified` 優先 → `priority` 降順 → `revision` 降順 → `request` 昇順で整列します。
+    private static func isHigherPriority(_ lhs: VehiclePIDSelectionItem, _ rhs: VehiclePIDSelectionItem) -> Bool {
+        if lhs.isVehicleSpecific != rhs.isVehicleSpecific {
+            return !lhs.isVehicleSpecific
+        }
+        if lhs.verificationStatus != rhs.verificationStatus {
+            return lhs.verificationStatus == .verified
+        }
+        if lhs.priority != rhs.priority {
+            return lhs.priority > rhs.priority
+        }
+        if lhs.revision != rhs.revision {
+            return lhs.revision > rhs.revision
+        }
+        return requestTuple(lhs.id) < requestTuple(rhs.id)
+    }
+
+    /// 共通指標キーをトリムし、空文字を `nil` に正規化します。
+    ///
+    /// 責務: 前後空白や空文字によるグループ化漏れを防ぎます。
+    private static func normalizedMetricKey(_ rawKey: String?) -> String? {
+        guard let trimmed = rawKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+
+    /// 要求識別子を比較可能な昇順タプルへ変換します。
+    ///
+    /// 責務: `service`, `pid`, `header` による決定的整列キーを提供します。
+    private static func requestTuple(_ request: OBDPIDRequest) -> (UInt8, UInt16, Int) {
+        (request.service, request.pid, request.header.map(Int.init) ?? -1)
     }
 }

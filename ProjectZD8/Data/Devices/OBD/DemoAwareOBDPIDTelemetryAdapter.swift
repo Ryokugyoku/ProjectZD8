@@ -52,35 +52,39 @@ struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
         return try await live.read(requests, using: endpoint)
     }
 
-    /// 実終端だけを車種専用PID取得境界へ振り分けます。
+    /// 終端識別子に対応する車種専用PID取得境界を実行します。
     ///
-    /// 責務: 1件の専用PID要求をデモ非対応または実OBD取得へ振り分けます。
+    /// 責務: 1件の専用PID読取要求群をデモまたは実OBD取得へ振り分けます。
     /// - Parameters:
     ///   - definitions: 型式適用済みの専用PID定義。
     ///   - endpoint: OBDアダプターの接続終端。
-    /// - Returns: 実通信境界が返した未加工応答バイト。
-    /// - Throws: デモ終端では非対応、実終端では注入先のエラー。
+    /// - Returns: 選択した境界が返した未加工応答バイト。
+    /// - Throws: 選択した境界の要求送信前エラー。
     func readVehicleSpecific(
         _ definitions: [OBDPIDDefinition],
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDRequest: [UInt8]] {
-        guard !DemoOBDAdapter.matches(endpoint) else { throw OBDPIDTelemetryError.unsupportedPID }
+        if DemoOBDAdapter.matches(endpoint) {
+            return try await demo.readVehicleSpecific(definitions, using: endpoint)
+        }
         return try await live.readVehicleSpecific(definitions, using: endpoint)
     }
 
-    /// 実終端だけを車種専用PIDの構造化観測境界へ振り分けます。
+    /// 終端識別子に対応する車種専用PIDの構造化観測境界を実行します。
     ///
-    /// 責務: 1件の専用PID観測要求をデモ非対応または実OBD観測取得へ振り分けます。
+    /// 責務: 1件の専用PID観測要求をデモまたは実OBD観測取得へ振り分けます。
     /// - Parameters:
     ///   - definitions: 型式適用済みの専用PID定義。
     ///   - endpoint: OBDアダプターの接続終端。
-    /// - Returns: 実通信境界が直接確認した要求単位の観測列。
-    /// - Throws: デモ終端では非対応、実終端では注入先のエラー。
+    /// - Returns: 選択した境界が直接確認した要求単位の観測列。
+    /// - Throws: 選択した境界の要求送信前エラー。
     func readVehicleSpecificObservations(
         _ definitions: [OBDPIDDefinition],
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDSpecificTransportObservation] {
-        guard !DemoOBDAdapter.matches(endpoint) else { throw OBDPIDTelemetryError.unsupportedPID }
+        if DemoOBDAdapter.matches(endpoint) {
+            return try await demo.readVehicleSpecificObservations(definitions, using: endpoint)
+        }
         return try await live.readVehicleSpecificObservations(definitions, using: endpoint)
     }
 

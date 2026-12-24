@@ -5,6 +5,16 @@ import SwiftUI
 struct IOSLiveTelemetryPanelCategoryList: View {
     /// 分類と代表値の計算に使うサンプルのまとまりです。
     let groups: LiveTelemetrySampleGroups
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
+
+    /// 5系統詳細一覧を生成します。
+    ///
+    /// 責務: 振り分け済みサンプル群と実験 PID 表示設定を保持します。
+    init(groups: LiveTelemetrySampleGroups, showsExperimentalPIDs: Bool = false) {
+        self.groups = groups
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+    }
 
     /// 応答のある分類を 1pt 区切り線付きのグループ化カードコンテナに並べます。
     ///
@@ -23,13 +33,15 @@ struct IOSLiveTelemetryPanelCategoryList: View {
                     NavigationLink {
                         IOSLiveTelemetryPanelCategoryDetail(
                             category: category,
-                            samples: groups.samples(in: category)
+                            samples: groups.samples(in: category),
+                            showsExperimentalPIDs: showsExperimentalPIDs
                         )
                     } label: {
                         IOSLiveTelemetryPanelCategoryCard(
                             category: category,
                             count: groups.samples(in: category).count,
-                            representative: groups.representativeSample(in: category)
+                            representative: groups.representativeSample(in: category),
+                            showsExperimentalPIDs: showsExperimentalPIDs
                         )
                     }
                     .buttonStyle(.plain)

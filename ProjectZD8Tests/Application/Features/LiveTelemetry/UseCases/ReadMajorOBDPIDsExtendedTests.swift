@@ -124,6 +124,49 @@ final class ReadMajorOBDPIDsExtendedTests: XCTestCase {
         XCTAssertEqual(fromA6?.kilometers, 500)
     }
 
+    /// `metricPreferenceRepository` による手動採用元選択と `.experimental` PID の裏収集継続を検証します。
+    ///
+    /// 責務: `CanonicalMetricPreference` 設定時は標準より車種専用を優先採用し、未設定/無効時は標準フォールバックすること、
+    /// および `.experimental` PID が常に収集対象へ含まれることを確認します。
+    func testAppliesManualMetricPreferenceAndKeepsExperimentalCollected() throws {
+        let vehicleID = VehicleID()
+        let stdOdo = makeDef(service: 0x01, pid: 0xA6, header: nil, modelCode: nil, canonicalKey: "odometer", revision: 1)
+        let zd8Odo = makeDef(service: 0x22, pid: 0x10E5, header: 0x7A2, modelCode: "ZD8", canonicalKey: "odometer", revision: 2)
+        let experimental = makeDef(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, modelCode: "ZD8",
+            verificationStatus: .experimental, revision: 2
+        )
+        let allDefs = [stdOdo, zd8Odo, experimental]
+        let caps = allDefs.map {
+            VehiclePIDCapability(vehicleID: vehicleID, request: $0.request, isCollectionEnabled: true, discoveredAt: Date())
+        }
+        let prefRepo = StubMetricPreferenceRepository(preferences: [
+            CanonicalMetricPreference(
+                vehicleID: vehicleID,
+                canonicalMetricKey: "odometer",
+                preferredRequest: zd8Odo.request,
+                updatedAt: Date(timeIntervalSince1970: 100)
+            )
+        ])
+        let useCase = ReadMajorOBDPIDsUseCase(
+            definitionRepository: StubOBDPIDDefinitionRepository(definitions: allDefs),
+            telemetry: ScriptedOBDPIDTelemetryFake(),
+            metricPreferenceRepository: prefRepo
+        )
+
+        let preferred = try useCase.loadDefinitions(for: caps, vehicleModelCode: "ZD8", modelYear: 2024)
+        XCTAssertEqual(preferred.map(\.request), [zd8Odo.request, experimental.request])
+
+        // 採用元を収集無効にしたら標準PIDへフォールバックし、experimentalは依然残る
+        let disabledCaps = [
+            VehiclePIDCapability(vehicleID: vehicleID, request: stdOdo.request, isCollectionEnabled: true, discoveredAt: Date()),
+            VehiclePIDCapability(vehicleID: vehicleID, request: zd8Odo.request, isCollectionEnabled: false, discoveredAt: Date()),
+            VehiclePIDCapability(vehicleID: vehicleID, request: experimental.request, isCollectionEnabled: true, discoveredAt: Date())
+        ]
+        let fallback = try useCase.loadDefinitions(for: disabledCaps, vehicleModelCode: "ZD8", modelYear: 2024)
+        XCTAssertEqual(fallback.map(\.request), [stdOdo.request, experimental.request])
+    }
+
     private func makeDef(
         service: UInt8,
         pid: UInt16,
@@ -159,5 +202,31 @@ private final class SingleReaderTelemetryFake: OBDPIDTelemetryPort {
         using endpoint: OBDConnectionEndpoint
     ) async throws -> [OBDPIDSpecificTransportObservation] {
         definitions.map { OBDPIDSpecificTransportObservation(request: $0.request, outcome: nextOutcome) }
+    }
+}
+
+@MainActor
+private final class StubMetricPreferenceRepository: VehiclePIDMetricPreferenceRepository {
+    private var stored: [CanonicalMetricPreference]
+
+    init(preferences: [CanonicalMetricPreference]) {
+        self.stored = preferences
+    }
+
+    func preferences(for vehicleID: VehicleID) throws -> [CanonicalMetricPreference] {
+        stored.filter { $0.typedVehicleID == vehicleID }
+    }
+
+    func savePreference(_ preference: CanonicalMetricPreference) throws {
+        stored.removeAll { $0.vehicleID == preference.vehicleID && $0.canonicalMetricKey == preference.canonicalMetricKey }
+        stored.append(preference)
+    }
+
+    func deletePreference(for canonicalMetricKey: String, vehicleID: VehicleID) throws {
+        stored.removeAll { $0.typedVehicleID == vehicleID && $0.canonicalMetricKey == canonicalMetricKey }
+    }
+
+    func deletePreferences(for vehicleID: VehicleID) throws {
+        stored.removeAll { $0.typedVehicleID == vehicleID }
     }
 }

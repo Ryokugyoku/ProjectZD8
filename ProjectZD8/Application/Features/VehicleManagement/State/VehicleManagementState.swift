@@ -71,6 +71,14 @@ struct VehicleManagementState: Equatable {
     var pidSettingsVehicleID: VehicleID?
     /// PID 収集設定へ表示する対応 PID 一覧です。
     var pidSelectionItems: [VehiclePIDSelectionItem] = []
+    /// 選択中車両における同一 `canonicalMetricKey` の手動採用元設定一覧です。
+    var metricPreferences: [CanonicalMetricPreference] = []
+    /// 手動 PID 再プローブの実行中フラグです。
+    var isReprobingPIDs = false
+    /// 手動 PID 再プローブ失敗時の PID 設定シート内インラインバナー用ローカライズキーです。
+    var pidReprobeErrorKey: String?
+    /// 手動 PID 再プローブ完了時等の PID 設定シート内インライン通知用ローカライズキーです。
+    var pidReprobeNoticeKey: String?
     /// 登録車両ごとの接続・ログ集計です。
     var activityByVehicleID: [VehicleID: VehicleActivitySummary] = [:]
     /// 対応登録済みの車種専用 PID 型式です。
@@ -137,6 +145,23 @@ struct VehicleManagementState: Equatable {
             || phase == .confirmingIdentification
             || (phase == .registering && registrationOrigin == .connectionIdentification)
     }
+
+    /// 選択中車両の `canonicalMetricKey` ごとの手動採用元要求辞書を返します。
+    ///
+    /// 責務: 保存済み `metricPreferences` を決定的順序（更新日時が新しい方を優先）で参照用辞書へ変換します。
+    var metricPreferenceMap: [String: OBDPIDRequest] {
+        let sorted = metricPreferences.sorted {
+            if $0.updatedAt != $1.updatedAt {
+                return $0.updatedAt < $1.updatedAt
+            }
+            return $0.canonicalMetricKey < $1.canonicalMetricKey
+        }
+        var map: [String: OBDPIDRequest] = [:]
+        for preference in sorted where !preference.canonicalMetricKey.isEmpty {
+            map[preference.canonicalMetricKey] = preference.preferredRequest
+        }
+        return map
+    }
 }
 
 /// Garage へ表示する1台分の接続・ログ集計です。
@@ -187,7 +212,7 @@ struct VehicleActivitySummary: Equatable, Sendable {
 }
 
 /// 車両設定画面へ表示する1件の対応 PID 収集選択です。
-struct VehiclePIDSelectionItem: Equatable, Identifiable {
+struct VehiclePIDSelectionItem: Equatable, Identifiable, Sendable {
     /// Service/PID 識別子です。
     let id: OBDPIDRequest
     /// PID テーブルに定義がある場合の名称キーです。
@@ -196,4 +221,75 @@ struct VehiclePIDSelectionItem: Equatable, Identifiable {
     var isEnabled: Bool
     /// 車種専用 PID の場合に表示する型式です。
     let vehicleModelCode: String?
+    /// 3 段フォールバックで解決した 5 系統カテゴリです。
+    let category: OBDPIDCategory
+    /// 同義指標統合用の共通指標キーです。
+    let canonicalMetricKey: String?
+    /// 定義の校正・検証状態です。
+    let verificationStatus: OBDPIDVerificationStatus
+    /// ポーリング更新頻度階層です。
+    let pollingTier: OBDPIDPollingTier
+    /// 定義の配信元区分です（定義未登録時は `nil`）。
+    let masterSource: OBDPIDMasterSource?
+    /// 同一 `canonicalMetricKey` 内の優先度です（大きいほど優先）。
+    let priority: Int
+    /// 定義の改訂番号です。
+    let revision: Int
+    /// 廃止済み定義かどうかです。
+    let isDeprecated: Bool
+
+    /// 特定車両専用の拡張 PID かどうかを返します（`CanonicalMetricResolutionPolicy` と同一判定）。
+    ///
+    /// 責務: `header != nil` かつ有効な型式コードを持つ場合に車種専用 PID と判定します。
+    var isVehicleSpecific: Bool {
+        id.header != nil && VehicleConnectionMatchingPolicy().normalizedModelCode(vehicleModelCode) != nil
+    }
+
+    /// 対応 PID 選択項目を生成します。
+    ///
+    /// 責務: 既存 4 引数呼び出し互換を保ちつつ、5 系統・重複・負荷・実験状態の表示メタデータを初期化します。
+    /// - Parameters:
+    ///   - id: Service/PID/ヘッダー要求識別子。
+    ///   - nameKey: 定義がある場合の名称ローカライズキー。
+    ///   - isEnabled: 継続収集の有効状態。
+    ///   - vehicleModelCode: 車種専用 PID の場合の型式コード。
+    ///   - category: 明示カテゴリ（省略時は `OBDPIDCategoryResolver` で解決）。
+    ///   - canonicalMetricKey: 共通指標キー。
+    ///   - verificationStatus: 校正・検証状態（既定は `.verified`）。
+    ///   - pollingTier: ポーリング頻度階層（既定は `.normal`）。
+    ///   - masterSource: 配信元区分（既定は `nil`）。
+    ///   - priority: 同義指標内優先度（既定は `1`）。
+    ///   - revision: 定義改訂番号（既定は `0`）。
+    ///   - isDeprecated: 廃止済みフラグ（既定は `false`）。
+    init(
+        id: OBDPIDRequest,
+        nameKey: String?,
+        isEnabled: Bool,
+        vehicleModelCode: String?,
+        category: OBDPIDCategory? = nil,
+        canonicalMetricKey: String? = nil,
+        verificationStatus: OBDPIDVerificationStatus = .verified,
+        pollingTier: OBDPIDPollingTier = .normal,
+        masterSource: OBDPIDMasterSource? = nil,
+        priority: Int = 1,
+        revision: Int = 0,
+        isDeprecated: Bool = false
+    ) {
+        self.id = id
+        self.nameKey = nameKey
+        self.isEnabled = isEnabled
+        self.vehicleModelCode = vehicleModelCode
+        self.category = category ?? OBDPIDCategoryResolver.resolve(
+            canonicalMetricKey: canonicalMetricKey,
+            explicitCategory: nil,
+            request: id
+        )
+        self.canonicalMetricKey = canonicalMetricKey
+        self.verificationStatus = verificationStatus
+        self.pollingTier = pollingTier
+        self.masterSource = masterSource
+        self.priority = priority
+        self.revision = revision
+        self.isDeprecated = isDeprecated
+    }
 }

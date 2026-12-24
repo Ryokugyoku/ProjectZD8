@@ -4,6 +4,8 @@ import ZD8Domain
 
 /// iPhone で登録車両の一覧・サマリー・新規追加・編集・PID 設定導線を表示します。
 struct IOSGarageView: View {
+    /// 親 View から引き継ぐ現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 削除確認中の車両です。
     @State private var deletionCandidate: VehicleProfile? = nil
     /// Application が公開する車両管理状態です。
@@ -12,6 +14,31 @@ struct IOSGarageView: View {
     let send: (VehicleManagementAction) -> Void
     /// 指定車両の全体解析ハブを開くコールバックです。
     let onOpenAnalysisHub: (VehicleID) -> Void
+    /// 実験的／検証 PID を PID 設定一覧へ表示するかどうかです。
+    let showsExperimentalPIDs: Bool
+    /// 現在接続または走行記録が進行中かどうかです。
+    let isConnectionActive: Bool
+    /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
+    let changeShowsExperimentalPIDs: (Bool) -> Void
+
+    /// 車両管理状態と実験 PID・接続状態の中継引数を指定して iOS Garage 画面を生成します。
+    ///
+    /// 責務: 既存 AppShell 呼び出し互換を保ちながら、PID 設定シート向けの実験表示・接続中状態を受け取ります。
+    init(
+        state: VehicleManagementState,
+        send: @escaping (VehicleManagementAction) -> Void,
+        onOpenAnalysisHub: @escaping (VehicleID) -> Void,
+        showsExperimentalPIDs: Bool = false,
+        isConnectionActive: Bool = false,
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+    ) {
+        self.state = state
+        self.send = send
+        self.onOpenAnalysisHub = onOpenAnalysisHub
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.isConnectionActive = isConnectionActive
+        self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+    }
 
     /// 登録車両一覧または登録・編集エディタを表示します。
     ///
@@ -53,7 +80,19 @@ struct IOSGarageView: View {
         }
         .accessibilityIdentifier("ios-garage-screen")
         .sheet(isPresented: pidSettingsBinding) {
-            IOSVehiclePIDSettingsView(items: state.pidSelectionItems, send: send)
+            IOSVehiclePIDSettingsView(
+                items: state.pidSelectionItems,
+                send: send,
+                vehicleID: state.pidSettingsVehicleID,
+                metricPreferences: state.metricPreferenceMap,
+                isReprobingPIDs: state.isReprobingPIDs,
+                pidReprobeErrorKey: state.pidReprobeErrorKey,
+                pidReprobeNoticeKey: state.pidReprobeNoticeKey,
+                showsExperimentalPIDs: showsExperimentalPIDs,
+                isConnectionActive: isConnectionActive,
+                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
+            )
+            .environment(\.locale, locale)
         }
         .alert(
             "garage.delete.title",

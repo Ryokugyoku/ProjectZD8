@@ -12,6 +12,9 @@ struct IOSSettingsSyncSection: View {
     /// 走行終了後の気象データ自動取得が有効かどうかです。
     let isAutomaticWeatherFetchEnabled: Bool
 
+    /// 未校正（実験的／検証用）PIDを参考表示するかどうかです。
+    let showsExperimentalPIDs: Bool
+
     /// 交通規制データの取得状況まとめです。
     let roadRegulationSummary: RoadRegulationSettingsSummary
 
@@ -21,16 +24,20 @@ struct IOSSettingsSyncSection: View {
     /// 気象データ自動取得設定の変更を通知するクロージャです。
     let changeAutomaticWeatherFetch: (Bool) -> Void
 
+    /// 未校正（実験的／検証用）PIDの表示設定変更を通知するクロージャです。
+    let changeShowsExperimentalPIDs: (Bool) -> Void
+
     /// 交通規制データ管理画面を開く操作を通知するクロージャです。
     let manageRoadRegulation: () -> Void
 
-    /// 「データと同期」セクションの同期設定・気象取得設定・規制データ管理行を提供します。
+    /// 「データと同期」セクションの同期設定・気象取得設定・実験的PID表示設定・規制データ管理行を提供します。
     ///
-    /// 責務: iCloud自動アップロード・走行後気象自動取得の切り替え・交通規制管理導線・Apple Weather 出典を描画します。
+    /// 責務: iCloud自動アップロード・走行後気象自動取得・実験的PID表示の切り替え・交通規制管理導線・Apple Weather 出典を描画します。
     var body: some View {
         Section {
             automaticUploadRow
             automaticWeatherFetchRow
+            experimentalPIDsRow
             roadRegulationRow
         } header: {
             Text("settings.section.sync")
@@ -96,6 +103,36 @@ struct IOSSettingsSyncSection: View {
         .tint(DesignColorTokens.connectedGreen)
         .padding(.vertical, DesignSpacingTokens.xs)
         .accessibilityIdentifier("ios-settings-automatic-weather-fetch")
+    }
+
+    /// 未校正（実験的／検証用）PIDの表示切り替え行です。
+    private var experimentalPIDsRow: some View {
+        Toggle(
+            isOn: Binding(
+                get: { showsExperimentalPIDs },
+                set: { changeShowsExperimentalPIDs($0) }
+            )
+        ) {
+            HStack(spacing: DesignSpacingTokens.md) {
+                IOSSettingsIconBadge(
+                    systemImage: "flask.fill",
+                    backgroundColor: DesignColorTokens.warningPeakOrange
+                )
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("settings.experimental_pids.title")
+                        .font(DesignTypographyTokens.body)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Text("settings.experimental_pids.description")
+                        .font(DesignTypographyTokens.caption)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .tint(DesignColorTokens.connectedGreen)
+        .padding(.vertical, DesignSpacingTokens.xs)
+        .accessibilityIdentifier("ios-settings-experimental-pids")
     }
 
     /// Apple Weather 法的帰属表示ページの URL です。

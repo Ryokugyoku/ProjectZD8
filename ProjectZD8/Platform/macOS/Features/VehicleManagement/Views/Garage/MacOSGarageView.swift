@@ -4,6 +4,8 @@ import ZD8Domain
 
 /// macOS で登録車両の 2 ペイン一覧詳細、OBD 識別確認、編集導線を描画します。
 struct MacOSGarageView: View {
+    /// 親 View から引き継ぐ現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 検索フィールドの入力文字列です。
     @State private var searchQuery = ""
     /// 右詳細ペインで選択表示している車両 ID です。
@@ -22,22 +24,34 @@ struct MacOSGarageView: View {
     let externalSelectedVehicleID: VehicleID?
     /// Garage 内でユーザーが明示的に車両を選択したときに AppShell へ通知するクロージャです。
     let onSelectVehicle: (VehicleID?) -> Void
+    /// 実験的／検証 PID を PID 設定一覧へ表示するかどうかです。
+    let showsExperimentalPIDs: Bool
+    /// 現在接続または走行記録が進行中かどうかです。
+    let isConnectionActive: Bool
+    /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
+    let changeShowsExperimentalPIDs: (Bool) -> Void
 
-    /// 車両管理状態と外部車両選択同期を受け取って macOS Garage 画面を生成します。
+    /// 車両管理状態と外部車両選択同期・PID 設定連携を受け取って macOS Garage 画面を生成します。
     ///
-    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との任意双方向選択同期コールバックを初期化します。
+    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との双方向選択同期および PID 設定用補助引数を初期化します。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
         onOpenAnalysisHub: @escaping (VehicleID) -> Void,
         externalSelectedVehicleID: VehicleID? = nil,
-        onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in }
+        onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in },
+        showsExperimentalPIDs: Bool = false,
+        isConnectionActive: Bool = false,
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
     ) {
         self.state = state
         self.send = send
         self.onOpenAnalysisHub = onOpenAnalysisHub
         self.externalSelectedVehicleID = externalSelectedVehicleID
         self.onSelectVehicle = onSelectVehicle
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.isConnectionActive = isConnectionActive
+        self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
     }
 
     /// 車両管理状態に応じて識別確認・編集・2 ペイン一覧詳細を切り替えます。
@@ -87,7 +101,19 @@ struct MacOSGarageView: View {
             adoptExternalSelection(newID)
         }
         .sheet(isPresented: pidSettingsBinding) {
-            MacOSVehiclePIDSettingsView(items: state.pidSelectionItems, send: send)
+            MacOSVehiclePIDSettingsView(
+                items: state.pidSelectionItems,
+                send: send,
+                vehicleID: state.pidSettingsVehicleID,
+                metricPreferences: state.metricPreferenceMap,
+                isReprobingPIDs: state.isReprobingPIDs,
+                pidReprobeErrorKey: state.pidReprobeErrorKey,
+                pidReprobeNoticeKey: state.pidReprobeNoticeKey,
+                showsExperimentalPIDs: showsExperimentalPIDs,
+                isConnectionActive: isConnectionActive,
+                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
+            )
+            .environment(\.locale, locale)
         }
         .alert(
             "garage.delete.title",

@@ -8,12 +8,33 @@ struct MacOSLiveTelemetryPanelVehicleSpecificSection: View {
     let samples: [OBDPIDSample]
     /// 見出しの横に示す車両型式です。ない時はバッジを出しません。
     let modelCode: String?
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
     /// PID 説明を表示中の PID です。表示していなければ `nil` です。
     let helpSampleID: OBDPIDSample.ID?
     /// PID 説明の表示要求を通知するクロージャです。
     let onHelpRequested: (OBDPIDSample) -> Void
     /// PID 説明を閉じたことを通知するクロージャです。
     let onHelpDismissed: (OBDPIDSample) -> Void
+
+    /// 車種専用 PID 区画を生成します。
+    ///
+    /// 責務: 車種専用サンプル配列・型式・実験 PID 表示設定・説明表示コールバックを保持します。
+    init(
+        samples: [OBDPIDSample],
+        modelCode: String?,
+        showsExperimentalPIDs: Bool = false,
+        helpSampleID: OBDPIDSample.ID?,
+        onHelpRequested: @escaping (OBDPIDSample) -> Void,
+        onHelpDismissed: @escaping (OBDPIDSample) -> Void
+    ) {
+        self.samples = samples
+        self.modelCode = modelCode
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.helpSampleID = helpSampleID
+        self.onHelpRequested = onHelpRequested
+        self.onHelpDismissed = onHelpDismissed
+    }
 
     /// 見出し、型式バッジ、小型カードの格子を描画します。
     ///
@@ -35,6 +56,7 @@ struct MacOSLiveTelemetryPanelVehicleSpecificSection: View {
                     MacOSLiveTelemetryPanelSampleCard(
                         sample: sample,
                         isVehicleSpecific: true,
+                        showsExperimentalPIDs: showsExperimentalPIDs,
                         isShowingHelp: helpSampleID == sample.id,
                         onHelpRequested: { onHelpRequested(sample) },
                         onHelpDismissed: { onHelpDismissed(sample) }

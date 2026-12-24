@@ -425,6 +425,7 @@ enum ApplicationRootAssembly {
             vehicleRepository: vehicleRepository,
             connectionSessionRepository: repository,
             localeProvider: localeProvider,
+            isReprobeConnectionActive: { [weak liveTelemetry] in liveTelemetry?.state.isConnectionActive ?? false },
             performSynchronizedHistoryOperation: { try await synchronizationCoordinator.perform($0) },
             vehicleSessionsDidDelete: {
                 history.send(.refreshRequested)

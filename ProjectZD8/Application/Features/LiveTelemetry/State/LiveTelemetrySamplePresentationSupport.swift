@@ -3,13 +3,41 @@ import ZD8Domain
 
 /// テレメトリサンプル配列から表示順の整列と優先累積距離の抽出を行う純粋ヘルパーです。
 nonisolated enum LiveTelemetrySamplePresentationSupport {
+    /// 観測サンプル一覧から表示設定に応じた表示対象を抽出します。
+    ///
+    /// 責務: `showsExperimentalPIDs == false` 時は `.experimental` サンプルを除外し、`true` 時は全サンプルを返します。
+    /// - Parameters:
+    ///   - samples: 取得順の PID サンプル一覧。
+    ///   - showsExperimentalPIDs: 実験的 PID を表示するかどうか。
+    /// - Returns: 表示許可されたサンプル一覧。
+    static func visibleSamples(
+        from samples: [OBDPIDSample],
+        showsExperimentalPIDs: Bool
+    ) -> [OBDPIDSample] {
+        showsExperimentalPIDs ? samples : samples.filter { $0.verificationStatus != .experimental }
+    }
+
+    /// 1件の PID サンプルに適用する5系統カテゴリを3段フォールバックで解決します。
+    ///
+    /// 責務: `OBDPIDCategoryResolver` により ①カタログ → ②サンプル明示カテゴリ → ③要求識別子の既定系統 の順で分類します。
+    /// - Parameter sample: 分類対象の PID サンプル。
+    /// - Returns: 解決された5系統カテゴリ。
+    static func resolvedCategory(for sample: OBDPIDSample) -> OBDPIDCategory {
+        OBDPIDCategoryResolver.resolve(
+            canonicalMetricKey: sample.canonicalMetricKey,
+            explicitCategory: sample.category,
+            request: sample.request
+        )
+    }
+
     /// PID 観測一覧から優先順位が最も高い累積距離を抽出します。
     ///
-    /// 責務: 1回分の PID 観測を車種専用距離、A6、PID 31 の優先順で取得元付き累積距離通知へ変換します。
+    /// 責務: 1回分の検証済み PID 観測を車種専用距離、A6、PID 31 の優先順で取得元付き累積距離通知へ変換します。
     /// - Parameter samples: 反映した数値化済み PID 観測。受信順に並びます。
     /// - Returns: 優先順位が最も高い累積距離観測。該当 PID が含まれなければ `nil`。
     static func distanceObservation(from samples: [OBDPIDSample]) -> ConnectionSessionDistanceObservation? {
-        if let sample = samples.last(where: {
+        let verifiedSamples = samples.filter { $0.verificationStatus == .verified }
+        if let sample = verifiedSamples.last(where: {
             ($0.canonicalMetricKey == "odometer" && $0.request.service != 0x01)
                 || ($0.request.service == 0x21 && $0.request.pid == 0x02)
         }) {
@@ -19,7 +47,7 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
                 vehicleModelCode: sample.vehicleModelCode
             )
         }
-        if let sample = samples.last(where: {
+        if let sample = verifiedSamples.last(where: {
             $0.request == OBDPIDRequest(service: 0x01, pid: 0xA6)
                 || ($0.canonicalMetricKey == "odometer" && $0.request.service == 0x01)
         }) {
@@ -29,7 +57,7 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
                 vehicleModelCode: sample.vehicleModelCode
             )
         }
-        if let sample = samples.last(where: { $0.request == OBDPIDRequest(service: 0x01, pid: 0x31) }) {
+        if let sample = verifiedSamples.last(where: { $0.request == OBDPIDRequest(service: 0x01, pid: 0x31) }) {
             return ConnectionSessionDistanceObservation(
                 source: .distanceSinceCodesCleared,
                 kilometers: sample.value,

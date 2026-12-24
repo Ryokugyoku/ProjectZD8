@@ -34,6 +34,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             definitionRepository: makeOBDPIDDefinitionRepository(database: database),
             capabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
             probeStateRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDProbeStateRepository(database: database),
+            metricPreferenceRepository: VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database),
             storage: connectionSessionStorage,
             acquisitionPlatform: .macOS,
             activeSessionID: activeSessionID,
@@ -87,6 +88,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
         localeProvider: @escaping @Sendable () -> Locale,
+        isReprobeConnectionActive: @escaping @MainActor () -> Bool = { false },
         performSynchronizedHistoryOperation: @escaping @MainActor (
             @escaping @MainActor () async throws -> Void
         ) async throws -> Void = { try await $0() },
@@ -115,13 +117,22 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
                 demo: DemoVehicleIdentificationAdapter()
             )
         )
+        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
+        let pidDefinitionRepository = makeOBDPIDDefinitionRepository(database: database)
         return VehicleManagementModelComposition.makeModel(
             database: database,
             vehicleRepository: vehicleRepository,
             connectionSessionRepository: connectionSessionRepository,
             identifyForConnection: identifyForConnection,
-            pidCapabilityRepository: makeVehiclePIDCapabilityRepository(database: database),
-            pidDefinitionRepository: makeOBDPIDDefinitionRepository(database: database),
+            pidCapabilityRepository: pidCapabilityRepository,
+            pidDefinitionRepository: pidDefinitionRepository,
+            pidMetricPreferenceRepository: VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database),
+            pidReprobePort: VehiclePIDPreferenceComposition.makeMacOSReprobePort(
+                database: database,
+                pidCapabilityRepository: pidCapabilityRepository,
+                pidDefinitionRepository: pidDefinitionRepository,
+                isConnectionActive: isReprobeConnectionActive
+            ),
             publicPIDMasterRemotePort: CloudKitPublicPIDMasterStore(),
             publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory()
                 .makePublicPIDMasterSyncStateRepository(database: database),
@@ -330,7 +341,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
     /// - Parameter endpoint: 探索時に物理方式を確定したOBD接続終端。
     /// - Returns: ELM/STNコマンドを送受信できるmacOS Transport。
     /// - Throws: BLE終端の識別子が不正な場合は `VehicleIdentificationError.transportUnsupported`。
-    private static func makeOBDCommandTransport(
+    static func makeOBDCommandTransport(
         for endpoint: OBDConnectionEndpoint
     ) throws -> any OBDCommandTransport {
         switch endpoint.transport {

@@ -11,22 +11,27 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
     private let loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase?
     /// 未登録車両でECUが対応を返した標準PIDを求めるユースケースです。
     private let discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase
+    /// 車両単位の共通指標手動採用元選択の保存先です。
+    private let metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)?
 
     /// 定義読込、車両別capability読込、対応PID探索のユースケースを固定します。
     ///
-    /// 責務: 取得対象の確定に使うユースケースを注入します。
+    /// 責務: 取得対象の確定に使うユースケースと採用元設定境界を注入します。
     /// - Parameters:
     ///   - readMajorPIDs: 数値化可能なPID定義を読み込むユースケース。
     ///   - loadVehicleCapabilities: 車両別の対応PIDを再利用または初回探索するユースケース。
     ///   - discoverSupportedStandardPIDs: 未登録車両でECUが対応を返した標準PIDを求めるユースケース。
+    ///   - metricPreferenceRepository: 車両単位の共通指標手動採用元選択の保存先（未設定時は `readMajorPIDs` 側設定または標準優先）。
     init(
         readMajorPIDs: ReadMajorOBDPIDsUseCase,
         loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase?,
-        discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase
+        discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase,
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil
     ) {
         self.readMajorPIDs = readMajorPIDs
         self.loadVehicleCapabilities = loadVehicleCapabilities
         self.discoverSupportedStandardPIDs = discoverSupportedStandardPIDs
+        self.metricPreferenceRepository = metricPreferenceRepository
     }
 
     /// 取得対象のPID定義とcapabilityを確定します。
@@ -77,10 +82,19 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
             modelYear: modelYear,
             endpoint: endpoint
         )
+        let explicitPreferences: [String: OBDPIDRequest]? = if let metricPreferenceRepository {
+            ReadMajorOBDPIDsUseCase.preferenceDictionary(
+                from: try metricPreferenceRepository.preferences(for: vehicleID)
+            )
+        } else {
+            nil
+        }
         let definitions = try readMajorPIDs.loadDefinitions(
             for: capabilities,
             vehicleModelCode: vehicleModelCode,
-            modelYear: modelYear
+            modelYear: modelYear,
+            vehicleID: vehicleID,
+            metricPreferences: explicitPreferences
         )
         let capabilityByRequest = Dictionary(
             capabilities.map { ($0.id.request, $0) },

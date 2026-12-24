@@ -16,6 +16,7 @@ enum LiveTelemetryModelAssembly {
     ///   - definitionRepository: PID定義の保存先。
     ///   - capabilityRepository: 車両別対応PIDの保存先。
     ///   - probeStateRepository: 車両別拡張PIDプローブ状態の保存先。
+    ///   - metricPreferenceRepository: 車両単位の共通指標手動採用元選択の保存先。
     ///   - storage: 接続session・取得証拠・チャンク・区間・欠損の保存先。
     ///   - acquisitionPlatform: manifestへ記録する取得platform。
     ///   - activeSessionID: 現在Logging sessionの識別子を返す境界。
@@ -31,6 +32,7 @@ enum LiveTelemetryModelAssembly {
         definitionRepository: any OBDPIDDefinitionRepository,
         capabilityRepository: any VehiclePIDCapabilityRepository,
         probeStateRepository: (any VehiclePIDProbeStateRepository)? = nil,
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
         storage: ConnectionSessionStorageDependencies,
         acquisitionPlatform: ConnectionSessionAcquisitionPlatform,
         activeSessionID: @escaping @Sendable () async -> ConnectionSessionID?,
@@ -49,7 +51,11 @@ enum LiveTelemetryModelAssembly {
             clock: clock,
             performanceEvents: performanceEvents
         )
-        let readMajorPIDs = ReadMajorOBDPIDsUseCase(definitionRepository: definitionRepository, telemetry: telemetry)
+        let readMajorPIDs = ReadMajorOBDPIDsUseCase(
+            definitionRepository: definitionRepository,
+            telemetry: telemetry,
+            metricPreferenceRepository: metricPreferenceRepository
+        )
         return LiveTelemetryModel(
             state: LiveTelemetryState(),
             prepareAcquisition: PrepareLiveTelemetryAcquisitionUseCase(
@@ -61,7 +67,8 @@ enum LiveTelemetryModelAssembly {
                     probeStateRepository: probeStateRepository,
                     clock: clock
                 ),
-                discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry)
+                discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
+                metricPreferenceRepository: metricPreferenceRepository
             ),
             acquisitionLoop: LiveTelemetryAcquisitionLoop(
                 telemetry: telemetry,

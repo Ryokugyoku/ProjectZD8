@@ -84,6 +84,7 @@ protocol ApplicationPlatformComposing {
     ///   - vehicleRepository: プロセス内で共有する車両 Repository。
     ///   - connectionSessionRepository: 車両別ログ集計と車両削除に使う接続履歴の保存先。
     ///   - localeProvider: 諸元検索・OCR 構造化抽出へ渡す現在アカウント言語ロケールの提供クロージャ。
+    ///   - isReprobeConnectionActive: 手動 PID 再プローブ開始前に記録中・接続中を判定するガードクロージャ。
     ///   - performSynchronizedHistoryOperation: 車両削除に伴うセッション削除を履歴同期と直列化して実行する処理。
     ///   - vehicleSessionsDidDelete: 車両関連セッション削除後に履歴表示へ再読込を通知する処理。
     ///   - vehicleMaintenanceDidDelete: 車両関連整備記録削除後に整備表示へ再読込を通知する処理。
@@ -100,6 +101,7 @@ protocol ApplicationPlatformComposing {
         vehicleRepository: any VehicleRepository,
         connectionSessionRepository: any ConnectionSessionRepository & ConnectionSessionErasureRepository,
         localeProvider: @escaping @Sendable () -> Locale,
+        isReprobeConnectionActive: @escaping @MainActor () -> Bool,
         performSynchronizedHistoryOperation: @escaping @MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void,
         vehicleSessionsDidDelete: @escaping @MainActor () -> Void,
         vehicleMaintenanceDidDelete: @escaping @MainActor () -> Void,

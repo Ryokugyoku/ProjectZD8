@@ -2,117 +2,177 @@
 import SwiftUI
 import ZD8Domain
 
-/// iPhone で 1 台の対応 PID を検索と収集状態条件で絞り込み、有効／停止を切り替えます。
+/// iPhone で 1 台の対応 PID を 5 系統カテゴリ・重複切替・負荷実数・再探索とともに設定します。
 struct IOSVehiclePIDSettingsView: View {
     /// Application が提供する対応 PID 選択一覧です。
     let items: [VehiclePIDSelectionItem]
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
+    /// 設定対象の車両 ID です。
+    let vehicleID: VehicleID?
+    /// 車両に保存されている同一 `canonicalMetricKey` の採用元辞書です。
+    let metricPreferences: [String: OBDPIDRequest]
+    /// 手動 PID 再探索の実行中フラグです。
+    let isReprobingPIDs: Bool
+    /// 手動再探索失敗時のシート内インラインバナーキーです。
+    let pidReprobeErrorKey: String?
+    /// 手動再探索完了時のシート内インラインバナーキーです。
+    let pidReprobeNoticeKey: String?
+    /// 実験的／検証 PID を一覧へ表示するかどうかです。
+    let showsExperimentalPIDs: Bool
+    /// 接続または走行記録が進行中かどうかです。
+    let isConnectionActive: Bool
+    /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
+    let changeShowsExperimentalPIDs: (Bool) -> Void
+
     /// 名称または Service/PID を探す検索文字列です。
     @State private var query = ""
     /// 一覧へ適用する収集状態条件です。
     @State private var filter: VehiclePIDSelectionContent.FilterOption = .all
+    /// ローカライズ検索に追従する環境のロケールです。
+    @Environment(\.locale) private var locale
 
-    /// 件数概要、状態条件、検索、注記を備えた PID 選択一覧を提供します。
+    /// 既存呼び出し互換を保ちつつ 5 系統・重複・負荷・再探索設定を初期化します。
     ///
-    /// 責務: 車両別対応 PID 設定を iPhone 用の絞り込み可能な `.insetGrouped` 一覧へ変換します。
+    /// 責務: AppShell / Garage からの追加状態とコールバックをデフォルト引数付きで受け取ります。
+    init(
+        items: [VehiclePIDSelectionItem],
+        send: @escaping (VehicleManagementAction) -> Void,
+        vehicleID: VehicleID? = nil,
+        metricPreferences: [String: OBDPIDRequest] = [:],
+        isReprobingPIDs: Bool = false,
+        pidReprobeErrorKey: String? = nil,
+        pidReprobeNoticeKey: String? = nil,
+        showsExperimentalPIDs: Bool = false,
+        isConnectionActive: Bool = false,
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+    ) {
+        self.items = items
+        self.send = send
+        self.vehicleID = vehicleID
+        self.metricPreferences = metricPreferences
+        self.isReprobingPIDs = isReprobingPIDs
+        self.pidReprobeErrorKey = pidReprobeErrorKey
+        self.pidReprobeNoticeKey = pidReprobeNoticeKey
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.isConnectionActive = isConnectionActive
+        self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+    }
+
+    /// 負荷概要、再探索操作、5 系統カテゴリ別 PID 一覧を `.insetGrouped` で提供します。
+    ///
+    /// 責務: iOS 標準シート構造で検索・絞り込み・再探索・シート閉鎖時キャンセル送出を統括します。
     var body: some View {
-        let enabledCount = VehiclePIDSelectionContent.enabledCount(in: items)
-        let filtered = filteredItems
+        let loadIndicator = VehiclePIDSelectionContent.pollingLoadIndicator(
+            from: items,
+            preferences: metricPreferences
+        )
+        let sections = categorizedSections
+
         NavigationStack {
             List {
-                filterSection(enabledCount: enabledCount)
-                resultsSection(filtered)
+                IOSVehiclePIDSettingsLoadSection(
+                    loadIndicator: loadIndicator,
+                    totalItemCount: items.count,
+                    filter: $filter,
+                    showsExperimentalPIDs: showsExperimentalPIDs,
+                    changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
+                )
+                IOSVehiclePIDSettingsReprobeSection(
+                    vehicleID: vehicleID,
+                    isConnectionActive: isConnectionActive,
+                    isReprobingPIDs: isReprobingPIDs,
+                    pidReprobeErrorKey: pidReprobeErrorKey,
+                    pidReprobeNoticeKey: pidReprobeNoticeKey,
+                    send: send
+                )
+                categorySectionsContent(sections)
             }
             .listStyle(.insetGrouped)
             .navigationTitle("garage.pid_settings.title")
             .searchable(text: $query, prompt: "garage.pid_settings.search")
-            .overlay {
-                if filtered.isEmpty {
-                    ContentUnavailableView(
-                        query.isEmpty ? "garage.pid_settings.empty" : "garage.pid_settings.no_results",
-                        systemImage: query.isEmpty ? "waveform.slash" : "magnifyingglass"
-                    )
-                }
-            }
             .toolbar {
                 Button("common.close") {
                     send(.pidSettingsClosed)
                 }
             }
-        }
-    }
-
-    /// 収集状態セグメントフィルタと次回接続時反映の注記セクションです。
-    ///
-    /// 責務: 全体件数・絞り込み操作・反映タイミングの注記を先頭セクションに整理します。
-    /// - Parameter enabledCount: 収集有効な PID 件数。
-    /// - Returns: フィルタセクションビュー。
-    private func filterSection(enabledCount: Int) -> some View {
-        Section {
-            Picker("garage.pid_settings.filter", selection: $filter) {
-                ForEach(VehiclePIDSelectionContent.FilterOption.allCases) { option in
-                    Text(LocalizedStringKey(option.titleKey)).tag(option)
-                }
+            .onDisappear {
+                send(.cancelVehiclePIDReprobe)
             }
-            .pickerStyle(.segmented)
-        } header: {
-            Text("garage.pid_settings.summary \(enabledCount) \(items.count)")
-        } footer: {
-            Text("garage.pid_settings.next_connection_note")
+            .accessibilityIdentifier("ios-pid-settings-sheet")
         }
     }
 
-    /// 絞り込み済み PID 項目のトグル一覧セクションです。
+    /// 5 系統カテゴリ別のセクション群または空状態セクションを構築します。
     ///
-    /// 責務: 各 PID の名称・16 進識別子・収集状態・車種専用バッジを標準リスト行で表示します。
-    /// - Parameter filtered: フィルタおよび検索適用後の PID 項目一覧。
-    /// - Returns: 一覧セクションビュー。
-    private func resultsSection(_ filtered: [VehiclePIDSelectionItem]) -> some View {
-        Section("garage.pid_settings.results") {
-            ForEach(filtered) { item in
-                Toggle(isOn: Binding(
-                    get: { item.isEnabled },
-                    set: { send(.pidCollectionChanged(item.id, $0)) }
-                )) {
-                    VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                        Text(item.nameKey.map { LocalizedStringKey($0) } ?? "garage.pid_settings.unconfirmed")
-                            .font(DesignTypographyTokens.body.weight(.medium))
-                            .foregroundStyle(DesignColorTokens.textPrimary)
-                        HStack(spacing: DesignSpacingTokens.sm) {
-                            Text(VehiclePIDSelectionContent.servicePIDText(item.id))
-                                .designNumericFont(DesignTypographyTokens.caption.monospaced().weight(.semibold))
-                                .foregroundStyle(DesignColorTokens.textSecondary)
-                            Text(item.isEnabled ? "garage.pid_settings.collecting" : "garage.pid_settings.paused")
-                                .font(DesignTypographyTokens.caption.weight(.semibold))
-                                .foregroundStyle(
-                                    item.isEnabled
-                                        ? DesignColorTokens.connectedGreen
-                                        : DesignColorTokens.textSecondary
-                                )
-                            if let modelCode = item.vehicleModelCode {
-                                VehicleModelBadge(modelCode: modelCode)
-                                    .scaleEffect(0.72)
-                                    .frame(width: 28, height: 28)
-                            }
-                        }
+    /// 責務: 一覧結果が空の場合も上部負荷・フィルタ・再探索操作を維持したまま空状態案内を提示します。
+    @ViewBuilder
+    private func categorySectionsContent(_ sections: [VehiclePIDCategorySection]) -> some View {
+        if sections.isEmpty {
+            Section("garage.pid_settings.results") {
+                ContentUnavailableView(
+                    query.isEmpty ? "garage.pid_settings.empty" : "garage.pid_settings.no_results",
+                    systemImage: query.isEmpty ? "waveform.slash" : "magnifyingglass"
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, DesignSpacingTokens.lg)
+            }
+        } else {
+            ForEach(sections) { section in
+                Section {
+                    ForEach(section.entries) { entry in
+                        entryRow(entry)
                     }
+                } header: {
+                    categorySectionHeader(section)
                 }
-                .tint(DesignColorTokens.accentCyan)
-                .accessibilityIdentifier("ios-pid-\(item.id.service)-\(item.id.pid)")
             }
         }
     }
 
-    /// 共通ロジックを用いて検索・状態フィルタを適用した PID 項目一覧です。
-    private var filteredItems: [VehiclePIDSelectionItem] {
-        VehiclePIDSelectionContent.filteredItems(
-            from: items,
-            filter: filter,
-            query: query
-        ) { key in
-            String(localized: String.LocalizationValue(key))
+    /// 5 系統カテゴリのアイコン・名称・件数を並べたセクション見出しです。
+    ///
+    /// 責務: 系統名と項目数を等幅数字で明瞭に区切ります。
+    private func categorySectionHeader(_ section: VehiclePIDCategorySection) -> some View {
+        HStack(spacing: DesignSpacingTokens.xs) {
+            Image(systemName: LiveTelemetrySampleSymbols.categorySymbol(for: section.id))
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(section.titleKey))
+            Spacer(minLength: 0)
+            Text("telemetry.category.count \(section.entries.count)")
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
+    }
+
+    /// エントリ種別に応じて重複グループ行または単独 PID 行を描画します。
+    ///
+    /// 責務: `VehiclePIDSelectionEntry` の 2 ケースを対応する専用行コンポーネントへ振り分けます。
+    @ViewBuilder
+    private func entryRow(_ entry: VehiclePIDSelectionEntry) -> some View {
+        switch entry {
+        case let .canonicalGroup(group):
+            IOSVehiclePIDSettingsCanonicalGroupRow(
+                group: group,
+                vehicleID: vehicleID,
+                send: send
+            )
+        case let .single(item):
+            IOSVehiclePIDSettingsSingleRow(item: item, send: send)
+        }
+    }
+
+    /// 環境 Locale に追従して 5 系統カテゴリ別エントリを構築します。
+    private var categorizedSections: [VehiclePIDCategorySection] {
+        VehiclePIDSelectionContent.categorizedSections(
+            from: items,
+            preferences: metricPreferences,
+            filter: filter,
+            query: query,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            localizedName: VehiclePIDSettingsPresentation.localizedNameResolver(for: locale)
+        )
     }
 }
 #endif

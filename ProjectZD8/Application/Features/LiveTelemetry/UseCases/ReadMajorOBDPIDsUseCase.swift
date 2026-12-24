@@ -10,18 +10,26 @@ struct ReadMajorOBDPIDsUseCase {
     private let definitionRepository: any OBDPIDDefinitionRepository
     /// PID通信セッションの終了を伝える取得境界です。
     private let telemetry: any OBDPIDTelemetryPort
+    /// 車両単位の共通指標手動採用元設定を取得する境界です。
+    private let metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)?
     /// `canonicalMetricKey` に基づく標準優先統合ポリシーです。
     private let resolutionPolicy = CanonicalMetricResolutionPolicy()
 
     /// PID定義Repositoryと取得境界を固定します。
     ///
-    /// 責務: 読取対象の定義の取得元と、PID通信セッションの終了先を保持します。
+    /// 責務: 読取対象の定義・採用元選択の取得元と、PID通信セッションの終了先を保持します。
     /// - Parameters:
     ///   - definitionRepository: 読取時点のPID定義一覧を返す永続化境界。
     ///   - telemetry: PID通信セッションを持つ取得境界。
-    init(definitionRepository: any OBDPIDDefinitionRepository, telemetry: any OBDPIDTelemetryPort) {
+    ///   - metricPreferenceRepository: 車両単位の共通指標手動採用元選択の保存先（未設定時は標準優先）。
+    init(
+        definitionRepository: any OBDPIDDefinitionRepository,
+        telemetry: any OBDPIDTelemetryPort,
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil
+    ) {
         self.definitionRepository = definitionRepository
         self.telemetry = telemetry
+        self.metricPreferenceRepository = metricPreferenceRepository
     }
 
     /// DB登録済みの全PID定義を読み込みます。
@@ -45,17 +53,22 @@ struct ReadMajorOBDPIDsUseCase {
 
     /// 車両設定で収集有効な対応PIDに一致する数値化可能定義を読み込み、`canonicalMetricKey` 統合を適用します。
     ///
-    /// 責務: 車両型式・年式に適合し収集有効な定義へ絞り込み、`request` 単位一意化と標準PID優先のフォールバック統合を適用します。
+    /// 責務: 車両型式・年式に適合し収集有効な定義（`.experimental` の裏収集対象含む）へ絞り込み、
+    /// `request` 単位一意化と手動採用元選択・標準PID優先のフォールバック統合を適用します。
     /// - Parameters:
     ///   - capabilities: 車両で確認済みの対応PID設定。
     ///   - vehicleModelCode: 対象車両の確認済み型式コード。`nil` 時は車種専用定義を除外します。
     ///   - modelYear: 対象車両のモデル年。
+    ///   - vehicleID: 採用元設定の参照先車両ID。省略時は `capabilities` 先頭要素の車両IDを使用します。
+    ///   - metricPreferences: 明示的に注入された採用元選択辞書。`nil` 時は `metricPreferenceRepository` から読み込みます。
     /// - Returns: 収集有効かつ重複のない統合済み数値化可能定義一覧。
-    /// - Throws: PIDカタログ読込に失敗した場合または対象が空の場合のエラー。
+    /// - Throws: PIDカタログまたは採用元設定の読込に失敗した場合、もしくは対象が空の場合のエラー。
     func loadDefinitions(
         for capabilities: [VehiclePIDCapability],
         vehicleModelCode: String? = nil,
-        modelYear: Int? = nil
+        modelYear: Int? = nil,
+        vehicleID: VehicleID? = nil,
+        metricPreferences: [String: OBDPIDRequest]? = nil
     ) throws -> [OBDPIDDefinition] {
         let enabled = Set(capabilities.filter(\.isCollectionEnabled).map(\.id.request))
         let candidates = try loadDefinitions().filter { enabled.contains($0.request) }
@@ -70,14 +83,46 @@ struct ReadMajorOBDPIDsUseCase {
         } else {
             vehicleSpecifics = []
         }
+        let resolvedPreferences = try resolveMetricPreferences(
+            explicit: metricPreferences,
+            vehicleID: vehicleID ?? capabilities.first?.id.vehicleID
+        )
         let resolved = Self.uniqueByRequest(
             resolutionPolicy.resolve(
                 standardDefinitions: standards,
-                vehicleSpecificDefinitions: vehicleSpecifics
+                vehicleSpecificDefinitions: vehicleSpecifics,
+                preferences: resolvedPreferences
             )
         )
         guard !resolved.isEmpty else { throw OBDPIDTelemetryError.definitionCatalogUnavailable }
         return resolved
+    }
+
+    /// 手動採用元選択辞書を解決します。
+    ///
+    /// 責務: 明示指定があればそのまま用い、未指定時は `metricPreferenceRepository` から車両設定を読み込みます。
+    private func resolveMetricPreferences(
+        explicit: [String: OBDPIDRequest]?,
+        vehicleID: VehicleID?
+    ) throws -> [String: OBDPIDRequest] {
+        if let explicit { return explicit }
+        guard let metricPreferenceRepository, let vehicleID else { return [:] }
+        let stored = try metricPreferenceRepository.preferences(for: vehicleID)
+        return Self.preferenceDictionary(from: stored)
+    }
+
+    /// 保存済み手動採用元一覧を共通指標キー辞書へ変換します。
+    ///
+    /// 責務: 更新日時が新しい選択を優先して `CanonicalMetricResolutionPolicy` 入力辞書へ整えます。
+    static func preferenceDictionary(from preferences: [CanonicalMetricPreference]) -> [String: OBDPIDRequest] {
+        var latestByKey: [String: CanonicalMetricPreference] = [:]
+        for preference in preferences where !preference.canonicalMetricKey.isEmpty {
+            if let existing = latestByKey[preference.canonicalMetricKey], existing.updatedAt > preference.updatedAt {
+                continue
+            }
+            latestByKey[preference.canonicalMetricKey] = preference
+        }
+        return latestByKey.mapValues(\.preferredRequest)
     }
 
     /// 未登録車両で、ECUが対応を返した標準PIDに一致する数値化可能定義を読み込みます。

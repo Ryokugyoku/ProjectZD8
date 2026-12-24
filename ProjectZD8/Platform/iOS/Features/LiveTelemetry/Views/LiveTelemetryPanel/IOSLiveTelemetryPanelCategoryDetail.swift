@@ -8,8 +8,23 @@ struct IOSLiveTelemetryPanelCategoryDetail: View {
     let category: OBDPIDCategory
     /// 分類に含まれる PID サンプル（取得順）です。
     let samples: [OBDPIDSample]
+    /// 実験的（`.experimental`）PID の暫定生値と HEX バイト列を表示するかどうかです。
+    let showsExperimentalPIDs: Bool
     /// 説明シートへ表示する現在の PID です。
     @State private var helpSample: OBDPIDSample?
+
+    /// 分類詳細画面を生成します。
+    ///
+    /// 責務: 対象分類・サンプル一覧・実験 PID 表示設定を保持します。
+    init(
+        category: OBDPIDCategory,
+        samples: [OBDPIDSample],
+        showsExperimentalPIDs: Bool = false
+    ) {
+        self.category = category
+        self.samples = samples
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+    }
 
     /// 分類内の全サンプルを縦に並べ、説明シートを接続します。
     ///
@@ -21,7 +36,8 @@ struct IOSLiveTelemetryPanelCategoryDetail: View {
                     IOSLiveTelemetryPanelCompactCard(
                         sample: sample,
                         isVehicleSpecific: LiveTelemetrySampleGroups.isVehicleSpecific(sample),
-                        emphasis: LiveTelemetrySampleEmphasis.evaluate(sample)
+                        emphasis: LiveTelemetrySampleEmphasis.evaluate(sample),
+                        showsExperimentalPIDs: showsExperimentalPIDs
                     ) {
                         helpSample = sample
                     }

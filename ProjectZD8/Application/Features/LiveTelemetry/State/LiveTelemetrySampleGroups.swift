@@ -15,38 +15,47 @@ struct LiveTelemetrySampleGroups: Equatable {
     /// 主要値の最大件数です。
     private static let primaryLimit = 6
 
-    /// 振り分け元の取得順のサンプルです。
+    /// 振り分け元の表示対象サンプル（取得順）です。
     let samples: [OBDPIDSample]
-    /// 主要値です。優先6項目を先に置き、残りを取得順で補った最大6件で、重複を含みません。
+    /// 主要値です。検証済みサンプルから優先6項目を先に置き、残りを取得順で補った最大6件で、重複を含みません。
     let primarySamples: [OBDPIDSample]
     /// 型式コードを持つ車種専用のサンプルです。取得順を保ちます。
     let vehicleSpecificSamples: [OBDPIDSample]
+    /// 表示対象の未校正（`.experimental`）サンプル一覧です。`showsExperimentalPIDs == false` 時は空です。
+    let experimentalSamples: [OBDPIDSample]
     /// 車種専用サンプルの先頭が持つ型式コードです。車種専用サンプルがなければ `nil` です。
     let vehicleSpecificModelCode: String?
-    /// サンプルが1件以上ある分類です。`OBDPIDCategory.allCases` の順です。
+    /// サンプルが1件以上ある5系統分類です。`OBDPIDCategory.allCases` の順です。
     let availableCategories: [OBDPIDCategory]
 
     /// 取得済みサンプルから表示用のまとまりを生成します。
     ///
-    /// 責務: 1回分の取得済みサンプルを主要値・車種専用値・分類へ振り分けます。
-    /// - Parameter samples: 取得順のPIDサンプル。
-    init(samples: [OBDPIDSample]) {
-        self.samples = samples
-        primarySamples = Self.primarySamples(from: samples)
-        vehicleSpecificSamples = samples.filter(Self.isVehicleSpecific)
+    /// 責務: 表示設定に応じた実験PIDフィルタを適用し、主要値・車種専用値・5系統分類へ振り分けます。
+    /// - Parameters:
+    ///   - samples: 取得順のPIDサンプル。
+    ///   - showsExperimentalPIDs: `.experimental` サンプルを表示に含めるかどうか（既定は `false`）。
+    init(samples: [OBDPIDSample], showsExperimentalPIDs: Bool = false) {
+        let visible = LiveTelemetrySamplePresentationSupport.visibleSamples(
+            from: samples,
+            showsExperimentalPIDs: showsExperimentalPIDs
+        )
+        self.samples = visible
+        primarySamples = Self.primarySamples(from: visible.filter { $0.verificationStatus != .experimental })
+        vehicleSpecificSamples = visible.filter(Self.isVehicleSpecific)
+        experimentalSamples = visible.filter { $0.verificationStatus == .experimental }
         vehicleSpecificModelCode = vehicleSpecificSamples.first?.vehicleModelCode
         availableCategories = OBDPIDCategory.allCases.filter { category in
-            samples.contains { ($0.category ?? OBDPIDCategory.category(for: $0.request)) == category }
+            visible.contains { LiveTelemetrySamplePresentationSupport.resolvedCategory(for: $0) == category }
         }
     }
 
-    /// 指定した分類のサンプルを返します。
+    /// 指定した5系統分類のサンプルを返します。
     ///
-    /// 責務: 全サンプルから1件の分類に属するものだけを取得順のまま取り出します。
+    /// 責務: 表示対象サンプルから1件の分類に属するものだけを取得順のまま取り出します。
     /// - Parameter category: 取り出すPID分類。
     /// - Returns: 分類内のサンプル。該当がなければ空配列。
     func samples(in category: OBDPIDCategory) -> [OBDPIDSample] {
-        samples.filter { ($0.category ?? OBDPIDCategory.category(for: $0.request)) == category }
+        samples.filter { LiveTelemetrySamplePresentationSupport.resolvedCategory(for: $0) == category }
     }
 
     /// 分類の代表値を返します。

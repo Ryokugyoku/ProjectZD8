@@ -38,6 +38,126 @@ final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
         return values
     }
 
+    /// 車種専用（Service 22 等）の拡張PID要求群へ要求単位の構造化デモ観測を返します。
+    ///
+    /// 責務: `ZD8OBDPIDSeed` の実車ヘッダー定義と一致する検証済み5項目および代表的 `experimental` 候補へ決定的なバイト列を返し、
+    /// 未定義・ヘッダー不一致候補には `.noData` を返します。
+    /// - Parameters:
+    ///   - definitions: 送信対象の車種専用PID定義一覧。
+    ///   - endpoint: デモOBD接続終端。
+    /// - Returns: 定義順の要求単位Transport観測列。
+    /// - Throws: デモ以外の終端では `OBDPIDTelemetryError.unavailable`。
+    func readVehicleSpecificObservations(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDSpecificTransportObservation] {
+        guard DemoOBDAdapter.matches(endpoint) else { throw OBDPIDTelemetryError.unavailable }
+        tick &+= 1
+        let phase = Double(tick % 160) / 160.0
+        let speed = UInt8(clamping: Int((sin(phase * .pi) * 92).rounded()))
+        return definitions.map { definition in
+            let outcome: OBDPIDSpecificTransportOutcome = if let bytes = vehicleSpecificBytes(
+                for: definition,
+                phase: phase,
+                speed: speed
+            ) {
+                .responded(bytes)
+            } else {
+                .noData
+            }
+            return OBDPIDSpecificTransportObservation(request: definition.request, outcome: outcome)
+        }
+    }
+
+    /// 車種専用（Service 22 等）の拡張PID要求群へ正応答データバイト辞書を返します。
+    ///
+    /// 責務: `readVehicleSpecificObservations` の結果から `.responded` のみを抽出して辞書化します。
+    /// - Parameters:
+    ///   - definitions: 送信対象の車種専用PID定義一覧。
+    ///   - endpoint: デモOBD接続終端。
+    /// - Returns: 応答が確認できた要求ごとの未加工応答バイト。
+    /// - Throws: デモ以外の終端では `OBDPIDTelemetryError.unavailable`。
+    func readVehicleSpecific(
+        _ definitions: [OBDPIDDefinition],
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> [OBDPIDRequest: [UInt8]] {
+        let observations = try await readVehicleSpecificObservations(definitions, using: endpoint)
+        var result: [OBDPIDRequest: [UInt8]] = [:]
+        for observation in observations {
+            if case let .responded(bytes) = observation.outcome {
+                result[observation.request] = bytes
+            }
+        }
+        return result
+    }
+
+    /// 1件の車種専用PID定義が実車検証ヘッダーと一致する場合に合成応答バイトを返します。
+    ///
+    /// 責務: Service 22 の送信ヘッダー・応答ヘッダー整合を検査し、検証済み5項目と代表実験候補へ決定的バイト列を割り当てます。
+    private func vehicleSpecificBytes(
+        for definition: OBDPIDDefinition,
+        phase: Double,
+        speed: UInt8
+    ) -> [UInt8]? {
+        guard definition.service == 0x22,
+              let spec = Self.vehicleSpecificSpecs[definition.pid],
+              definition.header == spec.header,
+              definition.responseHeader == nil || definition.responseHeader == spec.responseHeader else {
+            return nil
+        }
+        return dynamicVehicleSpecificBytes(pid: definition.pid, phase: phase, speed: speed)
+            ?? spec.fixedBytes
+    }
+
+    /// 走行状態（位相・車速・更新番号）に応じて変化する車種専用PIDの合成バイト列を生成します。
+    ///
+    /// 責務: ステアリング角・AT油温・ブレーキスイッチ・オドメータ・タービン回転・車輪速を決定的に符号化します。
+    private func dynamicVehicleSpecificBytes(pid: UInt16, phase: Double, speed: UInt8) -> [UInt8]? {
+        switch pid {
+        case 0x1029:
+            let degrees = Int16(clamping: Int((sin(phase * 2.0 * .pi) * 180.0).rounded()))
+            let pattern = UInt16(bitPattern: degrees)
+            return [UInt8(pattern >> 8), UInt8(pattern & 0xFF)]
+        case 0x10D2:
+            let tempCelsius = min(95, 65 + Int(tick / 15))
+            return [UInt8(clamping: tempCelsius + 40)]
+        case 0x1233:
+            return [tick % 10 < 2 ? 0x01 : 0x00]
+        case 0x10E5:
+            return Self.twoBytes(6_173 + Int(tick / 20))
+        case 0x1298:
+            return Self.twoBytes(max(700, Int(speed) * 35 + 780))
+        case 0x1024, 0x1025:
+            return Self.twoBytes(Int(speed) * 100)
+        default:
+            return nil
+        }
+    }
+
+    /// 車種専用デモ応答の正規ヘッダー・応答ヘッダー・固定実験バイト仕様です。
+    private struct VehicleSpecificDemoSpec {
+        let header: UInt16
+        let responseHeader: UInt16
+        let fixedBytes: [UInt8]?
+    }
+
+    /// `ZD8OBDPIDSeed` の実車検証ヘッダー定義と一致するデモ応答仕様表です。
+    private static let vehicleSpecificSpecs: [UInt16: VehicleSpecificDemoSpec] = [
+        // 検証済み5項目
+        0x1029: VehicleSpecificDemoSpec(header: 0x7B0, responseHeader: 0x7B8, fixedBytes: nil),
+        0x10D2: VehicleSpecificDemoSpec(header: 0x7A3, responseHeader: 0x7AB, fixedBytes: nil),
+        0x1233: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: nil),
+        0x10E5: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: nil),
+        0x1298: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: nil),
+        // 代表的 experimental 候補（1/2/4/6バイトおよび各ECU網羅）
+        0x10CB: VehicleSpecificDemoSpec(header: 0x7A3, responseHeader: 0x7AB, fixedBytes: [0x2A]),
+        0x1024: VehicleSpecificDemoSpec(header: 0x7B0, responseHeader: 0x7B8, fixedBytes: nil),
+        0x1025: VehicleSpecificDemoSpec(header: 0x7B0, responseHeader: 0x7B8, fixedBytes: nil),
+        0x10B4: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: [0x14]),
+        0x1322: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: [0x00, 0x0A, 0x1F, 0x3C]),
+        0x101E: VehicleSpecificDemoSpec(header: 0x7A2, responseHeader: 0x7AA, fixedBytes: [0x0A, 0x1F, 0x2B, 0x3C, 0x4D, 0x5E])
+    ]
+
     /// デモ走行状態を指定PIDの正常域バイトへ符号化します。
     ///
     /// 責務: 1件の主要Service 01 PIDを決定的な合成応答バイトへ変換します。
