@@ -11,14 +11,15 @@ final class ProductionConnectionSessionAcquisitionConfigurationTests: XCTestCase
         XCTAssertEqual(ProductionConnectionSessionAcquisitionConfiguration.phase4G.pollingPolicyVersion, 2)
     }
 
-    /// phase5契約のpolling policy versionは3であり、旧version 2と3の双方を互換対象に含みます。
+    /// phase5契約のpolling policy versionは3、phase6契約は4であり、互換version集合は `[2, 3, 4]` です。
     ///
-    /// 責務: 拡張PID対応後のphase5契約と互換version集合 `[2, 3]` を確認します。
-    func testPhase5PollingPolicyVersionIsThreeAndSupportsV2AndV3() {
+    /// 責務: 拡張PID対応後のphase5契約・phase6契約と互換version集合 `[2, 3, 4]` を確認します。
+    func testPhase5AndPhase6PollingPolicyVersionsAndSupportedVersions() {
         XCTAssertEqual(ProductionConnectionSessionAcquisitionConfiguration.phase5.pollingPolicyVersion, 3)
+        XCTAssertEqual(ProductionConnectionSessionAcquisitionConfiguration.phase6.pollingPolicyVersion, 4)
         XCTAssertEqual(
             ProductionConnectionSessionAcquisitionConfiguration.supportedContractVersions.pollingPolicyVersions,
-            [2, 3]
+            [2, 3, 4]
         )
     }
 }
