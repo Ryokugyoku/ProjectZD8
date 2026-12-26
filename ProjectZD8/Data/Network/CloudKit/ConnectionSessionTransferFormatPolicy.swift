@@ -14,7 +14,7 @@ nonisolated enum ConnectionSessionTransferFormatPolicy {
     /// - Parameter entries: 転送対象の未デコード Raw ログ一覧。
     /// - Returns: 拡張形式 v3 が必要であれば `true`。
     static func requiresExtendedPIDFormat(entries: [ConnectionSessionRawLogEntry]) -> Bool {
-        entries.contains { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }
+        entries.requiresExtendedPIDFormat
     }
 
     /// Raw 転送パッケージに書き込むべき `payloadFormatVersion` を決定します。

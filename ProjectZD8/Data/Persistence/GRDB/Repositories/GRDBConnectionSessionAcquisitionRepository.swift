@@ -1008,12 +1008,14 @@ final class GRDBConnectionSessionAcquisitionRepository: ConnectionSessionAcquisi
               let storedDomain = stored.makeDomainSession() else {
             throw ConnectionSessionAcquisitionRepositoryError.conflict
         }
-        var ended = session
-        ended.rawLogSummary = storedDomain.rawLogSummary
-        ended.drivingKPI = storedDomain.drivingKPI
-        ended.endedAt = endedAt
-        ended.endReason = reason
-        let expected = ConnectionSessionRecord(session: ended)
+        let expected = try GRDBConnectionSessionRawLogAppender.finishedSessionRecord(
+            from: session,
+            stored: stored,
+            storedDomain: storedDomain,
+            endedAt: endedAt,
+            reason: reason,
+            database: database
+        )
         try expected.save(database)
         // 日時列はSQLiteの保存精度(millisecond)へ丸められるため、Domain値ではなく保存表現同士で照合します。
         guard let stored = try ConnectionSessionRecord.fetchOne(database, key: key),

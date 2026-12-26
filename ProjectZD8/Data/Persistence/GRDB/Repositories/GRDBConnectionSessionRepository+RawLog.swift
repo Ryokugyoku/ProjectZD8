@@ -151,13 +151,27 @@ extension GRDBConnectionSessionRepository {
     ///   - manifestDigest: 保存済みAssetバイトのSHA-256。
     /// - Throws: セッション状態不正またはSQLite更新失敗。
     func markCloudUploaded(sessionID: ConnectionSessionID, manifestDigest: String) throws {
-        try updateSession(sessionID) { session in
-            guard session.endedAt != nil, !manifestDigest.isEmpty else {
+        try databaseQueue.write { database in
+            guard let existing = try fetchSessionWithRecord(sessionID, database: database),
+                  existing.session.endedAt != nil,
+                  !manifestDigest.isEmpty else {
                 throw ConnectionSessionRepositoryError.invalidState
+            }
+            var session = existing.session
+            if session.rawLogSummary.localState != .removed,
+               try GRDBConnectionSessionRawLogAppender.hasExtendedPIDRawLogs(
+                   sessionID: existing.record.id,
+                   database: database
+               ) {
+                session.requiresExtendedPIDFormat = true
             }
             session.rawLogSummary.cloudState = .uploaded
             session.rawLogSummary.manifestDigest = manifestDigest
             session.rawLogSummary.macImportReceipt = nil
+            try ConnectionSessionRecord(
+                session: session,
+                metadataPendingPublish: existing.record.metadataPendingPublish
+            ).update(database)
         }
     }
 
@@ -220,6 +234,10 @@ extension GRDBConnectionSessionRepository {
                 throw ConnectionSessionRepositoryError.invalidState
             }
             let key = sessionID.rawValue.uuidString.lowercased()
+            let hasExtendedRawLogs = try GRDBConnectionSessionRawLogAppender.hasExtendedPIDRawLogs(
+                sessionID: key,
+                database: database
+            )
             try database.execute(
                 sql: "DELETE FROM connection_session_acquisition_batches WHERE sessionID = ?",
                 arguments: [key]
@@ -228,6 +246,9 @@ extension GRDBConnectionSessionRepository {
                 .filter(Column("sessionID") == key)
                 .deleteAll(database)
             var updated = existing.session
+            if hasExtendedRawLogs {
+                updated.requiresExtendedPIDFormat = true
+            }
             updated.rawLogSummary.localState = .removed
             try ConnectionSessionRecord(
                 session: updated,

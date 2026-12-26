@@ -49,20 +49,23 @@ extension SynchronizeConnectionSessionsUseCase {
         existingRemote: ConnectionSessionCloudMetadata?,
         isPendingPublish: Bool
     ) async throws {
-        let needsStopReviewPublish = existingRemote.map {
-            shouldPublishStopReviewDecision(local: session, remote: $0.session)
+        let needsRepairPublish = existingRemote.map {
+            hasMetadataPublishDifference(
+                local: session,
+                remote: $0.session,
+                includingVehicleUpdate: false
+            )
         } ?? false
-        let needsDrivingKPIPublish = existingRemote.map {
-            shouldPublishDrivingKPI(local: session, remote: $0.session)
-        } ?? false
-        guard existingRemote == nil || isPendingPublish || needsStopReviewPublish || needsDrivingKPIPublish else {
+        guard existingRemote == nil || isPendingPublish || needsRepairPublish else {
             return
         }
         try validateLocalDigest(session: session, remoteDigest: remoteDigest)
         if let existingRemote,
-           !shouldPublishUpdatedVehicle(local: session, remote: existingRemote.session),
-           !needsStopReviewPublish,
-           !needsDrivingKPIPublish {
+           !hasMetadataPublishDifference(
+               local: session,
+               remote: existingRemote.session,
+               includingVehicleUpdate: true
+           ) {
             try clearPendingPublishIfNeeded(for: session, isPendingPublish: isPendingPublish)
             return
         }
@@ -78,6 +81,24 @@ extension SynchronizeConnectionSessionsUseCase {
             for: accountIdentifier
         )
         try clearPendingPublishIfNeeded(for: session, isPendingPublish: isPendingPublish)
+    }
+
+    /// 既存リモート概要に対してローカル側に再公開すべき差分があるかを判定します。
+    ///
+    /// 責務: 停止確認・走行KPI・拡張PID要否および任意指定の車両更新の差分を統合して再公開要否を返します。
+    private func hasMetadataPublishDifference(
+        local: ConnectionSession,
+        remote: ConnectionSession,
+        includingVehicleUpdate: Bool
+    ) -> Bool {
+        if shouldPublishStopReviewDecision(local: local, remote: remote)
+            || shouldPublishDrivingKPI(local: local, remote: remote) {
+            return true
+        }
+        if local.requiresExtendedPIDFormat && !remote.requiresExtendedPIDFormat {
+            return true
+        }
+        return includingVehicleUpdate && shouldPublishUpdatedVehicle(local: local, remote: remote)
     }
 
     /// アップロード済みローカルセッションの Manifest と CloudKit 上の Manifest の整合性を検証します。
