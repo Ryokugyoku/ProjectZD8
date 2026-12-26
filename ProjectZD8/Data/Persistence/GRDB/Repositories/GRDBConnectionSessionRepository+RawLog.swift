@@ -318,6 +318,89 @@ extension GRDBConnectionSessionRepository {
         }
     }
 
+    /// 複数セッションのローカルRaw表示集計を子テーブル実レコードから一括復元します。
+    ///
+    /// 責務: `localState != .removed` のセッション群を単一 `GROUP BY` クエリ（バインド上限対策のチャンク分割付き）で集計し、
+    /// N+1 クエリを発生させずに件数・Payload合計・拡張PID要否を各セッションへ反映します。
+    /// - Parameters:
+    ///   - sessions: 補正対象の接続セッション配列。
+    ///   - database: 現在のSQLiteアクセス境界。
+    /// - Returns: 入力順を保ったまま実レコード集計を反映した接続セッション配列。
+    /// - Throws: SQLite集計読込に失敗した場合のエラー。
+    func sessionsWithActualLocalRawSummaries(
+        _ sessions: [ConnectionSession],
+        database: Database
+    ) throws -> [ConnectionSession] {
+        let targetKeys = sessions
+            .filter { $0.rawLogSummary.localState != .removed }
+            .map { $0.id.rawValue.uuidString.lowercased() }
+        guard !targetKeys.isEmpty else { return sessions }
+        let summaries = try fetchRawLogSummaryAggregates(for: targetKeys, database: database)
+        return sessions.map { session in
+            guard session.rawLogSummary.localState != .removed else { return session }
+            let key = session.id.rawValue.uuidString.lowercased()
+            let aggregate = summaries[key] ?? LocalRawSummaryAggregate(
+                recordCount: 0,
+                byteCount: 0,
+                hasExtendedPID: false
+            )
+            var corrected = session
+            corrected.rawLogSummary.recordCount = aggregate.recordCount
+            corrected.rawLogSummary.byteCount = aggregate.byteCount
+            if aggregate.recordCount > 0 {
+                corrected.rawLogSummary.localState = .available
+            }
+            if aggregate.hasExtendedPID {
+                corrected.requiresExtendedPIDFormat = true
+            }
+            return corrected
+        }
+    }
+
+    /// 指定したセッションID群のRawログ集計をSQLiteバインド上限を考慮してチャンク取得します。
+    ///
+    /// 責務: `connection_session_raw_logs` を `GROUP BY sessionID` で一括集計し、セッションID辞書として返します。
+    /// - Parameters:
+    ///   - sessionKeys: 小文字UUID形式のセッションID配列。
+    ///   - database: 現在のSQLiteアクセス境界。
+    /// - Returns: セッションIDをキーにした集計結果辞書（Rawログ0件のセッションは含まれません）。
+    /// - Throws: SQLite集計読込に失敗した場合のエラー。
+    private func fetchRawLogSummaryAggregates(
+        for sessionKeys: [String],
+        database: Database
+    ) throws -> [String: LocalRawSummaryAggregate] {
+        let chunkSize = 500
+        var result: [String: LocalRawSummaryAggregate] = [:]
+        result.reserveCapacity(sessionKeys.count)
+        var startIndex = 0
+        while startIndex < sessionKeys.count {
+            let endIndex = min(startIndex + chunkSize, sessionKeys.count)
+            let chunk = Array(sessionKeys[startIndex..<endIndex])
+            let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+            let sql = """
+                SELECT sessionID,
+                       COUNT(*) AS recordCount,
+                       COALESCE(SUM(length(payload)), 0) AS byteCount,
+                       COALESCE(MAX(CASE WHEN pid > 255 OR header IS NOT NULL OR service = 34 THEN 1 ELSE 0 END), 0) AS hasExtendedPID
+                FROM connection_session_raw_logs
+                WHERE sessionID IN (\(placeholders))
+                GROUP BY sessionID
+                """
+            let rows = try Row.fetchAll(database, sql: sql, arguments: StatementArguments(chunk))
+            for row in rows {
+                let sessionID: String = row["sessionID"]
+                let hasExtendedPID: Int64 = row["hasExtendedPID"] ?? 0
+                result[sessionID] = LocalRawSummaryAggregate(
+                    recordCount: row["recordCount"] ?? 0,
+                    byteCount: row["byteCount"] ?? 0,
+                    hasExtendedPID: hasExtendedPID != 0
+                )
+            }
+            startIndex = endIndex
+        }
+        return result
+    }
+
     /// 取得したRawログレコード配列をDomainエントリ配列へ検証付きで変換します。
     ///
     /// 責務: カーソル読取クエリ共通のレコード検証とDomain変換を担います。
@@ -350,4 +433,14 @@ extension GRDBConnectionSessionRepository {
             .order(Column("sequence"))
             .fetchAll(database)
     }
+}
+
+/// セッション単位のローカルRawログ一括集計結果です。
+private struct LocalRawSummaryAggregate {
+    /// 子Rawログのレコード件数です。
+    let recordCount: Int64
+    /// 子RawログPayloadの合計バイト数です。
+    let byteCount: Int64
+    /// 拡張PID形式（`pid > 255`・`header IS NOT NULL`・`service = 34`）が必要かを示します。
+    let hasExtendedPID: Bool
 }

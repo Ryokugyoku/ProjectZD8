@@ -208,12 +208,13 @@ final class GRDBConnectionSessionRepository:
                 .filter(Column("accountIdentifier") == accountIdentifier)
                 .order(Column("startedAt").desc)
                 .fetchAll(database)
-            return try records.map { record in
+            let sessions = try records.map { record in
                 guard let session = record.makeDomainSession() else {
                     throw DatabaseError(message: "Connection session contains an invalid identifier or end reason")
                 }
-                return try sessionWithActualLocalRawSummary(session, database: database)
+                return session
             }
+            return try sessionsWithActualLocalRawSummaries(sessions, database: database)
         }
     }
 
@@ -231,14 +232,15 @@ final class GRDBConnectionSessionRepository:
                 .filter(Column("observedVIN") != nil)
                 .order(Column("startedAt").desc, Column("id"))
                 .fetchAll(database)
-            return try records.map { record in
+            let sessions = try records.map { record in
                 guard let session = record.makeDomainSession(),
                       session.vehicle == nil,
                       session.observedVIN != nil else {
                     throw ConnectionSessionRepositoryError.integrityConflict
                 }
-                return try sessionWithActualLocalRawSummary(session, database: database)
+                return session
             }
+            return try sessionsWithActualLocalRawSummaries(sessions, database: database)
         }
     }
 
@@ -280,15 +282,16 @@ final class GRDBConnectionSessionRepository:
             let records = try Self.vehicleUnknownRecords(accountIdentifier: accountIdentifier)
                 .order(Column("startedAt").desc, Column("id"))
                 .fetchAll(database)
-            return try records.map { record in
+            let sessions = try records.map { record in
                 guard let session = record.makeDomainSession(),
                       session.vehicle == nil,
                       session.observedVIN == nil,
                       session.endedAt != nil else {
                     throw ConnectionSessionRepositoryError.integrityConflict
                 }
-                return try sessionWithActualLocalRawSummary(session, database: database)
+                return session
             }
+            return try sessionsWithActualLocalRawSummaries(sessions, database: database)
         }
     }
 
