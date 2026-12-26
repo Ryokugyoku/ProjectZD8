@@ -144,9 +144,9 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
         XCTAssertEqual(enabledDefaultPref.map(\.request), [stdOdo.request, expStandalone.request])
     }
 
-    /// 収集有効な対象がすべて `.experimental` のみのとき、`collectsExperimentalPIDs == false` なら `definitionCatalogUnavailable` を送出します。
+    /// 収集有効かつ車両条件に一致する対象がすべて `.experimental` のみのとき、`collectsExperimentalPIDs == false` なら `onlyExperimentalPIDsSelectable` を送出します。
     ///
-    /// 責務: 実験PID除外で対象が空になった場合に空配列成功へ潰さずエラーとなることを確認します。
+    /// 責務: 実験PID除外で対象が空になった場合にカタログ不可と区別し `onlyExperimentalPIDsSelectable` となることを確認します。
     func testLoadDefinitionsForCapabilitiesThrowsWhenOnlyExperimentalExistAndFlagIsFalse() throws {
         let expOnly = OBDPIDDefinition(
             service: 0x22, pid: 0x10CB, header: 0x7A3, vehicleModelCode: "ZD8",
@@ -159,7 +159,7 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
         XCTAssertThrowsError(
             try useCase.loadDefinitions(for: capabilities, vehicleModelCode: "ZD8", collectsExperimentalPIDs: false)
         ) { error in
-            XCTAssertEqual(error as? OBDPIDTelemetryError, .definitionCatalogUnavailable)
+            XCTAssertEqual(error as? OBDPIDTelemetryError, .onlyExperimentalPIDsSelectable)
         }
 
         let enabled = try useCase.loadDefinitions(
@@ -168,6 +168,38 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
             collectsExperimentalPIDs: true
         )
         XCTAssertEqual(enabled.map(\.request), [expOnly.request])
+    }
+
+    /// 車種スコープ不一致の `.experimental` のみ有効な場合は、`onlyExperimentalPIDsSelectable` ではなく `definitionCatalogUnavailable` を送出します。
+    ///
+    /// 責務: 他型式・型式コード `nil`・年式範囲外の `.experimental` は探索・収集へ切り替えても取得不能なためカタログ利用不能となることを確認します。
+    func testLoadDefinitionsForCapabilitiesThrowsCatalogUnavailableWhenOnlyExperimentalOutOfScope() {
+        let scopedExp = OBDPIDDefinition(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, vehicleModelCode: "ZD8",
+            modelYearFrom: 2024, modelYearTo: 2025,
+            nameKey: "pid.10cb", requiredByteCount: 1, formula: "A", unit: "raw",
+            minimumValue: nil, maximumValue: nil, verificationStatus: .experimental, sourceURI: "test://10cb", revision: 1
+        )
+        let capabilities = [StubVehiclePIDCapabilityRepository.capability(scopedExp, enabled: true)]
+        let useCase = makeUseCase(catalog: [scopedExp])
+        let outOfScopeCases: [(String?, Int?)] = [
+            ("ZC6", 2024),
+            (nil, 2024),
+            ("ZD8", 2022)
+        ]
+
+        for (modelCode, modelYear) in outOfScopeCases {
+            XCTAssertThrowsError(
+                try useCase.loadDefinitions(
+                    for: capabilities,
+                    vehicleModelCode: modelCode,
+                    modelYear: modelYear,
+                    collectsExperimentalPIDs: false
+                )
+            ) { error in
+                XCTAssertEqual(error as? OBDPIDTelemetryError, .definitionCatalogUnavailable)
+            }
+        }
     }
 
     // MARK: - loadStandardDefinitions(supported:)

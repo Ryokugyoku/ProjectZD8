@@ -138,10 +138,11 @@ final class LiveTelemetrySamplePresentationSupportTests: XCTestCase {
 
     /// `preparationFailureOutcome` が全エラー種別を適切な表示段階・キー・終了理由へ変換することを検証します。
     ///
-    /// 責務: 5 つのエラー分岐すべてが仕様通りのタプルへ写像されることを確認します。
+    /// 責務: 6 つのエラー分岐すべてが仕様通りのタプルへ写像されることを確認します。
     func testPreparationFailureOutcomeCoversAllErrorBranches() {
         let cases: [(Error, LiveTelemetryState.Phase, String, ConnectionSessionEndReason)] = [
             (OBDPIDTelemetryError.definitionCatalogUnavailable, .failed, "telemetry.error.pid_catalog_unavailable", .acquisitionFailed),
+            (OBDPIDTelemetryError.onlyExperimentalPIDsSelectable, .failed, "telemetry.error.only_experimental_pids_selectable", .acquisitionFailed),
             (OBDPIDTelemetryError.unavailable, .failed, "telemetry.error.unavailable", .acquisitionFailed),
             (OBDPIDTelemetryError.noVehicleResponse, .idle, "telemetry.disconnected.no_response", .vehicleNoResponse),
             (OBDPIDTelemetryError.connectionLost, .idle, "telemetry.disconnected.connection_lost", .connectionLost),

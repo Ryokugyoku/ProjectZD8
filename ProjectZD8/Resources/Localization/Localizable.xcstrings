@@ -42179,6 +42179,28 @@
         }
       }
     },
+    "telemetry.error.only_experimental_pids_selectable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only experimental PIDs are enabled, so nothing can be collected in Normal Drive mode. Enable verified PIDs in your vehicle's PID settings or switch Collection Mode to Explore & Collect."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo hay PID experimentales activos, por lo que no se pueden recopilar en el modo Conducción normal. Activa PID verificados en los ajustes de PID del vehículo o cambia el modo de recopilación a Explorar y recopilar."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効なPIDが実験的項目のみのため、通常走行モードでは取得できません。車両のPID設定で検証済みPIDを有効にするか、収集モードを「探索・収集」へ切り替えてください。"
+          }
+        }
+      }
+    },
     "telemetry.error.pid_catalog_unavailable" : {
       "localizations" : {
         "en" : {
