@@ -121,6 +121,9 @@ struct IOSDestinationView: View {
     /// 指定車両の PID 設定シートを開くコールバックです。
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
 
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有モデルです。
+    var pidExplorer: PIDExplorerModel? = nil
+
     /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
     /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブはパス同期可能な `NavigationStack` を使用します。
@@ -161,7 +164,9 @@ struct IOSDestinationView: View {
                 onOpenAnalysisHub: openAnalysisHub,
                 showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
                 isConnectionActive: liveTelemetryState.isConnectionActive,
-                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) }
+                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) },
+                pidExplorer: pidExplorer,
+                availableSessions: connectionHistoryState.sessions
             )
                 .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }
@@ -191,6 +196,7 @@ struct IOSDestinationView: View {
             openVehiclePIDSettings: openVehiclePIDSettings,
             showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
         )
+        .environment(pidExplorer)
     }
 
     /// ホームの遷移先の画面です。車両の識別・登録の最中は登録画面を、それ以外はリアルタイム表示を差し込んだホームを出します。

@@ -289,4 +289,205 @@ final class VehicleCascadeDeletionAdaptersTests: XCTestCase {
         }
         XCTAssertTrue(legacyUnavailable.clearedAccounts.isEmpty)
     }
+
+    /// `makeCustomOBDPIDDeletion` が実 GRDB 上で対象車両の独自PIDと未送信アウトボックスのみを削除し、
+    /// `vehicleID == nil` の共通定義・他車両・他アカウントを保持することと、DB 不在時は `Unavailable*` を返すことを検証します。
+    ///
+    /// 責務: 車両固有削除・共通定義保持・アカウント境界・DB障害フォールバックを確認します。
+    func testCustomOBDPIDDeletionPreservesSharedAndOtherAccountsAndFallsBackWhenUnavailable() throws {
+        let queue = try DatabaseQueue()
+        let database = ApplicationDatabaseConnection(openDatabaseQueue: { queue })
+        let customRepo = try GRDBCustomOBDPIDDefinitionRepository(databaseQueue: queue)
+        let cacheRepo = try GRDBCommunityPIDCacheRepository(databaseQueue: queue)
+        let vehicleA = VehicleID()
+        let vehicleB = VehicleID()
+        let now = Date(timeIntervalSince1970: 1_000)
+
+        let defVehicleA = makeCustomPID(account: "acc-a", vehicleID: vehicleA, pid: 0x1029, name: "VehicleA", at: now)
+        let defShared = makeCustomPID(account: "acc-a", vehicleID: nil, pid: 0x1030, name: "Shared", at: now)
+        let defVehicleB = makeCustomPID(account: "acc-a", vehicleID: vehicleB, pid: 0x1031, name: "VehicleB", at: now)
+        let defOtherAcc = makeCustomPID(account: "acc-b", vehicleID: vehicleA, pid: 0x1032, name: "OtherAcc", at: now)
+        for def in [defVehicleA, defShared, defVehicleB, defOtherAcc] {
+            try customRepo.upsert(def)
+        }
+        let outboxA = makeOutboxEntry(account: "acc-a", customPIDID: defVehicleA.id, at: now)
+        let outboxShared = makeOutboxEntry(account: "acc-a", customPIDID: defShared.id, at: now)
+        try cacheRepo.enqueueOutboxEntry(outboxA)
+        try cacheRepo.enqueueOutboxEntry(outboxShared)
+
+        let deletionPort = VehicleCascadeDeletionAdapters.makeCustomOBDPIDDeletion(database: database)
+        XCTAssertTrue(deletionPort is GRDBCustomOBDPIDDefinitionRepository)
+        try deletionPort.deleteAll(forVehicleID: vehicleA, accountIdentifier: "acc-a")
+
+        XCTAssertNil(try customRepo.definition(id: defVehicleA.id, for: "acc-a"))
+        XCTAssertEqual(try customRepo.activeDefinitions(for: "acc-a").map(\.id).sorted { $0.uuidString < $1.uuidString },
+                       [defShared.id, defVehicleB.id].sorted { $0.uuidString < $1.uuidString })
+        XCTAssertEqual(try customRepo.definition(id: defOtherAcc.id, for: "acc-b")?.id, defOtherAcc.id)
+        XCTAssertEqual(try cacheRepo.pendingOutboxEntries(for: "acc-a").map(\.id), [outboxShared.id])
+
+        let spy = ProductDatabasePreparationDiagnosticsSpy()
+        let failingDB = ApplicationDatabaseConnection(openDatabaseQueue: { throw StubError.pidDeleteFailed })
+        let unavailable = VehicleCascadeDeletionAdapters.makeCustomOBDPIDDeletion(
+            database: failingDB,
+            repositoryFactory: ProductDatabaseRepositoryFactory(diagnostics: spy)
+        )
+        XCTAssertTrue(unavailable is UnavailableCustomOBDPIDDefinitionRepository)
+        XCTAssertEqual(spy.entries.map(\.storage), [.obdPIDDefinitions])
+        XCTAssertThrowsError(try unavailable.deleteAll(forVehicleID: vehicleA, accountIdentifier: "acc-a"))
+    }
+
+    /// `makePIDDiscoverySnapshotDeletion` が実 GRDB 上で対象車両のスナップショットのみ削除し、
+    /// 他車両・他アカウントを保持することと、DB 不在時は `Unavailable*` を返すことを検証します。
+    ///
+    /// 責務: 探索スナップショットのカスケード削除スコープ分離と障害フォールバックを確認します。
+    func testPIDDiscoverySnapshotDeletionIsolatesScopeAndFallsBackWhenUnavailable() throws {
+        let queue = try DatabaseQueue()
+        let database = ApplicationDatabaseConnection(openDatabaseQueue: { queue })
+        let snapshotRepo = try GRDBPIDDiscoverySnapshotRepository(databaseQueue: queue)
+        let vehicleA = VehicleID()
+        let vehicleB = VehicleID()
+        let fixedNow = Date(timeIntervalSince1970: 1_700_000_000)
+        let candidateA = PIDDiscoveryCandidate(
+            service: 0x22, pid: 0x1029, header: 0x7B0, distinctValueCount: 2, changeCount: 3, sampleCount: 4, latestHexPayload: [0x10], lastObservedAt: fixedNow
+        )
+        let candidateB = PIDDiscoveryCandidate(
+            service: 0x22, pid: 0x1030, header: 0x7B0, distinctValueCount: 1, changeCount: 0, sampleCount: 2, latestHexPayload: [0x20], lastObservedAt: fixedNow
+        )
+        try snapshotRepo.saveSnapshot([candidateA], for: "acc-a", vehicleID: vehicleA)
+        try snapshotRepo.saveSnapshot([candidateB], for: "acc-a", vehicleID: vehicleB)
+        try snapshotRepo.saveSnapshot([candidateA], for: "acc-b", vehicleID: vehicleA)
+
+        let deletionPort = VehicleCascadeDeletionAdapters.makePIDDiscoverySnapshotDeletion(database: database)
+        XCTAssertTrue(deletionPort is GRDBPIDDiscoverySnapshotRepository)
+        try deletionPort.deleteAll(forVehicleID: vehicleA, accountIdentifier: "acc-a")
+
+        XCTAssertTrue(try snapshotRepo.candidates(for: "acc-a", vehicleID: vehicleA).isEmpty)
+        XCTAssertEqual(try snapshotRepo.candidates(for: "acc-a", vehicleID: vehicleB), [candidateB])
+        XCTAssertEqual(try snapshotRepo.candidates(for: "acc-b", vehicleID: vehicleA), [candidateA])
+
+        let spy = ProductDatabasePreparationDiagnosticsSpy()
+        let failingDB = ApplicationDatabaseConnection(openDatabaseQueue: { throw StubError.pidDeleteFailed })
+        let unavailable = VehicleCascadeDeletionAdapters.makePIDDiscoverySnapshotDeletion(
+            database: failingDB,
+            repositoryFactory: ProductDatabaseRepositoryFactory(diagnostics: spy)
+        )
+        XCTAssertTrue(unavailable is UnavailablePIDDiscoverySnapshotRepository)
+        XCTAssertEqual(spy.entries.map(\.storage), [.obdPIDDefinitions])
+        XCTAssertThrowsError(try unavailable.deleteAll(forVehicleID: vehicleA, accountIdentifier: "acc-a"))
+    }
+
+    /// `VehicleManagementModelComposition` が実カスケード境界を `DeleteVehicleWithSessionsUseCase` へ接続し、
+    /// 進行中セッション拒否および終了済み車両の完全カスケード削除が動作することを検証します。
+    ///
+    /// 責務: `makeDeleteVehicleWithSessionsUseCase` 配線実在性、直列化実行、および実 GRDB 一括削除を確認します。
+    func testVehicleManagementModelCompositionCascadeDeletionWiringAndExecution() async throws {
+        let queue = try DatabaseQueue()
+        let database = ApplicationDatabaseConnection(openDatabaseQueue: { queue })
+        let vehicleRepo = try GRDBVehicleRepository(databaseQueue: queue)
+        let sessionRepo = try GRDBConnectionSessionRepository(databaseQueue: queue)
+        let capRepo = try GRDBVehiclePIDCapabilityRepository(databaseQueue: queue)
+        let defRepo = try GRDBOBDPIDDefinitionRepository(databaseQueue: queue)
+        let customRepo = try GRDBCustomOBDPIDDefinitionRepository(databaseQueue: queue)
+        let snapshotRepo = try GRDBPIDDiscoverySnapshotRepository(databaseQueue: queue)
+        let maintenanceRepo = try GRDBMaintenanceRecordRepository(databaseQueue: queue)
+
+        let vehicleA = VehicleProfile(vin: "JF1ZD8A11P9000001", name: "BRZ-A")
+        let now = Date(timeIntervalSince1970: 1_000)
+        try await vehicleRepo.saveVehicle(vehicleA, for: "acc-a")
+        try customRepo.upsert(makeCustomPID(account: "acc-a", vehicleID: vehicleA.id, pid: 0x1029, name: "VA", at: now))
+        try customRepo.upsert(makeCustomPID(account: "acc-a", vehicleID: nil, pid: 0x1030, name: "Shared", at: now))
+        let cand = PIDDiscoveryCandidate(
+            service: 0x22, pid: 0x1029, header: 0x7B0, distinctValueCount: 2, changeCount: 1, sampleCount: 2, latestHexPayload: [0x01]
+        )
+        try snapshotRepo.saveSnapshot([cand], for: "acc-a", vehicleID: vehicleA.id)
+
+        var syncEntered = false
+        let model = makeComposedVehicleModel(
+            database: database, vehicleRepo: vehicleRepo, sessionRepo: sessionRepo,
+            capRepo: capRepo, defRepo: defRepo, onSyncOp: { syncEntered = true }
+        )
+        let wiredUseCase = try XCTUnwrap(model.persistenceFlow.deleteVehicleWithSessions)
+        let mirrorChildren = Dictionary(uniqueKeysWithValues: Mirror(reflecting: wiredUseCase).children.compactMap { c in
+            c.label.map { ($0, c.value) }
+        })
+        XCTAssertTrue(mirrorChildren["customOBDPIDDefinitionRepository"] is GRDBCustomOBDPIDDefinitionRepository)
+        XCTAssertTrue(mirrorChildren["pidDiscoverySnapshotRepository"] is GRDBPIDDiscoverySnapshotRepository)
+
+        let sessionVehicle = ConnectionSessionVehicle(id: vehicleA.id, name: "BRZ-A", displayIdentifier: "vin")
+        let activeSession = ConnectionSession(accountIdentifier: "acc-a", vehicle: sessionVehicle)
+        try sessionRepo.save(activeSession)
+        let activeOutcome = await model.persistenceFlow.executeDelete(vehicleA.id, accountIdentifier: "acc-a")
+        if case .activeSession = activeOutcome { } else { XCTFail("Expected .activeSession, got \(activeOutcome)") }
+        XCTAssertTrue(syncEntered)
+        XCTAssertEqual(try customRepo.activeDefinitions(for: "acc-a", vehicleID: vehicleA.id, includeShared: false).count, 1)
+
+        try sessionRepo.deleteSession(activeSession.id, for: "acc-a")
+        var ended = ConnectionSession(accountIdentifier: "acc-a", vehicle: sessionVehicle)
+        ended.endedAt = now
+        ended.endReason = .userDisconnected
+        try sessionRepo.save(ended)
+        let initialCap = VehiclePIDCapability(
+            vehicleID: vehicleA.id, request: OBDPIDRequest(service: 0x01, pid: 0x0C), isCollectionEnabled: true, discoveredAt: now
+        )
+        try capRepo.insertInitial([initialCap], for: vehicleA.id)
+        try await maintenanceRepo.save(MaintenanceRecord(vehicleID: vehicleA.id, title: "Oil", updatedAt: now), for: "acc-a")
+
+        let cascadeUseCase = DeleteVehicleWithSessionsUseCase(
+            sessionRepository: sessionRepo, localSessionErasureRepository: sessionRepo,
+            sessionTransferRepository: ConnectionSessionTransferRepositoryFake(), vehicleRepository: vehicleRepo,
+            maintenanceCascadeDeletion: VehicleCascadeDeletionAdapters.makeMaintenanceDeletion(
+                localRepository: maintenanceRepo, remoteStore: CascadeMaintenanceRemoteSpy(remote: []), photoStore: CascadeMaintenancePhotoSpy()
+            ),
+            pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(repository: capRepo),
+            customOBDPIDDefinitionRepository: VehicleCascadeDeletionAdapters.makeCustomOBDPIDDeletion(database: database),
+            pidDiscoverySnapshotRepository: VehicleCascadeDeletionAdapters.makePIDDiscoverySnapshotDeletion(database: database)
+        )
+        try await cascadeUseCase.execute(vehicleID: vehicleA.id, accountIdentifier: "acc-a")
+
+        XCTAssertTrue(try sessionRepo.sessions(for: "acc-a").isEmpty)
+        XCTAssertTrue(try capRepo.capabilities(for: vehicleA.id).isEmpty)
+        XCTAssertTrue(try customRepo.activeDefinitions(for: "acc-a", vehicleID: vehicleA.id, includeShared: false).isEmpty)
+        XCTAssertEqual(try customRepo.activeDefinitions(for: "acc-a").count, 1)
+        XCTAssertTrue(try snapshotRepo.candidates(for: "acc-a", vehicleID: vehicleA.id).isEmpty)
+        let remainingVehicles = try await vehicleRepo.loadVehicles(for: "acc-a")
+        XCTAssertTrue(remainingVehicles.isEmpty)
+        let maintenanceRecords = try await maintenanceRepo.records(for: "acc-a")
+        XCTAssertNotNil(maintenanceRecords.first?.deletedAt)
+    }
+
+    private func makeComposedVehicleModel(
+        database: ApplicationDatabaseConnection, vehicleRepo: GRDBVehicleRepository,
+        sessionRepo: GRDBConnectionSessionRepository, capRepo: GRDBVehiclePIDCapabilityRepository,
+        defRepo: GRDBOBDPIDDefinitionRepository, onSyncOp: @escaping @MainActor () -> Void
+    ) -> VehicleManagementModel {
+        VehicleManagementModelComposition.makeModel(
+            database: database, vehicleRepository: vehicleRepo, connectionSessionRepository: sessionRepo,
+            identifyForConnection: IdentifyVehicleForConnectionUseCase(
+                identification: ScriptedVehicleIdentificationPort(result: .failure(VehicleIdentificationError.unavailable))
+            ),
+            pidCapabilityRepository: capRepo, pidDefinitionRepository: defRepo,
+            localeProvider: { Locale(identifier: "ja_JP") },
+            performSynchronizedHistoryOperation: { op in onSyncOp(); try await op() },
+            vehicleSessionsDidDelete: {}, vehicleMaintenanceDidDelete: {},
+            connectionVehicleDidResolve: { _, _, _ in }, unregisteredConnectionDidStart: { _, _ in },
+            unregisteredConnectionVehicleDidRegister: { _ in }, registeredVehicleDidUpdate: { _ in },
+            vehicleDidRegister: { _, _ in }, connectionIdentificationWillBegin: {}, connectionIdentificationDidEnd: {}
+        )
+    }
+
+    private func makeCustomPID(account: String, vehicleID: VehicleID?, pid: UInt16, name: String, at date: Date) -> CustomOBDPIDDefinition {
+        let def = CustomOBDPIDDefinition.makeLocalOBDPIDDefinition(
+            service: 0x22, pid: pid, header: 0x7B0, responseHeader: 0x7B8, vehicleModelCode: "ZD8",
+            requiredByteCount: 1, formula: "A", unit: "C", minimumValue: -40, maximumValue: 215, revision: 1
+        )
+        return CustomOBDPIDDefinition(accountIdentifier: account, vehicleID: vehicleID, definition: def, displayName: name, isDraft: false, updatedAt: date)
+    }
+
+    private func makeOutboxEntry(account: String, customPIDID: UUID, at date: Date) -> CommunityPIDOutboxEntry {
+        CommunityPIDOutboxEntry(
+            accountIdentifier: account, customPIDID: customPIDID, kind: .submission,
+            submissionDigest: "d-\(customPIDID.uuidString)", recordName: "csub-\(customPIDID.uuidString.lowercased())",
+            payloadData: Data([0x01]), status: .queued, createdAt: date, updatedAt: date
+        )
+    }
 }

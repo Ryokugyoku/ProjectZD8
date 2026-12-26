@@ -30,10 +30,18 @@ struct MacOSGarageView: View {
     let isConnectionActive: Bool
     /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
     let changeShowsExperimentalPIDs: (Bool) -> Void
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
+    let pidExplorer: PIDExplorerModel?
+    /// セッション Hex ラボで選択できる記録済みセッション一覧です。
+    let availableSessionsForPIDExplorer: [ConnectionSession]
+    /// PID 設定シートを閉じた直後に独自 PID 探索シートを開く保留フラグです。
+    @State private var pendingPIDExplorerOpen = false
+    /// 独自 PID 探索・数式ラボシートの表示状態です。
+    @State private var isPIDExplorerPresented = false
 
     /// 車両管理状態と外部車両選択同期・PID 設定連携を受け取って macOS Garage 画面を生成します。
     ///
-    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との双方向選択同期および PID 設定用補助引数を初期化します。
+    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との双方向選択同期および PID 設定・独自 PID 探索用補助引数を初期化します。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
@@ -42,7 +50,9 @@ struct MacOSGarageView: View {
         onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in },
         showsExperimentalPIDs: Bool = false,
         isConnectionActive: Bool = false,
-        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
+        pidExplorer: PIDExplorerModel? = nil,
+        availableSessionsForPIDExplorer: [ConnectionSession] = []
     ) {
         self.state = state
         self.send = send
@@ -52,6 +62,8 @@ struct MacOSGarageView: View {
         self.showsExperimentalPIDs = showsExperimentalPIDs
         self.isConnectionActive = isConnectionActive
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+        self.pidExplorer = pidExplorer
+        self.availableSessionsForPIDExplorer = availableSessionsForPIDExplorer
     }
 
     /// 車両管理状態に応じて識別確認・編集・2 ペイン一覧詳細を切り替えます。
@@ -100,8 +112,11 @@ struct MacOSGarageView: View {
         .onChange(of: externalSelectedVehicleID) { _, newID in
             adoptExternalSelection(newID)
         }
-        .sheet(isPresented: pidSettingsBinding) {
+        .sheet(isPresented: pidSettingsBinding, onDismiss: presentPendingPIDExplorerIfNeeded) {
             pidSettingsSheet
+        }
+        .sheet(isPresented: $isPIDExplorerPresented) {
+            pidExplorerSheet
         }
         .alert(
             "garage.delete.title",
@@ -260,9 +275,74 @@ struct MacOSGarageView: View {
             collectsExperimentalPIDs: collectsExperimentalPIDsForActiveSheet,
             isConnectionActive: isConnectionActive,
             changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
-            onExperimentalCollectionChanged: handleExperimentalCollectionChange
+            onExperimentalCollectionChanged: handleExperimentalCollectionChange,
+            onOpenPIDExplorer: pidExplorer.map { explorer in
+                { openPIDExplorer(using: explorer) }
+            }
         )
         .environment(\.locale, locale)
+    }
+
+    /// 独自 PID 探索・数式ラボ（Screen #28）シート本体を構築します。
+    @ViewBuilder
+    private var pidExplorerSheet: some View {
+        if let pidExplorer {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("pid_explorer.title")
+                        .font(DesignTypographyTokens.sectionTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Spacer(minLength: 0)
+                    Button("common.close") { isPIDExplorerPresented = false }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("macos-pid-explorer-sheet-close")
+                }
+                .padding(.horizontal, DesignSpacingTokens.lg)
+                .padding(.vertical, DesignSpacingTokens.md)
+                .background(DesignColorTokens.backgroundElevated)
+                Rectangle()
+                    .fill(DesignColorTokens.separator)
+                    .frame(height: 1)
+                MacOSPIDExplorerView(
+                    state: pidExplorer.state,
+                    availableSessions: availableSessionsForPIDExplorer,
+                    send: pidExplorer.send
+                )
+            }
+            .frame(minWidth: 960, minHeight: 640)
+            .environment(\.locale, locale)
+        }
+    }
+
+    /// 対象車両のコンテキストを同期した上で独自 PID 探索・数式ラボシートを開きます。
+    ///
+    /// 責務: 表示対象車両の車両 ID・型式を `PIDExplorerModel` へ通知し、PID 設定シート閉鎖後に探索シートを表示します。
+    private func openPIDExplorer(using explorer: PIDExplorerModel) {
+        let targetVehicleID = state.pidSettingsVehicleID ?? selectedVehicleID
+        let targetVehicle = targetVehicleID.flatMap { id in
+            state.vehicles.first(where: { $0.id == id })
+        }
+        let modelCode = targetVehicle.flatMap(GaragePresentationContent.displayModelCode(for:))
+            ?? targetVehicleID.flatMap { state.specialPIDModelCodeByVehicleID[$0] }
+        explorer.send(.vehicleContextChanged(
+            vehicleID: targetVehicleID,
+            modelCode: modelCode
+        ))
+        if state.pidSettingsVehicleID != nil {
+            pendingPIDExplorerOpen = true
+            send(.pidSettingsClosed)
+        } else {
+            isPIDExplorerPresented = true
+        }
+    }
+
+    /// PID 設定シートの閉鎖完了後に保留中の独自 PID 探索シートを表示します。
+    ///
+    /// 責務: macOS で連続シート表示の競合を避けるため、閉鎖完了時に遅延表示を実行します。
+    private func presentPendingPIDExplorerIfNeeded() {
+        guard pendingPIDExplorerOpen else { return }
+        pendingPIDExplorerOpen = false
+        isPIDExplorerPresented = true
     }
 
     /// PID 設定シートから実験的 PID 収集モードの切替を Application へ送出します。

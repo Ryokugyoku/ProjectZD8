@@ -30,6 +30,8 @@ struct MacOSVehiclePIDSettingsView: View {
     let onExperimentalCollectionChanged: (
         (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
     )?
+    /// 独自PID探索・数式ラボ画面を開くクロージャです。
+    let onOpenPIDExplorer: (() -> Void)?
 
     /// 名称または Service/PID を探す検索文字列です。
     @State private var query = ""
@@ -61,7 +63,8 @@ struct MacOSVehiclePIDSettingsView: View {
         changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
         onExperimentalCollectionChanged: (
             (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
-        )? = nil
+        )? = nil,
+        onOpenPIDExplorer: (() -> Void)? = nil
     ) {
         self.items = items
         self.send = send
@@ -75,6 +78,7 @@ struct MacOSVehiclePIDSettingsView: View {
         self.isConnectionActive = isConnectionActive
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
         self.onExperimentalCollectionChanged = onExperimentalCollectionChanged
+        self.onOpenPIDExplorer = onOpenPIDExplorer
     }
 
     /// 上部負荷サマリーバー、5 系統サイドバー、右側 PID 一覧を備えた設定シートを提供します。
@@ -112,6 +116,9 @@ struct MacOSVehiclePIDSettingsView: View {
                 onExperimentalCollectionChanged: updateExperimentalCollection,
                 send: send
             )
+            if let onOpenPIDExplorer {
+                pidExplorerHeaderStrip(action: onOpenPIDExplorer)
+            }
             Rectangle()
                 .fill(DesignColorTokens.separator)
                 .frame(height: 1)
@@ -180,6 +187,23 @@ struct MacOSVehiclePIDSettingsView: View {
             }
         }
         .searchable(text: $query, prompt: "garage.pid_settings.search")
+    }
+
+    /// ヘッダー下部に配置する独自PID探索・数式ラボへの導線バーです。
+    ///
+    /// 責務: 呼び出し元が導線クロージャを接続している場合のみ、探索・数式ラボ画面を開く操作ボタンを表示します。
+    private func pidExplorerHeaderStrip(action: @escaping () -> Void) -> some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Spacer(minLength: 0)
+            Button(action: action) {
+                Label(LocalizedStringKey("garage.pid_settings.open_explorer"), systemImage: "waveform.path.ecg")
+            }
+            .buttonStyle(.bordered)
+            .tint(DesignColorTokens.accentCyan)
+            .accessibilityIdentifier("macos-pid-settings-open-explorer-button")
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.bottom, DesignSpacingTokens.md)
     }
 
     /// 環境 Locale に追従して 5 系統全カテゴリのエントリ一覧を構築します。

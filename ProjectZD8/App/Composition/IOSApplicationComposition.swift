@@ -117,37 +117,56 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
         connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
     ) -> VehicleManagementModel {
-        let pidCapabilityRepository = makeVehiclePIDCapabilityRepository(database: database)
-        let pidDefinitionRepository = makeOBDPIDDefinitionRepository(database: database)
+        let capabilityRepo = makeVehiclePIDCapabilityRepository(database: database)
+        let defRepo = makeOBDPIDDefinitionRepository(database: database)
         return VehicleManagementModelComposition.makeModel(
-            database: database,
-            vehicleRepository: vehicleRepository,
-            connectionSessionRepository: connectionSessionRepository,
-            identifyForConnection: makeVehicleIdentificationUseCase(),
-            pidCapabilityRepository: pidCapabilityRepository,
-            pidDefinitionRepository: pidDefinitionRepository,
+            database: database, vehicleRepository: vehicleRepository, connectionSessionRepository: connectionSessionRepository,
+            identifyForConnection: makeVehicleIdentificationUseCase(), pidCapabilityRepository: capabilityRepo,
+            pidDefinitionRepository: defRepo,
             pidMetricPreferenceRepository: VehiclePIDPreferenceComposition.makeMetricPreferenceRepository(database: database),
             pidReprobePort: VehiclePIDPreferenceComposition.makeIOSReprobePort(
-                database: database,
-                pidCapabilityRepository: pidCapabilityRepository,
-                pidDefinitionRepository: pidDefinitionRepository,
-                residentLink: residentLink,
-                isConnectionActive: isReprobeConnectionActive
+                database: database, pidCapabilityRepository: capabilityRepo, pidDefinitionRepository: defRepo,
+                residentLink: residentLink, isConnectionActive: isReprobeConnectionActive
             ),
             publicPIDMasterRemotePort: CloudKitPublicPIDMasterStore(),
-            publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory()
-                .makePublicPIDMasterSyncStateRepository(database: database),
-            localeProvider: localeProvider,
-            performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
-            vehicleSessionsDidDelete: vehicleSessionsDidDelete,
-            vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
-            connectionVehicleDidResolve: connectionVehicleDidResolve,
-            unregisteredConnectionDidStart: unregisteredConnectionDidStart,
+            publicPIDMasterSyncStateRepository: ProductDatabaseRepositoryFactory().makePublicPIDMasterSyncStateRepository(database: database),
+            localeProvider: localeProvider, performSynchronizedHistoryOperation: performSynchronizedHistoryOperation,
+            vehicleSessionsDidDelete: vehicleSessionsDidDelete, vehicleMaintenanceDidDelete: vehicleMaintenanceDidDelete,
+            connectionVehicleDidResolve: connectionVehicleDidResolve, unregisteredConnectionDidStart: unregisteredConnectionDidStart,
             unregisteredConnectionVehicleDidRegister: unregisteredConnectionVehicleDidRegister,
-            registeredVehicleDidUpdate: registeredVehicleDidUpdate,
-            vehicleDidRegister: vehicleDidRegister,
-            connectionIdentificationWillBegin: connectionIdentificationWillBegin,
-            connectionIdentificationDidEnd: connectionIdentificationDidEnd
+            registeredVehicleDidUpdate: registeredVehicleDidUpdate, vehicleDidRegister: vehicleDidRegister,
+            connectionIdentificationWillBegin: connectionIdentificationWillBegin, connectionIdentificationDidEnd: connectionIdentificationDidEnd
+        )
+    }
+
+    /// GRDB・CloudKit・iOS Bluetooth 境界を注入した `PIDExplorerModel` を生成します。
+    ///
+    /// 責務: iOS の探索・Hex抽出・独自PID管理・コミュニティ同期を `PIDExplorerComposition` 経由で組み立てます。
+    static func makePIDExplorerModel(
+        database: ApplicationDatabaseConnection,
+        sessionStorage: any ConnectionSessionRepository & ConnectionSessionRawLogRepository,
+        definitionRepository: any OBDPIDDefinitionRepository,
+        vehicleRepository: any VehicleRepository,
+        localeProvider: @escaping @Sendable () -> Locale = { .autoupdatingCurrent },
+        canStartDiscovery: @escaping @MainActor () -> Bool = { true },
+        requestAdapterOccupancy: @escaping @MainActor (UInt64) -> Bool = { _ in true },
+        releaseAdapterOccupancy: @escaping @MainActor (UInt64) -> Void = { _ in },
+        outboxDrainController: PIDExplorerOutboxDrainController? = nil
+    ) -> PIDExplorerModel {
+        let externalAccessoryConfiguration = IOSExternalAccessoryProtocolConfiguration()
+        let residentLink = residentLink
+        return PIDExplorerComposition.makeModel(
+            database: database, sessionStorage: sessionStorage,
+            definitionRepository: definitionRepository, vehicleRepository: vehicleRepository,
+            makeTransport: { endpoint in
+                try makeBluetoothOBDTransport(
+                    for: endpoint, configuration: externalAccessoryConfiguration,
+                    residentLink: residentLink, isTelemetry: true
+                )
+            },
+            localeProvider: localeProvider, canStartDiscovery: canStartDiscovery,
+            requestAdapterOccupancy: requestAdapterOccupancy, releaseAdapterOccupancy: releaseAdapterOccupancy,
+            outboxDrainController: outboxDrainController
         )
     }
 
@@ -307,44 +326,33 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         connectionSessionStorage: any AccountConnectionSessionErasureRepository
     ) -> AuthenticationSessionModel {
         let authorization = AuthenticationServicesAppleAccountAuthorizationClient {
-            UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .flatMap(\.windows)
-                .first(where: \.isKeyWindow)
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
         }
         let sessionStore = KeychainAuthenticationSessionStore()
         let accountSettingsStore = UbiquitousKeyValueStoreAccountSettingsStore()
         let defaultAdapterStore = UserDefaultsDefaultAdapterPreferenceStore()
         let sessionRevocation = UbiquitousKeyValueStoreAccountSessionRevocationStore()
         let vehicleDataEraser = VehicleCascadeDeletionAdapters.makeAccountVehicleDataEraser(
-            localRepository: vehicleRepository,
-            remoteStore: CloudKitVehicleRemoteStore(),
-            legacyStore: UserDefaultsLegacyVehicleCatalogStore()
+            localRepository: vehicleRepository, remoteStore: CloudKitVehicleRemoteStore(), legacyStore: UserDefaultsLegacyVehicleCatalogStore()
         )
-        let vehiclePIDCapabilityEraser = makeVehiclePIDCapabilityRepository(database: database)
         let dataEraser = ProjectZD8AccountDataEraser(
-            accountSettingsStore: accountSettingsStore,
-            defaultAdapterStore: defaultAdapterStore,
-            connectionSessionStorage: connectionSessionStorage,
-            vehicleDataEraser: vehicleDataEraser,
-            vehiclePIDCapabilityEraser: vehiclePIDCapabilityEraser,
+            accountSettingsStore: accountSettingsStore, defaultAdapterStore: defaultAdapterStore,
+            connectionSessionStorage: connectionSessionStorage, vehicleDataEraser: vehicleDataEraser,
+            vehiclePIDCapabilityEraser: makeVehiclePIDCapabilityRepository(database: database),
             maintenanceRecordRepository: ProductDatabaseRepositoryFactory().makeMaintenanceRecordRepository(database: database),
             automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(),
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(),
-            eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() }
+            eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() },
+            customOBDPIDDefinitionRepository: PIDExplorerComposition.makeCustomOBDPIDDefinitionRepository(database: database),
+            pidDiscoverySnapshotRepository: PIDExplorerComposition.makePIDDiscoverySnapshotRepository(database: database),
+            communityPIDCacheRepository: PIDExplorerComposition.makeCommunityPIDCacheRepository(database: database)
         )
         return AccountDeletionComposition.makeAuthenticationSessionModel(
-            state: initialAuthenticationState,
-            authorization: authorization,
-            sessionStore: sessionStore,
-            sessionRevocation: sessionRevocation,
-            vehicleDataEraser: vehicleDataEraser,
-            dataEraser: dataEraser,
-            eraseDeviceLocalPreferencesOnDrainFailure: {
-                dataEraser.eraseDeviceLocalPreferences()
-            }
+            state: initialAuthenticationState, authorization: authorization, sessionStore: sessionStore,
+            sessionRevocation: sessionRevocation, vehicleDataEraser: vehicleDataEraser, dataEraser: dataEraser,
+            eraseDeviceLocalPreferencesOnDrainFailure: { dataEraser.eraseDeviceLocalPreferences() }
         )
     }
 
@@ -355,9 +363,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Returns: 接続済みExternalAccessoryとBLE探索およびデフォルト設定保存を使用するモデル。
     static func makeSettingsPresentationModel() -> IOSSettingsPresentationModel {
         let externalAccessoryConfiguration = IOSExternalAccessoryProtocolConfiguration()
-        let externalAccessoryDiscovery = IOSExternalAccessoryAdapterDiscovery(
-            configuration: externalAccessoryConfiguration
-        )
+        let externalAccessoryDiscovery = IOSExternalAccessoryAdapterDiscovery(configuration: externalAccessoryConfiguration)
         let residentDiscoveryState = residentLink.discoveryState
         let discovery = DemoIncludedAdapterDiscovery(
             wrapping: IOSBluetoothAdapterDiscovery(
@@ -367,17 +373,11 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             ),
             demoCandidates: DemoOBDAdapter.bluetoothCandidates
         )
-        let discoverAdapters = DiscoverAdaptersUseCase(discoveryPort: discovery)
-        let latestDiscovery = LatestAdapterDiscoveryUseCase(discoverAdapters: discoverAdapters)
-        let preferenceStore = UserDefaultsDefaultAdapterPreferenceStore()
+        let latestDiscovery = LatestAdapterDiscoveryUseCase(discoverAdapters: DiscoverAdaptersUseCase(discoveryPort: discovery))
         return IOSSettingsPresentationModel(
-            state: IOSSettingsState(),
-            latestDiscovery: latestDiscovery,
-            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
-                preferencePort: preferenceStore
-            ),
-            startsDiscoveryOnInit: false,
-            isForeground: { UIApplication.shared.applicationState != .background },
+            state: IOSSettingsState(), latestDiscovery: latestDiscovery,
+            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(preferencePort: UserDefaultsDefaultAdapterPreferenceStore()),
+            startsDiscoveryOnInit: false, isForeground: { UIApplication.shared.applicationState != .background },
             discoverExternalAccessories: { externalAccessoryDiscovery.connectedAdapters() },
             residentConnectedAdapter: { residentDiscoveryState.connectedBluetoothAdapter() },
             demoBluetoothAdapters: { DemoOBDAdapter.bluetoothCandidates }
@@ -390,9 +390,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Returns: 保存済みの値を読み込んだ自動記録設定モデル。
     static func makeAutomaticRecordingPreferenceModel() -> AutomaticRecordingPreferenceModel {
         AutomaticRecordingPreferenceModel(
-            preference: AutomaticRecordingPreferenceUseCase(
-                preferencePort: UserDefaultsAutomaticRecordingPreferenceStore()
-            ),
+            preference: AutomaticRecordingPreferenceUseCase(preferencePort: UserDefaultsAutomaticRecordingPreferenceStore()),
             promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase(
                 completionPort: UserDefaultsAutomaticRecordingChoicePromptCompletionStore()
             )

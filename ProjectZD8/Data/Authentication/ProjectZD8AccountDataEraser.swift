@@ -35,9 +35,18 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     /// 気象空間格子ローカルキャッシュを消去する処理です。
     private let eraseWeatherGridCache: @Sendable () async -> Void
 
+    /// 端末内独自PID定義のローカル削除境界です（任意注入）。
+    private let customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)?
+
+    /// ライブ探索スナップショットのローカル削除境界です（任意注入）。
+    private let pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)?
+
+    /// 公開PIDアウトボックスと信頼性キャッシュのローカル削除境界です（任意注入）。
+    private let communityPIDCacheRepository: (any PIDReliabilityCacheRepository)?
+
     /// アカウント設定と端末固有設定の保存先を注入します。
     ///
-    /// 責務: 現在のProjectZD8が永続化するローカル運転データ、同期設定、端末ローカル設定、気象格子キャッシュの削除境界を固定します。
+    /// 責務: 現在のProjectZD8が永続化するローカル運転データ、同期設定、端末ローカル設定、拡張PIDローカル4表、気象格子キャッシュの削除境界を固定します。
     /// - Parameters:
     ///   - accountSettingsStore: iCloud共有設定と端末内コピーの保存先。
     ///   - defaultAdapterStore: 端末固有のデフォルトアダプター設定保存先。
@@ -50,6 +59,9 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     ///   - routeRecordingStore: 走行ルート記録設定保存先。
     ///   - vehicleOffDelayStore: エンジン停止とみなす時間設定保存先。
     ///   - eraseWeatherGridCache: 気象空間格子キャッシュを消去する処理。既定は何もしません。
+    ///   - customOBDPIDDefinitionRepository: 独自PID定義テーブルのローカル削除境界（未指定時は互換のため `nil`）。
+    ///   - pidDiscoverySnapshotRepository: 探索スナップショットテーブルのローカル削除境界（未指定時は互換のため `nil`）。
+    ///   - communityPIDCacheRepository: アウトボックス・信頼性キャッシュテーブルのローカル削除境界（未指定時は互換のため `nil`）。
     init(
         accountSettingsStore: UbiquitousKeyValueStoreAccountSettingsStore,
         defaultAdapterStore: UserDefaultsDefaultAdapterPreferenceStore,
@@ -61,7 +73,10 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         automaticRecordingPromptStore: (any AutomaticRecordingChoicePromptCompletionPort)? = nil,
         routeRecordingStore: (any RouteRecordingPreferencePort)? = nil,
         vehicleOffDelayStore: (any VehicleOffDetectionDelayPreferencePort)? = nil,
-        eraseWeatherGridCache: @escaping @Sendable () async -> Void = {}
+        eraseWeatherGridCache: @escaping @Sendable () async -> Void = {},
+        customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)? = nil,
+        pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)? = nil,
+        communityPIDCacheRepository: (any PIDReliabilityCacheRepository)? = nil
     ) {
         self.accountSettingsStore = accountSettingsStore
         self.defaultAdapterStore = defaultAdapterStore
@@ -75,6 +90,9 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         self.routeRecordingStore = routeRecordingStore ?? UserDefaultsRouteRecordingPreferenceStore()
         self.vehicleOffDelayStore = vehicleOffDelayStore ?? UserDefaultsVehicleOffDetectionDelayStore()
         self.eraseWeatherGridCache = eraseWeatherGridCache
+        self.customOBDPIDDefinitionRepository = customOBDPIDDefinitionRepository
+        self.pidDiscoverySnapshotRepository = pidDiscoverySnapshotRepository
+        self.communityPIDCacheRepository = communityPIDCacheRepository
     }
 
     /// 指定アカウントのローカル運転データ、整備記録、共有設定、端末内アダプター設定を消去します。
@@ -108,6 +126,9 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         try vehiclePIDCapabilityEraser.deleteCapabilities(for: mergedVehicleIDs)
         try connectionSessionStorage.deleteSessions(for: userIdentifier)
         try await maintenanceRecordRepository.replaceAll([], for: userIdentifier)
+        try customOBDPIDDefinitionRepository?.deleteAll(for: userIdentifier)
+        try pidDiscoverySnapshotRepository?.deleteAll(for: userIdentifier)
+        try communityPIDCacheRepository?.deleteAll(for: userIdentifier)
         try await vehicleDataEraser.removeLocalVehicleCache(for: userIdentifier)
         accountSettingsStore.remove(for: userIdentifier)
         eraseDeviceLocalPreferences()

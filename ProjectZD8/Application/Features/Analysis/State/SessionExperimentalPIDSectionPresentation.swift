@@ -22,8 +22,43 @@ nonisolated struct SessionExperimentalPIDSectionPresentation: Equatable, Sendabl
         let provisionalValueText: String?
         /// 最新応答の 16 進バイト列（`HEX`、空白区切り大文字）です。
         let hexBytesText: String
+        /// 最新応答の生バイト列です（「この Hex で数式を試す」導線への引継ぎ用）。
+        let rawHexBytes: [UInt8]
+        /// 受信フィルタに用いる 11bit CAN ヘッダーです。未定義または未指定時は `nil` です。
+        let responseHeader: UInt16?
+        /// 適用された PID 定義のデータ元区分です。
+        let originKind: OBDPIDOriginKind?
         /// このセッション内で観測された総サンプル件数です。
         let sampleCount: Int
+
+        /// 既存呼び出し側互換のデフォルト引数付きで実験的 PID 表示エントリを生成します。
+        ///
+        /// 責務: 検証用表示文字列に加え、数式エディタ引継ぎ用の生バイト列・受信ヘッダー・由来区分を保持します。
+        init(
+            id: OBDPIDRequest,
+            formattedCode: String,
+            nameKey: String?,
+            revisionText: String?,
+            sourceKey: String?,
+            provisionalValueText: String?,
+            hexBytesText: String,
+            sampleCount: Int,
+            rawHexBytes: [UInt8] = [],
+            responseHeader: UInt16? = nil,
+            originKind: OBDPIDOriginKind? = nil
+        ) {
+            self.id = id
+            self.formattedCode = formattedCode
+            self.nameKey = nameKey
+            self.revisionText = revisionText
+            self.sourceKey = sourceKey
+            self.provisionalValueText = provisionalValueText
+            self.hexBytesText = hexBytesText
+            self.sampleCount = sampleCount
+            self.rawHexBytes = rawHexBytes
+            self.responseHeader = responseHeader
+            self.originKind = originKind
+        }
     }
 
     /// 表示対象となる実験的 PID エントリ一覧です。
@@ -105,7 +140,10 @@ nonisolated struct SessionExperimentalPIDSectionPresentation: Equatable, Sendabl
             sourceKey: sourceKey,
             provisionalValueText: provisionalValue,
             hexBytesText: hexBytes,
-            sampleCount: group.count
+            sampleCount: group.count,
+            rawHexBytes: bytes,
+            responseHeader: latest.responseHeader,
+            originKind: latest.originKind
         )
     }
 

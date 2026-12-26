@@ -210,7 +210,9 @@ struct DecodeSessionLogTimelineUseCase {
             verificationStatus: definition?.verificationStatus,
             canonicalMetricKey: definition?.canonicalMetricKey,
             masterSource: definition?.masterSource,
-            rawPayload: experimentalRawPayload
+            rawPayload: experimentalRawPayload,
+            responseHeader: definition?.responseHeader,
+            originKind: definition?.originKind
         )
     }
 }

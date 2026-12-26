@@ -24,6 +24,10 @@ struct DeleteVehicleWithSessionsUseCase {
     private let maintenanceCascadeDeletion: (any VehicleMaintenanceCascadeDeletionPort)?
     /// 対象車両の車両別 PID 設定を削除する境界です。
     private let pidCapabilityDeletion: (any VehiclePIDCapabilityCascadeDeletionPort)?
+    /// 対象車両の独自 OBD PID 定義を削除する境界です（`vehicleID == nil` の共通定義は保持）。
+    private let customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)?
+    /// 対象車両のライブ探索スナップショットを削除する境界です。
+    private let pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)?
     /// 車両削除墓石を CloudKit へ即時同期するユースケースです。
     private let synchronizeVehicles: SynchronizeVehiclesUseCase?
     /// CloudKit 同期・削除との競合を防ぐため直列化区間を提供する処理です。省略時はそのまま実行します。
@@ -41,6 +45,8 @@ struct DeleteVehicleWithSessionsUseCase {
     ///   - vehicleRepository: 車両プロフィールへ削除墓石を記録する境界。
     ///   - maintenanceCascadeDeletion: 整備記録・写真を安全順序で削除する境界。省略時は実行しません。
     ///   - pidCapabilityDeletion: 車両別 PID 設定を削除する境界。省略時は実行しません。
+    ///   - customOBDPIDDefinitionRepository: 車両固有の独自 PID 定義を削除する境界。省略時は実行しません。
+    ///   - pidDiscoverySnapshotRepository: 車両固有の探索スナップショットを削除する境界。省略時は実行しません。
     ///   - synchronizeVehicles: 車両墓石を CloudKit へ同期するユースケース。省略時は実行しません。
     ///   - performSynchronized: CloudKit 履歴同期と直列化して削除処理を実行するラッパー。省略時は直列化しません。
     ///   - now: 削除日時生成処理。既定は `Date.init`。
@@ -51,6 +57,8 @@ struct DeleteVehicleWithSessionsUseCase {
         vehicleRepository: any VehicleRepository,
         maintenanceCascadeDeletion: (any VehicleMaintenanceCascadeDeletionPort)? = nil,
         pidCapabilityDeletion: (any VehiclePIDCapabilityCascadeDeletionPort)? = nil,
+        customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)? = nil,
+        pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)? = nil,
         synchronizeVehicles: SynchronizeVehiclesUseCase? = nil,
         performSynchronized: (@MainActor (@escaping @MainActor () async throws -> Void) async throws -> Void)? = nil,
         now: @escaping @Sendable () -> Date = Date.init
@@ -61,6 +69,8 @@ struct DeleteVehicleWithSessionsUseCase {
         self.vehicleRepository = vehicleRepository
         self.maintenanceCascadeDeletion = maintenanceCascadeDeletion
         self.pidCapabilityDeletion = pidCapabilityDeletion
+        self.customOBDPIDDefinitionRepository = customOBDPIDDefinitionRepository
+        self.pidDiscoverySnapshotRepository = pidDiscoverySnapshotRepository
         self.synchronizeVehicles = synchronizeVehicles
         self.performSynchronized = performSynchronized
         self.now = now
@@ -113,6 +123,14 @@ struct DeleteVehicleWithSessionsUseCase {
             deletedAt: now()
         )
         try pidCapabilityDeletion?.deleteCapabilities(for: vehicleID)
+        try customOBDPIDDefinitionRepository?.deleteAll(
+            forVehicleID: vehicleID,
+            accountIdentifier: accountIdentifier
+        )
+        try pidDiscoverySnapshotRepository?.deleteAll(
+            forVehicleID: vehicleID,
+            accountIdentifier: accountIdentifier
+        )
         try await vehicleRepository.deleteVehicle(
             id: vehicleID,
             for: accountIdentifier

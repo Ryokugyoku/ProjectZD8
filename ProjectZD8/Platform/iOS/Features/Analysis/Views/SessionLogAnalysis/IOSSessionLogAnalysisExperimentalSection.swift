@@ -8,6 +8,19 @@ import SwiftUI
 struct IOSSessionLogAnalysisExperimentalSection: View {
     /// 表示対象の実験的 PID エントリ一覧です。
     let presentation: SessionExperimentalPIDSectionPresentation
+    /// 生 Hex と受信ヘッダーを数式ラボへ引き継ぐ任意コールバックです。
+    let onTryFormula: ((SessionExperimentalPIDSectionPresentation.Entry) -> Void)?
+
+    /// 実験的 PID セクションを初期化します。
+    ///
+    /// 責務: 表示モデルと任意の数式ラボ引継ぎコールバックを受け取ります。
+    init(
+        presentation: SessionExperimentalPIDSectionPresentation,
+        onTryFormula: ((SessionExperimentalPIDSectionPresentation.Entry) -> Void)? = nil
+    ) {
+        self.presentation = presentation
+        self.onTryFormula = onTryFormula
+    }
 
     /// 実験的 PID の見出し・オレンジ注意バッジ・除外注記・生値/HEX 行を描画します。
     ///
@@ -114,8 +127,30 @@ struct IOSSessionLogAnalysisExperimentalSection: View {
                     .foregroundStyle(DesignColorTokens.textPrimary)
                     .textSelection(.enabled)
             }
+            if let onTryFormula {
+                tryFormulaButton(for: entry, action: onTryFormula)
+            }
         }
         .padding(.vertical, DesignSpacingTokens.xs)
+    }
+
+    /// 対象エントリの生バイト列と受信ヘッダーを数式ラボへ引き継ぐ導線ボタンです。
+    ///
+    /// 責務: `rawHexBytes`・`responseHeader` を保持する `Entry` をそのままコールバックへ渡します。
+    private func tryFormulaButton(
+        for entry: SessionExperimentalPIDSectionPresentation.Entry,
+        action: @escaping (SessionExperimentalPIDSectionPresentation.Entry) -> Void
+    ) -> some View {
+        Button {
+            action(entry)
+        } label: {
+            Label(LocalizedStringKey("analysis.experimental.try_formula"), systemImage: "function")
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+        }
+        .buttonStyle(.bordered)
+        .tint(DesignColorTokens.accentCyan)
+        .padding(.top, DesignSpacingTokens.xs)
+        .accessibilityIdentifier("ios-analysis-experimental-try-formula-button")
     }
 
     /// 適用定義リビジョンを示す等幅シアンピルです。

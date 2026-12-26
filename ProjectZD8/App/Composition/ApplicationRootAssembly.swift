@@ -17,15 +17,14 @@ enum ApplicationRootAssembly {
         let accountSettings = Platform.makeAccountSettingsModel()
         let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in accountSettings?.currentLocale ?? .autoupdatingCurrent }
         weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
+        weak var weakPIDExplorer: PIDExplorerModel?
         let foundation = makeFoundation(
             platform, narrativeLocaleProvider: localeProvider,
             analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         let repository = foundation.storage.sessions
         let authentication = Platform.makeAuthenticationSessionModel(
-            database: foundation.database,
-            vehicleRepository: foundation.vehicleRepository,
-            connectionSessionStorage: repository
+            database: foundation.database, vehicleRepository: foundation.vehicleRepository, connectionSessionStorage: repository
         )
         let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
         let liveTelemetry = makeLiveTelemetryModel(
@@ -34,26 +33,16 @@ enum ApplicationRootAssembly {
             lifecycle: foundation.lifecycle, authentication: authentication
         )
         let vehicleManagement = makeVehicleManagementModel(
-            platform,
-            database: foundation.database,
-            vehicleRepository: foundation.vehicleRepository,
-            repository: repository,
-            history: foundation.history,
-            maintenance: maintenance,
-            lifecycle: foundation.lifecycle,
-            liveTelemetry: liveTelemetry,
-            localeProvider: localeProvider,
+            platform, database: foundation.database, vehicleRepository: foundation.vehicleRepository,
+            repository: repository, history: foundation.history, maintenance: maintenance,
+            lifecycle: foundation.lifecycle, liveTelemetry: liveTelemetry, localeProvider: localeProvider,
             synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
-            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
+            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }, pidExplorer: { weakPIDExplorer }
         )
         let analysisWorkspace = AnalysisWorkspaceComposition.makeModel(
-            database: foundation.database,
-            vehicleRepository: foundation.vehicleRepository,
-            sessionStorage: repository,
-            definitionRepository: foundation.definitionRepository,
-            vehicleManagement: vehicleManagement,
-            history: foundation.history,
-            synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
+            database: foundation.database, vehicleRepository: foundation.vehicleRepository, sessionStorage: repository,
+            definitionRepository: foundation.definitionRepository, vehicleManagement: vehicleManagement,
+            history: foundation.history, synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator
         )
         weakAnalysisWorkspace = analysisWorkspace
         liveTelemetry.sessionWillRestartForVehicleUpdate = { [lifecycle = foundation.lifecycle, weak vehicleManagement] vehicleContext, endedAt in
@@ -62,7 +51,17 @@ enum ApplicationRootAssembly {
             )
         }
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
-        return ApplicationRootModels(
+        let explorerWiring = PIDExplorerComposition.makeRootExplorer(
+            liveTelemetry: liveTelemetry,
+            vehicleManagement: vehicleManagement,
+            database: foundation.database,
+            sessionStorage: repository,
+            definitionRepository: foundation.definitionRepository,
+            vehicleRepository: foundation.vehicleRepository,
+            localeProvider: localeProvider
+        )
+        weakPIDExplorer = explorerWiring.model
+        let models = ApplicationRootModels(
             authentication: authentication,
             accountSettings: accountSettings,
             vehicleManagement: vehicleManagement,
@@ -84,8 +83,11 @@ enum ApplicationRootAssembly {
             roadRegulationSettings: foundation.roadRegulationSettings,
             sessionRoadRegulationReview: foundation.sessionRoadRegulationReview,
             logHistorySynchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
-            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() }
+            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() },
+            pidExplorer: explorerWiring.model
         )
+        explorerWiring.connectAccountDeletionDrain(models)
+        return models
     }
 
     /// 「エンジン停止とみなす時間」の設定モデルを組み立てます。
@@ -419,7 +421,8 @@ enum ApplicationRootAssembly {
         liveTelemetry: LiveTelemetryModel,
         localeProvider: @escaping @Sendable () -> Locale,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator,
-        analysisDataDidChange: @escaping @MainActor () -> Void = {}
+        analysisDataDidChange: @escaping @MainActor () -> Void = {},
+        pidExplorer: @escaping @MainActor () -> PIDExplorerModel?
     ) -> VehicleManagementModel {
         let assignSessions = AssignVehicleToObservedVINConnectionSessionsUseCase(
             repository: repository,
@@ -442,21 +445,18 @@ enum ApplicationRootAssembly {
                 analysisDataDidChange()
             },
             connectionVehicleDidResolve: { vehicle, endpoint, identification in
-                VehicleConnectionStartWiring.startRegistered(
-                    vehicle,
-                    endpoint: endpoint,
-                    identification: identification,
-                    lifecycle: lifecycle,
-                    liveTelemetry: liveTelemetry
-                )
+                PIDExplorerComposition.performAfterDrainingDiscovery(pidExplorer) {
+                    VehicleConnectionStartWiring.startRegistered(
+                        vehicle, endpoint: endpoint, identification: identification, lifecycle: lifecycle, liveTelemetry: liveTelemetry
+                    )
+                }
             },
             unregisteredConnectionDidStart: { endpoint, identification in
-                VehicleConnectionStartWiring.startUnregistered(
-                    endpoint: endpoint,
-                    identification: identification,
-                    lifecycle: lifecycle,
-                    liveTelemetry: liveTelemetry
-                )
+                PIDExplorerComposition.performAfterDrainingDiscovery(pidExplorer) {
+                    VehicleConnectionStartWiring.startUnregistered(
+                        endpoint: endpoint, identification: identification, lifecycle: lifecycle, liveTelemetry: liveTelemetry
+                    )
+                }
             },
             unregisteredConnectionVehicleDidRegister: { vehicle in
                 VehicleConnectionStartWiring.applyUnregisteredConnectionVehicleRegistration(
@@ -481,6 +481,7 @@ enum ApplicationRootAssembly {
                     assignSessions: assignSessions
                 )
             },
+            // macOS には常駐リンク調停役が存在しないため通知先は空（排他自体は占有状態と makeRootExplorer で完結）
             connectionIdentificationWillBegin: {},
             connectionIdentificationDidEnd: {}
         )

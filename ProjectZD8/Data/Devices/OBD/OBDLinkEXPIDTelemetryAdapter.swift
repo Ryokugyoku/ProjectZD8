@@ -6,15 +6,17 @@ import ZD8Domain
 /// 要求が期限切れになった場合は応答境界を失ったチャネルだけを捨て、トランスポートは開いたまま保持します。
 /// 次の通常の要求は従来どおりトランスポートを開き直して初期化し、回復操作のプロンプト再同期と
 /// `ATZ` 再初期化は保持したトランスポートを使います。
-actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecoveryPort {
-    /// 車種専用PIDの検証済み送信単位です。
+actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecoveryPort, PIDDiscoverySamplingPort {
+    /// 車種専用または選択サンプリングPIDの検証済み送信単位です。
     private struct PreparedVehicleSpecificRequest {
         /// 11bit送信CANヘッダーです。
         let header: UInt16
         /// 11bit受信CANヘッダーフィルタです。未指定時は `nil`。
         let responseHeader: UInt16?
+        /// 応答解析に使用する要求識別子です。
+        let request: OBDPIDRequest
         /// 送信するELMコマンドです。
-        let command: ELM327VehicleSpecificPIDCommand
+        let command: any ELM327CommandEncoding
     }
 
     /// 1件の拡張PID観測ループ継続指示です。
@@ -186,11 +188,11 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
                 let response = try await channel.execute(item.command)
                 let outcome = ELM327PIDResponseParser().parseDetailed(
                     response,
-                    request: item.command.request,
+                    request: item.request,
                     expectedResponseHeader: item.responseHeader
                 )
                 if case .responded(let payload) = outcome {
-                    result[item.command.request] = payload
+                    result[item.request] = payload
                 }
             }
             return result
@@ -206,12 +208,54 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         }
     }
 
+    /// 検証済み選択サンプリング計画を1周回分実行し、各対象の構造化観測結果を返します。
+    ///
+    /// 責務: `0x01`（`0x7DF` 標準経路）と `0x21`/`0x22`（11bitヘッダー指定経路）を分岐実行し、観測列を返します。
+    func sample(_ plan: PIDDiscoverySamplingPlan, using endpoint: OBDConnectionEndpoint) async throws -> [PIDDiscoverySamplingObservation] {
+        guard endpoint.transport.supportsELMByteStream else { throw OBDPIDTelemetryError.unavailable }
+        let prepared = try prepareSamplingSteps(plan.targets)
+        guard !prepared.isEmpty else { return [] }
+        let channel = try await channel(for: endpoint)
+        var observations: [PIDDiscoverySamplingObservation] = []
+        for entry in prepared {
+            switch try await executeVehicleSpecificObservation(entry.step, using: channel) {
+            case .continueWith(let obs): observations.append(.init(target: entry.target, outcome: obs.outcome))
+            case .stopWith(let obs):
+                observations.append(.init(target: entry.target, outcome: obs.outcome))
+                return observations
+            }
+        }
+        return observations
+    }
+
+    /// 選択サンプリング対象を `0x01`（`0x7DF`）または `0x21`/`0x22`（車種専用ヘッダー）の送信ステップへ変換します。
+    ///
+    /// 責務: Service種別・PIDバイト幅・11bitヘッダーを送信前に検証し、ELMコマンドと送受信ヘッダーへ割り当てます。
+    private func prepareSamplingSteps(
+        _ targets: [PIDDiscoverySamplingTarget]
+    ) throws -> [(target: PIDDiscoverySamplingTarget, step: PreparedVehicleSpecificRequest)] {
+        try targets.map { target in
+            if target.service == 0x01 {
+                guard target.header == nil, target.responseHeader == nil,
+                      let command = ELM327CurrentDataCommand(request: target.request) else {
+                    throw OBDPIDTelemetryError.unsupportedPID
+                }
+                return (target, PreparedVehicleSpecificRequest(header: 0x7DF, responseHeader: nil, request: command.request, command: command))
+            }
+            guard let header = target.header else { throw OBDPIDTelemetryError.unsupportedPID }
+            let synthetic = OBDPIDDefinition(
+                service: target.service, pid: target.pid, header: header, responseHeader: target.responseHeader, vehicleModelCode: "DISCOVERY",
+                nameKey: "obd.pid.custom.local", requiredByteCount: nil, formula: nil, unit: "", minimumValue: nil, maximumValue: nil,
+                sourceURI: "projectzd8://custom-local", revision: 1
+            )
+            guard let command = ELM327VehicleSpecificPIDCommand(definition: synthetic) else { throw OBDPIDTelemetryError.unsupportedPID }
+            return (target, PreparedVehicleSpecificRequest(header: header, responseHeader: target.responseHeader, request: command.request, command: command))
+        }
+    }
+
     /// 専用PID定義列を検証済み送信単位へ変換します。
     ///
     /// 責務: 全定義の送信ヘッダー、応答ヘッダー、読取専用Service範囲を送信前に検証します。
-    /// - Parameter definitions: 検証対象の車種専用PID定義列。
-    /// - Returns: 送信用ヘッダーとコマンドの組。
-    /// - Throws: いずれかの定義が読取専用または11bit範囲外の場合は `OBDPIDTelemetryError.unsupportedPID`。
     private func prepareVehicleSpecificRequests(
         _ definitions: [OBDPIDDefinition]
     ) throws -> [PreparedVehicleSpecificRequest] {
@@ -220,27 +264,18 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
                   let command = ELM327VehicleSpecificPIDCommand(definition: definition) else {
                 throw OBDPIDTelemetryError.unsupportedPID
             }
-            return PreparedVehicleSpecificRequest(
-                header: header,
-                responseHeader: definition.responseHeader,
-                command: command
-            )
+            return PreparedVehicleSpecificRequest(header: header, responseHeader: definition.responseHeader, request: command.request, command: command)
         }
     }
 
-    /// 1件の車種専用PID要求をヘッダー・フィルタ切替付きで実行し、構造化観測を返します。
+    /// 1件の拡張PIDまたは選択サンプリング要求をヘッダー・フィルタ切替付きで実行し、構造化観測を返します。
     ///
     /// 責務: 1要求の送受信とタイムアウト時のチャネル放棄（トランスポート維持）を実行します。
-    /// - Parameters:
-    ///   - item: 送信するヘッダー・コマンド組。
-    ///   - channel: 初期化済みELMチャネル。
-    /// - Returns: ループ継続または中断を伴う構造化観測結果。
-    /// - Throws: 予期しない非通信エラー。
     private func executeVehicleSpecificObservation(
         _ item: PreparedVehicleSpecificRequest,
         using channel: SerializedELMCommandChannel
     ) async throws -> ObservationStepResult {
-        let request = item.command.request
+        let request = item.request
         do {
             try await setTransmitHeader(item.header, using: channel)
             try await setReceiveHeader(item.responseHeader, using: channel)

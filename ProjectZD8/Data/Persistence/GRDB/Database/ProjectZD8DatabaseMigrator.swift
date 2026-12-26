@@ -76,6 +76,9 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v4_acquisition_load_source") { database in
             try addConnectionSessionAcquisitionLoadSourceColumn(in: database)
         }
+        migrator.registerMigration("release_v5_extended_pid_phase2_5") { database in
+            try ExtendedPIDPhase25Migration.migrate(in: database)
+        }
         return migrator
     }
 
