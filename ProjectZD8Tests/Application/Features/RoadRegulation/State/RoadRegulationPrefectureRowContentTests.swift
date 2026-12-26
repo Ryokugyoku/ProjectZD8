@@ -22,16 +22,17 @@ final class RoadRegulationPrefectureRowContentTests: XCTestCase {
     ///
     /// 責務: 素通しの項目を未取得・取得済みで確認します。
     func testPassThroughValues() {
+        let prefecturePrefix = "road_regulation.prefecture."
         let empty = content(Row.row(13))
         let withDataset = Row.row(1, dataset: true)
         let filled = content(withDataset)
 
         XCTAssertEqual(empty.prefecture, RoadRegulationTestValues.prefecture(13))
         XCTAssertEqual(empty.id, 13)
-        XCTAssertEqual(empty.nameKey, "road_regulation.prefecture.13")
+        XCTAssertEqual(empty.nameKey, "\(prefecturePrefix)13")
         XCTAssertNil(empty.dataset)
         XCTAssertEqual(filled.id, 1)
-        XCTAssertEqual(filled.nameKey, "road_regulation.prefecture.01")
+        XCTAssertEqual(filled.nameKey, "\(prefecturePrefix)01")
         XCTAssertEqual(filled.dataset, withDataset.dataset)
     }
 
