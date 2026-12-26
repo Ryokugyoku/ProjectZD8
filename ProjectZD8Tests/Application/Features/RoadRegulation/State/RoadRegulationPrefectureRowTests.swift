@@ -39,11 +39,12 @@ final class RoadRegulationPrefectureRowTests: XCTestCase {
     ///
     /// 責務: `id` と `nameKey` を両端の県で確認します。
     func testIdentifierAndNameKey() {
+        let prefecturePrefix = "road_regulation.prefecture."
         XCTAssertEqual(Self.row(1).id, 1)
-        XCTAssertEqual(Self.row(1).nameKey, "road_regulation.prefecture.01")
-        XCTAssertEqual(Self.row(9).nameKey, "road_regulation.prefecture.09")
+        XCTAssertEqual(Self.row(1).nameKey, "\(prefecturePrefix)01")
+        XCTAssertEqual(Self.row(9).nameKey, "\(prefecturePrefix)09")
         XCTAssertEqual(Self.row(47).id, 47)
-        XCTAssertEqual(Self.row(47).nameKey, "road_regulation.prefecture.47")
+        XCTAssertEqual(Self.row(47).nameKey, "\(prefecturePrefix)47")
     }
 
     /// 47県の名前のキーが、A11 の都道府県のキーの一覧と一致します。

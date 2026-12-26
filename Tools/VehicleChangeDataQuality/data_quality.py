@@ -160,7 +160,13 @@ def _preflight(connection: sqlite3.Connection) -> dict[str, Any]:
     if integrity_rows != ["ok"]:
         raise DataQualityError("integrity_check failed")
     for table, expected in EXPECTED_COLUMNS.items():
-        actual = tuple(row[1] for row in connection.execute(f"PRAGMA table_info({table})"))
+        actual = tuple(
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM pragma_table_info(?)",
+                (table,),
+            )
+        )
         if actual != expected:
             raise DataQualityError(f"schema mismatch for {table}")
     orphan_raw = connection.execute(
