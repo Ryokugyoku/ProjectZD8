@@ -58,6 +58,12 @@ struct GRDBConnectionSessionRawLogAppender {
         in database: Database
     ) throws {
         guard !entries.isEmpty else { return }
+        let key = session.id.rawValue.uuidString.lowercased()
+        let pendingPublish = try Bool.fetchOne(
+            database,
+            sql: "SELECT metadataPendingPublish FROM connection_sessions WHERE id = ?",
+            arguments: [key]
+        ) ?? false
         var session = session
         for entry in entries {
             try ConnectionSessionRawLogRecord(entry: entry, sessionID: session.id).insert(database)
@@ -69,10 +75,77 @@ struct GRDBConnectionSessionRawLogAppender {
         session.rawLogSummary.manifestDigest = nil
         session.rawLogSummary.macImportReceipt = nil
         session.rawLogSummary.lastAccessedAt = nil
-        if entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+        if entries.requiresExtendedPIDFormat {
             session.requiresExtendedPIDFormat = true
         }
-        try ConnectionSessionRecord(session: session).update(database)
+        try ConnectionSessionRecord(
+            session: session,
+            metadataPendingPublish: pendingPublish
+        ).update(database)
+    }
+
+    /// 終了確定時の接続セッションへDB上の集計・拡張PID要否・未公開フラグを引き継いだレコードを生成します。
+    ///
+    /// 責務: アプリ保持セッションへ永続化済みのRaw要約・KPI・負荷要約・拡張PID要否・再公開待ちフラグを統合し、
+    /// 子Rawログの実レコード有無から `requiresExtendedPIDFormat` を決定論的に確定します。
+    /// - Parameters:
+    ///   - session: アプリケーション層から渡された終了対象セッション。
+    ///   - stored: 同一トランザクションで取得した既存の永続レコード。
+    ///   - storedDomain: `stored` を変換した既存のDomainセッション。
+    ///   - endedAt: 保存する終了日時。
+    ///   - reason: 保存する終了理由。
+    ///   - database: 現在のGRDB境界。
+    /// - Returns: 保存・照合に使用する `ConnectionSessionRecord`。
+    /// - Throws: 子Rawログの存在照会に失敗した場合のGRDBエラー。
+    nonisolated static func finishedSessionRecord(
+        from session: ConnectionSession,
+        stored: ConnectionSessionRecord,
+        storedDomain: ConnectionSession,
+        endedAt: Date,
+        reason: ConnectionSessionEndReason,
+        database: Database
+    ) throws -> ConnectionSessionRecord {
+        var ended = session
+        ended.rawLogSummary = storedDomain.rawLogSummary
+        ended.drivingKPI = storedDomain.drivingKPI
+        if ended.acquisitionLoadSummary == nil {
+            ended.acquisitionLoadSummary = storedDomain.acquisitionLoadSummary
+        }
+        let hasExtendedRawLogs = try hasExtendedPIDRawLogs(sessionID: stored.id, database: database)
+        ended.requiresExtendedPIDFormat = session.requiresExtendedPIDFormat
+            || storedDomain.requiresExtendedPIDFormat
+            || hasExtendedRawLogs
+        ended.endedAt = endedAt
+        ended.endReason = reason
+        return ConnectionSessionRecord(
+            session: ended,
+            metadataPendingPublish: stored.metadataPendingPublish
+        )
+    }
+
+    /// 指定セッションの子Rawログに拡張PID転送形式v3が必要な行が存在するかを判定します。
+    ///
+    /// 責務: `connection_session_raw_logs` テーブルから `pid > 255`・`header IS NOT NULL`・`service = 34` の存在を決定論的に返します。
+    /// - Parameters:
+    ///   - sessionID: 小文字UUID形式の接続セッションキー。
+    ///   - database: 現在のGRDB境界。
+    /// - Returns: 拡張PID形式が必要なRawログが1件以上存在する場合は `true`。
+    /// - Throws: SQLite照会に失敗した場合のGRDBエラー。
+    nonisolated static func hasExtendedPIDRawLogs(
+        sessionID: String,
+        database: Database
+    ) throws -> Bool {
+        let count = try Int.fetchOne(
+            database,
+            sql: """
+                SELECT EXISTS(
+                    SELECT 1 FROM connection_session_raw_logs
+                    WHERE sessionID = ? AND (pid > 255 OR header IS NOT NULL OR service = 34)
+                )
+                """,
+            arguments: [sessionID]
+        ) ?? 0
+        return count != 0
     }
 
     /// SQLiteから親接続sessionを復元します。

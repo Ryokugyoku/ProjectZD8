@@ -55,6 +55,15 @@ final class GRDBConnectionSessionRepository:
                 if preservingRawState.acquisitionLoadSummary == nil {
                     preservingRawState.acquisitionLoadSummary = existing.session.acquisitionLoadSummary
                 }
+                let hasExtendedRawLogs = existing.session.rawLogSummary.localState != .removed
+                    ? try GRDBConnectionSessionRawLogAppender.hasExtendedPIDRawLogs(
+                        sessionID: existing.record.id,
+                        database: database
+                    )
+                    : false
+                preservingRawState.requiresExtendedPIDFormat = session.requiresExtendedPIDFormat
+                    || existing.session.requiresExtendedPIDFormat
+                    || hasExtendedRawLogs
                 pendingPublish = existing.record.metadataPendingPublish
             }
             try ConnectionSessionRecord(
@@ -80,6 +89,13 @@ final class GRDBConnectionSessionRepository:
                 throw ConnectionSessionRepositoryError.invalidState
             }
             var reviewed = existing.session
+            if reviewed.rawLogSummary.localState != .removed,
+               try GRDBConnectionSessionRawLogAppender.hasExtendedPIDRawLogs(
+                   sessionID: existing.record.id,
+                   database: database
+               ) {
+                reviewed.requiresExtendedPIDFormat = true
+            }
             reviewed.stopReviewDecision = .userInitiated
             try ConnectionSessionRecord(
                 session: reviewed,
@@ -428,7 +444,9 @@ final class GRDBConnectionSessionRepository:
         let row = try Row.fetchOne(
             database,
             sql: """
-                SELECT COUNT(*) AS recordCount, COALESCE(SUM(length(payload)), 0) AS byteCount
+                SELECT COUNT(*) AS recordCount,
+                       COALESCE(SUM(length(payload)), 0) AS byteCount,
+                       COALESCE(MAX(CASE WHEN pid > 255 OR header IS NOT NULL OR service = 34 THEN 1 ELSE 0 END), 0) AS hasExtendedPID
                 FROM connection_session_raw_logs WHERE sessionID = ?
                 """,
             arguments: [key]
@@ -438,6 +456,10 @@ final class GRDBConnectionSessionRepository:
         corrected.rawLogSummary.byteCount = row?["byteCount"] ?? 0
         if corrected.rawLogSummary.recordCount > 0 {
             corrected.rawLogSummary.localState = .available
+        }
+        let hasExtendedPID: Int64 = row?["hasExtendedPID"] ?? 0
+        if hasExtendedPID != 0 {
+            corrected.requiresExtendedPIDFormat = true
         }
         return corrected
     }

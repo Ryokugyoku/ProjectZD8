@@ -26,6 +26,11 @@ nonisolated public struct ConnectionSessionRawLogEntry: Codable, Equatable, Send
         OBDPIDRequest(service: service, pid: pid, header: header)
     }
 
+    /// このRawログが拡張PID転送形式v3（16bit DID・送信ヘッダー・Service 0x22）を必要とするかを返します。
+    public var requiresExtendedPIDFormat: Bool {
+        pid > 255 || header != nil || service == 0x22
+    }
+
     /// 符号化・復号に使用するJSONキーです。
     private enum CodingKeys: String, CodingKey {
         case sequence
@@ -108,5 +113,12 @@ nonisolated public struct ConnectionSessionRawLogEntry: Codable, Equatable, Send
         try container.encode(payload, forKey: .payload)
         try container.encodeIfPresent(monotonicNanoseconds, forKey: .monotonicNanoseconds)
         try container.encodeIfPresent(segmentOrdinal, forKey: .segmentOrdinal)
+    }
+}
+
+nonisolated extension Sequence where Element == ConnectionSessionRawLogEntry {
+    /// Rawログ列のいずれかに拡張PID転送形式v3（16bit DID・送信ヘッダー・Service 0x22）が必要な行が含まれるかを返します。
+    public var requiresExtendedPIDFormat: Bool {
+        contains(where: \.requiresExtendedPIDFormat)
     }
 }

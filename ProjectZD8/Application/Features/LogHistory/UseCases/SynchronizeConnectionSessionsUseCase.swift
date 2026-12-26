@@ -128,7 +128,7 @@ struct SynchronizeConnectionSessionsUseCase {
                     local: local,
                     existingRemote: remoteMetadataByID[transfer.package.sessionID]
                 )
-                if transfer.package.entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+                if transfer.package.entries.requiresExtendedPIDFormat {
                     merged.requiresExtendedPIDFormat = true
                 }
                 return ConnectionSessionCloudMetadata(
@@ -328,7 +328,7 @@ struct SynchronizeConnectionSessionsUseCase {
                 local: session,
                 existingRemote: existingRemote
             )
-            if entries.contains(where: { $0.pid > 255 || $0.header != nil || $0.service == 0x22 }) {
+            if entries.requiresExtendedPIDFormat {
                 publishableSession.requiresExtendedPIDFormat = true
             }
             try await transferRepository.publishMetadata(
