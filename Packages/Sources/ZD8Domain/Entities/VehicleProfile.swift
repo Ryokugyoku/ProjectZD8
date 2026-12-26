@@ -38,6 +38,8 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
     public var modelCode: String?
     /// 法定検査・車検の満了年月日（UTC 00:00 正規化保持）です。
     public var inspectionDueDate: Date?
+    /// 実験的（`.experimental`）PID を収集・設定表示対象に含めるかどうかです。
+    public var collectsExperimentalPIDs: Bool
 
     /// 符号化・復号に使うキーです。
     private enum CodingKeys: String, CodingKey {
@@ -59,6 +61,7 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         case analysisPreferences
         case modelCode
         case inspectionDueDate
+        case collectsExperimentalPIDs
     }
 
     /// VINとOBD由来識別子を混同せず表示用の代表値を返します。
@@ -87,7 +90,8 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         deletedAt: Date? = nil,
         analysisPreferences: VehicleAnalysisPreferences? = nil,
         modelCode: String? = nil,
-        inspectionDueDate: Date? = nil
+        inspectionDueDate: Date? = nil,
+        collectsExperimentalPIDs: Bool = false
     ) {
         self.id = id
         self.vin = vin
@@ -107,6 +111,7 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         self.analysisPreferences = analysisPreferences
         self.modelCode = modelCode
         self.inspectionDueDate = inspectionDueDate
+        self.collectsExperimentalPIDs = collectsExperimentalPIDs
     }
 
     /// デコーダから車両プロフィールを復元します。
@@ -136,6 +141,10 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         )
         modelCode = try container.decodeIfPresent(String.self, forKey: .modelCode)
         inspectionDueDate = try container.decodeIfPresent(Date.self, forKey: .inspectionDueDate)
+        collectsExperimentalPIDs = try container.decodeIfPresent(
+            Bool.self,
+            forKey: .collectsExperimentalPIDs
+        ) ?? false
     }
 
     /// エンコーダへ車両プロフィールを書き出します。
@@ -162,6 +171,7 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
         try container.encodeIfPresent(analysisPreferences, forKey: .analysisPreferences)
         try container.encodeIfPresent(modelCode, forKey: .modelCode)
         try container.encodeIfPresent(inspectionDueDate, forKey: .inspectionDueDate)
+        try container.encode(collectsExperimentalPIDs, forKey: .collectsExperimentalPIDs)
     }
 
     /// 既存の登録車両へ観測した VIN または OBD 識別子を安全に紐づけた新しいプロフィールを返します。
@@ -216,7 +226,8 @@ nonisolated public struct VehicleProfile: Identifiable, Equatable, Codable, Send
             deletedAt: deletedAt,
             analysisPreferences: analysisPreferences,
             modelCode: modelCode,
-            inspectionDueDate: inspectionDueDate
+            inspectionDueDate: inspectionDueDate,
+            collectsExperimentalPIDs: collectsExperimentalPIDs
         )
     }
 

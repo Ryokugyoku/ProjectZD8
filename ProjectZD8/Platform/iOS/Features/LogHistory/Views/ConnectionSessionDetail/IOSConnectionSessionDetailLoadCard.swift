@@ -25,6 +25,9 @@ struct IOSConnectionSessionDetailLoadCard: View {
             if presentation.isRateDegradedOrHighLoad {
                 degradedNoticeBox
             }
+            if let estimationFootnoteKey = presentation.estimationFootnoteKey {
+                estimationFootnote(key: estimationFootnoteKey)
+            }
         }
         .padding(.vertical, DesignSpacingTokens.xs)
         .accessibilityElement(children: .contain)
@@ -221,6 +224,17 @@ struct IOSConnectionSessionDetailLoadCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-history-load-notice-box")
+    }
+
+    /// Rawログからの遅延推定値であることを伝える控えめな補足注記です。
+    ///
+    /// 責務: 推定値と実測値の差異可能性をセカンダリ色でカード下部に表示します。
+    private func estimationFootnote(key: String) -> some View {
+        Text(LocalizedStringKey(key))
+            .font(DesignTypographyTokens.footnote)
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("ios-history-load-estimated-note")
     }
 }
 #endif

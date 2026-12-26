@@ -35,11 +35,22 @@ nonisolated struct ProductionConnectionSessionAcquisitionConfiguration: Sendable
         formulaCanonicalizationVersion: 1
     )
 
+    /// `.normal` / `.low` の2スロット・インターリーブポーリングへ対応したPhase 6 Production契約です。
+    ///
+    /// polling policy契約はECUヘッダー順整列と非 `.high` 2スロット配分を適用する version 4 です。
+    static let phase6 = ProductionConnectionSessionAcquisitionConfiguration(
+        manifestVersion: 1,
+        schemaContractVersion: 1,
+        pollingPolicyVersion: 4,
+        modelInputManifestVersion: 1,
+        formulaCanonicalizationVersion: 1
+    )
+
     /// 互換性検証で現行 reader が理解できる契約 version 集合です。
     static let supportedContractVersions = SupportedAcquisitionContractVersions(
         manifestVersions: [1],
         schemaContractVersions: [1],
-        pollingPolicyVersions: [2, 3],
+        pollingPolicyVersions: [2, 3, 4],
         modelInputManifestVersions: [1]
     )
 

@@ -186,7 +186,8 @@ final class ProjectZD8DatabaseMigratorLocationTrackSyncTests: XCTestCase {
             "acquisitionLoadHasExtendedHeaderPID",
             "acquisitionLoadActivePIDCount",
             "acquisitionLoadHighFrequencyPIDCount",
-            "acquisitionLoadIsRateDegradedOrHighLoad"
+            "acquisitionLoadIsRateDegradedOrHighLoad",
+            "acquisitionLoadIsEstimatedFromRawLogs"
         ]
         XCTAssertEqual(after.count, before.count)
         for (beforeRow, afterRow) in zip(before, after) {

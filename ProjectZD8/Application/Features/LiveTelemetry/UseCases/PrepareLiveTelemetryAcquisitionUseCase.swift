@@ -13,25 +13,30 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
     private let discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase
     /// 車両単位の共通指標手動採用元選択の保存先です。
     private let metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)?
+    /// 車両単位の実験的（`.experimental`）PID 収集許可フラグを取得する境界です。
+    private let collectsExperimentalPIDs: @MainActor (VehicleID) async throws -> Bool
 
     /// 定義読込、車両別capability読込、対応PID探索のユースケースを固定します。
     ///
-    /// 責務: 取得対象の確定に使うユースケースと採用元設定境界を注入します。
+    /// 責務: 取得対象の確定に使うユースケースと採用元・実験的PID収集境界を注入します。
     /// - Parameters:
     ///   - readMajorPIDs: 数値化可能なPID定義を読み込むユースケース。
     ///   - loadVehicleCapabilities: 車両別の対応PIDを再利用または初回探索するユースケース。
     ///   - discoverSupportedStandardPIDs: 未登録車両でECUが対応を返した標準PIDを求めるユースケース。
     ///   - metricPreferenceRepository: 車両単位の共通指標手動採用元選択の保存先（未設定時は `readMajorPIDs` 側設定または標準優先）。
+    ///   - collectsExperimentalPIDs: 対象車両が実験的PIDを収集するかどうかを返す境界（既定は `false`）。
     init(
         readMajorPIDs: ReadMajorOBDPIDsUseCase,
         loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase?,
         discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase,
-        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil
+        metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
+        collectsExperimentalPIDs: @escaping @MainActor (VehicleID) async throws -> Bool = { _ in false }
     ) {
         self.readMajorPIDs = readMajorPIDs
         self.loadVehicleCapabilities = loadVehicleCapabilities
         self.discoverSupportedStandardPIDs = discoverSupportedStandardPIDs
         self.metricPreferenceRepository = metricPreferenceRepository
+        self.collectsExperimentalPIDs = collectsExperimentalPIDs
     }
 
     /// 取得対象のPID定義とcapabilityを確定します。
@@ -89,12 +94,14 @@ struct PrepareLiveTelemetryAcquisitionUseCase {
         } else {
             nil
         }
+        let collectsExperimental = try await collectsExperimentalPIDs(vehicleID)
         let definitions = try readMajorPIDs.loadDefinitions(
             for: capabilities,
             vehicleModelCode: vehicleModelCode,
             modelYear: modelYear,
             vehicleID: vehicleID,
-            metricPreferences: explicitPreferences
+            metricPreferences: explicitPreferences,
+            collectsExperimentalPIDs: collectsExperimental
         )
         let capabilityByRequest = Dictionary(
             capabilities.map { ($0.id.request, $0) },

@@ -87,6 +87,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
     let acquisitionLoadHighFrequencyPIDCount: Int?
     /// 取得負荷要約: 実測レート低下・高負荷判定フラグです。
     let acquisitionLoadIsRateDegradedOrHighLoad: Bool?
+    /// 取得負荷要約: Rawログからの事後推定値であるかどうかです。
+    let acquisitionLoadIsEstimatedFromRawLogs: Bool?
     /// 拡張PID転送形式v3が必要なセッションかどうかです。
     let requiresExtendedPIDFormat: Bool
 
@@ -138,6 +140,7 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
         acquisitionLoadActivePIDCount = Self.nonNegativeInt(load?.activePIDCount)
         acquisitionLoadHighFrequencyPIDCount = Self.nonNegativeInt(load?.highFrequencyPIDCount)
         acquisitionLoadIsRateDegradedOrHighLoad = load?.isRateDegradedOrHighLoad
+        acquisitionLoadIsEstimatedFromRawLogs = load?.isEstimatedFromRawLogs
         requiresExtendedPIDFormat = session.requiresExtendedPIDFormat
     }
 
@@ -211,7 +214,8 @@ struct ConnectionSessionRecord: Codable, FetchableRecord, PersistableRecord {
             hasExtendedHeaderPID: hasExtendedHeader,
             activePIDCount: activePIDCount,
             highFrequencyPIDCount: highFrequencyPIDCount,
-            isRateDegradedOrHighLoad: isDegraded
+            isRateDegradedOrHighLoad: isDegraded,
+            isEstimatedFromRawLogs: acquisitionLoadIsEstimatedFromRawLogs ?? false
         )
     }
 

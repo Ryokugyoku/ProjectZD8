@@ -29,7 +29,8 @@ final class VehicleProfileIdentifierLinkingTests: XCTestCase {
             deletedAt: nil,
             analysisPreferences: prefs,
             modelCode: "ZC6",
-            inspectionDueDate: inspectionDate
+            inspectionDueDate: inspectionDate,
+            collectsExperimentalPIDs: true
         )
 
         let linked = try unlinked.linkingIdentifiers(
@@ -53,6 +54,7 @@ final class VehicleProfileIdentifierLinkingTests: XCTestCase {
         XCTAssertEqual(linked.analysisPreferences, prefs)
         XCTAssertEqual(linked.modelCode, "ZC6")
         XCTAssertEqual(linked.inspectionDueDate, inspectionDate)
+        XCTAssertTrue(linked.collectsExperimentalPIDs)
 
         let newerDate = Date(timeIntervalSince1970: 2_000)
         let linkedNewer = try unlinked.linkingIdentifiers(vin: nil, obdIdentifier: "obd-only", updatedAt: newerDate)

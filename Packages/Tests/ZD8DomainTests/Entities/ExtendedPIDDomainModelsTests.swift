@@ -94,18 +94,20 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
         XCTAssertEqual(decodedExtendedRaw, extendedRaw)
     }
 
-    /// `OBDPIDPollingPolicy` の3段階（`.high` / `.normal` / `.low`）間引き周期を検証します。
+    /// `OBDPIDPollingPolicy` の3段階（`.high` / `.normal` / `.low`）4周回サイクル間引き周期を検証します。
     ///
-    /// 責務: `.high` 毎周回、`.normal` 8周回ごと、`.low` 32周回ごとの選択を確認します。
+    /// 責務: `tick == 0` 全件、確定後 phase 0 で `.normal` 1件＋`.low` 1件、phase 1 で `.normal` 2件が選択されることを確認します。
     func testThreeTierPollingPolicy() {
         let high = makePollingDef(pid: 0x1029, tier: .high)
-        let normal = makePollingDef(pid: 0x1298, tier: .normal)
+        let normal1 = makePollingDef(pid: 0x1298, tier: .normal)
+        let normal2 = makePollingDef(pid: 0x1299, tier: .normal)
         let low = makePollingDef(pid: 0x10D2, tier: .low)
         let policy = OBDPIDPollingPolicy()
+        let all = [high, normal1, normal2, low]
 
-        XCTAssertEqual(policy.definitionsToPoll(from: [high, normal, low], tick: 1).map(\.pid), [0x1029])
-        XCTAssertEqual(policy.definitionsToPoll(from: [high, normal, low], tick: 8).map(\.pid), [0x1029, 0x1298])
-        XCTAssertEqual(policy.definitionsToPoll(from: [high, normal, low], tick: 32).map(\.pid), [0x1029, 0x1298, 0x10D2])
+        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 0).map(\.pid), [0x1029, 0x1298, 0x1299, 0x10D2])
+        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 1).map(\.pid), [0x1029, 0x1298, 0x10D2])
+        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 2).map(\.pid), [0x1029, 0x1299, 0x1298])
     }
 
     /// `VehicleConnectionMatchingPolicy.normalizedModelCode` と `PublicPIDMasterSyncState` / NRC を検証します。
@@ -140,9 +142,9 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
         XCTAssertEqual(OBDPIDCategory.category(for: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)), .electrical)
     }
 
-    /// メタデータ統合の `requiresExtendedPIDFormat` 論理和と取得互換ポリシー v2/v3、およびバックオフ境界を検証します。
+    /// メタデータ統合の `requiresExtendedPIDFormat` 論理和と取得互換ポリシー v2/v3/v4、およびバックオフ境界を検証します。
     ///
-    /// 責務: v3 フラグが統合で消えず、取得契約バージョン 2/3 が双方互換で `retryAfterUntil` が尊重されることを確認します。
+    /// 責務: v3 フラグが統合で消えず、取得契約バージョン 2/3/4 が互換で未対応 v5 が `.unknown`、`retryAfterUntil` が尊重されることを確認します。
     func testMetadataReconciliationCompatibilityAndBackoffBoundaries() throws {
         let baseDate = Date(timeIntervalSince1970: 1_000)
         var localV2 = ConnectionSession(accountIdentifier: "acc", startedAt: baseDate)
@@ -155,13 +157,45 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
         remoteV3.requiresExtendedPIDFormat = false
         XCTAssertTrue(ConnectionSessionMetadataReconciliationPolicy.reconcile(existing: localV2, transferred: remoteV3).requiresExtendedPIDFormat)
 
-        let supported = SupportedAcquisitionContractVersions(
-            manifestVersions: [1],
-            schemaContractVersions: [1],
-            pollingPolicyVersions: [2, 3],
-            modelInputManifestVersions: [1]
+        let policy = AcquisitionManifestCompatibilityPolicy(
+            supportedVersions: SupportedAcquisitionContractVersions(
+                manifestVersions: [1],
+                schemaContractVersions: [1],
+                pollingPolicyVersions: [2, 3, 4],
+                modelInputManifestVersions: [1]
+            )
         )
-        let policy = AcquisitionManifestCompatibilityPolicy(supportedVersions: supported)
+        let legacyPolicy = AcquisitionManifestCompatibilityPolicy(
+            supportedVersions: SupportedAcquisitionContractVersions(
+                manifestVersions: [1],
+                schemaContractVersions: [1],
+                pollingPolicyVersions: [2, 3],
+                modelInputManifestVersions: [1]
+            )
+        )
+        for version in [2, 3, 4] {
+            let manifest = try makeManifest(pollingPolicyVersion: version)
+            XCTAssertEqual(policy.compatibility(acquired: manifest, candidate: manifest), .exactlyCompatible)
+        }
+        let v4Manifest = try makeManifest(pollingPolicyVersion: 4)
+        XCTAssertEqual(legacyPolicy.compatibility(acquired: v4Manifest, candidate: v4Manifest), .unknown(reasons: [.unknownPollingPolicyVersion]))
+        let v5Manifest = try makeManifest(pollingPolicyVersion: 5)
+        XCTAssertEqual(policy.compatibility(acquired: v5Manifest, candidate: v5Manifest), .unknown(reasons: [.unknownPollingPolicyVersion]))
+
+        let backedOff = PublicPIDMasterSyncState(
+            vehicleModelCode: "ZD8",
+            lastSyncedRevision: 1,
+            lastAttemptedAt: baseDate,
+            retryAfterUntil: baseDate.addingTimeInterval(60)
+        )
+        XCTAssertFalse(backedOff.canAttempt(at: baseDate.addingTimeInterval(59)))
+        XCTAssertTrue(backedOff.canAttempt(at: baseDate.addingTimeInterval(60)))
+    }
+
+    /// 指定された `pollingPolicyVersion` で互換性テスト用のマニフェストを生成します。
+    ///
+    /// 責務: 共通のアプリ・スキーマ・定義スナップショットで指定バージョンのマニフェストを組み立てます。
+    private func makeManifest(pollingPolicyVersion: Int) throws -> ConnectionSessionAcquisitionManifest {
         let appVersion = try AcquisitionApplicationVersion(marketingVersion: "1.0", buildVersion: "1")
         let req = OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)
         let ordered = try OrderedAcquisitionPIDSet(requests: [req])
@@ -175,48 +209,16 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
             unit: "deg",
             validityRange: .notDeclared
         )
-        let v2Manifest = try ConnectionSessionAcquisitionManifest(
+        return try ConnectionSessionAcquisitionManifest(
             manifestVersion: 1,
             applicationVersion: appVersion,
             schemaContractVersion: 1,
-            pollingPolicyVersion: 2,
+            pollingPolicyVersion: pollingPolicyVersion,
             orderedRequestedPIDs: ordered,
             pidDefinitions: [snapshot],
             acquisitionPlatform: .macOS,
             modelInputManifestVersion: 1
         )
-        XCTAssertEqual(policy.compatibility(acquired: v2Manifest, candidate: v2Manifest), .exactlyCompatible)
-        let v3Manifest = try ConnectionSessionAcquisitionManifest(
-            manifestVersion: 1,
-            applicationVersion: appVersion,
-            schemaContractVersion: 1,
-            pollingPolicyVersion: 3,
-            orderedRequestedPIDs: ordered,
-            pidDefinitions: [snapshot],
-            acquisitionPlatform: .macOS,
-            modelInputManifestVersion: 1
-        )
-        XCTAssertEqual(policy.compatibility(acquired: v3Manifest, candidate: v3Manifest), .exactlyCompatible)
-        let v4Manifest = try ConnectionSessionAcquisitionManifest(
-            manifestVersion: 1,
-            applicationVersion: appVersion,
-            schemaContractVersion: 1,
-            pollingPolicyVersion: 4,
-            orderedRequestedPIDs: ordered,
-            pidDefinitions: [snapshot],
-            acquisitionPlatform: .macOS,
-            modelInputManifestVersion: 1
-        )
-        XCTAssertEqual(policy.compatibility(acquired: v4Manifest, candidate: v4Manifest), .unknown(reasons: [.unknownPollingPolicyVersion]))
-
-        let backedOff = PublicPIDMasterSyncState(
-            vehicleModelCode: "ZD8",
-            lastSyncedRevision: 1,
-            lastAttemptedAt: baseDate,
-            retryAfterUntil: baseDate.addingTimeInterval(60)
-        )
-        XCTAssertFalse(backedOff.canAttempt(at: baseDate.addingTimeInterval(59)))
-        XCTAssertTrue(backedOff.canAttempt(at: baseDate.addingTimeInterval(60)))
     }
 
     private func makePollingDef(pid: UInt16, tier: OBDPIDPollingTier) -> OBDPIDDefinition {

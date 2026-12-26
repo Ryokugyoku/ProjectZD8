@@ -37,6 +37,10 @@ struct IOSConnectionHistoryView: View {
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
     /// 走行KPIの操作をApplicationへ通知します。
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+    /// セッション詳細の取得負荷要約の表示状態です。
+    var acquisitionLoadState: ConnectionSessionAcquisitionLoadState = ConnectionSessionAcquisitionLoadState()
+    /// 取得負荷要約の操作をApplicationへ通知します。
+    var sendAcquisitionLoad: (ConnectionSessionAcquisitionLoadAction) -> Void = { _ in }
     /// 指定車両の PID 設定シートを開くコールバックです。
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 実験的 PID（検証用）を表示するかどうかです。
@@ -199,6 +203,8 @@ struct IOSConnectionHistoryView: View {
                 isDeleting: state.deletingSessionID == session.id,
                 drivingKPIState: drivingKPIState,
                 sendDrivingKPI: sendDrivingKPI,
+                acquisitionLoadState: acquisitionLoadState,
+                sendAcquisitionLoad: sendAcquisitionLoad,
                 openVehiclePIDSettings: openVehiclePIDSettings,
                 showsExperimentalPIDs: showsExperimentalPIDs
             )

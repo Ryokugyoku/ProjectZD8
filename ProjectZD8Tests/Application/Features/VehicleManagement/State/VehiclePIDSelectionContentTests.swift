@@ -110,11 +110,20 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
             [.engine, .thermalManagement, .drivetrain, .drivingBehavior, .electrical]
         )
 
-        let load = VehiclePIDSelectionContent.pollingLoadIndicator(from: items)
-        XCTAssertEqual(load.totalEnabledCount, 5)
-        XCTAssertEqual(load.highFrequencyEnabledCount, 1)
-        XCTAssertEqual(load.backgroundExperimentalEnabledCount, 1)
-        XCTAssertFalse(load.isElevatedLoad)
+        let loadExcluded = VehiclePIDSelectionContent.pollingLoadIndicator(from: items)
+        XCTAssertEqual(loadExcluded.totalEnabledCount, 4)
+        XCTAssertEqual(loadExcluded.highFrequencyEnabledCount, 1)
+        XCTAssertEqual(loadExcluded.backgroundExperimentalEnabledCount, 0)
+        XCTAssertFalse(loadExcluded.isElevatedLoad)
+
+        let loadIncluded = VehiclePIDSelectionContent.pollingLoadIndicator(
+            from: items,
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(loadIncluded.totalEnabledCount, 5)
+        XCTAssertEqual(loadIncluded.highFrequencyEnabledCount, 1)
+        XCTAssertEqual(loadIncluded.backgroundExperimentalEnabledCount, 1)
+        XCTAssertFalse(loadIncluded.isElevatedLoad)
     }
 
     /// 同一 `canonicalMetricKey` 重複グループ化・推奨バッジ・セグメント/メニュー分岐・手動採用元切替を検証します。
@@ -357,5 +366,60 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         )
         XCTAssertEqual(group.selectedRequest, verifiedHighPriority.id)
         XCTAssertTrue(group.usesMenuPicker)
+    }
+
+    /// `pollingLoadIndicator` が `collectsExperimentalPIDs` に応じて実験的PIDを除外し、同義指標の `.verified` へフォールバックすることを検証します。
+    ///
+    /// 責務: `false` 時は重複解決前に `.experimental` が除外されて `.verified` が数えられ、`true` 時は手動選択された `.experimental` が数えられることを確認します。
+    func testPollingLoadIndicatorExperimentalFlagAndCanonicalMetricFallback() {
+        let stdVerified = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0xA6),
+            nameKey: "pid.a6",
+            isEnabled: true,
+            vehicleModelCode: nil,
+            category: .drivetrain,
+            canonicalMetricKey: "odometer",
+            verificationStatus: .verified,
+            pollingTier: .normal
+        )
+        let extExperimental = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10E5, header: 0x7A2),
+            nameKey: "pid.10e5",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            category: .drivetrain,
+            canonicalMetricKey: "odometer",
+            verificationStatus: .experimental,
+            pollingTier: .high
+        )
+        let expStandalone = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10CB, header: 0x7A3),
+            nameKey: "pid.10cb",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            category: .electrical,
+            verificationStatus: .experimental,
+            pollingTier: .low
+        )
+        let items = [stdVerified, extExperimental, expStandalone]
+        let prefs = ["odometer": extExperimental.id]
+
+        let excluded = VehiclePIDSelectionContent.pollingLoadIndicator(
+            from: items,
+            preferences: prefs,
+            collectsExperimentalPIDs: false
+        )
+        XCTAssertEqual(excluded.totalEnabledCount, 1)
+        XCTAssertEqual(excluded.highFrequencyEnabledCount, 0)
+        XCTAssertEqual(excluded.backgroundExperimentalEnabledCount, 0)
+
+        let included = VehiclePIDSelectionContent.pollingLoadIndicator(
+            from: items,
+            preferences: prefs,
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(included.totalEnabledCount, 2)
+        XCTAssertEqual(included.highFrequencyEnabledCount, 1)
+        XCTAssertEqual(included.backgroundExperimentalEnabledCount, 2)
     }
 }

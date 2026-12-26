@@ -30,6 +30,10 @@ struct IOSConnectionSessionDetailView: View {
     var drivingKPIState: ConnectionSessionDrivingKPIState = ConnectionSessionDrivingKPIState()
     /// 走行KPIの操作をApplicationへ通知します。
     var sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
+    /// セッション詳細の取得負荷要約の表示状態です。
+    var acquisitionLoadState: ConnectionSessionAcquisitionLoadState = ConnectionSessionAcquisitionLoadState()
+    /// 取得負荷要約の操作をApplicationへ通知します。
+    var sendAcquisitionLoad: (ConnectionSessionAcquisitionLoadAction) -> Void = { _ in }
     /// 指定車両の PID 設定シートを開くコールバックです。
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 実験的 PID（検証用）を表示するかどうかです。
@@ -61,6 +65,28 @@ struct IOSConnectionSessionDetailView: View {
         )
     }
 
+    /// 取得負荷要約の再読込トリガーを組み立てます。
+    private var acquisitionLoadTaskID: AcquisitionLoadTaskID {
+        AcquisitionLoadTaskID(
+            sessionID: session.id,
+            localState: session.rawLogSummary.localState,
+            isEnded: session.endedAt != nil,
+            hasLoadSummary: session.acquisitionLoadSummary != nil,
+            recordCount: session.rawLogSummary.recordCount
+        )
+    }
+
+    /// 遅延推定モデルが算出した取得負荷要約を現在のセッションへ反映した表示用セッションを返します。
+    private var resolvedSessionForAcquisitionLoad: ConnectionSession {
+        guard acquisitionLoadState.sessionID == session.id,
+              case let .loaded(summary) = acquisitionLoadState.phase else {
+            return session
+        }
+        var resolved = session
+        resolved.acquisitionLoadSummary = summary
+        return resolved
+    }
+
     /// Rawログの来歴・セッション指標・解析導線・削除操作を `.insetGrouped` で提供します。
     ///
     /// 責務: 1件の接続セッションをiPhoneとCloudKitの保管状態へ分けて描画し、解析画面戻り時に再読込します。
@@ -79,9 +105,11 @@ struct IOSConnectionSessionDetailView: View {
             .fullScreenCover(isPresented: isRouteMapExpanded) { routeMapSheet }
             .task(id: session.id) { sendDrivingRoute(.sessionShown(session)) }
             .task(id: drivingKPITaskTrigger) { sendDrivingKPI(.sessionShown(session)) }
+            .task(id: acquisitionLoadTaskID) { sendAcquisitionLoad(.sessionShown(session)) }
             .onDisappear {
                 sendDrivingRoute(.sessionHidden(session.id))
                 sendDrivingKPI(.sessionHidden(session.id))
+                sendAcquisitionLoad(.sessionHidden(session.id))
             }
             .alert(
                 "analysis.download.confirm.title",
@@ -179,7 +207,10 @@ struct IOSConnectionSessionDetailView: View {
     /// 取得負荷と実測更新レートの振り返りセクションです。未計測時は非表示にします。
     @ViewBuilder
     private var acquisitionLoadSection: some View {
-        if let presentation = ConnectionSessionDetailLoadPresentation.make(from: session, locale: locale) {
+        if let presentation = ConnectionSessionDetailLoadPresentation.make(
+            from: resolvedSessionForAcquisitionLoad,
+            locale: locale
+        ) {
             Section(LocalizedStringKey(presentation.sectionTitleKey)) {
                 IOSConnectionSessionDetailLoadCard(
                     presentation: presentation,
@@ -268,6 +299,20 @@ struct IOSConnectionSessionDetailView: View {
         let hasEnded: Bool
         /// 走行KPIが集計済みかどうかです。
         let hasDrivingKPI: Bool
+    }
+
+    /// 取得負荷要約の `.task(id:)` 再評価トリガー（M-6 準拠）を表す等価キーです。
+    private struct AcquisitionLoadTaskID: Equatable {
+        /// セッションIDです。
+        let sessionID: ConnectionSessionID
+        /// 端末内のRawログ保持状態です（`.removed` → `.available` 復元検知用）。
+        let localState: ConnectionSessionLocalRawState
+        /// セッションが終了確定済みかどうかです。
+        let isEnded: Bool
+        /// セッションに取得負荷要約が保存済みかどうかです。
+        let hasLoadSummary: Bool
+        /// ローカルRawログの記録件数です（復元境界での件数変化検知用）。
+        let recordCount: Int64
     }
 }
 #endif

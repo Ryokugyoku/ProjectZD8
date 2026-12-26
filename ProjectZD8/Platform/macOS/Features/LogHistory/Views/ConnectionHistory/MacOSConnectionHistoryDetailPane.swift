@@ -22,6 +22,10 @@ struct MacOSConnectionHistoryDetailPane: View {
     let drivingKPIState: ConnectionSessionDrivingKPIState
     /// 走行KPIの操作を Application へ通知します。
     let sendDrivingKPI: (ConnectionSessionDrivingKPIAction) -> Void
+    /// セッション詳細の取得負荷要約の表示状態です。
+    let acquisitionLoadState: ConnectionSessionAcquisitionLoadState
+    /// 取得負荷要約の操作を Application へ通知します。
+    let sendAcquisitionLoad: (ConnectionSessionAcquisitionLoadAction) -> Void
     /// PID 解析画面の走行ルート（色分けとグラフ連動）の表示状態です。
     let routeAnalysisState: RouteAnalysisState
     /// 解析画面の走行ルートの操作を Application へ通知します。
@@ -52,6 +56,8 @@ struct MacOSConnectionHistoryDetailPane: View {
                 sendDrivingRoute: sendDrivingRoute,
                 drivingKPIState: drivingKPIState,
                 sendDrivingKPI: sendDrivingKPI,
+                acquisitionLoadState: acquisitionLoadState,
+                sendAcquisitionLoad: sendAcquisitionLoad,
                 routeAnalysisState: routeAnalysisState,
                 sendRouteAnalysis: sendRouteAnalysis,
                 roadRegulationReviewState: roadRegulationReviewState,

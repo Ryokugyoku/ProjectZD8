@@ -121,10 +121,10 @@ final class PrepareLiveTelemetryAcquisitionUseCaseTests: XCTestCase {
         XCTAssertEqual(telemetry.endSessionCount, 1)
     }
 
-    /// 取得準備が `metricPreferenceRepository` の手動採用元選択を適用し、`.experimental` PID も収集対象に残すことを検証します。
+    /// 取得準備が `metricPreferenceRepository` の手動採用元選択と `collectsExperimentalPIDs` クロージャの真偽を正確に反映することを検証します。
     ///
-    /// 責務: 表示設定とは無関係に手動採用元選択が定義・capability双方へ反映され、実験的PIDも裏収集されることを確認します。
-    func testAppliesMetricPreferenceRepositoryAndRetainsExperimentalInCollection() async throws {
+    /// 責務: 既定（`false`）では `.experimental` が除外され、`true` を返す車両では手動採用元と `.experimental` の双方が収集対象に入ることを確認します。
+    func testAppliesMetricPreferenceRepositoryAndCollectsExperimentalFlag() async throws {
         let stdOdo = OBDPIDDefinition(
             service: 0x01, pid: 0xA6, canonicalMetricKey: "odometer",
             nameKey: "pid.a6", requiredByteCount: 4, formula: "(A*16777216+B*65536+C*256+D)/10",
@@ -155,7 +155,8 @@ final class PrepareLiveTelemetryAcquisitionUseCaseTests: XCTestCase {
             )
         ])
         let telemetry = ScriptedOBDPIDTelemetryFake()
-        let useCase = PrepareLiveTelemetryAcquisitionUseCase(
+
+        let disabledUseCase = PrepareLiveTelemetryAcquisitionUseCase(
             readMajorPIDs: ReadMajorOBDPIDsUseCase(
                 definitionRepository: StubOBDPIDDefinitionRepository(definitions: catalog),
                 telemetry: telemetry
@@ -167,13 +168,70 @@ final class PrepareLiveTelemetryAcquisitionUseCaseTests: XCTestCase {
             discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
             metricPreferenceRepository: prefRepo
         )
-
-        let prepared = try await useCase.execute(
+        let disabledPrepared = try await disabledUseCase.execute(
             vehicle: .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: "ZD8"),
             endpoint: LiveTelemetryTestDefinitions.endpoint
         )
-        XCTAssertEqual(prepared.definitions.map(\.request), [zd8Odo.request, experimental.request])
-        XCTAssertEqual(prepared.capabilities.map(\.request), [zd8Odo.request, experimental.request])
+        XCTAssertEqual(disabledPrepared.definitions.map(\.request), [zd8Odo.request])
+        XCTAssertEqual(disabledPrepared.capabilities.map(\.request), [zd8Odo.request])
+
+        var capturedVehicleID: VehicleID?
+        let enabledUseCase = PrepareLiveTelemetryAcquisitionUseCase(
+            readMajorPIDs: ReadMajorOBDPIDsUseCase(
+                definitionRepository: StubOBDPIDDefinitionRepository(definitions: catalog),
+                telemetry: telemetry
+            ),
+            loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase(
+                repository: StubVehiclePIDCapabilityRepository(capabilities: capabilities),
+                telemetry: telemetry
+            ),
+            discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
+            metricPreferenceRepository: prefRepo,
+            collectsExperimentalPIDs: { vehicleID in
+                capturedVehicleID = vehicleID
+                return true
+            }
+        )
+        let enabledPrepared = try await enabledUseCase.execute(
+            vehicle: .registered(LiveTelemetryTestDefinitions.vehicleID, vehicleModelCode: "ZD8"),
+            endpoint: LiveTelemetryTestDefinitions.endpoint
+        )
+        XCTAssertEqual(capturedVehicleID, LiveTelemetryTestDefinitions.vehicleID)
+        XCTAssertEqual(enabledPrepared.definitions.map(\.request), [zd8Odo.request, experimental.request])
+        XCTAssertEqual(enabledPrepared.capabilities.map(\.request), [zd8Odo.request, experimental.request])
+    }
+
+    /// `collectsExperimentalPIDs` クロージャの失敗が握りつぶされず呼び出し元へ伝播することを検証します。
+    ///
+    /// 責務: 車両設定取得失敗を `false` 扱いに丸めずエラー伝播することを確認します。
+    func testCollectsExperimentalPIDsFailurePropagatesWithoutSwallowing() async {
+        enum StubError: Error, Equatable {
+            case profileReadFailed
+        }
+
+        let catalog = LiveTelemetryTestDefinitions.standard([0x0C])
+        let telemetry = ScriptedOBDPIDTelemetryFake()
+        let useCase = PrepareLiveTelemetryAcquisitionUseCase(
+            readMajorPIDs: ReadMajorOBDPIDsUseCase(
+                definitionRepository: StubOBDPIDDefinitionRepository(definitions: catalog),
+                telemetry: telemetry
+            ),
+            loadVehicleCapabilities: LoadVehiclePIDCapabilitiesUseCase(
+                repository: StubVehiclePIDCapabilityRepository(
+                    capabilities: catalog.map { StubVehiclePIDCapabilityRepository.capability($0, enabled: true) }
+                ),
+                telemetry: telemetry
+            ),
+            discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
+            collectsExperimentalPIDs: { _ in throw StubError.profileReadFailed }
+        )
+
+        do {
+            _ = try await execute(useCase)
+            XCTFail("collectsExperimentalPIDs のエラーが握りつぶされました")
+        } catch {
+            XCTAssertEqual(error as? StubError, .profileReadFailed)
+        }
     }
 
     /// 保存済みcapabilityを使う取得準備を生成します。

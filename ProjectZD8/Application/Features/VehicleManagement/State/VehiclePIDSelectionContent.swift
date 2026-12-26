@@ -49,16 +49,20 @@ enum VehiclePIDSelectionContent {
 
     /// 上部負荷インジケータ用の実数サマリーを算出します。
     ///
-    /// 責務: `showsExperimentalPIDs` の表示設定に左右されず、重複解決後の実効有効件数・`.high` 件数・裏収集実験件数を算出します。
+    /// 責務: 重複解決前に実験的PIDの収集許可を反映して除外した上で、実効有効件数・`.high` 件数・実験件数を算出します。
     /// - Parameters:
     ///   - items: 車両の対応 PID 項目一覧。
     ///   - preferences: 車両に保存された `canonicalMetricKey` ごとの採用元辞書。
+    ///   - collectsExperimentalPIDs: `.experimental` 項目を収集・負荷算出に含めるかどうか（既定は `false`）。
     /// - Returns: 実数のみで構成された負荷インジケータ。
     static func pollingLoadIndicator(
         from items: [VehiclePIDSelectionItem],
-        preferences: [String: OBDPIDRequest] = [:]
+        preferences: [String: OBDPIDRequest] = [:],
+        collectsExperimentalPIDs: Bool = false
     ) -> VehiclePIDPollingLoadIndicator {
-        let enabled = items.filter(\.isEnabled)
+        let enabled = items.filter {
+            $0.isEnabled && (collectsExperimentalPIDs || $0.verificationStatus != .experimental)
+        }
         let effective = effectiveEnabledItems(from: enabled, preferences: preferences)
         let highCount = effective.filter { $0.pollingTier == .high }.count
         let experimentalCount = effective.filter { $0.verificationStatus == .experimental }.count

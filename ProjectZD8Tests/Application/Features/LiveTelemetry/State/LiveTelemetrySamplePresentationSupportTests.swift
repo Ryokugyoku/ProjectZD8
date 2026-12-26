@@ -69,6 +69,42 @@ final class LiveTelemetrySamplePresentationSupportTests: XCTestCase {
         XCTAssertEqual(ordered.last?.request, unknown.request)
     }
 
+    /// `ordered` が `tick == 0` のティアおよびECUヘッダー順整列に沿ってサンプルを並べることを検証します。
+    ///
+    /// 責務: `.high` → `.normal` → `.low` の各ティア内で `(header ?? 0, responseHeader ?? 0, service, pid)` 順となることを確認します。
+    func testOrderedFollowsTickZeroHeaderSortWithinTiers() {
+        let stdNormal = LiveTelemetryTestDefinitions.standard(0x05)
+        let ecu7E0Normal = OBDPIDDefinition(
+            service: 0x22, pid: 0x0010, header: 0x7E0, responseHeader: 0x7E8,
+            nameKey: "pid.7e0", requiredByteCount: 1, formula: "A", unit: "u",
+            minimumValue: nil, maximumValue: nil, pollingTier: .normal, sourceURI: "test://7e0", revision: 1
+        )
+        let ecu7A2Normal = OBDPIDDefinition(
+            service: 0x22, pid: 0x1029, header: 0x7A2, responseHeader: 0x7AA,
+            nameKey: "pid.7a2", requiredByteCount: 1, formula: "A", unit: "u",
+            minimumValue: nil, maximumValue: nil, pollingTier: .normal, sourceURI: "test://7a2", revision: 1
+        )
+        let stdHigh = LiveTelemetryTestDefinitions.standard(0x0C)
+        let defs = [ecu7E0Normal, stdNormal, ecu7A2Normal, stdHigh]
+
+        let samples = [
+            OBDPIDSample(request: ecu7E0Normal.request, nameKey: "7e0", value: 1, unit: "u", observedAt: Date(timeIntervalSince1970: 100)),
+            OBDPIDSample(request: ecu7A2Normal.request, nameKey: "7a2", value: 2, unit: "u", observedAt: Date(timeIntervalSince1970: 100)),
+            OBDPIDSample(request: stdNormal.request, nameKey: "std", value: 3, unit: "u", observedAt: Date(timeIntervalSince1970: 100)),
+            OBDPIDSample(request: stdHigh.request, nameKey: "high", value: 4, unit: "u", observedAt: Date(timeIntervalSince1970: 100))
+        ]
+
+        let ordered = LiveTelemetrySamplePresentationSupport.ordered(
+            samples,
+            supportedDefinitions: defs,
+            pollingPolicy: OBDPIDPollingPolicy()
+        )
+        XCTAssertEqual(
+            ordered.map(\.request),
+            [stdHigh.request, stdNormal.request, ecu7A2Normal.request, ecu7E0Normal.request]
+        )
+    }
+
     /// `resetDisplayMetrics` が `clearConnectionContext` の真偽に応じて表示メトリクスまたは接続コンテキスト全体を初期化することを検証します。
     ///
     /// 責務: 車両更新再起動（`false`）とサインアウト（`true`）の双方で残留表示が消去されることを確認します。

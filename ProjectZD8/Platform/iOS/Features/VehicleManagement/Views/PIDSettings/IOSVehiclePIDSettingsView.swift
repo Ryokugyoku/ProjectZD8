@@ -24,15 +24,25 @@ struct IOSVehiclePIDSettingsView: View {
     let isConnectionActive: Bool
     /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
     let changeShowsExperimentalPIDs: (Bool) -> Void
+    /// 対象車両で実験的 PID の収集（探索・収集モード）を有効にするかどうかです。
+    let collectsExperimentalPIDs: Bool
+    /// 収集モードの永続化保存を親画面へ要求するクロージャです。
+    let changeCollectsExperimentalPIDs: (
+        @MainActor (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
+    )?
 
     /// 名称または Service/PID を探す検索文字列です。
     @State private var query = ""
     /// 一覧へ適用する収集状態条件です。
     @State private var filter: VehiclePIDSelectionContent.FilterOption = .all
+    /// 収集モードの永続化保存が進行中かどうかです。
+    @State private var isSavingCollectionMode = false
+    /// 収集モードの保存失敗時にシート内へ表示するローカライズエラーキーです。
+    @State private var collectionModeErrorKey: String?
     /// ローカライズ検索に追従する環境のロケールです。
     @Environment(\.locale) private var locale
 
-    /// 既存呼び出し互換を保ちつつ 5 系統・重複・負荷・再探索設定を初期化します。
+    /// 既存呼び出し互換を保ちつつ 5 系統・重複・負荷・再探索・収集モード設定を初期化します。
     ///
     /// 責務: AppShell / Garage からの追加状態とコールバックをデフォルト引数付きで受け取ります。
     init(
@@ -45,7 +55,11 @@ struct IOSVehiclePIDSettingsView: View {
         pidReprobeNoticeKey: String? = nil,
         showsExperimentalPIDs: Bool = false,
         isConnectionActive: Bool = false,
-        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
+        collectsExperimentalPIDs: Bool = false,
+        changeCollectsExperimentalPIDs: (
+            @MainActor (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
+        )? = nil
     ) {
         self.items = items
         self.send = send
@@ -57,6 +71,8 @@ struct IOSVehiclePIDSettingsView: View {
         self.showsExperimentalPIDs = showsExperimentalPIDs
         self.isConnectionActive = isConnectionActive
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+        self.collectsExperimentalPIDs = collectsExperimentalPIDs
+        self.changeCollectsExperimentalPIDs = changeCollectsExperimentalPIDs
     }
 
     /// 負荷概要、再探索操作、5 系統カテゴリ別 PID 一覧を `.insetGrouped` で提供します。
@@ -65,7 +81,8 @@ struct IOSVehiclePIDSettingsView: View {
     var body: some View {
         let loadIndicator = VehiclePIDSelectionContent.pollingLoadIndicator(
             from: items,
-            preferences: metricPreferences
+            preferences: metricPreferences,
+            collectsExperimentalPIDs: collectsExperimentalPIDs
         )
         let sections = categorizedSections
 
@@ -76,7 +93,11 @@ struct IOSVehiclePIDSettingsView: View {
                     totalItemCount: items.count,
                     filter: $filter,
                     showsExperimentalPIDs: showsExperimentalPIDs,
-                    changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
+                    changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
+                    collectsExperimentalPIDs: collectsExperimentalPIDs,
+                    isSavingCollectionMode: isSavingCollectionMode,
+                    collectionModeErrorKey: collectionModeErrorKey,
+                    changeCollectsExperimentalPIDs: updateCollectionMode
                 )
                 IOSVehiclePIDSettingsReprobeSection(
                     vehicleID: vehicleID,
@@ -173,6 +194,38 @@ struct IOSVehiclePIDSettingsView: View {
             showsExperimentalPIDs: showsExperimentalPIDs,
             localizedName: VehiclePIDSettingsPresentation.localizedNameResolver(for: locale)
         )
+    }
+
+    /// 収集モードの切替要求を保存処理へ引き渡し、結果をインライン状態へ反映します。
+    ///
+    /// 責務: 二重送信を防ぎ、失敗時は `collectsExperimentalPIDs` を先行変更せずエラーキーを設定します。
+    /// - Parameter isEnabled: 変更後の収集モード（探索・収集時は `true`）。
+    private func updateCollectionMode(_ isEnabled: Bool) {
+        guard isEnabled != collectsExperimentalPIDs, !isSavingCollectionMode else { return }
+        isSavingCollectionMode = true
+        collectionModeErrorKey = nil
+
+        let handleResult: @MainActor (Result<VehicleProfile, any Error>) -> Void = { result in
+            isSavingCollectionMode = false
+            switch result {
+            case .success:
+                collectionModeErrorKey = nil
+            case .failure:
+                collectionModeErrorKey = "garage.pid_settings.collection_mode.save_error"
+            }
+        }
+
+        if let changeCollectsExperimentalPIDs {
+            changeCollectsExperimentalPIDs(isEnabled, handleResult)
+        } else if let vehicleID {
+            send(.experimentalCollectionUpdated(
+                vehicleID: vehicleID,
+                isEnabled: isEnabled,
+                completion: handleResult
+            ))
+        } else {
+            handleResult(.failure(VehicleAnalysisPreferencesUpdateError.vehicleNotFound))
+        }
     }
 }
 #endif
