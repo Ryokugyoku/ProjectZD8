@@ -1,0 +1,30 @@
+# CodeScope プロジェクト解析設定（ProjectZD8 / RevTorque Insight）
+default_profile = "full"
+default_base_branch = "main"
+enabled_tools = [
+  "opengrep",
+  "gitleaks",
+  "osv_scanner",
+  "trivy",
+  "jscpd",
+  "swift_lint",
+]
+excluded_dirs = [
+  ".git",
+  ".build",
+  ".swiftpm",
+  "DerivedData",
+  "build",
+  "__pycache__",
+  ".pytest_cache",
+]
+
+[quality_gate]
+name = "ProjectZD8 Integrated Gate"
+required_tool_keys = ["gitleaks", "opengrep", "osv_scanner", "swift_lint"]
+
+[[quality_gate.conditions]]
+metric = "new_blocker_findings"
+operator = "greater_than"
+fail_threshold = 0.0
+new_code_only = true

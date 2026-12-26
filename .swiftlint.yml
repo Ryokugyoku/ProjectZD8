@@ -1,0 +1,34 @@
+# ProjectZD8 SwiftLint 設定（性能影響・安全・バグ防止ルールに限定）
+# ※スタイル・命名・行長はノイズ低減のため対象外。
+# ※サイズ・複雑度は CI の Tools/CodeMetrics/check_swift_metrics.py で管理。
+
+included:
+  - ProjectZD8
+  - RecordingSessionLiveActivity
+  - Packages/Sources
+
+only_rules:
+  # 性能系
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - empty_count
+  - first_where
+  - last_where
+  - reduce_into
+  - sorted_first_last
+  - flatmap_over_map_reduce
+  # 安全・バグ防止系
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - class_delegate_protocol
+  - weak_delegate
+  - duplicate_enum_cases
+  - duplicate_imports
+  - identical_operands
+  - unused_capture_list
+  - unused_setter_value
+  - unowned_variable_capture
+  - strong_iboutlet
