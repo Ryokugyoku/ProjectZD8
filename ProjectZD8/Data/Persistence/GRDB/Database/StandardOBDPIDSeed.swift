@@ -169,9 +169,46 @@ enum StandardOBDPIDSeed {
         _ minimumValue: Double,
         _ maximumValue: Double
     ) -> OBDPIDDefinition {
+        makeDefinition(
+            pid: pid,
+            requiredByteCount: requiredByteCount,
+            formula: formula,
+            unit: unit,
+            minimumValue: minimumValue,
+            maximumValue: maximumValue
+        )
+    }
+
+    /// 名称は掲載済みだが安全な単一数式を確認できないPIDを生成します。
+    ///
+    /// 責務: 1件の掲載PIDを推測した変換式を持たないカタログ定義へ変換します。
+    /// - Parameter pid: Service 01内のPID番号。
+    /// - Returns: 数式未確認の表示用PID定義。
+    private static func metadataOnlyDefinition(_ pid: UInt8) -> OBDPIDDefinition {
+        makeDefinition(
+            pid: pid,
+            requiredByteCount: nil,
+            formula: nil,
+            unit: "",
+            minimumValue: nil,
+            maximumValue: nil
+        )
+    }
+
+    /// Service 01 PIDの共通永続化定義を生成します。
+    ///
+    /// 責務: 既知標準カテゴリ判定および未確認PIDの `nil` 化・ヘルプキー割り当てを一貫して構築します。
+    private static func makeDefinition(
+        pid: UInt8,
+        requiredByteCount: Int?,
+        formula: String?,
+        unit: String,
+        minimumValue: Double?,
+        maximumValue: Double?
+    ) -> OBDPIDDefinition {
         let request = OBDPIDRequest(service: 0x01, pid: UInt16(pid))
-        let resolvedCategory = OBDPIDCategory.category(for: request)
-        let categoryKey = resolvedCategory.rawValue
+        let resolvedCategory = OBDPIDCategory.knownCategory(for: request)
+        let helpCategoryKey = resolvedCategory?.rawValue ?? "unconfirmed"
         return OBDPIDDefinition(
             service: 0x01,
             pid: UInt16(pid),
@@ -184,39 +221,11 @@ enum StandardOBDPIDSeed {
             minimumValue: minimumValue,
             maximumValue: maximumValue,
             sourceURI: sourceURI,
-            revision: 4,
-            summaryKey: "obd.pid.help.\(categoryKey).summary",
-            highValueKey: "obd.pid.help.\(categoryKey).high",
-            lowValueKey: "obd.pid.help.\(categoryKey).low",
-            correlationKey: "obd.pid.help.\(categoryKey).correlation"
-        )
-    }
-
-    /// 名称は掲載済みだが安全な単一数式を確認できないPIDを生成します。
-    ///
-    /// 責務: 1件の掲載PIDを推測した変換式を持たないカタログ定義へ変換します。
-    /// - Parameter pid: Service 01内のPID番号。
-    /// - Returns: 数式未確認の表示用PID定義。
-    private static func metadataOnlyDefinition(_ pid: UInt8) -> OBDPIDDefinition {
-        let resolvedCategory = OBDPIDCategory.category(for: .init(service: 0x01, pid: UInt16(pid)))
-        let categoryKey = resolvedCategory.rawValue
-        return OBDPIDDefinition(
-            service: 0x01,
-            pid: UInt16(pid),
-            canonicalMetricKey: canonicalMetricKeys[pid],
-            category: resolvedCategory,
-            nameKey: String(format: "obd.pid.01.%02X.name", pid),
-            requiredByteCount: nil,
-            formula: nil,
-            unit: "",
-            minimumValue: nil,
-            maximumValue: nil,
-            sourceURI: sourceURI,
-            revision: 4,
-            summaryKey: "obd.pid.help.\(categoryKey).summary",
-            highValueKey: "obd.pid.help.\(categoryKey).high",
-            lowValueKey: "obd.pid.help.\(categoryKey).low",
-            correlationKey: "obd.pid.help.\(categoryKey).correlation"
+            revision: 5,
+            summaryKey: "obd.pid.help.\(helpCategoryKey).summary",
+            highValueKey: "obd.pid.help.\(helpCategoryKey).high",
+            lowValueKey: "obd.pid.help.\(helpCategoryKey).low",
+            correlationKey: "obd.pid.help.\(helpCategoryKey).correlation"
         )
     }
 

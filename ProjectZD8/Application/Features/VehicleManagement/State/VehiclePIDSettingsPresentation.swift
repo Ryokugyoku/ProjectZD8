@@ -19,6 +19,15 @@ enum VehiclePIDSettingsPresentation {
         case notice(String)
     }
 
+    /// PID 設定画面カテゴリの SF Symbol 名を返します。
+    ///
+    /// 責務: `LiveTelemetry` への Feature 間依存を持たずに、5 系統およびその他・未分類に対応するアイコン名を自己完結で返します。
+    /// - Parameter category: シンボルを取得する PID 設定カテゴリ。
+    /// - Returns: カテゴリに対応する SF Symbol 名。
+    static func categorySymbol(for category: VehiclePIDSettingsCategory) -> String {
+        category.symbolName
+    }
+
     /// Service/PID/ヘッダー要求をピッカー向けの短い 16 進識別子へ変換します。
     ///
     /// 責務: 標準 1 バイト PID は `01:0C`、拡張 2 バイト DID は `22:1029`、ヘッダー付きは `7B0·22:1029` へ整形します。

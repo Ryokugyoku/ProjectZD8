@@ -121,6 +121,178 @@ final class OBDPIDCategoryResolverTests: XCTestCase {
         XCTAssertEqual(OBDPIDCategory.category(for: OBDPIDRequest(service: 0x21, pid: 0x17)), .electrical)
     }
 
+    /// `resolveOptional(for:)` のインスタンス＆静的呼び出しで3段優先順と `nil` 返却を検証します。
+    ///
+    /// 責務: ①カタログ一致 → ②明示カテゴリ → ③既知標準表 → `nil` の各段階と未分類境界を確認します。
+    func testResolveOptionalThreeStageFallbackWithInstanceAndStatic() {
+        // ① カタログ一致は明示カテゴリおよび標準PID表を上書きする
+        let catalogOverrides = makeDefinition(
+            service: 0x01,
+            pid: 0x05,
+            canonicalMetricKey: CanonicalMetricKey.steeringAngle.rawValue,
+            category: .electrical
+        )
+        XCTAssertEqual(resolver.resolveOptional(for: catalogOverrides), .drivingBehavior)
+        XCTAssertEqual(OBDPIDCategoryResolver.resolveOptional(for: catalogOverrides), .drivingBehavior)
+
+        // ② カタログ未一致時は明示カテゴリを優先する（Service 0x22 や標準PID上書き）
+        let explicitNonStandard = makeDefinition(
+            service: 0x22,
+            pid: 0x1099,
+            header: 0x7A2,
+            modelCode: "ZD8",
+            canonicalMetricKey: "unknown_metric_key",
+            category: .drivetrain
+        )
+        XCTAssertEqual(resolver.resolveOptional(for: explicitNonStandard), .drivetrain)
+        XCTAssertEqual(OBDPIDCategoryResolver.resolveOptional(for: explicitNonStandard), .drivetrain)
+
+        // ③ 明示カテゴリが nil の場合は既知の Service 0x01 標準PID表にフォールバックする
+        let knownStandard = makeDefinition(service: 0x01, pid: 0x67, canonicalMetricKey: nil, category: nil)
+        XCTAssertEqual(resolver.resolveOptional(for: knownStandard), .thermalManagement)
+        XCTAssertEqual(OBDPIDCategoryResolver.resolveOptional(for: knownStandard), .thermalManagement)
+
+        // ④ 未確認 0x01 や非 0x01（明示カテゴリなし・カタログなし）は nil を返す
+        let unconfirmedStandard = makeDefinition(service: 0x01, pid: 0x00, canonicalMetricKey: nil, category: nil)
+        XCTAssertNil(resolver.resolveOptional(for: unconfirmedStandard))
+        XCTAssertNil(OBDPIDCategoryResolver.resolveOptional(for: unconfirmedStandard))
+
+        let uncategorizedService22 = makeDefinition(
+            service: 0x22,
+            pid: 0x1099,
+            header: 0x7A2,
+            modelCode: "ZD8",
+            canonicalMetricKey: nil,
+            category: nil
+        )
+        XCTAssertNil(resolver.resolveOptional(for: uncategorizedService22))
+        XCTAssertNil(OBDPIDCategoryResolver.resolveOptional(for: uncategorizedService22))
+    }
+
+    /// `resolveOptional(canonicalMetricKey:explicitCategory:request:)` の空白・未知キー処理を検証します。
+    ///
+    /// 責務: 前後空白付き登録キーが第1段で解決され、空白のみ・空文字・未知キーは第2/3段または `nil` へ進むことを確認します。
+    func testResolveOptionalWithExplicitParametersAndBlankOrUnknownKeys() {
+        let knownReq = OBDPIDRequest(service: 0x01, pid: 0x0C)
+        let unknownReq = OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7A2)
+
+        XCTAssertEqual(
+            OBDPIDCategoryResolver.resolveOptional(
+                canonicalMetricKey: "  at_fluid_temperature \n",
+                explicitCategory: .electrical,
+                request: knownReq
+            ),
+            .thermalManagement
+        )
+
+        for fallbackKey in [nil, "", "   ", "custom_unregistered_key"] {
+            XCTAssertEqual(
+                OBDPIDCategoryResolver.resolveOptional(
+                    canonicalMetricKey: fallbackKey,
+                    explicitCategory: .drivingBehavior,
+                    request: unknownReq
+                ),
+                .drivingBehavior
+            )
+            XCTAssertEqual(
+                OBDPIDCategoryResolver.resolveOptional(
+                    canonicalMetricKey: fallbackKey,
+                    explicitCategory: nil,
+                    request: knownReq
+                ),
+                .engine
+            )
+            XCTAssertNil(
+                OBDPIDCategoryResolver.resolveOptional(
+                    canonicalMetricKey: fallbackKey,
+                    explicitCategory: nil,
+                    request: unknownReq
+                )
+            )
+        }
+    }
+
+    /// `OBDPIDCategory.knownCategory(for:)` の真の `.electrical` 13件と他3系統代表値を検証します。
+    ///
+    /// 責務: 電装・ヘルス系統の厳密な13 PIDおよびエンジン・熱・駆動系統の代表PIDが正しく解決されることを確認します。
+    func testKnownCategoryCoversElectrical13AndRepresentativeCategories() {
+        let electricalPIDs: [UInt16] = [
+            0x1F, 0x21, 0x2F, 0x30, 0x31, 0x33, 0x42,
+            0x46, 0x4D, 0x4E, 0x52, 0x5B, 0xA6
+        ]
+        XCTAssertEqual(electricalPIDs.count, 13)
+        for pid in electricalPIDs {
+            XCTAssertEqual(
+                OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x01, pid: pid)),
+                .electrical,
+                String(format: "0x%02X should be .electrical", pid)
+            )
+        }
+
+        let representatives: [(UInt16, OBDPIDCategory?)] = [
+            (0x04, .engine), (0x05, .thermalManagement), (0x06, .engine), (0x0B, .engine),
+            (0x0C, .engine), (0x0D, .drivetrain), (0x0F, .thermalManagement),
+            (0x1B, .engine), (0x1C, nil), (0x24, .engine),
+            (0x3B, .engine), (0x3C, .thermalManagement), (0x3F, .thermalManagement), (0x40, nil),
+            (0x46, .electrical), (0x47, .drivetrain), (0x4C, .drivetrain), (0x4D, .electrical),
+            (0x5B, .electrical), (0x5C, .thermalManagement), (0x5D, .engine),
+            (0x63, .engine), (0x67, .thermalManagement), (0x78, .thermalManagement),
+            (0x79, .thermalManagement), (0x7B, nil), (0x7C, .thermalManagement), (0x7D, nil),
+            (0xA2, .engine), (0xA4, .drivetrain)
+        ]
+        for (pid, expected) in representatives {
+            XCTAssertEqual(
+                OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x01, pid: pid)),
+                expected,
+                String(format: "0x%02X mismatch", pid)
+            )
+        }
+    }
+
+    /// `OBDPIDCategory.knownCategory(for:)` が未確認・非標準要求で `nil` を返す境界を検証します。
+    ///
+    /// 責務: Service `0x22`/`0x21`、8bit超過PID、未確認 Service `0x01` PID が強制的に `.electrical` へ分類されないことを確認します。
+    func testKnownCategoryReturnsNilForUnconfirmedAndNonStandardRequests() {
+        let unconfirmedStandardPIDs: [UInt16] = [0x00, 0x01, 0x20, 0x40, 0x60, 0x64, 0x80, 0xA0, 0xC0]
+        for pid in unconfirmedStandardPIDs {
+            XCTAssertNil(
+                OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x01, pid: pid)),
+                String(format: "0x%02X should be nil", pid)
+            )
+        }
+
+        XCTAssertNil(OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x01, pid: 0x0100)))
+        XCTAssertNil(OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x21, pid: 0x02, header: 0x7E0)))
+        XCTAssertNil(OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x21, pid: 0x17, header: 0x7E1)))
+        XCTAssertNil(OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0)))
+        XCTAssertNil(OBDPIDCategory.knownCategory(for: OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)))
+    }
+
+    /// 回帰: 非オプショナルAPIの `resolve` と `category(for:)` が従来通り `.electrical` へフォールバックすることを検証します。
+    ///
+    /// 責務: 既存互換APIが未確認標準PIDおよび非標準サービスに対して `.electrical` を返す後方互換性を確認します。
+    func testLegacyResolveAndCategoryFallbackToElectrical() {
+        let unconfirmedReq = OBDPIDRequest(service: 0x01, pid: 0x64)
+        let service21Req = OBDPIDRequest(service: 0x21, pid: 0x02, header: 0x7E0)
+        let service22Req = OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7A2)
+
+        XCTAssertEqual(OBDPIDCategory.category(for: unconfirmedReq), .electrical)
+        XCTAssertEqual(OBDPIDCategory.category(for: service21Req), .electrical)
+        XCTAssertEqual(OBDPIDCategory.category(for: service22Req), .electrical)
+
+        let unconfirmedDef = makeDefinition(service: 0x01, pid: 0x64, canonicalMetricKey: nil, category: nil)
+        XCTAssertEqual(resolver.resolve(for: unconfirmedDef), .electrical)
+        XCTAssertEqual(OBDPIDCategoryResolver.resolve(for: unconfirmedDef), .electrical)
+        XCTAssertEqual(
+            OBDPIDCategoryResolver.resolve(
+                canonicalMetricKey: "unknown_key",
+                explicitCategory: nil,
+                request: service22Req
+            ),
+            .electrical
+        )
+    }
+
     private func makeDefinition(
         service: UInt8,
         pid: UInt16,

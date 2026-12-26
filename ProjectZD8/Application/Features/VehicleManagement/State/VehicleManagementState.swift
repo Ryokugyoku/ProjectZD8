@@ -221,8 +221,8 @@ struct VehiclePIDSelectionItem: Equatable, Identifiable, Sendable {
     var isEnabled: Bool
     /// 車種専用 PID の場合に表示する型式です。
     let vehicleModelCode: String?
-    /// 3 段フォールバックで解決した 5 系統カテゴリです。
-    let category: OBDPIDCategory
+    /// 3 段フォールバックで解決した 5 系統カテゴリです（未分類時は `nil`）。
+    let category: OBDPIDCategory?
     /// 同義指標統合用の共通指標キーです。
     let canonicalMetricKey: String?
     /// 定義の校正・検証状態です。
@@ -253,7 +253,7 @@ struct VehiclePIDSelectionItem: Equatable, Identifiable, Sendable {
     ///   - nameKey: 定義がある場合の名称ローカライズキー。
     ///   - isEnabled: 継続収集の有効状態。
     ///   - vehicleModelCode: 車種専用 PID の場合の型式コード。
-    ///   - category: 明示カテゴリ（省略時は `OBDPIDCategoryResolver` で解決）。
+    ///   - category: 明示カテゴリ（省略時は `OBDPIDCategoryResolver.resolveOptional` で解決）。
     ///   - canonicalMetricKey: 共通指標キー。
     ///   - verificationStatus: 校正・検証状態（既定は `.verified`）。
     ///   - pollingTier: ポーリング頻度階層（既定は `.normal`）。
@@ -279,7 +279,7 @@ struct VehiclePIDSelectionItem: Equatable, Identifiable, Sendable {
         self.nameKey = nameKey
         self.isEnabled = isEnabled
         self.vehicleModelCode = vehicleModelCode
-        self.category = category ?? OBDPIDCategoryResolver.resolve(
+        self.category = category ?? OBDPIDCategoryResolver.resolveOptional(
             canonicalMetricKey: canonicalMetricKey,
             explicitCategory: nil,
             request: id

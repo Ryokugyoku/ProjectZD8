@@ -16,17 +16,19 @@ enum ZD8OBDPIDSeed {
         let byteCount: Int
         let tier: OBDPIDPollingTier
         let transmission: OBDPIDTransmissionFilter
+        let category: OBDPIDCategory
 
         /// 未校正候補の仕様項目を生成します。
         ///
-        /// 責務: 送信/受信ヘッダー、応答バイト数、更新頻度階層を1件の仕様値へ固定します。
+        /// 責務: 送信/受信ヘッダー、応答バイト数、更新頻度階層、表示分類を1件の仕様値へ固定します。
         init(
             _ pid: UInt16,
             header: UInt16 = 0x7A2,
             responseHeader: UInt16 = 0x7AA,
             bytes: Int,
             tier: OBDPIDPollingTier,
-            transmission: OBDPIDTransmissionFilter = .any
+            transmission: OBDPIDTransmissionFilter = .any,
+            category: OBDPIDCategory
         ) {
             self.pid = pid
             self.header = header
@@ -34,6 +36,7 @@ enum ZD8OBDPIDSeed {
             byteCount = bytes
             self.tier = tier
             self.transmission = transmission
+            self.category = category
         }
     }
 
@@ -97,6 +100,7 @@ enum ZD8OBDPIDSeed {
             header: 0x7B0,
             responseHeader: 0x7B8,
             canonicalMetricKey: "steering_angle",
+            category: .drivingBehavior,
             requiredByteCount: 2,
             formula: "s16(A, B)",
             unit: "°",
@@ -109,6 +113,7 @@ enum ZD8OBDPIDSeed {
             header: 0x7A2,
             responseHeader: 0x7AA,
             canonicalMetricKey: "brake_switch",
+            category: .drivingBehavior,
             requiredByteCount: 1,
             formula: "bit(A, 0)",
             unit: "state",
@@ -121,6 +126,7 @@ enum ZD8OBDPIDSeed {
             header: 0x7A3,
             responseHeader: 0x7AB,
             canonicalMetricKey: "at_fluid_temperature",
+            category: .thermalManagement,
             transmissionType: .at,
             requiredByteCount: 1,
             formula: "A - 40",
@@ -134,6 +140,7 @@ enum ZD8OBDPIDSeed {
             header: 0x7A2,
             responseHeader: 0x7AA,
             canonicalMetricKey: "odometer",
+            category: .electrical,
             requiredByteCount: 2,
             formula: "(A * 256 + B) * 2",
             unit: "km",
@@ -146,6 +153,7 @@ enum ZD8OBDPIDSeed {
             header: 0x7A2,
             responseHeader: 0x7AA,
             canonicalMetricKey: "turbine_speed",
+            category: .drivetrain,
             requiredByteCount: 2,
             formula: "A * 256 + B",
             unit: "rpm",
@@ -158,60 +166,60 @@ enum ZD8OBDPIDSeed {
     /// 早期Rawバイト列収集対象とする未校正の実測正応答候補一覧です（標準PID重複除外済み）。
     private static let experimentalSpecs: [ExperimentalSpec] = [
         // AT / トランスミッション系
-        ExperimentalSpec(0x10CB, header: 0x7A3, responseHeader: 0x7AB, bytes: 1, tier: .normal, transmission: .at),
-        ExperimentalSpec(0x1299, bytes: 1, tier: .normal, transmission: .at),
+        ExperimentalSpec(0x10CB, header: 0x7A3, responseHeader: 0x7AB, bytes: 1, tier: .normal, transmission: .at, category: .drivetrain),
+        ExperimentalSpec(0x1299, bytes: 1, tier: .normal, transmission: .at, category: .drivetrain),
         // シャシー / 4輪車輪速
-        ExperimentalSpec(0x1024, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high),
-        ExperimentalSpec(0x1025, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high),
-        ExperimentalSpec(0x1026, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high),
-        ExperimentalSpec(0x1027, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high),
+        ExperimentalSpec(0x1024, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
+        ExperimentalSpec(0x1025, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
+        ExperimentalSpec(0x1026, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
+        ExperimentalSpec(0x1027, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
         // VVT / AVCS 系
-        ExperimentalSpec(0x10B4, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10B5, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10EC, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10ED, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x128F, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x1290, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x1291, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x1292, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10B6, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10B7, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10EE, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x10EF, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x11BE, bytes: 1, tier: .low),
-        ExperimentalSpec(0x11BF, bytes: 1, tier: .low),
+        ExperimentalSpec(0x10B4, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10B5, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10EC, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10ED, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x128F, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1290, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1291, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1292, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10B6, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10B7, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10EE, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x10EF, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x11BE, bytes: 1, tier: .low, category: .engine),
+        ExperimentalSpec(0x11BF, bytes: 1, tier: .low, category: .engine),
         // 燃焼 / 失火 / ノック / 劣化学習系
-        ExperimentalSpec(0x110B, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x110C, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x110D, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x110E, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x1314, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x1315, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x1316, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x1317, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x11D0, bytes: 1, tier: .normal),
-        ExperimentalSpec(0x1121, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x1289, bytes: 2, tier: .normal),
-        ExperimentalSpec(0x128A, bytes: 2, tier: .low),
-        ExperimentalSpec(0x128B, bytes: 2, tier: .low),
-        ExperimentalSpec(0x128C, bytes: 2, tier: .low),
-        ExperimentalSpec(0x128D, bytes: 2, tier: .low),
-        ExperimentalSpec(0x128E, bytes: 2, tier: .low),
-        ExperimentalSpec(0x1295, bytes: 1, tier: .low),
+        ExperimentalSpec(0x110B, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x110C, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x110D, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x110E, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1314, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1315, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1316, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1317, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x11D0, bytes: 1, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1121, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x1289, bytes: 2, tier: .normal, category: .engine),
+        ExperimentalSpec(0x128A, bytes: 2, tier: .low, category: .engine),
+        ExperimentalSpec(0x128B, bytes: 2, tier: .low, category: .engine),
+        ExperimentalSpec(0x128C, bytes: 2, tier: .low, category: .engine),
+        ExperimentalSpec(0x128D, bytes: 2, tier: .low, category: .engine),
+        ExperimentalSpec(0x128E, bytes: 2, tier: .low, category: .engine),
+        ExperimentalSpec(0x1295, bytes: 1, tier: .low, category: .engine),
         // バッテリー / 電源 / 冷却制御系
-        ExperimentalSpec(0x1322, bytes: 4, tier: .low),
-        ExperimentalSpec(0x1323, bytes: 2, tier: .low),
-        ExperimentalSpec(0x1324, bytes: 2, tier: .low),
-        ExperimentalSpec(0x10B2, bytes: 1, tier: .low),
-        ExperimentalSpec(0x10AB, bytes: 1, tier: .low),
+        ExperimentalSpec(0x1322, bytes: 4, tier: .low, category: .electrical),
+        ExperimentalSpec(0x1323, bytes: 2, tier: .low, category: .electrical),
+        ExperimentalSpec(0x1324, bytes: 2, tier: .low, category: .electrical),
+        ExperimentalSpec(0x10B2, bytes: 1, tier: .low, category: .electrical),
+        ExperimentalSpec(0x10AB, bytes: 1, tier: .low, category: .thermalManagement),
         // 車両管理 / 運転支援系
-        ExperimentalSpec(0x10A5, bytes: 1, tier: .low),
-        ExperimentalSpec(0x101E, bytes: 6, tier: .low),
-        ExperimentalSpec(0x10E3, bytes: 1, tier: .low),
-        ExperimentalSpec(0x1231, bytes: 1, tier: .low),
-        ExperimentalSpec(0x1232, bytes: 1, tier: .low),
-        ExperimentalSpec(0x1234, bytes: 1, tier: .low),
-        ExperimentalSpec(0x124A, bytes: 1, tier: .low)
+        ExperimentalSpec(0x10A5, bytes: 1, tier: .low, category: .electrical),
+        ExperimentalSpec(0x101E, bytes: 6, tier: .low, category: .electrical),
+        ExperimentalSpec(0x10E3, bytes: 1, tier: .low, category: .drivingBehavior),
+        ExperimentalSpec(0x1231, bytes: 1, tier: .low, category: .drivingBehavior),
+        ExperimentalSpec(0x1232, bytes: 1, tier: .low, category: .drivingBehavior),
+        ExperimentalSpec(0x1234, bytes: 1, tier: .low, category: .drivingBehavior),
+        ExperimentalSpec(0x124A, bytes: 1, tier: .low, category: .drivingBehavior)
     ]
 
     /// 一次裏取り済みService 22定義を生成します。
@@ -222,6 +230,7 @@ enum ZD8OBDPIDSeed {
     ///   - header: 送信先11bit CANヘッダー。
     ///   - responseHeader: 受信フィルタ用11bit CANヘッダー。
     ///   - canonicalMetricKey: 標準優先フォールバック用の共通指標キー。
+    ///   - category: 5系統カテゴリの明示指定。
     ///   - transmissionType: 対象トランスミッション区分。
     ///   - requiredByteCount: 数式評価に必要なバイト数。
     ///   - formula: 制限付き数式。
@@ -235,6 +244,7 @@ enum ZD8OBDPIDSeed {
         header: UInt16,
         responseHeader: UInt16,
         canonicalMetricKey: String,
+        category: OBDPIDCategory,
         transmissionType: OBDPIDTransmissionFilter = .any,
         requiredByteCount: Int,
         formula: String,
@@ -251,6 +261,7 @@ enum ZD8OBDPIDSeed {
             responseHeader: responseHeader,
             vehicleModelCode: ZD8VehicleModelPolicy.modelCode,
             canonicalMetricKey: canonicalMetricKey,
+            category: category,
             transmissionType: transmissionType,
             nameKey: "obd.pid.zd8.22.\(hex).name",
             requiredByteCount: requiredByteCount,
@@ -262,7 +273,7 @@ enum ZD8OBDPIDSeed {
             pollingTier: pollingTier,
             verificationStatus: .verified,
             sourceURI: verificationSourceURI,
-            revision: 2,
+            revision: 3,
             summaryKey: "obd.pid.zd8.22.\(hex).summary",
             highValueKey: "obd.pid.zd8.22.\(hex).high",
             lowValueKey: "obd.pid.zd8.22.\(hex).low",
@@ -283,6 +294,7 @@ enum ZD8OBDPIDSeed {
             header: spec.header,
             responseHeader: spec.responseHeader,
             vehicleModelCode: ZD8VehicleModelPolicy.modelCode,
+            category: spec.category,
             transmissionType: spec.transmission,
             nameKey: "obd.pid.zd8.22.\(hex).name",
             requiredByteCount: spec.byteCount,
@@ -294,7 +306,7 @@ enum ZD8OBDPIDSeed {
             pollingTier: spec.tier,
             verificationStatus: .experimental,
             sourceURI: verificationSourceURI,
-            revision: 2
+            revision: 3
         )
     }
 

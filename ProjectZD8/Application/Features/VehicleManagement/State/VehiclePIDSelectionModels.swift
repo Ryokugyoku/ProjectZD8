@@ -40,8 +40,8 @@ struct VehiclePIDCanonicalMetricGroup: Equatable, Identifiable, Sendable {
     var id: String { canonicalMetricKey }
     /// 重複候補を統合する共通指標キーです。
     let canonicalMetricKey: String
-    /// 3 段解決またはカタログに基づく 5 系統カテゴリです。
-    let category: OBDPIDCategory
+    /// 3 段解決またはカタログに基づく 5 系統カテゴリです（未分類時は `nil`）。
+    let category: OBDPIDCategory?
     /// グループ見出しへ表示する名称ローカライズキーです。
     let displayNameKey: String?
     /// 決定的に整列された選択候補一覧です（2 件以上）。
@@ -96,10 +96,51 @@ enum VehiclePIDSelectionEntry: Equatable, Identifiable, Sendable {
     }
 }
 
-/// 5 系統カテゴリ単位でまとめた PID 設定一覧のセクションです。
+/// ガレージの PID 設定画面で表示するカテゴリ識別子です（5 系統＋その他・未分類）。
+enum VehiclePIDSettingsCategory: Equatable, Hashable, Identifiable, Sendable {
+    /// 車両ドメイン 5 系統のいずれかに分類されたカテゴリです。
+    case classified(OBDPIDCategory)
+    /// 既知カテゴリを持たない未分類・未登録 PID 用のカテゴリです。
+    case other
+
+    /// 設定画面での固定表示順序（5 系統 → その他・未分類）です。
+    static let allCases: [VehiclePIDSettingsCategory] = OBDPIDCategory.allCases.map(Self.classified) + [.other]
+
+    /// リスト・サイドバー・アクセシビリティ識別子向けの安定識別子です。
+    var id: String {
+        switch self {
+        case let .classified(category): category.rawValue
+        case .other: "other"
+        }
+    }
+
+    /// カテゴリ見出しのローカライズキーです。
+    var titleKey: String {
+        switch self {
+        case let .classified(category): category.titleKey
+        case .other: "telemetry.category.other"
+        }
+    }
+
+    /// カテゴリ意味を補助する自己完結の SF Symbol 名です。
+    ///
+    /// 責務: `LiveTelemetry` へ依存せずに設定画面専用のカテゴリアイコン名を返します。
+    var symbolName: String {
+        switch self {
+        case .classified(.engine): "engine.combustion"
+        case .classified(.thermalManagement): "thermometer.medium"
+        case .classified(.drivetrain): "gearshape.2"
+        case .classified(.drivingBehavior): "road.lanes"
+        case .classified(.electrical): "bolt.car"
+        case .other: "ellipsis.circle"
+        }
+    }
+}
+
+/// 5 系統およびその他・未分類カテゴリ単位でまとめた PID 設定一覧のセクションです。
 struct VehiclePIDCategorySection: Equatable, Identifiable, Sendable {
-    /// 5 系統カテゴリです。
-    let id: OBDPIDCategory
+    /// カテゴリ識別子です（5 系統または `.other`）。
+    let id: VehiclePIDSettingsCategory
     /// カテゴリのローカライズタイトルキーです。
     var titleKey: String { id.titleKey }
     /// セクション内に並ぶ表示エントリ一覧です。

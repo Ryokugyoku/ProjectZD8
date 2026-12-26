@@ -7,7 +7,7 @@ struct MacOSVehiclePIDSettingsSidebar: View {
     /// 5 系統全カテゴリの表示項目一覧です。
     let items: [MacOSVehiclePIDSettingsState.SidebarItem]
     /// 現在選択中のカテゴリです。
-    @Binding var selectedCategory: OBDPIDCategory
+    @Binding var selectedCategory: VehiclePIDSettingsCategory
 
     /// 5 系統カテゴリボタンの一覧を縦方向に描画します。
     ///
@@ -41,7 +41,7 @@ struct MacOSVehiclePIDSettingsSidebar: View {
             selectedCategory = item.id
         } label: {
             HStack(spacing: DesignSpacingTokens.sm) {
-                Image(systemName: LiveTelemetrySampleSymbols.categorySymbol(for: item.id))
+                Image(systemName: VehiclePIDSettingsPresentation.categorySymbol(for: item.id))
                     .font(DesignTypographyTokens.subheadline.weight(.semibold))
                     .foregroundStyle(isSelected ? DesignColorTokens.accentCyan : DesignColorTokens.textSecondary)
                     .frame(width: 20)
@@ -70,7 +70,7 @@ struct MacOSVehiclePIDSettingsSidebar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("macos-pid-category-\(item.id.rawValue)")
+        .accessibilityIdentifier("macos-pid-category-\(item.id.id)")
     }
 }
 #endif

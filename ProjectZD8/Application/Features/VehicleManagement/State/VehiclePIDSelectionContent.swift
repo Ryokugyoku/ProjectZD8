@@ -73,7 +73,7 @@ enum VehiclePIDSelectionContent {
         )
     }
 
-    /// 5 系統カテゴリ（エンジン → 熱マネジメント → 駆動 → 走行 → 電装）順で表示セクションを構築します。
+    /// 5 系統カテゴリ（エンジン → 熱マネジメント → 駆動 → 走行 → 電装）＋その他・未分類順で表示セクションを構築します。
     ///
     /// 責務: 実験的 PID 表示境界・同一 `canonicalMetricKey` 重複グループ化・状態フィルタ・検索語を一貫適用します。
     /// - Parameters:
@@ -84,7 +84,7 @@ enum VehiclePIDSelectionContent {
     ///   - showsExperimentalPIDs: `.experimental` 項目を一覧へ表示するかどうか（既定は `false`）。
     ///   - includeEmptyCategories: 該当項目 0 件のカテゴリもセクションに含めるか（既定は `false`）。
     ///   - localizedName: ローカライズキーから表示名を取得するクロージャ。
-    /// - Returns: 5 系統順のカテゴリセクション一覧。
+    /// - Returns: 5 系統＋その他・未分類順のカテゴリセクション一覧。
     static func categorizedSections(
         from items: [VehiclePIDSelectionItem],
         preferences: [String: OBDPIDRequest] = [:],
@@ -102,8 +102,10 @@ enum VehiclePIDSelectionContent {
         let filteredEntries = entries.filter {
             matchesEntry($0, filter: filter, query: trimmedQuery, localizedName: localizedName)
         }
-        let groupedByCategory = Dictionary(grouping: filteredEntries) { entryCategory($0) }
-        return OBDPIDCategory.allCases.compactMap { category in
+        let groupedByCategory = Dictionary(grouping: filteredEntries) { entry in
+            entryCategory(entry).map(VehiclePIDSettingsCategory.classified) ?? .other
+        }
+        return VehiclePIDSettingsCategory.allCases.compactMap { category in
             let categoryEntries = groupedByCategory[category] ?? []
             if categoryEntries.isEmpty && !includeEmptyCategories {
                 return nil
@@ -291,10 +293,10 @@ enum VehiclePIDSelectionContent {
         }
     }
 
-    /// 表示エントリの所属 5 系統カテゴリを返します。
+    /// 表示エントリの所属 5 系統カテゴリを返します（未分類時は `nil`）。
     ///
-    /// 責務: 重複グループと単独項目から一様に 5 系統カテゴリを取得します。
-    private static func entryCategory(_ entry: VehiclePIDSelectionEntry) -> OBDPIDCategory {
+    /// 責務: 重複グループと単独項目から一様に 5 系統カテゴリ（未分類時は `nil`）を取得します。
+    private static func entryCategory(_ entry: VehiclePIDSelectionEntry) -> OBDPIDCategory? {
         switch entry {
         case let .canonicalGroup(group): group.category
         case let .single(item): item.category

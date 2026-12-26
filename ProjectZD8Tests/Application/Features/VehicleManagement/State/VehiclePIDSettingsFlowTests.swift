@@ -25,11 +25,19 @@ final class VehiclePIDSettingsFlowTests: XCTestCase {
     ///   - request: 定義のService/PID。
     ///   - modelCode: 車種専用PIDの型式。標準PIDは `nil`。
     /// - Returns: 生成した定義。
-    private func definition(_ request: OBDPIDRequest, modelCode: String? = nil) -> OBDPIDDefinition {
+    private func definition(
+        _ request: OBDPIDRequest,
+        modelCode: String? = nil,
+        canonicalMetricKey: String? = nil,
+        category: OBDPIDCategory? = nil
+    ) -> OBDPIDDefinition {
         OBDPIDDefinition(
             service: request.service,
             pid: request.pid,
+            header: request.header,
             vehicleModelCode: modelCode,
+            canonicalMetricKey: canonicalMetricKey,
+            category: category,
             nameKey: "test.pid.\(request.service).\(request.pid)",
             requiredByteCount: 1,
             formula: "A",
@@ -289,5 +297,106 @@ final class VehiclePIDSettingsFlowTests: XCTestCase {
         for action in unrelated {
             XCTAssertEqual(applied(flow, action, to: state), state, "\(action)")
         }
+    }
+
+    /// 定義なし capability と `category: nil` の Service `0x22` 定義が `category == nil`（`.other` 扱い）で生成されることを検証します。
+    ///
+    /// 責務: 未定義 capability・未分類 `0x22` 定義が `.electrical` へ誤吸収されず `nil` となり、既知標準・明示カテゴリ定義と共存することを確認します。
+    func testRequestedSetsNilCategoryForUndefinedCapabilityAndUncategorizedService22() {
+        let uncategorized22 = OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7E0)
+        let explicit22 = OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0)
+        let undefined22 = OBDPIDRequest(service: 0x22, pid: 0x10FF, header: 0x7E0)
+        let defRepo = StubOBDPIDDefinitionRepository(definitions: [
+            definition(standardRequest),
+            definition(uncategorized22, modelCode: "ZD8", category: nil),
+            definition(explicit22, modelCode: "ZD8", category: .thermalManagement)
+        ])
+        let capRepo = ScriptedVehiclePIDCapabilityRepository(capabilitiesByVehicle: [
+            vehicleID: [
+                capability(standardRequest, enabled: true),
+                capability(uncategorized22, enabled: true),
+                capability(explicit22, enabled: false),
+                capability(undefined22, enabled: true),
+                capability(undefinedRequest, enabled: true)
+            ]
+        ])
+        let flow = VehiclePIDSettingsFlow(pidCapabilityRepository: capRepo, pidDefinitionRepository: defRepo)
+
+        let result = applied(flow, .pidSettingsRequested(vehicleID), to: VehicleManagementState())
+
+        XCTAssertEqual(result.pidSelectionItems.count, 5)
+        XCTAssertEqual(result.pidSelectionItems[0].category, .engine)
+        XCTAssertNil(result.pidSelectionItems[1].category)
+        XCTAssertEqual(result.pidSelectionItems[2].category, .thermalManagement)
+        XCTAssertNil(result.pidSelectionItems[3].category)
+        XCTAssertNil(result.pidSelectionItems[4].category)
+    }
+
+    /// `VehiclePIDSelectionItem` の `init` 既定フォールバックが `resolveOptional` であることを検証します。
+    ///
+    /// 責務: `category` 省略時に `0x22` 未分類は `nil`、カタログ一致および既知標準 PID は該当カテゴリへ解決されることを確認します。
+    func testSelectionItemInitUsesOptionalResolverFallback() {
+        let uncategorized22 = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1099, header: 0x7E0),
+            nameKey: "pid.custom",
+            isEnabled: true,
+            vehicleModelCode: "ZD8"
+        )
+        let unregisteredCanonical22 = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x109A, header: 0x7E0),
+            nameKey: "pid.unreg",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "unregistered_metric_key"
+        )
+        let catalogResolved22 = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0),
+            nameKey: "pid.coolant",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "engine_coolant_temperature"
+        )
+        let standardResolved = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x0C),
+            nameKey: "pid.rpm",
+            isEnabled: true,
+            vehicleModelCode: nil
+        )
+        let explicitElectrical22 = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x109B, header: 0x7E0),
+            nameKey: "pid.elec",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            category: .electrical
+        )
+
+        XCTAssertNil(uncategorized22.category)
+        XCTAssertNil(unregisteredCanonical22.category)
+        XCTAssertEqual(catalogResolved22.category, .thermalManagement)
+        XCTAssertEqual(standardResolved.category, .engine)
+        XCTAssertEqual(explicitElectrical22.category, .electrical)
+    }
+
+    /// `0x22` 定義に `canonicalMetricKey` あり・`category == nil` の場合、`VehiclePIDSettingsFlow` 経由でカタログ系統へ解決されることを検証します。
+    ///
+    /// 責務: `OBDPIDCategoryResolver.resolveOptional` の第 1 優先（カタログ解決）がフロー結合で機能することを確認します。
+    func testRequestedResolvesCanonicalCatalogCategoryForService22WithoutExplicitCategory() {
+        let request = OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0)
+        let defRepo = StubOBDPIDDefinitionRepository(definitions: [
+            definition(request, modelCode: "ZD8", canonicalMetricKey: "engine_coolant_temperature", category: nil)
+        ])
+        let capRepo = ScriptedVehiclePIDCapabilityRepository(capabilitiesByVehicle: [
+            vehicleID: [capability(request, enabled: true)]
+        ])
+        let flow = VehiclePIDSettingsFlow(pidCapabilityRepository: capRepo, pidDefinitionRepository: defRepo)
+
+        let result = applied(flow, .pidSettingsRequested(vehicleID), to: VehicleManagementState())
+
+        XCTAssertEqual(result.pidSelectionItems.count, 1)
+        XCTAssertEqual(result.pidSelectionItems[0].id, request)
+        XCTAssertEqual(result.pidSelectionItems[0].category, .thermalManagement)
+        XCTAssertEqual(result.pidSelectionItems[0].canonicalMetricKey, "engine_coolant_temperature")
+        XCTAssertEqual(result.pidSelectionItems[0].vehicleModelCode, "ZD8")
+        XCTAssertTrue(result.pidSelectionItems[0].isEnabled)
     }
 }

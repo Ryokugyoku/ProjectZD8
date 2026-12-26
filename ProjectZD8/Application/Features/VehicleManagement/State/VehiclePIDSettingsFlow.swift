@@ -233,7 +233,7 @@ struct VehiclePIDSettingsFlow {
 
     /// 対応 PID 能力配列と定義一覧から設定画面用項目一覧を構築します。
     ///
-    /// 責務: 対象車両型式を優先して定義を引き当て、5 系統カテゴリ・検証状態・負荷階層・配信元を転写します。
+    /// 責務: 対象車両型式を優先して定義を引き当て、5 系統カテゴリ（未分類時は `nil`）・検証状態・負荷階層・配信元を転写します。
     private func makeSelectionItems(
         from capabilities: [VehiclePIDCapability],
         definitions: [OBDPIDDefinition],
@@ -248,7 +248,7 @@ struct VehiclePIDSettingsFlow {
                 nameKey: definition?.nameKey,
                 isEnabled: capability.isCollectionEnabled,
                 vehicleModelCode: definition?.vehicleModelCode,
-                category: definition.map { OBDPIDCategoryResolver.resolve(for: $0) },
+                category: definition.flatMap { OBDPIDCategoryResolver.resolveOptional(for: $0) },
                 canonicalMetricKey: definition?.canonicalMetricKey,
                 verificationStatus: definition?.verificationStatus ?? .verified,
                 pollingTier: definition?.pollingTier ?? .normal,

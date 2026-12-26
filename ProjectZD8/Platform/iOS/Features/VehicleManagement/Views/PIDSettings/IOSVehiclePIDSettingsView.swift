@@ -194,7 +194,7 @@ struct IOSVehiclePIDSettingsView: View {
     /// 責務: 系統名と項目数を等幅数字で明瞭に区切ります。
     private func categorySectionHeader(_ section: VehiclePIDCategorySection) -> some View {
         HStack(spacing: DesignSpacingTokens.xs) {
-            Image(systemName: LiveTelemetrySampleSymbols.categorySymbol(for: section.id))
+            Image(systemName: VehiclePIDSettingsPresentation.categorySymbol(for: section.id))
                 .foregroundStyle(DesignColorTokens.accentCyan)
                 .accessibilityHidden(true)
             Text(LocalizedStringKey(section.titleKey))

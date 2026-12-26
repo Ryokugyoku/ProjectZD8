@@ -55,59 +55,34 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
     /// 責務: `showsExperimentalPIDs == false` 時は実験 PID を一覧から除外しつつ、負荷インジケータへは裏収集実数を反映することを確認します。
     func testCategorizedSectionsOrderAndExperimentalVisibilityBoundary() {
         let engine = VehiclePIDSelectionItem(
-            id: OBDPIDRequest(service: 0x01, pid: 0x0C),
-            nameKey: "pid.rpm",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            category: .engine,
-            pollingTier: .high
+            id: OBDPIDRequest(service: 0x01, pid: 0x0C), nameKey: "pid.rpm", isEnabled: true, vehicleModelCode: nil, category: .engine, pollingTier: .high
         )
         let thermal = VehiclePIDSelectionItem(
-            id: OBDPIDRequest(service: 0x01, pid: 0x05),
-            nameKey: "pid.coolant",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            category: .thermalManagement
+            id: OBDPIDRequest(service: 0x01, pid: 0x05), nameKey: "pid.coolant", isEnabled: true, vehicleModelCode: nil, category: .thermalManagement
         )
         let drivetrain = VehiclePIDSelectionItem(
-            id: OBDPIDRequest(service: 0x01, pid: 0x0D),
-            nameKey: "pid.speed",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            category: .drivetrain
+            id: OBDPIDRequest(service: 0x01, pid: 0x0D), nameKey: "pid.speed", isEnabled: true, vehicleModelCode: nil, category: .drivetrain
         )
         let driving = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1029, header: 0x7B0),
-            nameKey: "pid.steer",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            category: .drivingBehavior
+            nameKey: "pid.steer", isEnabled: true, vehicleModelCode: "ZD8", category: .drivingBehavior
         )
         let experimental = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x9999, header: 0x7E0),
-            nameKey: "pid.exp",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            category: .electrical,
-            verificationStatus: .experimental
+            nameKey: "pid.exp", isEnabled: true, vehicleModelCode: "ZD8", category: .electrical, verificationStatus: .experimental
         )
         let items = [experimental, driving, drivetrain, thermal, engine]
 
-        let hiddenSections = VehiclePIDSelectionContent.categorizedSections(
-            from: items,
-            showsExperimentalPIDs: false,
-            localizedName: { $0 }
+        let hiddenSections = VehiclePIDSelectionContent.categorizedSections(from: items, showsExperimentalPIDs: false) { $0 }
+        XCTAssertEqual(
+            hiddenSections.map(\.id),
+            [.classified(.engine), .classified(.thermalManagement), .classified(.drivetrain), .classified(.drivingBehavior)]
         )
-        XCTAssertEqual(hiddenSections.map(\.id), [.engine, .thermalManagement, .drivetrain, .drivingBehavior])
 
-        let shownSections = VehiclePIDSelectionContent.categorizedSections(
-            from: items,
-            showsExperimentalPIDs: true,
-            localizedName: { $0 }
-        )
+        let shownSections = VehiclePIDSelectionContent.categorizedSections(from: items, showsExperimentalPIDs: true) { $0 }
         XCTAssertEqual(
             shownSections.map(\.id),
-            [.engine, .thermalManagement, .drivetrain, .drivingBehavior, .electrical]
+            [.classified(.engine), .classified(.thermalManagement), .classified(.drivetrain), .classified(.drivingBehavior), .classified(.electrical)]
         )
 
         let loadExcluded = VehiclePIDSelectionContent.pollingLoadIndicator(from: items)
@@ -116,10 +91,7 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         XCTAssertEqual(loadExcluded.backgroundExperimentalEnabledCount, 0)
         XCTAssertFalse(loadExcluded.isElevatedLoad)
 
-        let loadIncluded = VehiclePIDSelectionContent.pollingLoadIndicator(
-            from: items,
-            collectsExperimentalPIDs: true
-        )
+        let loadIncluded = VehiclePIDSelectionContent.pollingLoadIndicator(from: items, collectsExperimentalPIDs: true)
         XCTAssertEqual(loadIncluded.totalEnabledCount, 5)
         XCTAssertEqual(loadIncluded.highFrequencyEnabledCount, 1)
         XCTAssertEqual(loadIncluded.backgroundExperimentalEnabledCount, 1)
@@ -162,6 +134,7 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         guard case let .canonicalGroup(twoGroup)? = twoCandidateSections.first?.entries.first else {
             return XCTFail("重複グループが生成されませんでした")
         }
+        XCTAssertEqual(twoGroup.category, .thermalManagement)
         XCTAssertEqual(twoGroup.selectedRequest, stdCoolant.id)
         XCTAssertTrue(twoGroup.usesSegmentedPicker)
         XCTAssertFalse(twoGroup.usesMenuPicker)
@@ -175,6 +148,7 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         guard case let .canonicalGroup(threeGroup)? = threeCandidateSections.first?.entries.first else {
             return XCTFail("3候補重複グループが生成されませんでした")
         }
+        XCTAssertEqual(threeGroup.category, .thermalManagement)
         XCTAssertEqual(threeGroup.selectedRequest, extCoolant2.id)
         XCTAssertFalse(threeGroup.usesSegmentedPicker)
         XCTAssertTrue(threeGroup.usesMenuPicker)
@@ -190,48 +164,25 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
     ///
     /// 責務: 未計測の推定 Hz を含まず実数しきい値だけで `isElevatedLoad` が切り替わることを確認します。
     func testPollingLoadIndicatorThresholds() {
-        let sevenHigh = (0..<7).map { idx in
-            VehiclePIDSelectionItem(
-                id: OBDPIDRequest(service: 0x01, pid: UInt16(idx + 1)),
-                nameKey: nil,
-                isEnabled: true,
-                vehicleModelCode: nil,
-                pollingTier: .high
-            )
+        let makeItems: (Int, OBDPIDPollingTier, UInt16) -> [VehiclePIDSelectionItem] = { count, tier, basePID in
+            (0..<count).map { idx in
+                VehiclePIDSelectionItem(
+                    id: OBDPIDRequest(service: 0x01, pid: basePID + UInt16(idx)),
+                    nameKey: nil,
+                    isEnabled: true,
+                    vehicleModelCode: nil,
+                    pollingTier: tier
+                )
+            }
         }
+        let sevenHigh = makeItems(7, .high, 1)
+        let eightHigh = sevenHigh + makeItems(1, .high, 0x20)
         XCTAssertFalse(VehiclePIDSelectionContent.pollingLoadIndicator(from: sevenHigh).isElevatedLoad)
-
-        let eightHigh = sevenHigh + [
-            VehiclePIDSelectionItem(
-                id: OBDPIDRequest(service: 0x01, pid: 0x20),
-                nameKey: nil,
-                isEnabled: true,
-                vehicleModelCode: nil,
-                pollingTier: .high
-            )
-        ]
         XCTAssertTrue(VehiclePIDSelectionContent.pollingLoadIndicator(from: eightHigh).isElevatedLoad)
 
-        let twentyFourNormal = (0..<24).map { idx in
-            VehiclePIDSelectionItem(
-                id: OBDPIDRequest(service: 0x01, pid: UInt16(idx + 1)),
-                nameKey: nil,
-                isEnabled: true,
-                vehicleModelCode: nil,
-                pollingTier: .normal
-            )
-        }
+        let twentyFourNormal = makeItems(24, .normal, 1)
+        let twentyFiveNormal = twentyFourNormal + makeItems(1, .normal, 0x40)
         XCTAssertFalse(VehiclePIDSelectionContent.pollingLoadIndicator(from: twentyFourNormal).isElevatedLoad)
-
-        let twentyFiveNormal = twentyFourNormal + [
-            VehiclePIDSelectionItem(
-                id: OBDPIDRequest(service: 0x01, pid: 0x40),
-                nameKey: nil,
-                isEnabled: true,
-                vehicleModelCode: nil,
-                pollingTier: .normal
-            )
-        ]
         XCTAssertTrue(VehiclePIDSelectionContent.pollingLoadIndicator(from: twentyFiveNormal).isElevatedLoad)
     }
 
@@ -276,8 +227,12 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
             includeEmptyCategories: true,
             localizedName: { names[$0] ?? $0 }
         )
-        XCTAssertEqual(allWithEmpty.count, 5)
+        XCTAssertEqual(allWithEmpty.count, 6)
+        XCTAssertEqual(allWithEmpty.map(\.id), VehiclePIDSettingsCategory.allCases)
         XCTAssertEqual(allWithEmpty[0].titleKey, "telemetry.category.engine")
+        XCTAssertEqual(allWithEmpty[5].id, .other)
+        XCTAssertEqual(allWithEmpty[5].titleKey, "telemetry.category.other")
+        XCTAssertTrue(allWithEmpty[5].entries.isEmpty)
         XCTAssertEqual(allWithEmpty[0].entries.first?.id, "single:1-12-std")
         XCTAssertEqual(allWithEmpty[1].entries.first?.id, "group:engine_coolant_temperature")
 
@@ -287,7 +242,7 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
             query: "7E0",
             localizedName: { names[$0] ?? $0 }
         )
-        XCTAssertEqual(disabledSections.map(\.id), [.thermalManagement])
+        XCTAssertEqual(disabledSections.map(\.id), [.classified(.thermalManagement)])
 
         let enabledByTitle = VehiclePIDSelectionContent.categorizedSections(
             from: items,
@@ -310,47 +265,23 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
     func testCanonicalGroupPriorityTieBreakersAndFallbackSelection() {
         let verifiedLowPriority = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1010, header: 0x7E0),
-            nameKey: nil,
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            category: .engine,
-            canonicalMetricKey: "custom_metric",
-            verificationStatus: .verified,
-            priority: 1,
-            revision: 1
+            nameKey: nil, isEnabled: true, vehicleModelCode: "ZD8", category: .engine,
+            canonicalMetricKey: "custom_metric", verificationStatus: .verified, priority: 1, revision: 1
         )
         let verifiedHighRev = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1011, header: 0x7E0),
-            nameKey: "pid.high_rev",
-            isEnabled: false,
-            vehicleModelCode: "ZD8",
-            category: .engine,
-            canonicalMetricKey: "custom_metric",
-            verificationStatus: .verified,
-            priority: 1,
-            revision: 3
+            nameKey: "pid.high_rev", isEnabled: false, vehicleModelCode: "ZD8", category: .engine,
+            canonicalMetricKey: "custom_metric", verificationStatus: .verified, priority: 1, revision: 3
         )
         let verifiedHighPriority = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1012, header: 0x7E0),
-            nameKey: "pid.high_pri",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            category: .engine,
-            canonicalMetricKey: "custom_metric",
-            verificationStatus: .verified,
-            priority: 5,
-            revision: 1
+            nameKey: "pid.high_pri", isEnabled: true, vehicleModelCode: "ZD8", category: .engine,
+            canonicalMetricKey: "custom_metric", verificationStatus: .verified, priority: 5, revision: 1
         )
         let experimentalItem = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1013, header: 0x7E0),
-            nameKey: "pid.exp",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            category: .engine,
-            canonicalMetricKey: "custom_metric",
-            verificationStatus: .experimental,
-            priority: 10,
-            revision: 10
+            nameKey: "pid.exp", isEnabled: true, vehicleModelCode: "ZD8", category: .engine,
+            canonicalMetricKey: "custom_metric", verificationStatus: .experimental, priority: 10, revision: 10
         )
 
         let sections = VehiclePIDSelectionContent.categorizedSections(
@@ -429,47 +360,23 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
     func testPollingLoadIndicatorExcludesDeprecatedItemsAndDeprecatedGroupCandidates() {
         let deprecatedStandalone = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x01, pid: 0x0C),
-            nameKey: "pid.rpm.dep",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            pollingTier: .high,
-            isDeprecated: true
+            nameKey: "pid.rpm.dep", isEnabled: true, vehicleModelCode: nil, pollingTier: .high, isDeprecated: true
         )
         let deprecatedPreferred = VehiclePIDSelectionItem(
-            id: OBDPIDRequest(service: 0x01, pid: 0x05),
-            nameKey: "pid.coolant.dep",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            canonicalMetricKey: "coolant_temp",
-            pollingTier: .high,
-            priority: 10,
-            isDeprecated: true
+            id: OBDPIDRequest(service: 0x01, pid: 0x05), nameKey: "pid.coolant.dep", isEnabled: true, vehicleModelCode: nil,
+            canonicalMetricKey: "coolant_temp", pollingTier: .high, priority: 10, isDeprecated: true
         )
         let activeFallback = VehiclePIDSelectionItem(
-            id: OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0),
-            nameKey: "pid.coolant.act",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            canonicalMetricKey: "coolant_temp",
-            pollingTier: .normal,
-            priority: 1,
-            isDeprecated: false
+            id: OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0), nameKey: "pid.coolant.act", isEnabled: true,
+            vehicleModelCode: "ZD8", canonicalMetricKey: "coolant_temp", pollingTier: .normal, priority: 1, isDeprecated: false
         )
         let allDepA = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x01, pid: 0x11),
-            nameKey: "pid.all_dep_a",
-            isEnabled: true,
-            vehicleModelCode: nil,
-            canonicalMetricKey: "throttle",
-            isDeprecated: true
+            nameKey: "pid.all_dep_a", isEnabled: true, vehicleModelCode: nil, canonicalMetricKey: "throttle", isDeprecated: true
         )
         let allDepB = VehiclePIDSelectionItem(
             id: OBDPIDRequest(service: 0x22, pid: 0x1011, header: 0x7E0),
-            nameKey: "pid.all_dep_b",
-            isEnabled: true,
-            vehicleModelCode: "ZD8",
-            canonicalMetricKey: "throttle",
-            isDeprecated: true
+            nameKey: "pid.all_dep_b", isEnabled: true, vehicleModelCode: "ZD8", canonicalMetricKey: "throttle", isDeprecated: true
         )
 
         let load = VehiclePIDSelectionContent.pollingLoadIndicator(
@@ -480,5 +387,106 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         XCTAssertEqual(load.totalEnabledCount, 1)
         XCTAssertEqual(load.highFrequencyEnabledCount, 0)
         XCTAssertEqual(load.backgroundExperimentalEnabledCount, 0)
+    }
+
+    /// 未分類項目・未登録共通指標グループが `.other` セクション（6 番目）へ分類され、検索・状態フィルタが効くことを検証します。
+    ///
+    /// 責務: `includeEmptyCategories` 両条件・`.other` 内 `.canonicalGroup`/`.single` 構成・`.enabled`/`.disabled`・検索一致を確認します。
+    func testOtherCategorySectionOrderCanonicalGroupAndFiltering() {
+        let engine = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x0C), nameKey: "pid.rpm", isEnabled: true, vehicleModelCode: nil, category: .engine
+        )
+        let groupA = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1090, header: 0x7E0),
+            nameKey: "pid.unreg.a", isEnabled: true, vehicleModelCode: "ZD8", canonicalMetricKey: "unregistered_custom_metric"
+        )
+        let groupB = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1091, header: 0x7B0),
+            nameKey: "pid.unreg.b", isEnabled: false, vehicleModelCode: "ZD8", canonicalMetricKey: "unregistered_custom_metric", priority: 0
+        )
+        let otherSingle = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10AA, header: 0x7E0),
+            nameKey: "pid.other.single", isEnabled: false, vehicleModelCode: "ZD8"
+        )
+        let items = [engine, groupB, groupA, otherSingle]
+        let names = ["pid.rpm": "Engine RPM", "pid.unreg.a": "Unregistered A", "pid.unreg.b": "Secondary Target", "pid.other.single": "Custom Single"]
+
+        let sixSections = VehiclePIDSelectionContent.categorizedSections(from: items, includeEmptyCategories: true) { names[$0] ?? $0 }
+        XCTAssertEqual(sixSections.map(\.id), VehiclePIDSettingsCategory.allCases)
+        XCTAssertEqual(sixSections[5].id, .other)
+        XCTAssertEqual(sixSections[5].entries.count, 2)
+
+        let compact = VehiclePIDSelectionContent.categorizedSections(from: items, includeEmptyCategories: false) { names[$0] ?? $0 }
+        XCTAssertEqual(compact.map(\.id), [.classified(.engine), .other])
+        guard case let .canonicalGroup(otherGroup) = compact[1].entries[0],
+              case let .single(singleItem) = compact[1].entries[1] else {
+            return XCTFail("`.other` にグループと単独項目が並ぶべきです")
+        }
+        XCTAssertNil(otherGroup.category)
+        XCTAssertEqual(otherGroup.canonicalMetricKey, "unregistered_custom_metric")
+        XCTAssertEqual(otherGroup.candidates.map(\.id), [groupA.id, groupB.id])
+        XCTAssertNil(singleItem.category)
+        XCTAssertEqual(singleItem.id, otherSingle.id)
+
+        let enabledOther = VehiclePIDSelectionContent.categorizedSections(from: items, filter: .enabled) { names[$0] ?? $0 }
+        XCTAssertEqual(enabledOther.last?.id, .other)
+        XCTAssertEqual(enabledOther.last?.entries.map(\.id), ["group:unregistered_custom_metric"])
+
+        let disabledOther = VehiclePIDSelectionContent.categorizedSections(from: items, filter: .disabled) { names[$0] ?? $0 }
+        XCTAssertEqual(disabledOther.map(\.id), [.other])
+        XCTAssertEqual(disabledOther[0].entries.map(\.id), ["single:34-4266-2016"])
+
+        let querySingle = VehiclePIDSelectionContent.categorizedSections(from: items, query: "10AA") { names[$0] ?? $0 }
+        XCTAssertEqual(querySingle.map(\.id), [.other])
+        XCTAssertEqual(querySingle[0].entries.map(\.id), ["single:34-4266-2016"])
+
+        let queryGroup = VehiclePIDSelectionContent.categorizedSections(from: items, query: "Secondary") { names[$0] ?? $0 }
+        XCTAssertEqual(queryGroup.map(\.id), [.other])
+        XCTAssertEqual(queryGroup[0].entries.map(\.id), ["group:unregistered_custom_metric"])
+    }
+
+    /// 重複グループのカテゴリ解決優先順（カタログ優先および未登録キーでの `preferences` 切替追従）を検証します。
+    ///
+    /// 責務: カタログ登録キーが候補の明示カテゴリを上書きすること、未登録キーでは採用中候補のカテゴリへ切り替わることを確認します。
+    func testCanonicalGroupCategoryResolutionPriorityAndPreferenceSwitch() {
+        let catalogA = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x05), nameKey: "pid.coolant.a", isEnabled: true,
+            vehicleModelCode: nil, category: .electrical, canonicalMetricKey: "engine_coolant_temperature"
+        )
+        let catalogB = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0), nameKey: "pid.coolant.b", isEnabled: true,
+            vehicleModelCode: "ZD8", category: .electrical, canonicalMetricKey: "engine_coolant_temperature"
+        )
+        let catalogSections = VehiclePIDSelectionContent.categorizedSections(from: [catalogB, catalogA]) { $0 }
+        XCTAssertEqual(catalogSections.map(\.id), [.classified(.thermalManagement)])
+        guard case let .canonicalGroup(catalogGroup)? = catalogSections.first?.entries.first else {
+            return XCTFail("カタログ優先重複グループが生成されるべきです")
+        }
+        XCTAssertEqual(catalogGroup.category, .thermalManagement)
+
+        let unregEngine = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10B0, header: 0x7E0), nameKey: "pid.unreg.eng", isEnabled: true,
+            vehicleModelCode: "ZD8", category: .engine, canonicalMetricKey: "unregistered_shared_metric", priority: 2
+        )
+        let unregDrivetrain = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x10B1, header: 0x7B0), nameKey: "pid.unreg.drv", isEnabled: true,
+            vehicleModelCode: "ZD8", category: .drivetrain, canonicalMetricKey: "unregistered_shared_metric", priority: 1
+        )
+        let defaultSections = VehiclePIDSelectionContent.categorizedSections(from: [unregDrivetrain, unregEngine]) { $0 }
+        XCTAssertEqual(defaultSections.map(\.id), [.classified(.engine)])
+        guard case let .canonicalGroup(defaultGroup)? = defaultSections.first?.entries.first else {
+            return XCTFail("未登録キー既定グループが生成されるべきです")
+        }
+        XCTAssertEqual(defaultGroup.category, .engine)
+
+        let switchedSections = VehiclePIDSelectionContent.categorizedSections(
+            from: [unregDrivetrain, unregEngine],
+            preferences: ["unregistered_shared_metric": unregDrivetrain.id]
+        ) { $0 }
+        XCTAssertEqual(switchedSections.map(\.id), [.classified(.drivetrain)])
+        guard case let .canonicalGroup(switchedGroup)? = switchedSections.first?.entries.first else {
+            return XCTFail("未登録キー切替グループが生成されるべきです")
+        }
+        XCTAssertEqual(switchedGroup.category, .drivetrain)
     }
 }

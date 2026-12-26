@@ -146,4 +146,55 @@ final class VehiclePIDSettingsPresentationTests: XCTestCase {
         XCTAssertFalse(enResolver("garage.pid_settings.title").isEmpty)
         XCTAssertEqual(enResolver("nonexistent.pid.key"), "nonexistent.pid.key")
     }
+
+    /// `VehiclePIDSettingsCategory` の順序・識別子・タイトルキーと `categorySymbol(for:)` の全 6 ケースを検証します。
+    ///
+    /// 責務: 5 系統＋`.other` の固定表示順、`id`/`titleKey`、全 SF Symbol マッピングの完全一致を確認します。
+    func testCategoryMetadataAndSymbolsCoverAllSixCategoriesInOrder() {
+        let expectedCategories: [VehiclePIDSettingsCategory] = [
+            .classified(.engine),
+            .classified(.thermalManagement),
+            .classified(.drivetrain),
+            .classified(.drivingBehavior),
+            .classified(.electrical),
+            .other
+        ]
+        XCTAssertEqual(VehiclePIDSettingsCategory.allCases, expectedCategories)
+        XCTAssertEqual(
+            VehiclePIDSettingsCategory.allCases.map(\.id),
+            ["engine", "thermalManagement", "drivetrain", "drivingBehavior", "electrical", "other"]
+        )
+        XCTAssertEqual(
+            VehiclePIDSettingsCategory.allCases.map(\.titleKey),
+            [
+                "telemetry.category.engine",
+                "telemetry.category.thermalManagement",
+                "telemetry.category.drivetrain",
+                "telemetry.category.drivingBehavior",
+                "telemetry.category.electrical",
+                "telemetry.category.other"
+            ]
+        )
+        XCTAssertEqual(
+            VehiclePIDSettingsCategory.allCases.map(VehiclePIDSettingsPresentation.categorySymbol(for:)),
+            [
+                "engine.combustion",
+                "thermometer.medium",
+                "gearshape.2",
+                "road.lanes",
+                "bolt.car",
+                "ellipsis.circle"
+            ]
+        )
+    }
+
+    /// `VehiclePIDSettingsCategory` の全 6 件のタイトルキーが 3 言語（ja/en/es）で実在・非空・未訳なし・重複なしであることを検証します。
+    ///
+    /// 責務: `telemetry.category.other` を含む全カテゴリのローカライズ欠落・未訳コピーを防ぐカタログ契約を担保します。
+    func testCategoryTitleKeysExistInAllLanguagesAndAreDistinct() throws {
+        let checker = try LocalizableCatalogChecker()
+        let keys = VehiclePIDSettingsCategory.allCases.map(\.titleKey)
+        checker.assertDistinct(keys, expectedCount: 6)
+        checker.assertAll(keys)
+    }
 }

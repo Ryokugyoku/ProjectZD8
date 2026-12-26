@@ -37,8 +37,8 @@ struct MacOSVehiclePIDSettingsView: View {
     @State private var query = ""
     /// 一覧へ適用する収集状態条件です。
     @State private var filter: VehiclePIDSelectionContent.FilterOption = .all
-    /// 5 系統サイドバーで現在選択中のカテゴリです。
-    @State private var selectedCategory: OBDPIDCategory = .engine
+    /// サイドバーで現在選択中のカテゴリです。
+    @State private var selectedCategory: VehiclePIDSettingsCategory = .classified(.engine)
     /// 収集モード保存処理の実行中フラグです。
     @State private var isSavingCollectionMode = false
     /// 収集モード保存失敗時のシート内インラインエラーキーです。
@@ -142,11 +142,11 @@ struct MacOSVehiclePIDSettingsView: View {
     /// 責務: 1pt ヘアライン区切りで 5 系統ナビゲーションと詳細トグルリストを分離します。
     private func workspaceSplit(
         sections: [VehiclePIDCategorySection],
-        resolvedCategory: OBDPIDCategory,
+        resolvedCategory: VehiclePIDSettingsCategory,
         selectedEntries: [VehiclePIDSelectionEntry],
         hasNoEntries: Bool
     ) -> some View {
-        let sidebarSelection = Binding<OBDPIDCategory>(
+        let sidebarSelection = Binding<VehiclePIDSettingsCategory>(
             get: { resolvedCategory },
             set: { selectedCategory = $0 }
         )
