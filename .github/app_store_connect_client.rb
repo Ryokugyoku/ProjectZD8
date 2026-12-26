@@ -70,7 +70,7 @@ class AppStoreConnectClient
 
   def error_details(body)
     parsed = JSON.parse(body)
-    details = Array(parsed["errors"]).filter_map { |error| error["detail"] || error["title"] }
+    details = Array(parsed["errors"]).map { |error| error["detail"] || error["title"] }.compact
     details.empty? ? "response did not include an error detail" : details.join("; ")
   rescue JSON::ParserError
     "response was not valid JSON"
