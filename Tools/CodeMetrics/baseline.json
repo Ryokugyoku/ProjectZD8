@@ -27,11 +27,6 @@
     "ProjectZD8/Data/Persistence/GRDB/Records/OBDPIDDefinitionRecord.swift": {
       "long_lines": 1
     },
-    "ProjectZD8/Data/Persistence/GRDB/Repositories/GRDBConnectionSessionAcquisitionRepository.swift": {
-      "file_lines": 1736,
-      "function_count": 45,
-      "long_lines": 1
-    },
     "ProjectZD8Tests/Application/Features/Analysis/UseCases/DecodeSessionLogTimelineUseCaseTests.swift": {
       "long_lines": 5
     },
@@ -135,35 +130,6 @@
     "ProjectZD8/Data/Diagnostics/OSSignpostAcquisitionPerformanceAdapter.swift": {
       "signpostName#0": {
         "cyclomatic": 14
-      }
-    },
-    "ProjectZD8/Data/Persistence/GRDB/Repositories/GRDBConnectionSessionAcquisitionRepository.swift": {
-      "appendEnd#0": {
-        "cyclomatic": 17,
-        "nesting": 4
-      },
-      "beginBatch#0": {
-        "cyclomatic": 11,
-        "nesting": 4
-      },
-      "classifyRespondedRetry#0": {
-        "cyclomatic": 12
-      },
-      "finishBatch#0": {
-        "cognitive": 21,
-        "cyclomatic": 21,
-        "function_length": 94,
-        "nesting": 5
-      },
-      "insertStart#0": {
-        "cyclomatic": 11
-      },
-      "readCanonicalStart#0": {
-        "cyclomatic": 13
-      },
-      "saveRespondedRequest#0": {
-        "cyclomatic": 15,
-        "function_length": 86
       }
     },
     "ProjectZD8Tests/Application/Features/DeviceConnection/State/AdapterLinkSupervisionTransitionTests.swift": {
