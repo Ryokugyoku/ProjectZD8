@@ -51,6 +51,9 @@ struct ProjectZD8App: App {
     /// 解析画面の交通規制の照合の状態を保持するモデルです。
     @State private var sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel
 
+    /// 独自PID探索・数式ラボ・コミュニティ共有を保持するモデルです。
+    @State private var pidExplorerModel: PIDExplorerModel
+
     /// HOME接続要求を車両識別とPID継続取得へ展開するユースケースです。
     private let startVehicleConnection: StartVehicleConnectionUseCase
 
@@ -125,6 +128,7 @@ struct ProjectZD8App: App {
         _routeAnalysisModel = State(initialValue: models.routeAnalysis)
         _roadRegulationSettingsModel = State(initialValue: models.roadRegulationSettings)
         _sessionRoadRegulationReviewModel = State(initialValue: models.sessionRoadRegulationReview)
+        _pidExplorerModel = State(initialValue: models.pidExplorer)
         startVehicleConnection = ApplicationRootAssembly.makeStartVehicleConnection(vehicleManagement: models.vehicleManagement)
         sessionLocationRecording = models.sessionLocationRecording
         #if os(iOS)
@@ -237,7 +241,8 @@ struct ProjectZD8App: App {
             vehicleUnknownSessionModel: vehicleUnknownSessionModel,
             accountDeletionPhase: authenticationModel.state.accountDeletionPhase,
             accountDeletionFailure: authenticationModel.state.accountDeletionFailure,
-            sendAuthenticationAction: authenticationModel.send
+            sendAuthenticationAction: authenticationModel.send,
+            pidExplorerModel: pidExplorerModel
         )
     }
     #endif
@@ -265,7 +270,8 @@ struct ProjectZD8App: App {
             vehicleOffDelayModel: vehicleOffDelayModel,
             accountDeletionPhase: authenticationModel.state.accountDeletionPhase,
             accountDeletionFailure: authenticationModel.state.accountDeletionFailure,
-            sendAuthenticationAction: authenticationModel.send
+            sendAuthenticationAction: authenticationModel.send,
+            pidExplorerModel: pidExplorerModel
         )
     }
     #endif

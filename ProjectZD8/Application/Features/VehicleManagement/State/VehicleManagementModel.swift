@@ -61,10 +61,11 @@ final class VehicleManagementModel {
         OBDConnectionEndpoint,
         VehicleIdentificationSnapshot
     ) -> Void
-    /// 手動接続識別および手動 PID 再プローブのどちらがアダプター占有を保持しているかを示します。
+    /// 手動接続識別、手動 PID 再プローブ、ライブ PID 探索のいずれがアダプター占有を保持しているかを示します。
     enum AdapterOccupancyOwner: Equatable {
         case identification(UInt64)
         case pidReprobe(UInt64)
+        case pidDiscovery(UInt64)
     }
 
     /// 現在の車両を所有する Apple アカウント識別子です。
@@ -98,6 +99,10 @@ final class VehicleManagementModel {
     @ObservationIgnored var isConnectionIdentificationActive = false
     /// 現在アダプター占有を保持または引き継ぎ待機している実行主体です。
     @ObservationIgnored var adapterOccupancyOwner: AdapterOccupancyOwner?
+    /// ライブ PID 探索がアダプター占有または探索タスクを実行中かを返す判定クロージャです。
+    @ObservationIgnored var isPIDDiscoveryActive: @MainActor () -> Bool
+    /// 進行中のライブ PID 探索へ停止を要求し、通信停止およびセッション解放完了まで待機するクロージャです。
+    @ObservationIgnored var cancelPIDDiscoveryAndWait: @MainActor () async -> Void
 
     /// 初期状態、注入済み境界、車両確定通知先を使ってモデルを生成します。
     ///
@@ -135,7 +140,9 @@ final class VehicleManagementModel {
         registeredVehicleDidUpdate: @escaping @MainActor (VehicleProfile) -> Void = { _ in },
         vehicleDidRegister: @escaping @MainActor (VehicleProfile, String) throws -> Void = { _, _ in },
         connectionIdentificationWillBegin: @escaping @MainActor () -> Void = {},
-        connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {}
+        connectionIdentificationDidEnd: @escaping @MainActor () -> Void = {},
+        isPIDDiscoveryActive: @escaping @MainActor () -> Bool = { false },
+        cancelPIDDiscoveryAndWait: @escaping @MainActor () async -> Void = {}
     ) {
         self.state = state
         self.repository = repository
@@ -168,6 +175,8 @@ final class VehicleManagementModel {
         self.vehicleDidRegister = vehicleDidRegister
         self.connectionIdentificationWillBegin = connectionIdentificationWillBegin
         self.connectionIdentificationDidEnd = connectionIdentificationDidEnd
+        self.isPIDDiscoveryActive = isPIDDiscoveryActive
+        self.cancelPIDDiscoveryAndWait = cancelPIDDiscoveryAndWait
     }
 
     /// 実行中の車両管理タスクをすべて破棄し、未解放の識別占有があれば終了を通知します。
@@ -221,5 +230,45 @@ final class VehicleManagementModel {
     /// 責務: 非同期処理の前後でアカウント切替やタスク取消が発生していないかを判定します。
     func isCurrentAccount(_ expectedAccount: String, generation expectedGeneration: UInt) -> Bool {
         !Task.isCancelled && accountGeneration == expectedGeneration && accountIdentifier == expectedAccount
+    }
+
+    /// 現在の占有オーナーがライブ PID 探索であるかどうかを返します。
+    var isPIDDiscoveryOccupancyOwner: Bool {
+        if case .pidDiscovery = adapterOccupancyOwner { return true }
+        return false
+    }
+
+    /// 指定世代のライブ PID 探索に対してアダプター占有の取得を試みます。
+    ///
+    /// 責務: 車両識別・登録確認・手動再プローブと競合していない場合のみ占有を開始し、`willBegin` 通知を発火します。
+    /// - Parameter generation: 探索セッションを識別する世代番号。
+    /// - Returns: 占有を取得できた場合は `true`、他のアクティブ操作と競合した場合は `false`。
+    @discardableResult
+    func acquirePIDDiscoveryOccupancy(generation: UInt64) -> Bool {
+        guard identificationTask == nil,
+              reprobeTask == nil,
+              state.phase != .identifying,
+              state.phase != .confirmingIdentification,
+              state.phase != .registering else {
+            return false
+        }
+        switch adapterOccupancyOwner {
+        case .identification, .pidReprobe:
+            return false
+        case .pidDiscovery, nil:
+            if isConnectionIdentificationActive && adapterOccupancyOwner == nil {
+                return false
+            }
+        }
+        beginAdapterOccupancy(for: .pidDiscovery(generation))
+        return true
+    }
+
+    /// 指定世代のライブ PID 探索によるアダプター占有解放を試みます。
+    ///
+    /// 責務: 通信停止およびセッション解放ドレイン完了後に呼び出し、識別・再プローブ・新世代探索が走っていない場合のみ占有を終了します。
+    /// - Parameter generation: 解放する探索セッションの世代番号。
+    func releasePIDDiscoveryOccupancy(generation: UInt64) {
+        releaseAdapterOccupancyIfUnused(owner: .pidDiscovery(generation))
     }
 }

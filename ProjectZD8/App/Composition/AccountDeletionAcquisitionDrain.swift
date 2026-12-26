@@ -25,6 +25,18 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
     /// 削除失敗で認証済みへ戻る際に、停止していたバックグラウンド転送と自動アップロード設定を再開する処理です。
     private let resumeBackgroundTransfers: @MainActor () -> Void
 
+    /// 削除開始時にコミュニティPIDアウトボックスの受付を同期停止する処理です。
+    fileprivate let suspendCommunityPIDOutbox: (@MainActor () -> Void)?
+
+    /// 削除開始時に進行中のライブPID探索を停止・ドレイン待機する処理です。
+    fileprivate let stopPIDDiscovery: (@MainActor () async -> Void)?
+
+    /// 進行中のコミュニティPIDアウトボックス送信をキャンセル・ドレイン待機する処理です。
+    fileprivate let cancelCommunityPIDOutbox: (@MainActor () async -> Void)?
+
+    /// 削除失敗復帰時にコミュニティPIDアウトボックス受付のみ再開する処理です（探索は自動再開しません）。
+    fileprivate let resumeCommunityPIDOutbox: (@MainActor () -> Void)?
+
     /// 待ちの上限回数です。
     private let maximumPollCount: Int
 
@@ -36,7 +48,7 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
 
     /// 終了を待つ対象と上限を固定します。
     ///
-    /// 責務: 取得モデルと自動アップロード停止・転送ドレイン・失敗復帰再開・待ちの上限を結び付けます。
+    /// 責務: 取得モデルと自動アップロード停止・転送ドレイン・探索/アウトボックス停止・失敗復帰再開・待ちの上限を結び付けます。
     /// - Parameters:
     ///   - liveTelemetry: 終了を指示するPID継続取得のモデル。
     ///   - suspendAutomaticUpload: 自動アップロードと後処理ゲートを同期停止する処理。
@@ -45,6 +57,10 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
     ///   - maximumPollCount: 待ちの上限回数。
     ///   - pollInterval: 確認の間隔。
     ///   - sleep: 待機に使う処理。
+    ///   - suspendCommunityPIDOutbox: コミュニティアウトボックス新規受付を同期停止する任意処理。
+    ///   - stopPIDDiscovery: 進行中ライブPID探索を停止・ドレインする任意処理。
+    ///   - cancelCommunityPIDOutbox: 進行中コミュニティアウトボックス送信のキャンセル完了を待つ任意処理。
+    ///   - resumeCommunityPIDOutbox: 削除失敗復帰時にコミュニティアウトボックスを再開する任意処理。
     init(
         liveTelemetry: LiveTelemetryModel,
         suspendAutomaticUpload: @escaping @MainActor () -> Void,
@@ -52,7 +68,11 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
         resumeBackgroundTransfers: @escaping @MainActor () -> Void = {},
         maximumPollCount: Int = AccountDeletionAcquisitionDrain.defaultMaximumPollCount,
         pollInterval: Duration = AccountDeletionAcquisitionDrain.defaultPollInterval,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        suspendCommunityPIDOutbox: (@MainActor () -> Void)? = nil,
+        stopPIDDiscovery: (@MainActor () async -> Void)? = nil,
+        cancelCommunityPIDOutbox: (@MainActor () async -> Void)? = nil,
+        resumeCommunityPIDOutbox: (@MainActor () -> Void)? = nil
     ) {
         self.liveTelemetry = liveTelemetry
         self.suspendAutomaticUpload = suspendAutomaticUpload
@@ -61,25 +81,33 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
         self.maximumPollCount = maximumPollCount
         self.pollInterval = pollInterval
         self.sleep = sleep
+        self.suspendCommunityPIDOutbox = suspendCommunityPIDOutbox
+        self.stopPIDDiscovery = stopPIDDiscovery
+        self.cancelCommunityPIDOutbox = cancelCommunityPIDOutbox
+        self.resumeCommunityPIDOutbox = resumeCommunityPIDOutbox
     }
 
-    /// 自動アップロードと後処理ゲートを閉じ、取得とバックグラウンド転送が完全に止まるまで待ちます。
+    /// 自動アップロードと後処理ゲートを閉じ、取得・探索・アウトボックス・バックグラウンド転送が完全に止まるまで待ちます。
     ///
-    /// 責務: 削除でクラウドへ再アップロードされないようにしてから、記録中の取得を `accountSignedOut` で終え、
+    /// 責務: 削除でクラウドへ再アップロードされないようにしてから、記録中の取得・ライブPID探索・アウトボックス送信を終え、
     /// 進行中の CloudKit/バックグラウンド転送の完了を確認してから戻ります。
     /// - Throws: 上限までに終了を確認できない場合は `AccountDeletionAcquisitionDrainError.timedOut`。キャンセルされた場合は `CancellationError`。
     func endAcquisitionAndWaitUntilSaved() async throws {
+        suspendCommunityPIDOutbox?()
         suspendAutomaticUpload()
         liveTelemetry.send(.endRequested(.accountSignedOut))
+        await stopPIDDiscovery?()
         try await waitUntilConnectionInactive()
+        await cancelCommunityPIDOutbox?()
         await drainBackgroundTransfers()
         try Task.checkCancellation()
     }
 
     /// アカウント削除が失敗または中断した際に、停止していたバックグラウンド転送・後処理・自動アップロード設定を再開します。
     ///
-    /// 責務: 削除失敗後に認証済みへ戻った際、後処理や自動送信が恒久停止したままになるのを防ぎます。
+    /// 責務: 削除失敗後に認証済みへ戻った際、後処理・アウトボックス・自動送信が恒久停止したままになるのを防ぎます（探索は再開しません）。
     func resumeAfterDeletionFailure() {
+        resumeCommunityPIDOutbox?()
         resumeBackgroundTransfers()
     }
 
@@ -99,9 +127,27 @@ final class AccountDeletionAcquisitionDrain: AccountDeletionAcquisitionDrainPort
 extension ApplicationRootModels {
     /// アカウント削除の開始時に取得とバックグラウンド転送を終わらせる待ちを、認証モデルへ結び付けます。
     ///
-    /// 責務: 認証モデルへ取得終了・転送ドレイン・失敗再開の境界を渡し、開始時に同期ゲートと自動アップロードを止め、
-    /// 削除失敗復帰時には共有コーディネータ・プラットフォーム後処理・設定値を復元します。
+    /// 責務: 既定の 0 引数呼び出し時は既に設定済みの探索・アウトボックスドレイン境界を保持しつつ、取得・転送ドレイン境界を結び付けます。
     func connectAccountDeletionDrain() {
+        connectAccountDeletionDrain(
+            suspendCommunityPIDOutbox: nil,
+            stopPIDDiscovery: nil,
+            cancelCommunityPIDOutbox: nil,
+            resumeCommunityPIDOutbox: nil
+        )
+    }
+
+    /// 探索・コミュニティアウトボックスの停止ドレイン境界を含めてアカウント削除ドレインを認証モデルへ結び付けます。
+    ///
+    /// 責務: 認証モデルへ取得終了・転送ドレイン・探索/アウトボックス停止・失敗再開の境界を渡し、
+    /// 開始時に同期ゲートと自動アップロードを止め、失敗復帰時には共有コーディネータ・アウトボックス・プラットフォーム後処理・設定値を復元します。
+    func connectAccountDeletionDrain(
+        suspendCommunityPIDOutbox: (@MainActor () -> Void)?,
+        stopPIDDiscovery: (@MainActor () async -> Void)?,
+        cancelCommunityPIDOutbox: (@MainActor () async -> Void)?,
+        resumeCommunityPIDOutbox: (@MainActor () -> Void)?
+    ) {
+        let existingDrain = authentication.acquisitionDrain as? AccountDeletionAcquisitionDrain
         let lifecycle = connectionSessionLifecycle
         let history = connectionHistory
         let settings = accountSettings
@@ -133,7 +179,11 @@ extension ApplicationRootModels {
                 let automaticUpload = settings.settings.automaticSessionUploadEnabled
                 lifecycle.send(.automaticUploadChanged(automaticUpload))
                 history.send(.automaticUploadChanged(automaticUpload))
-            }
+            },
+            suspendCommunityPIDOutbox: suspendCommunityPIDOutbox ?? existingDrain?.suspendCommunityPIDOutbox,
+            stopPIDDiscovery: stopPIDDiscovery ?? existingDrain?.stopPIDDiscovery,
+            cancelCommunityPIDOutbox: cancelCommunityPIDOutbox ?? existingDrain?.cancelCommunityPIDOutbox,
+            resumeCommunityPIDOutbox: resumeCommunityPIDOutbox ?? existingDrain?.resumeCommunityPIDOutbox
         )
     }
 }

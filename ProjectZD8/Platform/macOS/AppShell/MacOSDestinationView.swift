@@ -127,6 +127,9 @@ struct MacOSDestinationView: View {
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
+    var pidExplorer: PIDExplorerModel? = nil
+
     /// 選択された遷移先に対応するmacOS画面を提供します。
     ///
     /// 責務: 現在の遷移先をmacOS専用のFeature画面へ振り分け、選択中のロケールを伝播します。
@@ -168,6 +171,7 @@ struct MacOSDestinationView: View {
                 metrics: metrics,
                 showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
             )
+            .environment(pidExplorer)
         case .maintenance:
             MacOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)
         case .garage:
@@ -179,7 +183,9 @@ struct MacOSDestinationView: View {
                 onSelectVehicle: onSelectVehicle,
                 showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
                 isConnectionActive: liveTelemetryState.isConnectionActive,
-                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) }
+                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) },
+                pidExplorer: pidExplorer,
+                availableSessionsForPIDExplorer: connectionHistoryState.sessions
             )
         case .settings:
             settingsContent

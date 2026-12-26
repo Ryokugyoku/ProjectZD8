@@ -30,33 +30,38 @@ extension VehicleManagementModel {
         setConnectionIdentificationActive(true)
     }
 
-    /// 占有オーナーが指定主体と一致し、後続のアクティブタスクが存在しない場合のみアダプター占有を解放します。
+    /// 占有オーナーが指定主体と一致し、後続のアクティブタスクやライブ探索が存在しない場合のみアダプター占有を解放します。
     ///
-    /// 責務: 通信停止・セッション終了ドレイン完了後の `defer` で呼び出し、引き継ぎ先が無いときだけ 1 回解放します。
+    /// 責務: 通信停止・セッション終了ドレイン完了後の `defer` で呼び出し、識別・再プローブ・ライブ PID 探索への引き継ぎが無いときだけ 1 回解放します。
     func releaseAdapterOccupancyIfUnused(owner: AdapterOccupancyOwner) {
         guard adapterOccupancyOwner == owner,
               identificationTask == nil,
-              reprobeTask == nil else {
+              reprobeTask == nil,
+              !isPIDDiscoveryActive() else {
             return
         }
         setConnectionIdentificationActive(false)
     }
 
-    /// 指定アクションから OBD 終端を取り出し、進行中の再プローブをドレインした上で車両識別タスクを開始します。
+    /// 指定された実行経路にライブ PID 探索が進行中であれば停止とドレイン完了を待機します。
     ///
-    /// 責務: 新規識別・再試行で有効な接続終端がある時に進行中の再プローブ停止・ドレイン完了を待ち、現在世代の識別処理を起動します。
+    /// 責務: 識別または再プローブ開始前にライブ PID 探索によるアダプター使用を確実に終了させます。
+    /// - Parameter hadActiveDiscovery: 呼び出し開始時点でライブ探索が活性または占有中だったかどうか。
+    func drainPIDDiscoveryIfNeeded(hadActiveDiscovery: Bool) async {
+        guard hadActiveDiscovery || isPIDDiscoveryActive() else { return }
+        await cancelPIDDiscoveryAndWait()
+    }
+
+    /// 指定アクションから OBD 終端を取り出し、進行中の再プローブやライブ PID 探索をドレインした上で車両識別タスクを開始します。
+    ///
+    /// 責務: 新規識別・再試行で有効な接続終端がある時に進行中の再プローブ・ライブ探索の停止・ドレイン完了を待ち、現在世代の識別処理を起動します。
     func startIdentification(for action: VehicleManagementAction) {
-        let endpoint = if case let .identifyRequested(requested) = action { requested } else { state.connectionEndpoint }
-        guard let endpoint,
+        guard let endpoint = requestedIdentificationEndpoint(for: action),
               let expectedAccount = accountIdentifier,
-              !state.isPersistenceBusy,
-              state.phase != .identifying,
-              identificationTask == nil else { return }
+              canStartIdentification else { return }
         loadTask?.cancel(); loadTask = nil
-        let previousReprobeTask = reprobeTask
-        if previousReprobeTask != nil {
-            cancelPIDReprobe(clearMessages: false)
-        }
+        let previousReprobeTask = cancelActiveReprobeForHandover()
+        let hadActiveDiscovery = isPIDDiscoveryActive() || isPIDDiscoveryOccupancyOwner
         let expectedAccountGeneration = accountGeneration
         identificationGeneration &+= 1
         let expectedIdentificationGeneration = identificationGeneration
@@ -65,6 +70,7 @@ extension VehicleManagementModel {
         }
         identificationTask = Task { [weak self] in
             _ = await previousReprobeTask?.value
+            await self?.drainPIDDiscoveryIfNeeded(hadActiveDiscovery: hadActiveDiscovery)
             await self?.identifyVehicle(
                 using: endpoint,
                 expectedAccount: expectedAccount,
@@ -72,6 +78,28 @@ extension VehicleManagementModel {
                 expectedIdentificationGeneration: expectedIdentificationGeneration
             )
         }
+    }
+
+    /// 車両識別タスクを新規に開始できる前提状態かを返します。
+    private var canStartIdentification: Bool {
+        !state.isPersistenceBusy && state.phase != .identifying && identificationTask == nil
+    }
+
+    /// 操作種別に応じた接続対象 OBD 終端を返します。
+    ///
+    /// 責務: 新規識別要求時は指定終端、再試行時は保持済み終端を選択します。
+    private func requestedIdentificationEndpoint(for action: VehicleManagementAction) -> OBDConnectionEndpoint? {
+        if case let .identifyRequested(requested) = action { return requested }
+        return state.connectionEndpoint
+    }
+
+    /// 進行中の手動 PID 再プローブがあれば停止要求を出し、ドレイン待ち用タスクを返します。
+    ///
+    /// 責務: 識別タスク開始前に再プローブへキャンセルを通知し、既存タスク参照を引き渡します。
+    private func cancelActiveReprobeForHandover() -> Task<Void, Never>? {
+        guard let previousReprobeTask = reprobeTask else { return nil }
+        cancelPIDReprobe(clearMessages: false)
+        return previousReprobeTask
     }
 
     /// 登録や編集のキャンセル操作を反映し、関連タスクと識別占有を解放します。

@@ -20,6 +20,13 @@ struct IOSSessionLogAnalysisView: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 実験的 PID（検証用）を表示するかどうかです。
     var showsExperimentalPIDs: Bool = false
+    /// 独自 PID 探索・数式ラボモデルです（未注入時は環境値から解決します）。
+    var pidExplorer: PIDExplorerModel? = nil
+
+    /// 環境から受け取る独自 PID 探索モデルです。
+    @Environment(PIDExplorerModel.self) private var environmentPIDExplorer: PIDExplorerModel?
+    /// 独自 PID 探索シートの表示状態です。
+    @State private var isPIDExplorerPresented = false
 
     /// 現在選択中の解析表示モードです（初期表示は `.overview`）。
     @State private var mode: SessionLogAnalysisMode = .overview
@@ -90,6 +97,18 @@ struct IOSSessionLogAnalysisView: View {
         .onChange(of: state.relationships.map(\.id)) { _, _ in selectDefaults() }
         .sheet(item: $selectedInspectorItem) { item in
             DesignCalculationInspectorSheet(item: item)
+        }
+        .sheet(isPresented: $isPIDExplorerPresented) {
+            if let explorer = pidExplorer ?? environmentPIDExplorer {
+                NavigationStack {
+                    IOSPIDExplorerView(
+                        model: explorer,
+                        availableSessions: [session],
+                        onClose: { isPIDExplorerPresented = false }
+                    )
+                }
+                .environment(\.locale, locale)
+            }
         }
         .accessibilityIdentifier("ios-session-log-analysis")
     }
@@ -186,9 +205,38 @@ struct IOSSessionLogAnalysisView: View {
             showsExperimentalPIDs: showsExperimentalPIDs,
             locale: locale
         )
+        let activeExplorer = pidExplorer ?? environmentPIDExplorer
         if !experimental.isEmpty {
-            IOSSessionLogAnalysisExperimentalSection(presentation: experimental)
+            IOSSessionLogAnalysisExperimentalSection(
+                presentation: experimental,
+                onTryFormula: activeExplorer.map { explorer in
+                    { entry in openPIDExplorer(with: entry, using: explorer) }
+                }
+            )
         }
+    }
+
+    /// 実験的 PID の生 Hex と受信ヘッダーを `PIDExplorerModel` へ引き継ぎ、探索シートを開きます。
+    ///
+    /// 責務: 対象セッションの車両コンテキストを同期した上で `applyExternalHexToEditor` を送出し、数式ラボを起動します。
+    /// - Parameters:
+    ///   - entry: 「この Hex で数式を試す」が押された実験的 PID 表示エントリ。
+    ///   - explorer: 引き継ぎ先の独自 PID 探索モデル。
+    private func openPIDExplorer(
+        with entry: SessionExperimentalPIDSectionPresentation.Entry,
+        using explorer: PIDExplorerModel
+    ) {
+        let vehicle = session.vehicle
+        let modelCode = explorer.state.selectedVehicleID == vehicle?.id ? explorer.state.selectedVehicleModelCode : nil
+        explorer.send(.vehicleContextChanged(vehicleID: vehicle?.id, modelCode: modelCode))
+        explorer.send(.applyExternalHexToEditor(
+            service: entry.id.service,
+            pid: entry.id.pid,
+            header: entry.id.header,
+            responseHeader: entry.responseHeader,
+            rawBytes: entry.rawHexBytes
+        ))
+        isPIDExplorerPresented = true
     }
 
     /// 適用 PID 定義リビジョン・採用ソースの `ⓘ` インスペクターシートを開きます。

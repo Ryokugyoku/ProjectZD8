@@ -1,7 +1,7 @@
 import Foundation
 
 /// 1件の標準または車種専用OBD PIDを数値へ変換するための永続化可能な定義です。
-nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
+nonisolated public struct OBDPIDDefinition: Equatable, Codable, Sendable {
     /// OBD要求のService番号です。
     public let service: UInt8
     /// Service内のPID（標準1バイトまたはUDS 2バイトDID）番号です。
@@ -46,6 +46,8 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
     public let isDeprecated: Bool
     /// 定義の配信元区分です。
     public let masterSource: OBDPIDMasterSource
+    /// 定義のデータ元（公式管理者・コミュニティ承認・端末独自）区分です。
+    public let originKind: OBDPIDOriginKind
     /// 定義を確認した一次資料のURI文字列です。
     public let sourceURI: String
     /// 同じ識別定義を更新するときの単調増加改訂番号です。
@@ -91,6 +93,7 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
     ///   - highValueKey: 高値時説明のローカライズキー。
     ///   - lowValueKey: 低値時説明のローカライズキー。
     ///   - correlationKey: 相関項目説明のローカライズキー。
+    ///   - originKind: 定義のデータ元区分（既定は `.officialAdmin`）。
     public init(
         service: UInt8,
         pid: UInt16,
@@ -119,7 +122,8 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
         summaryKey: String = "obd.pid.help.unconfirmed.summary",
         highValueKey: String = "obd.pid.help.unconfirmed.high",
         lowValueKey: String = "obd.pid.help.unconfirmed.low",
-        correlationKey: String = "obd.pid.help.unconfirmed.correlation"
+        correlationKey: String = "obd.pid.help.unconfirmed.correlation",
+        originKind: OBDPIDOriginKind = .officialAdmin
     ) {
         self.service = service
         self.pid = pid
@@ -143,12 +147,59 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
         self.verificationStatus = verificationStatus
         self.isDeprecated = isDeprecated
         self.masterSource = masterSource
+        self.originKind = originKind
         self.sourceURI = sourceURI
         self.revision = revision
         self.summaryKey = summaryKey
         self.highValueKey = highValueKey
         self.lowValueKey = lowValueKey
         self.correlationKey = correlationKey
+    }
+
+    /// JSON等のエンコード/デコードで使用する符号化キーです。
+    private enum CodingKeys: String, CodingKey {
+        case service, pid, header, responseHeader, vehicleModelCode, canonicalMetricKey, category
+        case transmissionType, modelYearFrom, modelYearTo, vinPrefix, nameKey
+        case requiredByteCount, formula, unit, minimumValue, maximumValue, priority
+        case pollingTier, verificationStatus, isDeprecated, masterSource, originKind
+        case sourceURI, revision, summaryKey, highValueKey, lowValueKey, correlationKey
+    }
+
+    /// `originKind` 未含有の旧形式データも `.officialAdmin` として後方互換デコードします。
+    ///
+    /// 責務: 永続化済みJSONからPID定義を復元し、`originKind` 欠損時は `.officialAdmin` を補完します。
+    /// - Parameter decoder: デコード元のデコーダ。
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        service = try container.decode(UInt8.self, forKey: .service)
+        pid = try container.decode(UInt16.self, forKey: .pid)
+        header = try container.decodeIfPresent(UInt16.self, forKey: .header)
+        responseHeader = try container.decodeIfPresent(UInt16.self, forKey: .responseHeader)
+        vehicleModelCode = try container.decodeIfPresent(String.self, forKey: .vehicleModelCode)
+        canonicalMetricKey = try container.decodeIfPresent(String.self, forKey: .canonicalMetricKey)
+        category = try container.decodeIfPresent(OBDPIDCategory.self, forKey: .category)
+        transmissionType = try container.decode(OBDPIDTransmissionFilter.self, forKey: .transmissionType)
+        modelYearFrom = try container.decodeIfPresent(Int.self, forKey: .modelYearFrom)
+        modelYearTo = try container.decodeIfPresent(Int.self, forKey: .modelYearTo)
+        vinPrefix = try container.decodeIfPresent(String.self, forKey: .vinPrefix)
+        nameKey = try container.decode(String.self, forKey: .nameKey)
+        requiredByteCount = try container.decodeIfPresent(Int.self, forKey: .requiredByteCount)
+        formula = try container.decodeIfPresent(String.self, forKey: .formula)
+        unit = try container.decode(String.self, forKey: .unit)
+        minimumValue = try container.decodeIfPresent(Double.self, forKey: .minimumValue)
+        maximumValue = try container.decodeIfPresent(Double.self, forKey: .maximumValue)
+        priority = try container.decode(Int.self, forKey: .priority)
+        pollingTier = try container.decode(OBDPIDPollingTier.self, forKey: .pollingTier)
+        verificationStatus = try container.decode(OBDPIDVerificationStatus.self, forKey: .verificationStatus)
+        isDeprecated = try container.decode(Bool.self, forKey: .isDeprecated)
+        masterSource = try container.decode(OBDPIDMasterSource.self, forKey: .masterSource)
+        originKind = try container.decodeIfPresent(OBDPIDOriginKind.self, forKey: .originKind) ?? .officialAdmin
+        sourceURI = try container.decode(String.self, forKey: .sourceURI)
+        revision = try container.decode(Int.self, forKey: .revision)
+        summaryKey = try container.decode(String.self, forKey: .summaryKey)
+        highValueKey = try container.decode(String.self, forKey: .highValueKey)
+        lowValueKey = try container.decode(String.self, forKey: .lowValueKey)
+        correlationKey = try container.decode(String.self, forKey: .correlationKey)
     }
 
     /// 送信ヘッダーを含むOBD要求識別子です。
@@ -173,5 +224,29 @@ nonisolated public struct OBDPIDDefinition: Equatable, Sendable {
     /// 特定車両だけへ要求できる拡張PIDかどうかです。
     public var isVehicleSpecific: Bool {
         header != nil && VehicleConnectionMatchingPolicy().normalizedModelCode(vehicleModelCode) != nil
+    }
+
+    /// 同一車両・同一 `definitionKey` の重複表示における由来・検証状態優先度です（大きいほど優先）。
+    public var originDisplayPriority: Int {
+        switch (verificationStatus, originKind) {
+        case (.verified, .officialAdmin): 40
+        case (.verified, .communityApproved): 30
+        case (.experimental, .officialAdmin), (.experimental, .communityApproved): 20
+        case (.experimental, .localCustom): 10
+        case (.verified, .localCustom): 0
+        }
+    }
+
+    /// 公式マスタ格納時の配信経路（`masterSource`）とデータ元（`originKind`）の組合せ整合性を判定します。
+    ///
+    /// 責務: 同梱マスタへのコミュニティ/ローカル混入や、CloudKit公開マスタへのローカル独自混入を検出します。
+    /// - Returns: 許可された公式マスタ格納組合せであれば `true`。
+    public func hasValidMasterSourceOriginCombination() -> Bool {
+        switch masterSource {
+        case .bundled:
+            originKind == .officialAdmin
+        case .cloudkitPublic:
+            originKind == .officialAdmin || originKind == .communityApproved
+        }
     }
 }

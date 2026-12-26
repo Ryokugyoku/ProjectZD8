@@ -8,6 +8,8 @@ struct IOSGarageView: View {
     @Environment(\.locale) private var locale
     /// 削除確認中の車両です。
     @State private var deletionCandidate: VehicleProfile? = nil
+    /// 独自 PID 探索・数式ラボシートの表示状態です。
+    @State private var isPIDExplorerPresented = false
     /// Application が公開する車両管理状態です。
     let state: VehicleManagementState
     /// 車両管理操作の通知先です。
@@ -20,17 +22,23 @@ struct IOSGarageView: View {
     let isConnectionActive: Bool
     /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
     let changeShowsExperimentalPIDs: (Bool) -> Void
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有モデルです。
+    let pidExplorer: PIDExplorerModel?
+    /// 探索画面のセッション Hex 抽出で参照可能な接続セッション一覧です。
+    let availableSessions: [ConnectionSession]
 
     /// 車両管理状態と実験 PID・接続状態の中継引数を指定して iOS Garage 画面を生成します。
     ///
-    /// 責務: 既存 AppShell 呼び出し互換を保ちながら、PID 設定シート向けの実験表示・接続中状態を受け取ります。
+    /// 責務: 既存 AppShell 呼び出し互換を保ちながら、PID 設定シート向けの実験表示・接続中状態・探索モデルを受け取ります。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
         onOpenAnalysisHub: @escaping (VehicleID) -> Void,
         showsExperimentalPIDs: Bool = false,
         isConnectionActive: Bool = false,
-        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
+        pidExplorer: PIDExplorerModel? = nil,
+        availableSessions: [ConnectionSession] = []
     ) {
         self.state = state
         self.send = send
@@ -38,6 +46,8 @@ struct IOSGarageView: View {
         self.showsExperimentalPIDs = showsExperimentalPIDs
         self.isConnectionActive = isConnectionActive
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+        self.pidExplorer = pidExplorer
+        self.availableSessions = availableSessions
     }
 
     /// 登録車両一覧または登録・編集エディタを表示します。
@@ -80,23 +90,10 @@ struct IOSGarageView: View {
         }
         .accessibilityIdentifier("ios-garage-screen")
         .sheet(isPresented: pidSettingsBinding) {
-            IOSVehiclePIDSettingsView(
-                items: state.pidSelectionItems,
-                send: send,
-                vehicleID: state.pidSettingsVehicleID,
-                metricPreferences: state.metricPreferenceMap,
-                isReprobingPIDs: state.isReprobingPIDs,
-                pidReprobeErrorKey: state.pidReprobeErrorKey,
-                pidReprobeNoticeKey: state.pidReprobeNoticeKey,
-                showsExperimentalPIDs: showsExperimentalPIDs,
-                isConnectionActive: isConnectionActive,
-                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
-                collectsExperimentalPIDs: selectedPIDSettingsVehicleCollectsExperimentalPIDs,
-                changeCollectsExperimentalPIDs: { isEnabled, completion in
-                    updateExperimentalCollection(isEnabled: isEnabled, completion: completion)
-                }
-            )
-            .environment(\.locale, locale)
+            pidSettingsSheetContent
+        }
+        .onChange(of: state.pidSettingsVehicleID) { _, newValue in
+            if newValue == nil { isPIDExplorerPresented = false }
         }
         .alert(
             "garage.delete.title",
@@ -176,6 +173,61 @@ struct IOSGarageView: View {
             get: { state.pidSettingsVehicleID != nil },
             set: { if !$0 { send(.pidSettingsClosed) } }
         )
+    }
+
+    /// PID 設定シート本体と独自 PID 探索シートへの遷移配線です。
+    private var pidSettingsSheetContent: some View {
+        IOSVehiclePIDSettingsView(
+            items: state.pidSelectionItems,
+            send: send,
+            vehicleID: state.pidSettingsVehicleID,
+            metricPreferences: state.metricPreferenceMap,
+            isReprobingPIDs: state.isReprobingPIDs,
+            pidReprobeErrorKey: state.pidReprobeErrorKey,
+            pidReprobeNoticeKey: state.pidReprobeNoticeKey,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            isConnectionActive: isConnectionActive,
+            changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
+            collectsExperimentalPIDs: selectedPIDSettingsVehicleCollectsExperimentalPIDs,
+            changeCollectsExperimentalPIDs: { isEnabled, completion in
+                updateExperimentalCollection(isEnabled: isEnabled, completion: completion)
+            },
+            onOpenPIDExplorer: pidExplorer.map { explorer in
+                { openPIDExplorer(with: explorer) }
+            }
+        )
+        .environment(\.locale, locale)
+        .sheet(isPresented: $isPIDExplorerPresented) {
+            pidExplorerSheetContent
+        }
+    }
+
+    /// 独自 PID 探索シートの本体です。
+    @ViewBuilder
+    private var pidExplorerSheetContent: some View {
+        if let pidExplorer {
+            NavigationStack {
+                IOSPIDExplorerView(
+                    model: pidExplorer,
+                    availableSessions: availableSessions,
+                    onClose: { isPIDExplorerPresented = false }
+                )
+            }
+            .environment(\.locale, locale)
+        }
+    }
+
+    /// 対象車両コンテキストを同期した上で独自 PID 探索シートを表示します。
+    ///
+    /// 責務: 設定シートの対象車両 ID と型式コードを `PIDExplorerModel` へ通知してから探索画面を開きます。
+    /// - Parameter explorer: 接続先の独自 PID 探索モデル。
+    private func openPIDExplorer(with explorer: PIDExplorerModel) {
+        let vehicleID = state.pidSettingsVehicleID
+        let vehicle = vehicleID.flatMap { id in state.vehicles.first(where: { $0.id == id }) }
+        let modelCode = VehicleConnectionMatchingPolicy().vehicleModelCode(vehicle: vehicle)
+            ?? vehicleID.flatMap { state.specialPIDModelCodeByVehicleID[$0] }
+        explorer.send(.vehicleContextChanged(vehicleID: vehicleID, modelCode: modelCode))
+        isPIDExplorerPresented = true
     }
 
     /// PID 設定シートの対象車両が実験的 PID の裏収集を有効にしているかを返します。

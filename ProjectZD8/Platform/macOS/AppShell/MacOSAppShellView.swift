@@ -76,6 +76,9 @@ struct MacOSAppShellView: View {
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
+    let pidExplorerModel: PIDExplorerModel?
+
     /// アカウント設定モデルとConnection設定モデルを注入してmacOSルート画面を生成します。
     ///
     /// 責務: macOS AppShellを同期設定、Connection設定、車両管理の独立したモデルへ結び付けます。
@@ -100,6 +103,7 @@ struct MacOSAppShellView: View {
     ///   - accountDeletionPhase: アカウント削除の現在段階。
     ///   - accountDeletionFailure: 直近のアカウント削除失敗。
     ///   - sendAuthenticationAction: アカウント削除操作の通知先。
+    ///   - pidExplorerModel: 独自 PID 探索・数式ラボ・コミュニティ共有のモデル。未配線時は `nil`。
     init(
         accountSettingsModel: AccountSettingsModel,
         settingsModel: MacOSSettingsPresentationModel,
@@ -120,7 +124,8 @@ struct MacOSAppShellView: View {
         vehicleOffDelayModel: VehicleOffDetectionDelayModel,
         accountDeletionPhase: AccountDeletionPhase,
         accountDeletionFailure: AccountDeletionFailure?,
-        sendAuthenticationAction: @escaping (AuthenticationAction) -> Void
+        sendAuthenticationAction: @escaping (AuthenticationAction) -> Void,
+        pidExplorerModel: PIDExplorerModel? = nil
     ) {
         self.accountSettingsModel = accountSettingsModel
         self.settingsModel = settingsModel
@@ -142,6 +147,7 @@ struct MacOSAppShellView: View {
         self.accountDeletionPhase = accountDeletionPhase
         self.accountDeletionFailure = accountDeletionFailure
         self.sendAuthenticationAction = sendAuthenticationAction
+        self.pidExplorerModel = pidExplorerModel
     }
 
     /// アプリケーション状態やインフラ状態を所有しないレスポンシブなmacOSシェルを提供します。
@@ -284,7 +290,8 @@ struct MacOSAppShellView: View {
             },
             openAnalysisHub: openAnalysisHub(for:),
             openVehiclePIDSettings: openVehiclePIDSettings(for:),
-            sendAuthenticationAction: sendAuthenticationAction
+            sendAuthenticationAction: sendAuthenticationAction,
+            pidExplorer: pidExplorerModel
         )
     }
 

@@ -30,6 +30,8 @@ struct IOSVehiclePIDSettingsView: View {
     let changeCollectsExperimentalPIDs: (
         @MainActor (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
     )?
+    /// 独自 PID 探索・数式ラボ画面を開く任意コールバックです。
+    let onOpenPIDExplorer: (() -> Void)?
 
     /// 名称または Service/PID を探す検索文字列です。
     @State private var query = ""
@@ -59,7 +61,8 @@ struct IOSVehiclePIDSettingsView: View {
         collectsExperimentalPIDs: Bool = false,
         changeCollectsExperimentalPIDs: (
             @MainActor (Bool, @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void) -> Void
-        )? = nil
+        )? = nil,
+        onOpenPIDExplorer: (() -> Void)? = nil
     ) {
         self.items = items
         self.send = send
@@ -73,6 +76,7 @@ struct IOSVehiclePIDSettingsView: View {
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
         self.collectsExperimentalPIDs = collectsExperimentalPIDs
         self.changeCollectsExperimentalPIDs = changeCollectsExperimentalPIDs
+        self.onOpenPIDExplorer = onOpenPIDExplorer
     }
 
     /// 負荷概要、再探索操作、5 系統カテゴリ別 PID 一覧を `.insetGrouped` で提供します。
@@ -88,6 +92,9 @@ struct IOSVehiclePIDSettingsView: View {
 
         NavigationStack {
             List {
+                if let onOpenPIDExplorer {
+                    pidExplorerSection(onOpenPIDExplorer)
+                }
                 IOSVehiclePIDSettingsLoadSection(
                     loadIndicator: loadIndicator,
                     totalItemCount: items.count,
@@ -121,6 +128,37 @@ struct IOSVehiclePIDSettingsView: View {
                 send(.cancelVehiclePIDReprobe)
             }
             .accessibilityIdentifier("ios-pid-settings-sheet")
+        }
+    }
+
+    /// 独自 PID 探索・数式ラボ画面へ遷移する先頭導線セクションです。
+    ///
+    /// 責務: `onOpenPIDExplorer` が接続されている場合のみ、片手操作しやすい行ボタンを表示します。
+    private func pidExplorerSection(_ action: @escaping () -> Void) -> some View {
+        Section {
+            Button(action: action) {
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    Image(systemName: "function")
+                        .foregroundStyle(DesignColorTokens.accentCyan)
+                        .accessibilityHidden(true)
+                    Text(LocalizedStringKey("garage.pid_settings.open_explorer"))
+                        .font(DesignTypographyTokens.body.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.accentCyan)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(DesignTypographyTokens.caption.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .frame(
+                    maxWidth: .infinity,
+                    minHeight: IOSPIDExplorerPresentation.Layout.minimumTapTargetHeight,
+                    alignment: .leading
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ios-pid-settings-open-explorer-button")
         }
     }
 

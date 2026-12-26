@@ -23,9 +23,18 @@ struct MacOSSessionLogAnalysisView: View {
     let sendRoadRegulationReview: (SessionRoadRegulationReviewAction) -> Void
     /// 実験的 PID（検証用）を表示するかどうかです。
     var showsExperimentalPIDs: Bool = false
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
+    var pidExplorer: PIDExplorerModel? = nil
+    /// セッション Hex ラボで選択できる記録済みセッション一覧です。
+    var availableSessionsForPIDExplorer: [ConnectionSession] = []
+
+    /// 環境から受け取る独自 PID 探索モデルです。
+    @Environment(PIDExplorerModel.self) private var environmentPIDExplorer: PIDExplorerModel?
 
     /// 現在選択中の解析表示モードです（初期表示は `.overview`）。
     @State private var mode: SessionLogAnalysisMode = .overview
+    /// 独自 PID 探索・数式ラボシートの表示状態です。
+    @State private var isPIDExplorerPresented = false
     /// 右 Inspector ペインの表示状態です（初期展開は `true`）。
     @State private var isInspectorPresented = true
     /// 折れ線グラフへ表示する PID です。
@@ -74,6 +83,7 @@ struct MacOSSessionLogAnalysisView: View {
         }
         .onChange(of: state.pidSeries.map(\.id)) { _, _ in selectDefaults() }
         .onChange(of: state.relationships.map(\.id)) { _, _ in selectDefaults() }
+        .sheet(isPresented: $isPIDExplorerPresented) { pidExplorerSheet }
         .accessibilityIdentifier("macos-session-log-analysis")
     }
 
@@ -167,9 +177,74 @@ struct MacOSSessionLogAnalysisView: View {
             showsExperimentalPIDs: showsExperimentalPIDs,
             locale: locale
         )
+        let activeExplorer = pidExplorer ?? environmentPIDExplorer
         if !experimental.isEmpty {
-            MacOSSessionLogAnalysisExperimentalSection(presentation: experimental)
+            MacOSSessionLogAnalysisExperimentalSection(
+                presentation: experimental,
+                onTryFormula: activeExplorer.map { explorer in
+                    { entry in openFormulaLab(for: entry, using: explorer) }
+                }
+            )
         }
+    }
+
+    /// 独自 PID 探索・数式ラボ（Screen #28）シート本体を構築します。
+    @ViewBuilder
+    private var pidExplorerSheet: some View {
+        if let activeExplorer = pidExplorer ?? environmentPIDExplorer {
+            let sessions = availableSessionsForPIDExplorer.isEmpty ? [session] : availableSessionsForPIDExplorer
+            VStack(spacing: 0) {
+                HStack {
+                    Text("pid_explorer.title")
+                        .font(DesignTypographyTokens.sectionTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                    Spacer(minLength: 0)
+                    Button("common.close") { isPIDExplorerPresented = false }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("macos-pid-explorer-sheet-close")
+                }
+                .padding(.horizontal, DesignSpacingTokens.lg)
+                .padding(.vertical, DesignSpacingTokens.md)
+                .background(DesignColorTokens.backgroundElevated)
+                Rectangle()
+                    .fill(DesignColorTokens.separator)
+                    .frame(height: 1)
+                MacOSPIDExplorerView(
+                    state: activeExplorer.state,
+                    availableSessions: sessions,
+                    send: activeExplorer.send
+                )
+            }
+            .frame(minWidth: 960, minHeight: 640)
+            .environment(\.locale, locale)
+        }
+    }
+
+    /// 実験的 PID の生バイト列・受信ヘッダーを数式エディタへ引き継いで探索シートを開きます。
+    ///
+    /// 責務: 対象セッションの車両コンテキストを必要に応じて同期した上で、生 Hex を外部プリフィルとして送信します。
+    private func openFormulaLab(
+        for entry: SessionExperimentalPIDSectionPresentation.Entry,
+        using explorer: PIDExplorerModel
+    ) {
+        if let vehicle = session.vehicle {
+            let resolvedModelCode = explorer.state.selectedVehicleID == vehicle.id ? explorer.state.selectedVehicleModelCode : nil
+            if explorer.state.selectedVehicleID != vehicle.id
+                || explorer.state.selectedVehicleModelCode != resolvedModelCode {
+                explorer.send(.vehicleContextChanged(
+                    vehicleID: vehicle.id,
+                    modelCode: resolvedModelCode
+                ))
+            }
+        }
+        explorer.send(.applyExternalHexToEditor(
+            service: entry.id.service,
+            pid: entry.id.pid,
+            header: entry.id.header,
+            responseHeader: entry.responseHeader,
+            rawBytes: entry.rawHexBytes
+        ))
+        isPIDExplorerPresented = true
     }
 
     /// 失敗・途中失敗・取得確認待ちのカードまたはコンパクトバナーを構築します。

@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import ZD8Domain
 
 /// macOS の単一セッション解析チャート下部に配置する「実験的 PID（検証用）」折りたたみテーブルです。
 ///
@@ -8,10 +9,23 @@ import SwiftUI
 struct MacOSSessionLogAnalysisExperimentalSection: View {
     /// 表示対象の実験的 PID エントリ一覧です。
     let presentation: SessionExperimentalPIDSectionPresentation
+    /// 対象エントリの生 Hex バイト列を使って数式ラボを開くクロージャです。
+    let onTryFormula: ((SessionExperimentalPIDSectionPresentation.Entry) -> Void)?
     /// 折りたたみ展開状態です。
     @State private var isExpanded = true
     /// 画面の環境ロケールです。
     @Environment(\.locale) private var locale
+
+    /// 既存呼び出し互換のデフォルト引数付きで実験的 PID セクションを初期化します。
+    ///
+    /// 責務: 表示モデルと任意の数式ラボ導線クロージャを受け取ります。
+    init(
+        presentation: SessionExperimentalPIDSectionPresentation,
+        onTryFormula: ((SessionExperimentalPIDSectionPresentation.Entry) -> Void)? = nil
+    ) {
+        self.presentation = presentation
+        self.onTryFormula = onTryFormula
+    }
 
     /// `DisclosureGroup` による折りたたみ検証テーブルを描画します。
     ///
@@ -149,6 +163,20 @@ struct MacOSSessionLogAnalysisExperimentalSection: View {
             Text(verbatim: "n = \(entry.sampleCount)")
                 .designNumericFont(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textSecondary)
+
+            if let onTryFormula {
+                Button {
+                    onTryFormula(entry)
+                } label: {
+                    Label(LocalizedStringKey("analysis.experimental.try_formula"), systemImage: "function")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(DesignColorTokens.accentCyan)
+                .accessibilityIdentifier(
+                    "macos-analysis-experimental-try-formula-\(entry.id.service)-\(entry.id.pid)"
+                )
+            }
         }
         .padding(.horizontal, DesignSpacingTokens.md)
         .padding(.vertical, DesignSpacingTokens.sm)

@@ -35,18 +35,14 @@ struct IOSApplicationRoot {
     static func make() -> IOSApplicationRoot {
         let postSessionProcessing = IOSPostSessionProcessingComposition()
         let accountSettings = IOSApplicationComposition.makeAccountSettingsModel()
-        let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in
-            accountSettings?.currentLocale ?? .autoupdatingCurrent
-        }
+        let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in accountSettings?.currentLocale ?? .autoupdatingCurrent }
         weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = ApplicationRootAssembly.makeFoundation(
             IOSApplicationComposition.self,
             synchronizationCoordinator: postSessionProcessing.synchronizationCoordinator,
             narrativeLocaleProvider: localeProvider,
             sessionEndPersisted: { postSessionProcessing.sessionEndPersisted($0) },
-            analysisDataDidChange: {
-                weakAnalysisWorkspace?.send(.dataChanged(nil))
-            }
+            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         let authentication = IOSApplicationComposition.makeAuthenticationSessionModel(
             database: foundation.database,
@@ -73,9 +69,7 @@ struct IOSApplicationRoot {
             liveTelemetry: liveTelemetry,
             maintenance: maintenance,
             localeProvider: localeProvider,
-            analysisDataDidChange: {
-                weakAnalysisWorkspace?.send(.dataChanged(nil))
-            }
+            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         weakVehicleManagement = vehicleManagement
         let analysisWorkspace = AnalysisWorkspaceComposition.makeModel(
@@ -90,20 +84,63 @@ struct IOSApplicationRoot {
         weakAnalysisWorkspace = analysisWorkspace
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
         registerSessionActivityStop(liveTelemetry: liveTelemetry)
-        postSessionProcessing.registerLaunchHandler(
-            foundation: foundation,
-            liveTelemetry: liveTelemetry,
-            authentication: authentication
+        postSessionProcessing.registerLaunchHandler(foundation: foundation, liveTelemetry: liveTelemetry, authentication: authentication)
+        let explorerWiring = makePIDExplorerWiring(
+            coordinator: coordinator, foundation: foundation,
+            liveTelemetry: liveTelemetry, vehicleManagement: vehicleManagement, localeProvider: localeProvider
         )
         let models = makeApplicationRootModels(
             foundation: foundation, authentication: authentication, accountSettings: accountSettings,
             maintenance: maintenance, liveTelemetry: liveTelemetry, vehicleManagement: vehicleManagement,
-            analysisWorkspace: analysisWorkspace, postSessionProcessing: postSessionProcessing
+            analysisWorkspace: analysisWorkspace, postSessionProcessing: postSessionProcessing,
+            pidExplorer: explorerWiring.model
         )
+        explorerWiring.connectAccountDeletionDrain(models)
         return buildRoot(
             models: models, foundation: foundation, coordinator: coordinator,
             authentication: authentication, liveTelemetry: liveTelemetry, vehicleManagement: vehicleManagement
         )
+    }
+
+    /// 共通ルートモデル構築前に `PIDExplorerModel` と iOS 記録調停役の双方向排他を組み立てます。
+    ///
+    /// 責務: `LiveTelemetry`・`VehicleManagement`・`VehicleRecordingCoordinator` との排他制御と削除ドレイン接続処理を対称配線します。
+    private static func makePIDExplorerWiring(
+        coordinator: VehicleRecordingCoordinator,
+        foundation: ApplicationRootFoundation,
+        liveTelemetry: LiveTelemetryModel,
+        vehicleManagement: VehicleManagementModel,
+        localeProvider: @escaping @Sendable () -> Locale
+    ) -> (model: PIDExplorerModel, connectAccountDeletionDrain: @MainActor (ApplicationRootModels) -> Void) {
+        let wiring = PIDExplorerComposition.makeRootExplorer(
+            liveTelemetry: liveTelemetry,
+            vehicleManagement: vehicleManagement,
+            database: foundation.database,
+            sessionStorage: foundation.storage.sessions,
+            definitionRepository: foundation.definitionRepository,
+            vehicleRepository: foundation.vehicleRepository,
+            localeProvider: localeProvider,
+            additionalCanStartDiscovery: { [weak coordinator] in
+                coordinator?.phase == .idle && coordinator?.manualAdapterUse == .idle
+            }
+        )
+        let pidExplorer = wiring.model
+        let originalStartTelemetry = coordinator.startTelemetry
+        coordinator.startTelemetry = { [weak pidExplorer, weak coordinator] request in
+            guard let pidExplorer, pidExplorer.isPIDDiscoveryActive else {
+                originalStartTelemetry?(request)
+                return
+            }
+            Task { @MainActor in
+                await pidExplorer.stopDiscoveryAndWait()
+                guard let coordinator,
+                      coordinator.phase == .recording || coordinator.manualAdapterUse == .recording else {
+                    return
+                }
+                originalStartTelemetry?(request)
+            }
+        }
+        return wiring
     }
 
     /// 共通モデル一式と iOS 固有ドライバーを束ねた `IOSApplicationRoot` を構築します。
@@ -160,7 +197,8 @@ struct IOSApplicationRoot {
         liveTelemetry: LiveTelemetryModel,
         vehicleManagement: VehicleManagementModel,
         analysisWorkspace: AnalysisWorkspaceModel,
-        postSessionProcessing: IOSPostSessionProcessingComposition
+        postSessionProcessing: IOSPostSessionProcessingComposition,
+        pidExplorer: PIDExplorerModel
     ) -> ApplicationRootModels {
         ApplicationRootModels(
             authentication: authentication,
@@ -189,7 +227,8 @@ struct IOSApplicationRoot {
             beginPlatformBackgroundTransferDrain: { postSessionProcessing.beginAccountDeletionDrain() },
             waitForPlatformBackgroundTransferDrain: { await postSessionProcessing.waitUntilDrainedForAccountDeletion() },
             resumePlatformBackgroundTransfers: { postSessionProcessing.resumeAfterAccountDeletion() },
-            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() }
+            cancelDrivingEnvironmentWork: { await foundation.sessionEnvironmentWeather.cancelAllWork() },
+            pidExplorer: pidExplorer
         )
     }
 

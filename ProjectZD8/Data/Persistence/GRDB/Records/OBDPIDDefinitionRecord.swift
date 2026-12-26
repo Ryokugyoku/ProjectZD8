@@ -63,6 +63,8 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
     let isDeprecated: Bool
     /// 配信元区分です。
     let masterSource: String
+    /// 定義のデータ元区分です。
+    let originKind: String
     /// 定義根拠のURI文字列です。
     let sourceURI: String
     /// 定義の単調増加改訂番号です。
@@ -109,6 +111,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         verificationStatus = definition.verificationStatus.rawValue
         isDeprecated = definition.isDeprecated
         masterSource = definition.masterSource.rawValue
+        originKind = definition.originKind.rawValue
         sourceURI = definition.sourceURI
         revision = definition.revision
         summaryKey = definition.summaryKey
@@ -148,7 +151,8 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         summaryKey: String = "obd.pid.help.unconfirmed.summary",
         highValueKey: String = "obd.pid.help.unconfirmed.high",
         lowValueKey: String = "obd.pid.help.unconfirmed.low",
-        correlationKey: String = "obd.pid.help.unconfirmed.correlation"
+        correlationKey: String = "obd.pid.help.unconfirmed.correlation",
+        originKind: String = OBDPIDOriginKind.officialAdmin.rawValue
     ) {
         let resolvedHeaderKey = header ?? -1
         let resolvedModelCodeKey = VehicleConnectionMatchingPolicy().normalizedModelCode(vehicleModelCode) ?? ""
@@ -184,6 +188,7 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
         self.verificationStatus = verificationStatus
         self.isDeprecated = isDeprecated
         self.masterSource = masterSource
+        self.originKind = originKind
         self.sourceURI = sourceURI
         self.revision = revision
         self.summaryKey = summaryKey
@@ -201,22 +206,18 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
               let pid = UInt16(exactly: pid),
               let decodedHeader = Self.decodeCANHeader(header),
               let decodedResponseHeader = Self.decodeCANHeader(responseHeader),
-              let decodedTransmission = OBDPIDTransmissionFilter(rawValue: transmissionType),
-              let decodedPollingTier = OBDPIDPollingTier(rawValue: pollingTier),
-              let decodedVerification = OBDPIDVerificationStatus(rawValue: verificationStatus),
-              let decodedMasterSource = OBDPIDMasterSource(rawValue: masterSource) else {
+              let attributes = decodeDomainAttributes() else {
             return nil
         }
-        let decodedCategory = category.flatMap(OBDPIDCategory.init(rawValue:))
-        return OBDPIDDefinition(
+        let definition = OBDPIDDefinition(
             service: service,
             pid: pid,
             header: decodedHeader,
             responseHeader: decodedResponseHeader,
             vehicleModelCode: vehicleModelCode,
             canonicalMetricKey: canonicalMetricKey,
-            category: decodedCategory,
-            transmissionType: decodedTransmission,
+            category: category.flatMap(OBDPIDCategory.init(rawValue:)),
+            transmissionType: attributes.transmission,
             modelYearFrom: modelYearFrom,
             modelYearTo: modelYearTo,
             vinPrefix: vinPrefix,
@@ -227,17 +228,40 @@ nonisolated struct OBDPIDDefinitionRecord: Codable, FetchableRecord, Persistable
             minimumValue: minimumValue,
             maximumValue: maximumValue,
             priority: priority,
-            pollingTier: decodedPollingTier,
-            verificationStatus: decodedVerification,
+            pollingTier: attributes.pollingTier,
+            verificationStatus: attributes.verificationStatus,
             isDeprecated: isDeprecated,
-            masterSource: decodedMasterSource,
+            masterSource: attributes.masterSource,
             sourceURI: sourceURI,
             revision: revision,
             summaryKey: summaryKey,
             highValueKey: highValueKey,
             lowValueKey: lowValueKey,
-            correlationKey: correlationKey
+            correlationKey: correlationKey,
+            originKind: attributes.originKind
         )
+        return definition.hasValidMasterSourceOriginCombination() ? definition : nil
+    }
+
+    /// 保存済み列挙属性文字列をDomain列挙型組へ復号します。
+    ///
+    /// 責務: トランスミッション・ポーリング階層・検証状態・配信元・データ元の各文字列を型安全に変換します。
+    /// - Returns: すべて有効な列挙値である場合のタプル。未知文字列が含まれる場合は `nil`。
+    private func decodeDomainAttributes() -> (
+        transmission: OBDPIDTransmissionFilter,
+        pollingTier: OBDPIDPollingTier,
+        verificationStatus: OBDPIDVerificationStatus,
+        masterSource: OBDPIDMasterSource,
+        originKind: OBDPIDOriginKind
+    )? {
+        guard let transmission = OBDPIDTransmissionFilter(rawValue: transmissionType),
+              let pollingTier = OBDPIDPollingTier(rawValue: pollingTier),
+              let verificationStatus = OBDPIDVerificationStatus(rawValue: verificationStatus),
+              let masterSource = OBDPIDMasterSource(rawValue: masterSource),
+              let originKind = OBDPIDOriginKind(rawValue: originKind) else {
+            return nil
+        }
+        return (transmission, pollingTier, verificationStatus, masterSource, originKind)
     }
 
     /// 保存済み任意CANヘッダーを11bit範囲（`0...0x7FF`）で復号します。

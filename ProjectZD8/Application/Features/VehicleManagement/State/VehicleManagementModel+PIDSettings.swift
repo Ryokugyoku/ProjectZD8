@@ -77,6 +77,7 @@ extension VehicleManagementModel {
 
         let previousTask = reprobeTask
         previousTask?.cancel()
+        let hadActiveDiscovery = isPIDDiscoveryActive() || isPIDDiscoveryOccupancyOwner
         reprobeGeneration &+= 1
         activeReprobeTaskToken &+= 1
         let expectedReprobeGeneration = reprobeGeneration
@@ -91,6 +92,7 @@ extension VehicleManagementModel {
 
         reprobeTask = Task { [weak self] in
             _ = await previousTask?.value
+            await self?.drainPIDDiscoveryIfNeeded(hadActiveDiscovery: hadActiveDiscovery)
             await self?.executePIDReprobe(
                 vehicle: vehicle,
                 port: pidReprobePort,
@@ -130,10 +132,15 @@ extension VehicleManagementModel {
         if identificationTask != nil || state.phase == .identifying || state.phase == .confirmingIdentification {
             return true
         }
-        if case .identification = adapterOccupancyOwner {
+        switch adapterOccupancyOwner {
+        case .identification:
             return true
+        case .pidDiscovery:
+            // ライブ PID 探索は再プローブ開始時に停止・ドレインして占有を引き継ぐため、開始ブロック対象にしません。
+            return false
+        case .pidReprobe, nil:
+            return isConnectionIdentificationActive && reprobeTask == nil
         }
-        return isConnectionIdentificationActive && reprobeTask == nil
     }
 
     /// 占有通知・世代検証・エラー変換を伴い、手動再プローブを非同期実行します。

@@ -153,6 +153,30 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
+    /// GRDB・CloudKit・macOS OBD 境界を注入した `PIDExplorerModel` を生成します。
+    ///
+    /// 責務: macOS の探索・Hex抽出・独自PID管理・コミュニティ同期を `PIDExplorerComposition` 経由で組み立てます。
+    static func makePIDExplorerModel(
+        database: ApplicationDatabaseConnection,
+        sessionStorage: any ConnectionSessionRepository & ConnectionSessionRawLogRepository,
+        definitionRepository: any OBDPIDDefinitionRepository,
+        vehicleRepository: any VehicleRepository,
+        localeProvider: @escaping @Sendable () -> Locale = { .autoupdatingCurrent },
+        canStartDiscovery: @escaping @MainActor () -> Bool = { true },
+        requestAdapterOccupancy: @escaping @MainActor (UInt64) -> Bool = { _ in true },
+        releaseAdapterOccupancy: @escaping @MainActor (UInt64) -> Void = { _ in },
+        outboxDrainController: PIDExplorerOutboxDrainController? = nil
+    ) -> PIDExplorerModel {
+        PIDExplorerComposition.makeModel(
+            database: database, sessionStorage: sessionStorage,
+            definitionRepository: definitionRepository, vehicleRepository: vehicleRepository,
+            makeTransport: { endpoint in try makeOBDCommandTransport(for: endpoint) },
+            localeProvider: localeProvider, canStartDiscovery: canStartDiscovery,
+            requestAdapterOccupancy: requestAdapterOccupancy, releaseAdapterOccupancy: releaseAdapterOccupancy,
+            outboxDrainController: outboxDrainController
+        )
+    }
+
     /// GRDBとCloudKitを注入したmacOS向け整備モデルを生成します。
     ///
     /// 責務: Macの車両別整備保存、写真取込、端末間同期をMaintenanceへ結び付けます。
@@ -299,7 +323,10 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(),
-            eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() }
+            eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() },
+            customOBDPIDDefinitionRepository: PIDExplorerComposition.makeCustomOBDPIDDefinitionRepository(database: database),
+            pidDiscoverySnapshotRepository: PIDExplorerComposition.makePIDDiscoverySnapshotRepository(database: database),
+            communityPIDCacheRepository: PIDExplorerComposition.makeCommunityPIDCacheRepository(database: database)
         )
         return AccountDeletionComposition.makeAuthenticationSessionModel(
             state: initialAuthenticationState,

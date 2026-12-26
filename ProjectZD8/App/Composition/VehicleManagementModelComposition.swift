@@ -131,6 +131,12 @@ enum VehicleManagementModelComposition {
             pidCapabilityDeletion: VehicleCascadeDeletionAdapters.makePIDCapabilityDeletion(
                 repository: pidCapabilityRepository
             ),
+            customOBDPIDDefinitionRepository: VehicleCascadeDeletionAdapters.makeCustomOBDPIDDeletion(
+                database: database
+            ),
+            pidDiscoverySnapshotRepository: VehicleCascadeDeletionAdapters.makePIDDiscoverySnapshotDeletion(
+                database: database
+            ),
             synchronizeVehicles: synchronizeVehicles,
             performSynchronized: performSynchronizedHistoryOperation
         )

@@ -48,6 +48,7 @@ nonisolated final class CloudKitPublicPIDMasterStore: PublicPIDMasterRemotePort,
         static let header = "header"
         static let responseHeader = "responseHeader"
         static let canonicalMetricKey = "canonicalMetricKey"
+        static let category = "category"
         static let transmissionType = "transmissionType"
         static let modelYearFrom = "modelYearFrom"
         static let modelYearTo = "modelYearTo"
@@ -62,6 +63,7 @@ nonisolated final class CloudKitPublicPIDMasterStore: PublicPIDMasterRemotePort,
         static let pollingTier = "pollingTier"
         static let verificationStatus = "verificationStatus"
         static let isDeprecated = "isDeprecated"
+        static let originKind = "originKind"
         static let sourceURI = "sourceURI"
         static let summaryKey = "summaryKey"
         static let highValueKey = "highValueKey"
@@ -232,10 +234,17 @@ nonisolated final class CloudKitPublicPIDMasterStore: PublicPIDMasterRemotePort,
             in: record,
             defaultValue: OBDPIDVerificationStatus.verified
         )
+        let originKind = try enumField(
+            Field.originKind,
+            in: record,
+            defaultValue: OBDPIDOriginKind.officialAdmin
+        )
         let modelYearFrom = try optionalInt(Field.modelYearFrom, in: record)
         let modelYearTo = try optionalInt(Field.modelYearTo, in: record)
         let requiredByteCount = try optionalInt(Field.requiredByteCount, in: record)
         let priority = try optionalInt(Field.priority, in: record) ?? 1
+        let category = optionalNonEmptyString(Field.category, in: record)
+            .flatMap(OBDPIDCategory.init(rawValue:))
         return OBDPIDDefinition(
             service: UInt8(serviceInt),
             pid: UInt16(pidInt),
@@ -243,6 +252,7 @@ nonisolated final class CloudKitPublicPIDMasterStore: PublicPIDMasterRemotePort,
             responseHeader: responseHeader,
             vehicleModelCode: matchingPolicy.normalizedModelCode(modelCode) ?? modelCode,
             canonicalMetricKey: optionalNonEmptyString(Field.canonicalMetricKey, in: record),
+            category: category,
             transmissionType: transmissionType,
             modelYearFrom: modelYearFrom,
             modelYearTo: modelYearTo,
@@ -263,7 +273,8 @@ nonisolated final class CloudKitPublicPIDMasterStore: PublicPIDMasterRemotePort,
             summaryKey: optionalNonEmptyString(Field.summaryKey, in: record) ?? "obd.pid.help.unconfirmed.summary",
             highValueKey: optionalNonEmptyString(Field.highValueKey, in: record) ?? "obd.pid.help.unconfirmed.high",
             lowValueKey: optionalNonEmptyString(Field.lowValueKey, in: record) ?? "obd.pid.help.unconfirmed.low",
-            correlationKey: optionalNonEmptyString(Field.correlationKey, in: record) ?? "obd.pid.help.unconfirmed.correlation"
+            correlationKey: optionalNonEmptyString(Field.correlationKey, in: record) ?? "obd.pid.help.unconfirmed.correlation",
+            originKind: originKind
         )
     }
 

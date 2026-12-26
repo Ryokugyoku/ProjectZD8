@@ -15,6 +15,8 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
         let definitionRevision: Int?
         /// 適用された PID 定義の配信元ローカライズキーです（未解決時は `nil`）。
         let masterSourceKey: String?
+        /// 適用された PID 定義のデータ元由来ローカライズキーです（公式／コミュニティ承認済み。未解決時は `nil`）。
+        let originKindKey: String?
 
         /// 等幅シアンピル表示用のリビジョン文字列（例: `"rev.4"`）です。
         var revisionText: String? {
@@ -23,19 +25,21 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
 
         /// 既存テスト互換のデフォルト引数付きで PID 表示項目を生成します。
         ///
-        /// 責務: 1 件の PID コード・ラベル・定義リビジョン・配信元キーを保持します。
+        /// 責務: 1 件の PID コード・ラベル・定義リビジョン・配信元キー・データ元由来キーを保持します。
         init(
             id: String,
             hexCode: String,
             labelKey: String,
             definitionRevision: Int? = nil,
-            masterSourceKey: String? = nil
+            masterSourceKey: String? = nil,
+            originKindKey: String? = nil
         ) {
             self.id = id
             self.hexCode = hexCode
             self.labelKey = labelKey
             self.definitionRevision = definitionRevision
             self.masterSourceKey = masterSourceKey
+            self.originKindKey = originKindKey
         }
     }
 
@@ -81,7 +85,8 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
 
     /// `CalculationEvidenceDescriptor` から汎用 UI 部品向けのプリミティブ項目群を構築します。
     ///
-    /// 責務: `ZD8Domain` 固有型を露出しない純粋表示値へ写像し、適用定義リビジョン・採用ソースも補完します。
+    /// 責務: `ZD8Domain` 固有型を露出しない純粋表示値へ写像し、適用定義リビジョン・採用ソース・データ元由来も補完します。
+    /// C-6 準拠として `definitions[ref.request]?.originKind` 参照のみで由来表示を行い、`.experimental` / `.localCustom` は通常統計へ混入させません。
     /// - Parameters:
     ///   - descriptor: ドメイン層で生成された算出根拠記述子。
     ///   - definitions: 定義メタデータ補完に用いる解決済み定義マップ（任意）。
@@ -90,16 +95,22 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
         from descriptor: CalculationEvidenceDescriptor,
         definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> AnalysisCalculationInspectorPresentation {
-        let pids = descriptor.usedPIDs.enumerated().map { index, ref in
+        let pids = descriptor.usedPIDs.enumerated().compactMap { index, ref -> PIDItem? in
             let definition = definitions[ref.request]
+            if let definition,
+               definition.verificationStatus == .experimental || definition.originKind == .localCustom {
+                return nil
+            }
             let revision = ref.definitionRevision ?? definition?.revision
             let source = ref.masterSource ?? definition?.masterSource
+            let originKindKey = definition.flatMap { originLocalizationKey(for: $0.originKind) }
             return PIDItem(
                 id: "\(index):\(ref.hexCode)",
                 hexCode: ref.hexCode,
                 labelKey: ref.label,
                 definitionRevision: revision,
-                masterSourceKey: source.map(sourceLocalizationKey)
+                masterSourceKey: source.map(sourceLocalizationKey),
+                originKindKey: originKindKey
             )
         }
         let weatherKeys = descriptor.usedWeatherMetrics.map(\.localizationKey)
@@ -131,6 +142,17 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
         switch source {
         case .bundled: "analysis.inspector.source.bundled"
         case .cloudkitPublic: "analysis.inspector.source.cloudkit_public"
+        }
+    }
+
+    /// データ元由来区分に対応するローカライズキーを返します。
+    ///
+    /// 責務: `OBDPIDOriginKind`（管理者公式／コミュニティ承認済み）をインスペクター表示用の安定した文言キーへ変換します。
+    private static func originLocalizationKey(for originKind: OBDPIDOriginKind) -> String? {
+        switch originKind {
+        case .officialAdmin: "analysis.inspector.origin.official_admin"
+        case .communityApproved: "analysis.inspector.origin.community_approved"
+        case .localCustom: nil
         }
     }
 

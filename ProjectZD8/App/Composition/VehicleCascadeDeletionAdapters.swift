@@ -38,6 +38,40 @@ enum VehicleCascadeDeletionAdapters {
         VehiclePIDCapabilityCascadeDeletionAdapter(repository: repository)
     }
 
+    /// 車両削除時に車両固有の独自 OBD PID 定義を削除する境界を生成します（`vehicleID == nil` の共通定義は保持）。
+    ///
+    /// 責務: 製品DB接続から `CustomOBDPIDDefinitionRepository`（DB不在時は利用不能代替）を解決し、車両カスケード削除へ橋渡しします。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - repositoryFactory: DB準備失敗時の診断・代替生成ファクトリ。
+    /// - Returns: 独自 OBD PID 定義の削除境界。
+    static func makeCustomOBDPIDDeletion(
+        database: ApplicationDatabaseConnection,
+        repositoryFactory: ProductDatabaseRepositoryFactory = .init()
+    ) -> any CustomOBDPIDDefinitionRepository {
+        PIDExplorerComposition.makeCustomOBDPIDDefinitionRepository(
+            database: database,
+            repositoryFactory: repositoryFactory
+        )
+    }
+
+    /// 車両削除時に車両固有のライブ探索スナップショットを削除する境界を生成します。
+    ///
+    /// 責務: 製品DB接続から `PIDDiscoverySnapshotRepository`（DB不在時は利用不能代替）を解決し、車両カスケード削除へ橋渡しします。
+    /// - Parameters:
+    ///   - database: プロセス内で共有する製品DB接続。
+    ///   - repositoryFactory: DB準備失敗時の診断・代替生成ファクトリ。
+    /// - Returns: ライブ探索スナップショットの削除境界。
+    static func makePIDDiscoverySnapshotDeletion(
+        database: ApplicationDatabaseConnection,
+        repositoryFactory: ProductDatabaseRepositoryFactory = .init()
+    ) -> any PIDDiscoverySnapshotRepository {
+        PIDExplorerComposition.makePIDDiscoverySnapshotRepository(
+            database: database,
+            repositoryFactory: repositoryFactory
+        )
+    }
+
     /// アカウント削除・遠隔失効時に CloudKit・GRDB・旧キャッシュの3者を消去するアダプターを生成します。
     ///
     /// 責務: CloudKit 車両カタログ、GRDB `vehicles` テーブル全行、旧 `UserDefaults` キャッシュを統合消去する境界を組み立てます。

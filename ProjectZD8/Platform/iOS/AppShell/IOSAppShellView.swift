@@ -94,6 +94,9 @@ struct IOSAppShellView: View {
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
+    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
+    let pidExplorerModel: PIDExplorerModel?
+
     /// アカウント設定モデルとConnection設定モデルを注入してiOSルート画面を生成します。
     ///
     /// 責務: iOS AppShellを同期設定、Connection設定、車両管理の独立したモデルへ結び付けます。
@@ -124,6 +127,7 @@ struct IOSAppShellView: View {
     ///   - accountDeletionPhase: アカウント削除の現在段階。
     ///   - accountDeletionFailure: 直近のアカウント削除失敗。
     ///   - sendAuthenticationAction: アカウント削除操作の通知先。
+    ///   - pidExplorerModel: 独自 PID 探索・数式ラボ・コミュニティ共有のモデル。未配線時は `nil`。
     init(
         accountSettingsModel: AccountSettingsModel,
         settingsModel: IOSSettingsPresentationModel,
@@ -150,7 +154,8 @@ struct IOSAppShellView: View {
         vehicleUnknownSessionModel: VehicleUnknownSessionModel,
         accountDeletionPhase: AccountDeletionPhase,
         accountDeletionFailure: AccountDeletionFailure?,
-        sendAuthenticationAction: @escaping (AuthenticationAction) -> Void
+        sendAuthenticationAction: @escaping (AuthenticationAction) -> Void,
+        pidExplorerModel: PIDExplorerModel? = nil
     ) {
         self.accountSettingsModel = accountSettingsModel
         self.settingsModel = settingsModel
@@ -178,6 +183,7 @@ struct IOSAppShellView: View {
         self.accountDeletionPhase = accountDeletionPhase
         self.accountDeletionFailure = accountDeletionFailure
         self.sendAuthenticationAction = sendAuthenticationAction
+        self.pidExplorerModel = pidExplorerModel
     }
 
     /// iPhone向けのコンテンツ領域と下部ナビゲーションを提供します。
@@ -345,7 +351,8 @@ struct IOSAppShellView: View {
             sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) },
             acquisitionLoadState: connectionSessionAcquisitionLoadModel?.state ?? ConnectionSessionAcquisitionLoadState(),
             sendAcquisitionLoadAction: { connectionSessionAcquisitionLoadModel?.send($0) },
-            openVehiclePIDSettings: openVehiclePIDSettings(for:)
+            openVehiclePIDSettings: openVehiclePIDSettings(for:),
+            pidExplorer: pidExplorerModel
         )
     }
 

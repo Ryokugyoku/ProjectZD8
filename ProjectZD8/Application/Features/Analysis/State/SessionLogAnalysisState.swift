@@ -50,6 +50,8 @@ struct SessionLogAnalysisState: Equatable {
         let pid: UInt16
         /// 送信先ECUを識別する11bit CANヘッダーです。標準PIDでは `nil` です。
         let header: UInt16?
+        /// 受信フィルタに用いる11bit CANヘッダーです。未定義または未指定時は `nil` です。
+        let responseHeader: UInt16?
         /// PID定義が提供する表示名キーです。
         let nameKey: String?
         /// 数式変換後の数値です。変換できない場合は `nil` です。
@@ -72,6 +74,8 @@ struct SessionLogAnalysisState: Equatable {
         let canonicalMetricKey: String?
         /// このサンプルに適用した PID 定義の配信元区分です。
         let masterSource: OBDPIDMasterSource?
+        /// このサンプルに適用した PID 定義のデータ元区分です。
+        let originKind: OBDPIDOriginKind?
         /// 実験的 PID 検証表示用の生バイト列です（`.experimental` 時のみ保持してメモリ負荷を抑制します）。
         let rawPayload: [UInt8]?
 
@@ -106,6 +110,13 @@ struct SessionLogAnalysisState: Equatable {
         ///   - payload: 元の応答データ。
         ///   - decodingFailure: 数値化不能理由。
         ///   - monotonicNanoseconds: Rawログの単調時刻。旧い行では `nil`。
+        ///   - appliedDefinitionRevision: 適用したPID定義の改訂番号。
+        ///   - verificationStatus: 適用したPID定義の検証状態。
+        ///   - canonicalMetricKey: 適用したPID定義の共通指標キー。
+        ///   - masterSource: 適用したPID定義の配信元区分。
+        ///   - rawPayload: 実験的PID検証表示用の生バイト列。
+        ///   - responseHeader: 適用したPID定義の受信11bit CANヘッダー。
+        ///   - originKind: 適用したPID定義のデータ元区分。
         init(
             sequence: Int64,
             observedAt: Date,
@@ -123,13 +134,16 @@ struct SessionLogAnalysisState: Equatable {
             verificationStatus: OBDPIDVerificationStatus? = nil,
             canonicalMetricKey: String? = nil,
             masterSource: OBDPIDMasterSource? = nil,
-            rawPayload: [UInt8]? = nil
+            rawPayload: [UInt8]? = nil,
+            responseHeader: UInt16? = nil,
+            originKind: OBDPIDOriginKind? = nil
         ) {
             self.sequence = sequence
             self.observedAt = observedAt
             self.service = service
             self.pid = pid
             self.header = header
+            self.responseHeader = responseHeader
             self.nameKey = nameKey
             self.value = value
             self.unit = unit
@@ -141,6 +155,7 @@ struct SessionLogAnalysisState: Equatable {
             self.verificationStatus = verificationStatus
             self.canonicalMetricKey = canonicalMetricKey
             self.masterSource = masterSource
+            self.originKind = originKind
             self.rawPayload = rawPayload
         }
     }

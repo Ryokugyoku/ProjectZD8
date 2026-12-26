@@ -37,6 +37,8 @@ struct ApplicationRootModels {
     let roadRegulationSettings: RoadRegulationSettingsModel
     /// 解析画面の交通規制の照合のモデルです。
     let sessionRoadRegulationReview: SessionRoadRegulationReviewModel
+    /// 独自PID探索・ログHex数式ラボ・コミュニティ共有のモデルです。
+    let pidExplorer: PIDExplorerModel
     /// 接続履歴と後処理の CloudKit 操作を直列化する共有コーディネータです。
     let logHistorySynchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
     /// プラットフォーム固有のバックグラウンド転送を同期停止する処理です。
@@ -55,6 +57,7 @@ struct ApplicationRootModels {
     /// 共通モデル一式とバックグラウンド転送制御境界を固定して生成します。
     ///
     /// 責務: 既存テスト互換のデフォルト引数付きでルートモデル一式と共有同期コーディネータを結び付けます。
+    /// 本番組み立て（`ApplicationRootAssembly` / `IOSApplicationRoot`）では `pidExplorer` に `PIDExplorerComposition.makeRootExplorer` で生成した単一の実インスタンスを必ず注入します。
     init(
         authentication: AuthenticationSessionModel,
         accountSettings: AccountSettingsModel,
@@ -79,7 +82,8 @@ struct ApplicationRootModels {
         resumePlatformBackgroundTransfers: @escaping @MainActor () -> Void = {},
         cancelDrivingEnvironmentWork: @escaping @MainActor () async -> Void = {},
         cancelAnalysisWorkspaceWork: (@MainActor () -> Void)? = nil,
-        waitForAnalysisWorkspaceDrain: (@MainActor () async -> Void)? = nil
+        waitForAnalysisWorkspaceDrain: (@MainActor () async -> Void)? = nil,
+        pidExplorer: PIDExplorerModel? = nil
     ) {
         let resolvedAnalysisWorkspace = analysisWorkspace ?? Self.makeFallbackAnalysisWorkspace()
         self.authentication = authentication
@@ -99,6 +103,7 @@ struct ApplicationRootModels {
         self.sessionLocationRecording = sessionLocationRecording
         self.roadRegulationSettings = roadRegulationSettings
         self.sessionRoadRegulationReview = sessionRoadRegulationReview
+        self.pidExplorer = pidExplorer ?? PIDExplorerComposition.makeFallbackModel()
         self.logHistorySynchronizationCoordinator = logHistorySynchronizationCoordinator
         self.beginPlatformBackgroundTransferDrain = beginPlatformBackgroundTransferDrain
         self.waitForPlatformBackgroundTransferDrain = waitForPlatformBackgroundTransferDrain
@@ -206,6 +211,7 @@ extension ApplicationRootModels {
         connectionSessionAcquisitionLoad.send(.accountIdentifierChanged(userIdentifier))
         routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(userIdentifier))
+        pidExplorer.send(.accountIdentifierChanged(userIdentifier))
     }
 
     /// 共通9モデルからアカウントスコープを解除して同期・保存・自動送信を停止します。
@@ -225,6 +231,7 @@ extension ApplicationRootModels {
         connectionSessionAcquisitionLoad.send(.accountIdentifierChanged(nil))
         routeAnalysis.send(.accountIdentifierChanged(nil))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(nil))
+        pidExplorer.send(.accountIdentifierChanged(nil))
         accountSettings.send(.accountIdentifierChanged(nil))
         vehicleManagement.send(.accountIdentifierChanged(nil))
         maintenance.send(.accountIdentifierChanged(nil))
