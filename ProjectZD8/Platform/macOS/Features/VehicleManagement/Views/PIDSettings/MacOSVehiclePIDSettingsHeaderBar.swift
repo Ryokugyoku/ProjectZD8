@@ -22,18 +22,27 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
     @Binding var filter: VehiclePIDSelectionContent.FilterOption
     /// 実験的／検証 PID を一覧へ表示するかどうかです。
     let showsExperimentalPIDs: Bool
+    /// 対象車両で実験的 PID を裏側で収集するかどうかです。
+    let collectsExperimentalPIDs: Bool
+    /// 収集モード保存処理の実行中フラグです。
+    let isSavingCollectionMode: Bool
+    /// 収集モード保存失敗時のシート内インラインエラーキーです。
+    let collectionModeErrorKey: String?
     /// 実験的／検証 PID の表示設定変更を通知します。
     let changeShowsExperimentalPIDs: (Bool) -> Void
+    /// 収集モード（通常走行／探索・収集）の切替を通知します。
+    let onExperimentalCollectionChanged: (Bool) -> Void
     /// 車両管理操作の通知先です。
     let send: (VehicleManagementAction) -> Void
 
-    /// ヘッダー操作群、負荷サマリー、実験トグル、インラインステータスバナーを提供します。
+    /// ヘッダー操作群、負荷サマリー、収集モード切替、実験トグル、インラインステータスバナーを提供します。
     ///
-    /// 責務: 負荷実数・高負荷警告・再探索操作・実験 PID トグルをシート上部に整理し、Home 画面へのエラー流出を防ぎます。
+    /// 責務: 負荷実数・高負荷警告・再探索操作・収集モード・実験 PID トグルをシート上部に整理し、Home 画面へのエラー流出を防ぎます。
     var body: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             topActionRow
             loadSummaryBar
+            collectionModeRow
             controlsRow
             if loadIndicator.isElevatedLoad {
                 elevatedLoadNotice
@@ -46,6 +55,14 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
                 noticeKey: pidReprobeNoticeKey
             ) {
                 inlineBannerView(for: banner)
+            }
+            if let collectionModeErrorKey {
+                bannerContainer(
+                    key: collectionModeErrorKey,
+                    systemImage: "exclamationmark.triangle.fill",
+                    tint: DesignColorTokens.destructiveRed
+                )
+                .accessibilityIdentifier("macos-pid-collection-mode-error-banner")
             }
         }
         .padding(DesignSpacingTokens.lg)
@@ -140,6 +157,43 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
             .padding(.horizontal, DesignSpacingTokens.sm)
             .padding(.vertical, DesignSpacingTokens.xs)
             .background(tint.opacity(0.12), in: Capsule(style: DesignRadiusTokens.cornerStyle))
+    }
+
+    /// 通常走行モードと探索・収集モードを切り替えるセグメント設定行です。
+    private var collectionModeRow: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+            HStack(spacing: DesignSpacingTokens.md) {
+                Text("garage.pid_settings.collection_mode.title")
+                    .font(DesignTypographyTokens.subheadline.weight(.medium))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Spacer(minLength: DesignSpacingTokens.md)
+                if isSavingCollectionMode {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityIdentifier("macos-pid-collection-mode-saving")
+                }
+                Picker(
+                    "garage.pid_settings.collection_mode.title",
+                    selection: Binding(
+                        get: { collectsExperimentalPIDs },
+                        set: { onExperimentalCollectionChanged($0) }
+                    )
+                ) {
+                    Text("garage.pid_settings.collection_mode.normal").tag(false)
+                    Text("garage.pid_settings.collection_mode.explore").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .tint(DesignColorTokens.accentCyan)
+                .disabled(vehicleID == nil || isSavingCollectionMode)
+                .accessibilityIdentifier("macos-pid-collection-mode-picker")
+            }
+            Text("garage.pid_settings.collection_mode.description")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// 実験的 PID 表示トグルと次回接続時反映の注記行です。

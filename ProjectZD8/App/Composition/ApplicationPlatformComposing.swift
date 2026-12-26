@@ -59,6 +59,7 @@ protocol ApplicationPlatformComposing {
     ///   - performanceEvents: 取得区間を通知する匿名計測境界。
     ///   - sessionDidEnd: PID取得終了原因と終了時刻をLoggingへ通知する処理。
     ///   - distanceDidChange: 取得元付き累積距離をLoggingへ通知する処理。
+    ///   - collectsExperimentalPIDs: 対象車両が実験的PIDを収集するかどうかを返す境界。
     /// - Returns: PID継続取得のモデル。
     static func makeLiveTelemetryModel(
         database: ApplicationDatabaseConnection,
@@ -66,7 +67,8 @@ protocol ApplicationPlatformComposing {
         activeSessionID: @escaping @Sendable () async -> ConnectionSessionID?,
         performanceEvents: any AcquisitionPerformanceEventPort,
         sessionDidEnd: @escaping @MainActor (ConnectionSessionEndReason, Date?) -> Void,
-        distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void
+        distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void,
+        collectsExperimentalPIDs: @escaping @MainActor (VehicleID) async throws -> Bool
     ) -> LiveTelemetryModel
 
     /// 車両永続化境界を生成します。
@@ -146,4 +148,36 @@ protocol ApplicationPlatformComposing {
     /// 責務: OSの位置情報の許可・取得元・設定の保存先・前面判定を1組にまとめます。
     /// - Returns: 走行ルート記録の部品一式。
     static func makeSessionLocationPlatformComponents() -> SessionLocationPlatformComponents
+}
+
+extension ApplicationPlatformComposing {
+    /// 実験的PID収集境界を既定値（常に `false`）としてPID継続取得のモデルを生成します。
+    ///
+    /// 責務: `collectsExperimentalPIDs` を未指定の呼び出し元から7引数版の `makeLiveTelemetryModel` へ中継します。
+    /// - Parameters:
+    ///   - database: 製品DB接続。
+    ///   - connectionSessionStorage: 接続session・取得証拠・チャンク・区間・欠損の保存先。
+    ///   - activeSessionID: 現在Logging sessionの識別子を返す境界。
+    ///   - performanceEvents: 取得区間を通知する匿名計測境界。
+    ///   - sessionDidEnd: PID取得終了原因と終了時刻をLoggingへ通知する処理。
+    ///   - distanceDidChange: 取得元付き累積距離をLoggingへ通知する処理。
+    /// - Returns: PID継続取得のモデル。
+    static func makeLiveTelemetryModel(
+        database: ApplicationDatabaseConnection,
+        connectionSessionStorage: ConnectionSessionStorageDependencies,
+        activeSessionID: @escaping @Sendable () async -> ConnectionSessionID?,
+        performanceEvents: any AcquisitionPerformanceEventPort,
+        sessionDidEnd: @escaping @MainActor (ConnectionSessionEndReason, Date?) -> Void,
+        distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void
+    ) -> LiveTelemetryModel {
+        makeLiveTelemetryModel(
+            database: database,
+            connectionSessionStorage: connectionSessionStorage,
+            activeSessionID: activeSessionID,
+            performanceEvents: performanceEvents,
+            sessionDidEnd: sessionDidEnd,
+            distanceDidChange: distanceDidChange,
+            collectsExperimentalPIDs: { _ in false }
+        )
+    }
 }

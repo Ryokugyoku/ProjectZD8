@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// iPhone の PID 設定シート上部に負荷実数サマリー・高負荷注意・収集状態フィルタ・実験表示トグルを描画します。
+/// iPhone の PID 設定シート上部に負荷実数サマリー・高負荷注意・収集状態フィルタ・実験表示・収集モード切替を描画します。
 struct IOSVehiclePIDSettingsLoadSection: View {
     /// 上部へ表示するポーリング負荷の実数インジケータです。
     let loadIndicator: VehiclePIDPollingLoadIndicator
@@ -13,10 +13,43 @@ struct IOSVehiclePIDSettingsLoadSection: View {
     let showsExperimentalPIDs: Bool
     /// 実験的／検証 PID の表示設定変更を通知します。
     let changeShowsExperimentalPIDs: (Bool) -> Void
+    /// 対象車両で実験的 PID の収集（探索・収集モード）を有効にするかどうかです。
+    let collectsExperimentalPIDs: Bool
+    /// 収集モードの永続化保存が進行中かどうかです。
+    let isSavingCollectionMode: Bool
+    /// 収集モードの保存失敗時に表示するローカライズエラーキーです。
+    let collectionModeErrorKey: String?
+    /// 収集モードの切替選択を通知します。
+    let changeCollectsExperimentalPIDs: (Bool) -> Void
 
-    /// 実数負荷指標、状態フィルタ、実験 PID トグル、次回接続時反映の注記をまとめた先頭セクションです。
+    /// 負荷サマリー・収集状態フィルタ・実験表示・収集モード切替を受け取ってセクションを生成します。
     ///
-    /// 責務: 未計測の推定レートは表示せず、有効件数・高頻度件数・裏収集実験件数の実数と表示設定を提供します。
+    /// 責務: 既定引数を備え、表示専用設定と永続化を伴う収集モード切替の双方を扱います。
+    init(
+        loadIndicator: VehiclePIDPollingLoadIndicator,
+        totalItemCount: Int,
+        filter: Binding<VehiclePIDSelectionContent.FilterOption>,
+        showsExperimentalPIDs: Bool,
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void,
+        collectsExperimentalPIDs: Bool = false,
+        isSavingCollectionMode: Bool = false,
+        collectionModeErrorKey: String? = nil,
+        changeCollectsExperimentalPIDs: @escaping (Bool) -> Void = { _ in }
+    ) {
+        self.loadIndicator = loadIndicator
+        self.totalItemCount = totalItemCount
+        self._filter = filter
+        self.showsExperimentalPIDs = showsExperimentalPIDs
+        self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
+        self.collectsExperimentalPIDs = collectsExperimentalPIDs
+        self.isSavingCollectionMode = isSavingCollectionMode
+        self.collectionModeErrorKey = collectionModeErrorKey
+        self.changeCollectsExperimentalPIDs = changeCollectsExperimentalPIDs
+    }
+
+    /// 実数負荷指標、状態フィルタ、実験 PID トグル、収集モード切替、次回接続時反映の注記をまとめた先頭セクションです。
+    ///
+    /// 責務: 未計測の推定レートは表示せず、有効件数・高頻度件数・裏収集実験件数の実数と表示・収集設定を提供します。
     var body: some View {
         Section {
             loadMetricsGrid
@@ -25,6 +58,7 @@ struct IOSVehiclePIDSettingsLoadSection: View {
             }
             filterPicker
             experimentalToggleRow
+            collectionModeRow
         } header: {
             Text("garage.pid_settings.summary \(loadIndicator.totalEnabledCount) \(totalItemCount)")
                 .designNumericFont(DesignTypographyTokens.footnote)
@@ -115,6 +149,83 @@ struct IOSVehiclePIDSettingsLoadSection: View {
         }
         .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("ios-pid-experimental-toggle")
+    }
+
+    /// 通常走行モードと探索・収集モードの切替コントロール、説明文、保存失敗エラーを描画します。
+    private var collectionModeRow: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+            collectionModeHeader
+            collectionModePicker
+            Text("garage.pid_settings.collection_mode.description")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let collectionModeErrorKey {
+                collectionModeErrorBanner(key: collectionModeErrorKey)
+            }
+        }
+        .padding(.vertical, DesignSpacingTokens.xs)
+        .accessibilityIdentifier("ios-pid-collection-mode-section")
+    }
+
+    /// 収集モード見出しと保存中プログレス表示の横並び行です。
+    private var collectionModeHeader: some View {
+        HStack(spacing: DesignSpacingTokens.sm) {
+            Text("garage.pid_settings.collection_mode.title")
+                .font(DesignTypographyTokens.subheadline.weight(.medium))
+                .foregroundStyle(DesignColorTokens.textPrimary)
+            Spacer(minLength: 0)
+            if isSavingCollectionMode {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(DesignColorTokens.accentCyan)
+                    .accessibilityIdentifier("ios-pid-collection-mode-saving")
+            }
+        }
+    }
+
+    /// 通常走行モード（`false`）と探索・収集モード（`true`）を切り替えるセグメントピッカーです。
+    private var collectionModePicker: some View {
+        Picker(
+            "garage.pid_settings.collection_mode.title",
+            selection: Binding(
+                get: { collectsExperimentalPIDs },
+                set: { changeCollectsExperimentalPIDs($0) }
+            )
+        ) {
+            Text("garage.pid_settings.collection_mode.normal").tag(false)
+            Text("garage.pid_settings.collection_mode.explore").tag(true)
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(DesignColorTokens.accentCyan)
+        .disabled(isSavingCollectionMode)
+        .accessibilityIdentifier("ios-pid-collection-mode-picker")
+    }
+
+    /// 収集モード保存失敗をシート内インラインで通知するエラーバナーです。
+    ///
+    /// 責務: 失敗をサイレントにせず赤色インラインバナーとして即時表示します。
+    /// - Parameter key: 表示するローカライズエラーキー。
+    /// - Returns: エラーアイコンと文言を収めた角丸バナー。
+    private func collectionModeErrorBanner(key: String) -> some View {
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.sm)
+        return HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(DesignColorTokens.destructiveRed)
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(key))
+                .font(DesignTypographyTokens.caption.weight(.medium))
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(DesignSpacingTokens.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DesignColorTokens.destructiveRed.opacity(0.10), in: shape)
+        .overlay {
+            shape.strokeBorder(DesignColorTokens.destructiveRed.opacity(0.35), lineWidth: 1)
+        }
+        .accessibilityIdentifier("ios-pid-collection-mode-error")
     }
 }
 #endif

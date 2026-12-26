@@ -246,6 +246,116 @@
         }
       }
     },
+    "garage.pid_settings.collection_mode.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal Drive polls only verified PIDs to prioritize higher rates. Explore & Collect also gathers experimental PIDs in the background."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conducción normal solo consulta PID verificados para priorizar la frecuencia. Explorar y recopilar también obtiene PID experimentales en segundo plano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常走行では検証済み PID のみ取得し高レートを優先します。探索・収集では未校正 PID も裏側で収集します。"
+          }
+        }
+      }
+    },
+    "garage.pid_settings.collection_mode.explore" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore & Collect"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorar y recopilar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "探索・収集"
+          }
+        }
+      }
+    },
+    "garage.pid_settings.collection_mode.normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Normal Drive"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conducción normal"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通常走行"
+          }
+        }
+      }
+    },
+    "garage.pid_settings.collection_mode.save_error" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to save the collection mode. Please try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el modo de recopilación. Inténtelo de nuevo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集モードの保存に失敗しました。もう一度お試しください。"
+          }
+        }
+      }
+    },
+    "garage.pid_settings.collection_mode.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collection Mode"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de recopilación"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集モード"
+          }
+        }
+      }
+    },
     "garage.pid_settings.experimental_toggle.note" : {
       "localizations" : {
         "en" : {
@@ -59101,6 +59211,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "車両 PID 設定を見直す"
+          }
+        }
+      }
+    },
+    "history.detail.load.estimated_note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated from raw logs. Intervals without high-frequency PID responses or failed batches may differ from on-device measurements."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimado a partir de los registros sin procesar. Los intervalos sin respuestas de PID de alta frecuencia o lotes fallidos pueden diferir de la medición en el dispositivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raw ログから再計算した推定値です。高頻度 PID の応答がない区間や失敗バッチは実測と異なる場合があります。"
           }
         }
       }

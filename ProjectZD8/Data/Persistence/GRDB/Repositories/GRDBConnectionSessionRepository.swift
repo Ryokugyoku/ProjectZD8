@@ -185,7 +185,8 @@ final class GRDBConnectionSessionRepository:
                     Column("acquisitionLoadHasExtendedHeaderPID").set(to: summary.hasExtendedHeaderPID),
                     Column("acquisitionLoadActivePIDCount").set(to: max(0, summary.activePIDCount)),
                     Column("acquisitionLoadHighFrequencyPIDCount").set(to: max(0, summary.highFrequencyPIDCount)),
-                    Column("acquisitionLoadIsRateDegradedOrHighLoad").set(to: summary.isRateDegradedOrHighLoad)
+                    Column("acquisitionLoadIsRateDegradedOrHighLoad").set(to: summary.isRateDegradedOrHighLoad),
+                    Column("acquisitionLoadIsEstimatedFromRawLogs").set(to: summary.isEstimatedFromRawLogs)
                 )
             guard updatedCount == 1,
                   let updated = try fetchSessionWithRecord(sessionID, database: database) else {

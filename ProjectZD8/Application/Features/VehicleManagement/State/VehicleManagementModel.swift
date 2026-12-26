@@ -86,6 +86,7 @@ final class VehicleManagementModel {
     @ObservationIgnored var documentOCRTask: Task<Void, Never>?
     @ObservationIgnored var webSpecificationLookupTask: Task<Void, Never>?
     @ObservationIgnored var reprobeTask: Task<Void, Never>?
+    /// 解析設定・実験的 PID 収集設定などの編集ドラフト非破壊パッチ保存タスクをアカウント切替・破棄時に一括キャンセルするため保持します。
     @ObservationIgnored var analysisPreferencesTasks: [UUID: Task<Void, Never>] = [:]
     /// 型式コード単位で Public DB 共通 PID マスタ同期を重複排除・キャンセル管理するタスク辞書です。
     @ObservationIgnored var publicMasterSyncTasks: [String: Task<Void, Never>] = [:]
@@ -205,6 +206,7 @@ final class VehicleManagementModel {
              .pidCollectionChanged,
              .pidMetricGroupCollectionChanged,
              .selectPIDMetricPreference,
+             .experimentalCollectionUpdated,
              .reprobeVehiclePIDs,
              .cancelVehiclePIDReprobe,
              .pidSettingsClosed:

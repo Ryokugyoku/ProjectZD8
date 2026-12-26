@@ -34,6 +34,10 @@ nonisolated struct ConnectionSessionDetailLoadPresentation: Equatable, Sendable 
     let reviewPIDSettingsVehicleID: VehicleID?
     /// 「車両 PID 設定を見直す」ボタンのローカライズキーです。導線非表示時は `nil` です。
     let reviewPIDSettingsActionKey: String?
+    /// Rawログから遅延推定された要約であるかを示します。実測保存済みまたは同期値では `false` です。
+    let isEstimatedFromRawLogs: Bool
+    /// Rawログ推定時に表示する補足注記のローカライズキーです。実測値では `nil` です。
+    let estimationFootnoteKey: String?
 
     /// セッションの取得負荷要約から表示用モデルを構築します。
     ///
@@ -51,11 +55,12 @@ nonisolated struct ConnectionSessionDetailLoadPresentation: Equatable, Sendable 
         let highRate = formattedDecimal(summary.effectiveStandardHighRateHz, fractionDigits: 1, unit: "Hz", locale: locale)
         let avgRound = formattedDecimal(summary.averageRoundDurationSeconds, fractionDigits: 2, unit: "s", locale: locale)
         let isDegraded = summary.isRateDegradedOrHighLoad
-        let vehicleID = isDegraded ? session.vehicle?.id : nil
+        let guidance = makeGuidance(isDegraded: isDegraded, vehicleID: session.vehicle?.id)
+        let isEstimated = summary.isEstimatedFromRawLogs
 
         return ConnectionSessionDetailLoadPresentation(
             sectionTitleKey: "history.detail.load.title",
-            statusBadgeKey: isDegraded ? "history.detail.load.status.degraded" : "history.detail.load.status.measured",
+            statusBadgeKey: guidance.statusBadgeKey,
             highRateValueText: highRate.value,
             highRateUnitText: highRate.unit,
             averageRoundValueText: avgRound.value,
@@ -64,10 +69,37 @@ nonisolated struct ConnectionSessionDetailLoadPresentation: Equatable, Sendable 
             completedBatchCountText: max(0, summary.completedBatchCount).formatted(.number.locale(locale)),
             completedBatchCountUnitKey: "history.detail.load.batches_unit",
             isRateDegradedOrHighLoad: isDegraded,
-            noticeTitleKey: isDegraded ? "history.detail.load.notice.title" : nil,
-            noticeBodyKey: isDegraded ? "history.detail.load.notice.body" : nil,
-            reviewPIDSettingsVehicleID: vehicleID,
-            reviewPIDSettingsActionKey: vehicleID != nil ? "history.detail.load.action.review_pid_settings" : nil
+            noticeTitleKey: guidance.noticeTitleKey,
+            noticeBodyKey: guidance.noticeBodyKey,
+            reviewPIDSettingsVehicleID: guidance.reviewVehicleID,
+            reviewPIDSettingsActionKey: guidance.reviewActionKey,
+            isEstimatedFromRawLogs: isEstimated,
+            estimationFootnoteKey: isEstimated ? "history.detail.load.estimated_note" : nil
+        )
+    }
+
+    /// 負荷状態と車両紐付けの有無からバッジ・注意文言・PID設定見直し導線のキーを組み立てます。
+    ///
+    /// 責務: 4条件ガード成立時のみ警告表示を返し、さらに車両紐付け時だけPID設定見直し導線を有効化します。
+    private static func makeGuidance(
+        isDegraded: Bool,
+        vehicleID: VehicleID?
+    ) -> (
+        statusBadgeKey: String,
+        noticeTitleKey: String?,
+        noticeBodyKey: String?,
+        reviewVehicleID: VehicleID?,
+        reviewActionKey: String?
+    ) {
+        guard isDegraded else {
+            return ("history.detail.load.status.measured", nil, nil, nil, nil)
+        }
+        return (
+            "history.detail.load.status.degraded",
+            "history.detail.load.notice.title",
+            "history.detail.load.notice.body",
+            vehicleID,
+            vehicleID == nil ? nil : "history.detail.load.action.review_pid_settings"
         )
     }
 

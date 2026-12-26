@@ -36,6 +36,9 @@ struct ProjectZD8App: App {
     /// 接続セッション詳細の走行KPIの読み込み・遅延集計状態を保持するモデルです。
     @State private var connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel
 
+    /// 接続セッション詳細の取得負荷要約の読み込み・遅延推定状態を保持するモデルです。
+    @State private var connectionSessionAcquisitionLoadModel: ConnectionSessionAcquisitionLoadModel
+
     /// 第1層ハブ・第2層5詳細画面を統括する解析ワークスペースモデルです。
     @State private var analysisWorkspaceModel: AnalysisWorkspaceModel
 
@@ -117,6 +120,7 @@ struct ProjectZD8App: App {
         _sessionLogAnalysisModel = State(initialValue: models.sessionLogAnalysis)
         _drivingRouteDetailModel = State(initialValue: models.drivingRouteDetail)
         _connectionSessionDrivingKPIModel = State(initialValue: models.connectionSessionDrivingKPI)
+        _connectionSessionAcquisitionLoadModel = State(initialValue: models.connectionSessionAcquisitionLoad)
         _analysisWorkspaceModel = State(initialValue: models.analysisWorkspace)
         _routeAnalysisModel = State(initialValue: models.routeAnalysis)
         _roadRegulationSettingsModel = State(initialValue: models.roadRegulationSettings)
@@ -220,6 +224,7 @@ struct ProjectZD8App: App {
             sessionLogAnalysisModel: sessionLogAnalysisModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
             connectionSessionDrivingKPIModel: connectionSessionDrivingKPIModel,
+            connectionSessionAcquisitionLoadModel: connectionSessionAcquisitionLoadModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,
@@ -251,6 +256,7 @@ struct ProjectZD8App: App {
             sessionLogAnalysisModel: sessionLogAnalysisModel,
             drivingRouteDetailModel: drivingRouteDetailModel,
             connectionSessionDrivingKPIModel: connectionSessionDrivingKPIModel,
+            connectionSessionAcquisitionLoadModel: connectionSessionAcquisitionLoadModel,
             routeAnalysisModel: routeAnalysisModel,
             roadRegulationSettingsModel: roadRegulationSettingsModel,
             sessionRoadRegulationReviewModel: sessionRoadRegulationReviewModel,

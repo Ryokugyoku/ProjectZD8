@@ -18,18 +18,20 @@ enum ApplicationRootAssembly {
         let localeProvider: @Sendable () -> Locale = { [weak accountSettings] in accountSettings?.currentLocale ?? .autoupdatingCurrent }
         weak var weakAnalysisWorkspace: AnalysisWorkspaceModel?
         let foundation = makeFoundation(
-            platform,
-            narrativeLocaleProvider: localeProvider,
+            platform, narrativeLocaleProvider: localeProvider,
             analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         let repository = foundation.storage.sessions
+        let authentication = Platform.makeAuthenticationSessionModel(
+            database: foundation.database,
+            vehicleRepository: foundation.vehicleRepository,
+            connectionSessionStorage: repository
+        )
         let maintenance = Platform.makeMaintenanceModel(database: foundation.database)
         let liveTelemetry = makeLiveTelemetryModel(
-            platform,
-            database: foundation.database,
-            storage: foundation.storage,
-            performanceEvents: foundation.performanceEvents,
-            lifecycle: foundation.lifecycle
+            platform, database: foundation.database, storage: foundation.storage,
+            vehicleRepository: foundation.vehicleRepository, performanceEvents: foundation.performanceEvents,
+            lifecycle: foundation.lifecycle, authentication: authentication
         )
         let vehicleManagement = makeVehicleManagementModel(
             platform,
@@ -42,9 +44,7 @@ enum ApplicationRootAssembly {
             liveTelemetry: liveTelemetry,
             localeProvider: localeProvider,
             synchronizationCoordinator: foundation.logHistorySynchronizationCoordinator,
-            analysisDataDidChange: {
-                weakAnalysisWorkspace?.send(.dataChanged(nil))
-            }
+            analysisDataDidChange: { weakAnalysisWorkspace?.send(.dataChanged(nil)) }
         )
         let analysisWorkspace = AnalysisWorkspaceComposition.makeModel(
             database: foundation.database,
@@ -58,18 +58,10 @@ enum ApplicationRootAssembly {
         weakAnalysisWorkspace = analysisWorkspace
         liveTelemetry.sessionWillRestartForVehicleUpdate = { [lifecycle = foundation.lifecycle, weak vehicleManagement] vehicleContext, endedAt in
             VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(
-                vehicleContext,
-                endedAt: endedAt,
-                lifecycle: lifecycle,
-                vehicleManagement: { vehicleManagement }
+                vehicleContext, endedAt: endedAt, lifecycle: lifecycle, vehicleManagement: { vehicleManagement }
             )
         }
         ConnectionSessionActivityRelay.start(lifecycle: foundation.lifecycle, vehicleManagement: vehicleManagement)
-        let authentication = Platform.makeAuthenticationSessionModel(
-            database: foundation.database,
-            vehicleRepository: foundation.vehicleRepository,
-            connectionSessionStorage: repository
-        )
         return ApplicationRootModels(
             authentication: authentication,
             accountSettings: accountSettings,
@@ -83,6 +75,10 @@ enum ApplicationRootAssembly {
             analysisWorkspace: analysisWorkspace,
             drivingRouteDetail: foundation.drivingRouteDetail,
             connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
+            connectionSessionAcquisitionLoad: ConnectionSessionAcquisitionLoadComposition.makeModel(
+                storage: foundation.storage, definitionRepository: foundation.definitionRepository,
+                vehicleRepository: foundation.vehicleRepository, history: foundation.history
+            ),
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
@@ -224,12 +220,8 @@ enum ApplicationRootAssembly {
             definitionRepository: definitionRepository
         )
         let model = ConnectionSessionDrivingKPIModel(
-            computeKPI: { session in
-                try await useCase.execute(for: session)
-            },
-            onKPIComputed: { [weak history] updated in
-                history?.send(.sessionDrivingKPIUpdated(updated))
-            }
+            computeKPI: { try await useCase.execute(for: $0) },
+            onKPIComputed: { [weak history] in history?.send(.sessionDrivingKPIUpdated($0)) }
         )
         return (useCase, model)
     }
@@ -283,9 +275,7 @@ enum ApplicationRootAssembly {
             synchronizationCoordinator: synchronizationCoordinator,
             uploadLocationTrack: locationTrackSync.upload,
             loadPendingLocationTrackSessionIDs: locationTrackSync.loadPendingSessionIDs,
-            synchronizeDrivingEnvironment: { accountIdentifier in
-                try await sessionEnvironmentWeather.synchronizeCloudSnapshots(for: accountIdentifier)
-            },
+            synchronizeDrivingEnvironment: { try await sessionEnvironmentWeather.synchronizeCloudSnapshots(for: $0) },
             drivingEnvironmentDidSync: drivingEnvironmentDidSync
         )
     }
@@ -357,17 +347,11 @@ enum ApplicationRootAssembly {
             acquisitionTerminationRepository: storage.acquisition,
             acquisitionDevice: Platform.makeConnectionSessionAcquisitionDevice(),
             historyDidChange: { history.send(.localDataChanged) },
-            endedSessionUploadRequested: { session in
-                history.send(.sessionUploadRequested(session.id))
-            },
+            endedSessionUploadRequested: { history.send(.sessionUploadRequested($0.id)) },
             sessionEndPersisted: sessionEndPersisted,
             recoverRelaunchedSession: storage.makeRelaunchRecovery(),
-            computeDrivingKPI: { session in
-                try? await computeDrivingKPI.execute(for: session)
-            },
-            drivingKPIComputed: { updated in
-                history.send(.sessionDrivingKPIUpdated(updated))
-            },
+            computeDrivingKPI: { try? await computeDrivingKPI.execute(for: $0) },
+            drivingKPIComputed: { history.send(.sessionDrivingKPIUpdated($0)) },
             loadSummaryFlow: loadSummaryFlow
         )
     }
@@ -379,15 +363,19 @@ enum ApplicationRootAssembly {
     ///   - platform: OS固有の生成手順。
     ///   - database: 製品DB接続。
     ///   - storage: 接続セッション保存先一式。
+    ///   - vehicleRepository: 車両ごとの実験的PID収集設定を解決する車両リポジトリ。
     ///   - performanceEvents: 取得区間を通知する匿名計測境界。
     ///   - lifecycle: 終了と累積距離を受けるライフサイクルのモデル。
+    ///   - authentication: 実験的 PID 収集設定のアカウント識別子フォールバックを参照する認証セッションモデル。
     /// - Returns: PID継続取得のモデル。
     private static func makeLiveTelemetryModel<Platform: ApplicationPlatformComposing>(
         _ platform: Platform.Type,
         database: ApplicationDatabaseConnection,
         storage: ConnectionSessionStorageDependencies,
+        vehicleRepository: any VehicleRepository,
         performanceEvents: any AcquisitionPerformanceEventPort,
-        lifecycle: ConnectionSessionLifecycleModel
+        lifecycle: ConnectionSessionLifecycleModel,
+        authentication: AuthenticationSessionModel
     ) -> LiveTelemetryModel {
         Platform.makeLiveTelemetryModel(
             database: database,
@@ -395,7 +383,16 @@ enum ApplicationRootAssembly {
             activeSessionID: { await lifecycle.activeSession?.id },
             performanceEvents: performanceEvents,
             sessionDidEnd: { reason, endedAt in lifecycle.send(.endRequested(reason, endedAt: endedAt)) },
-            distanceDidChange: { lifecycle.send(.distanceObserved($0)) }
+            distanceDidChange: { lifecycle.send(.distanceObserved($0)) },
+            collectsExperimentalPIDs: { vehicleID in
+                let accountIdentifier = lifecycle.activeSession?.accountIdentifier
+                    ?? authentication.state.session?.userIdentifier
+                guard let accountIdentifier, !accountIdentifier.isEmpty else {
+                    return false
+                }
+                let vehicles = try await vehicleRepository.loadVehicles(for: accountIdentifier)
+                return vehicles.first(where: { $0.id == vehicleID })?.collectsExperimentalPIDs ?? false
+            }
         )
     }
 

@@ -23,6 +23,7 @@ enum LiveTelemetryModelAssembly {
     ///   - performanceEvents: 取得区間を通知する匿名計測境界。
     ///   - sessionDidEnd: PID取得終了原因と終了時刻(`nil` は処理時刻)をLoggingへ通知する処理。
     ///   - distanceDidChange: 取得元付き累積距離をLoggingへ通知する処理。
+    ///   - collectsExperimentalPIDs: 対象車両が実験的PIDを収集するかどうかを返す境界（既定は `false`）。
     ///   - systemSleepInhibitor: 車両接続中だけシステムスリープを抑止する境界。
     ///   - acquisitionDiagnostics: 取得ループの開始・段階の変化・終了を残す診断記録の境界。
     /// - Returns: 取得記録付きの取得ループを購読するモデル。
@@ -39,6 +40,7 @@ enum LiveTelemetryModelAssembly {
         performanceEvents: any AcquisitionPerformanceEventPort,
         sessionDidEnd: @escaping @MainActor (ConnectionSessionEndReason, Date?) -> Void,
         distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void,
+        collectsExperimentalPIDs: @escaping @MainActor (VehicleID) async throws -> Bool = { _ in false },
         systemSleepInhibitor: (any VehicleConnectionSystemSleepInhibiting)?,
         acquisitionDiagnostics: any LiveTelemetryAcquisitionDiagnosticsPort
     ) -> LiveTelemetryModel {
@@ -68,7 +70,8 @@ enum LiveTelemetryModelAssembly {
                     clock: clock
                 ),
                 discoverSupportedStandardPIDs: DiscoverSupportedStandardPIDsUseCase(telemetry: telemetry),
-                metricPreferenceRepository: metricPreferenceRepository
+                metricPreferenceRepository: metricPreferenceRepository,
+                collectsExperimentalPIDs: collectsExperimentalPIDs
             ),
             acquisitionLoop: LiveTelemetryAcquisitionLoop(
                 telemetry: telemetry,
@@ -103,7 +106,7 @@ enum LiveTelemetryModelAssembly {
         clock: any MonotonicClockPort,
         performanceEvents: any AcquisitionPerformanceEventPort
     ) -> ConnectionSessionAcquisitionRecorder {
-        let configuration = ProductionConnectionSessionAcquisitionConfiguration.phase5
+        let configuration = ProductionConnectionSessionAcquisitionConfiguration.phase6
         let sessions = storage.sessions
         let acquisition = storage.acquisition
         return ConnectionSessionAcquisitionRecorder(

@@ -158,7 +158,8 @@ final class ProjectZD8DatabaseMigratorRoadRegulationTests: XCTestCase {
             "acquisitionLoadHasExtendedHeaderPID",
             "acquisitionLoadActivePIDCount",
             "acquisitionLoadHighFrequencyPIDCount",
-            "acquisitionLoadIsRateDegradedOrHighLoad"
+            "acquisitionLoadIsRateDegradedOrHighLoad",
+            "acquisitionLoadIsEstimatedFromRawLogs"
         ]
         XCTAssertEqual(after.count, before.count)
         for (beforeRow, afterRow) in zip(before, after) {

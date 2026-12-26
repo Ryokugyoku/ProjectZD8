@@ -73,7 +73,23 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v3_extended_pid_phase3") { database in
             try ExtendedPIDPhase3Migration.migrate(in: database)
         }
+        migrator.registerMigration("release_v4_acquisition_load_source") { database in
+            try addConnectionSessionAcquisitionLoadSourceColumn(in: database)
+        }
         return migrator
+    }
+
+    /// 接続セッション表へ取得負荷要約のRawログ推定フラグ列を追加します。
+    ///
+    /// 責務: 既存セッション行を変更せず、CloudKit同期対象外のローカル専用列
+    /// `acquisitionLoadIsEstimatedFromRawLogs` をNULL許容かつ0/1制約付きで追加します。
+    /// - Parameter database: 列を追加するSQLite接続。
+    /// - Throws: 列追加に失敗した場合のGRDBエラー。
+    nonisolated private static func addConnectionSessionAcquisitionLoadSourceColumn(in database: Database) throws {
+        try database.execute(sql: """
+            ALTER TABLE connection_sessions ADD COLUMN acquisitionLoadIsEstimatedFromRawLogs INTEGER
+                CHECK (acquisitionLoadIsEstimatedFromRawLogs IS NULL OR acquisitionLoadIsEstimatedFromRawLogs IN (0, 1));
+            """)
     }
 
     /// 登録車両プロフィールと削除墓石を保持する表を作成します。

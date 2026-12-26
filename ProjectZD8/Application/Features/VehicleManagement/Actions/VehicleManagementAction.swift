@@ -51,6 +51,12 @@ enum VehicleManagementAction {
     case pidMetricGroupCollectionChanged(canonicalMetricKey: String, isEnabled: Bool)
     /// 同一 `canonicalMetricKey` 候補のうち採用する PID 要求を手動選択します。
     case selectPIDMetricPreference(vehicleID: VehicleID, canonicalMetricKey: String, request: OBDPIDRequest)
+    /// PID 設定画面からの実験的 PID 収集設定パッチ保存（編集ドラフト非破壊）を要求します。
+    case experimentalCollectionUpdated(
+        vehicleID: VehicleID,
+        isEnabled: Bool,
+        completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)? = nil
+    )
     /// 非記録中に指定車両の対応 PID を手動再プローブします。
     case reprobeVehiclePIDs(vehicleID: VehicleID, isConnectionActive: Bool)
     /// 進行中の手動 PID 再プローブをキャンセルします。

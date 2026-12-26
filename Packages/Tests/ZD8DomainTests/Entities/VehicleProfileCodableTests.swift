@@ -97,6 +97,34 @@ final class VehicleProfileCodableTests: XCTestCase {
         XCTAssertEqual(decodedEnriched.inspectionDueDate, Date(timeIntervalSince1970: 1_798_761_600))
     }
 
+    /// `collectsExperimentalPIDs` の既定値 `false`、旧JSON後方互換復号、および `true` 往復保持を検証します。
+    ///
+    /// 責務: `collectsExperimentalPIDs` 欠落 JSON が `false` として復号され、`true` 設定時はそのまま往復一致することを確認します。
+    func testCollectsExperimentalPIDsDefaultLegacyDecodeAndRoundTrip() throws {
+        let defaultProfile = try makeProfile(obdIdentifier: nil)
+        XCTAssertFalse(defaultProfile.collectsExperimentalPIDs)
+
+        var legacyObject = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(defaultProfile)) as? [String: Any]
+        )
+        legacyObject.removeValue(forKey: "collectsExperimentalPIDs")
+        let decodedLegacy = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONSerialization.data(withJSONObject: legacyObject)
+        )
+        XCTAssertFalse(decodedLegacy.collectsExperimentalPIDs)
+        XCTAssertEqual(decodedLegacy, defaultProfile)
+
+        var enabledProfile = try makeProfile(obdIdentifier: nil)
+        enabledProfile.collectsExperimentalPIDs = true
+        let decodedEnabled = try JSONDecoder().decode(
+            VehicleProfile.self,
+            from: JSONEncoder().encode(enabledProfile)
+        )
+        XCTAssertTrue(decodedEnabled.collectsExperimentalPIDs)
+        XCTAssertEqual(decodedEnabled, enabledProfile)
+    }
+
     /// 固定値の車両プロフィールを生成します。
     ///
     /// 責務: 保存形式テストで比較する1台分の再現可能なプロフィールを生成します。

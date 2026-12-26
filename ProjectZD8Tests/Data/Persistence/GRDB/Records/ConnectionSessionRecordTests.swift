@@ -42,7 +42,8 @@ final class ConnectionSessionRecordTests: XCTestCase {
             hasExtendedHeaderPID: true,
             activePIDCount: 28,
             highFrequencyPIDCount: 9,
-            isRateDegradedOrHighLoad: true
+            isRateDegradedOrHighLoad: true,
+            isEstimatedFromRawLogs: true
         )
         session.rawLogSummary = ConnectionSessionRawLogSummary(
             recordCount: 12,
@@ -62,6 +63,7 @@ final class ConnectionSessionRecordTests: XCTestCase {
         let record = ConnectionSessionRecord(session: session, metadataPendingPublish: true)
 
         XCTAssertTrue(record.metadataPendingPublish)
+        XCTAssertEqual(record.acquisitionLoadIsEstimatedFromRawLogs, true)
         XCTAssertEqual(record.vehicleUpdatedAt, updatedAt)
         XCTAssertEqual(record.makeDomainSession(), session)
     }
@@ -181,7 +183,22 @@ final class ConnectionSessionRecordTests: XCTestCase {
         XCTAssertNil(emptyRecord.acquisitionLoadActivePIDCount)
         XCTAssertNil(emptyRecord.acquisitionLoadHighFrequencyPIDCount)
         XCTAssertNil(emptyRecord.acquisitionLoadIsRateDegradedOrHighLoad)
+        XCTAssertNil(emptyRecord.acquisitionLoadIsEstimatedFromRawLogs)
         XCTAssertNil(try XCTUnwrap(emptyRecord.makeDomainSession()).acquisitionLoadSummary)
+
+        // 旧行等で acquisitionLoadIsEstimatedFromRawLogs が NULL の場合は false へ復元される
+        let nullEstimatedFlag = try mutatedRecord { dictionary in
+            dictionary.removeValue(forKey: "acquisitionLoadIsEstimatedFromRawLogs")
+        }
+        let restoredFromNullFlag = try XCTUnwrap(nullEstimatedFlag.makeDomainSession()?.acquisitionLoadSummary)
+        XCTAssertFalse(restoredFromNullFlag.isEstimatedFromRawLogs)
+
+        // acquisitionLoadIsEstimatedFromRawLogs が true でも必須列が欠落していれば全体が nil になる
+        let invalidWithTrueEstimated = try mutatedRecord { dictionary in
+            dictionary["acquisitionLoadIsEstimatedFromRawLogs"] = true
+            dictionary["acquisitionLoadActivePIDCount"] = -1
+        }
+        XCTAssertNil(try XCTUnwrap(invalidWithTrueEstimated.makeDomainSession()).acquisitionLoadSummary)
     }
 
     /// `ConnectionSessionRecord(session:)` へ負値や NaN・Infinity を含む負荷要約を渡した際に非負正規化されることを検証します。

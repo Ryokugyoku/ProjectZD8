@@ -112,6 +112,12 @@ struct IOSDestinationView: View {
     /// 走行KPIの操作をLogHistoryへ通知します。
     var sendDrivingKPIAction: (ConnectionSessionDrivingKPIAction) -> Void = { _ in }
 
+    /// 接続履歴内のセッション詳細の取得負荷要約へ渡す状態です。
+    var acquisitionLoadState: ConnectionSessionAcquisitionLoadState = ConnectionSessionAcquisitionLoadState()
+
+    /// 取得負荷要約の操作をLogHistoryへ通知します。
+    var sendAcquisitionLoadAction: (ConnectionSessionAcquisitionLoadAction) -> Void = { _ in }
+
     /// 指定車両の PID 設定シートを開くコールバックです。
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
 
@@ -180,6 +186,8 @@ struct IOSDestinationView: View {
             sendRoadRegulationReview: sendSessionRoadRegulationReviewAction,
             drivingKPIState: drivingKPIState,
             sendDrivingKPI: sendDrivingKPIAction,
+            acquisitionLoadState: acquisitionLoadState,
+            sendAcquisitionLoad: sendAcquisitionLoadAction,
             openVehiclePIDSettings: openVehiclePIDSettings,
             showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
         )

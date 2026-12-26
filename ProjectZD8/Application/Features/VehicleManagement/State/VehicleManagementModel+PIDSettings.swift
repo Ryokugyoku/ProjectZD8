@@ -9,6 +9,12 @@ extension VehicleManagementModel {
     /// - Parameter action: Platform または App から通知された操作。
     func handlePIDSettingsAction(_ action: VehicleManagementAction) {
         switch action {
+        case let .experimentalCollectionUpdated(vehicleID, isEnabled, completion):
+            handleExperimentalCollectionUpdated(
+                vehicleID: vehicleID,
+                isEnabled: isEnabled,
+                completion: completion
+            )
         case let .reprobeVehiclePIDs(vehicleID, isConnectionActive):
             startPIDReprobe(vehicleID: vehicleID, isConnectionActive: isConnectionActive)
         case .cancelVehiclePIDReprobe:
@@ -21,6 +27,23 @@ extension VehicleManagementModel {
             pidSettings.apply(action, to: &state)
         default:
             pidSettings.apply(action, to: &state)
+        }
+    }
+
+    /// PID 設定画面からの実験的 PID 収集設定パッチ保存を起動します。
+    ///
+    /// 責務: 編集ドラフトや接続中セッションを再起動せず、`collectsExperimentalPIDs` のみを共通パッチ経路で直列保存します。
+    /// - Parameters:
+    ///   - vehicleID: 更新対象の車両識別子。
+    ///   - isEnabled: 実験的 PID 収集を有効にする場合は `true`。
+    ///   - completion: 保存結果（成功プロフィールまたは失敗エラー）を受け取る任意コールバック。
+    private func handleExperimentalCollectionUpdated(
+        vehicleID: VehicleID,
+        isEnabled: Bool,
+        completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)?
+    ) {
+        enqueueVehicleProfilePatch(vehicleID: vehicleID, completion: completion) { target in
+            target.collectsExperimentalPIDs = isEnabled
         }
     }
 

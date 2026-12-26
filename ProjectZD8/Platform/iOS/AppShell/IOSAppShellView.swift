@@ -52,6 +52,9 @@ struct IOSAppShellView: View {
     /// セッション詳細の走行KPIを提供するモデルです。
     let connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel?
 
+    /// セッション詳細の取得負荷要約と遅延推定を提供するモデルです。
+    let connectionSessionAcquisitionLoadModel: ConnectionSessionAcquisitionLoadModel?
+
     /// 解析画面の走行ルート(色分けとグラフ連動)を提供するモデルです。
     let routeAnalysisModel: RouteAnalysisModel
 
@@ -107,6 +110,7 @@ struct IOSAppShellView: View {
     ///   - sessionLogAnalysisModel: 保存済みPID時系列解析を提供するモデル。
     ///   - drivingRouteDetailModel: セッション詳細の走行ルート(地図)を提供するモデル。
     ///   - connectionSessionDrivingKPIModel: セッション詳細の走行KPIを提供するモデル。未配線時は `nil`。
+    ///   - connectionSessionAcquisitionLoadModel: セッション詳細の取得負荷要約を提供するモデル。未配線時は `nil`。
     ///   - routeAnalysisModel: 解析画面の走行ルート(色分けとグラフ連動)を提供するモデル。
     ///   - roadRegulationSettingsModel: 交通規制データの管理画面の状態を提供するモデル。
     ///   - sessionRoadRegulationReviewModel: 解析画面の交通規制の照合の状態を提供するモデル。
@@ -133,6 +137,7 @@ struct IOSAppShellView: View {
         sessionLogAnalysisModel: SessionLogAnalysisModel,
         drivingRouteDetailModel: DrivingRouteDetailModel,
         connectionSessionDrivingKPIModel: ConnectionSessionDrivingKPIModel? = nil,
+        connectionSessionAcquisitionLoadModel: ConnectionSessionAcquisitionLoadModel? = nil,
         routeAnalysisModel: RouteAnalysisModel,
         roadRegulationSettingsModel: RoadRegulationSettingsModel,
         sessionRoadRegulationReviewModel: SessionRoadRegulationReviewModel,
@@ -159,6 +164,7 @@ struct IOSAppShellView: View {
         self.sessionLogAnalysisModel = sessionLogAnalysisModel
         self.drivingRouteDetailModel = drivingRouteDetailModel
         self.connectionSessionDrivingKPIModel = connectionSessionDrivingKPIModel
+        self.connectionSessionAcquisitionLoadModel = connectionSessionAcquisitionLoadModel
         self.routeAnalysisModel = routeAnalysisModel
         self.roadRegulationSettingsModel = roadRegulationSettingsModel
         self.sessionRoadRegulationReviewModel = sessionRoadRegulationReviewModel
@@ -337,6 +343,8 @@ struct IOSAppShellView: View {
             openAnalysisHub: openAnalysisHub(for:),
             drivingKPIState: connectionSessionDrivingKPIModel?.state ?? ConnectionSessionDrivingKPIState(),
             sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) },
+            acquisitionLoadState: connectionSessionAcquisitionLoadModel?.state ?? ConnectionSessionAcquisitionLoadState(),
+            sendAcquisitionLoadAction: { connectionSessionAcquisitionLoadModel?.send($0) },
             openVehiclePIDSettings: openVehiclePIDSettings(for:)
         )
     }

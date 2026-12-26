@@ -18,6 +18,21 @@ nonisolated public struct ConnectionSessionAcquisitionLoadSummary: Sendable, Equ
     public let highFrequencyPIDCount: Int
     /// 誤報防止4条件をすべて満たし、実測レート低下・高負荷と判定されたかを示します。
     public let isRateDegradedOrHighLoad: Bool
+    /// Rawログからの事後推定によって算出されたサマリーかを示します。
+    public let isEstimatedFromRawLogs: Bool
+
+    /// 符号化・復号に使用するJSONキーです。
+    private enum CodingKeys: String, CodingKey {
+        case validElapsedSeconds
+        case completedBatchCount
+        case averageRoundDurationSeconds
+        case effectiveStandardHighRateHz
+        case hasExtendedHeaderPID
+        case activePIDCount
+        case highFrequencyPIDCount
+        case isRateDegradedOrHighLoad
+        case isEstimatedFromRawLogs
+    }
 
     /// 取得負荷サマリーを生成します。
     ///
@@ -31,6 +46,7 @@ nonisolated public struct ConnectionSessionAcquisitionLoadSummary: Sendable, Equ
     ///   - activePIDCount: 有効収集PID総数。
     ///   - highFrequencyPIDCount: 高頻度PID件数。
     ///   - isRateDegradedOrHighLoad: 実測レート低下・高負荷判定フラグ。
+    ///   - isEstimatedFromRawLogs: Rawログからの事後推定サマリーかどうか。
     public init(
         validElapsedSeconds: Double,
         completedBatchCount: Int,
@@ -39,7 +55,8 @@ nonisolated public struct ConnectionSessionAcquisitionLoadSummary: Sendable, Equ
         hasExtendedHeaderPID: Bool,
         activePIDCount: Int,
         highFrequencyPIDCount: Int,
-        isRateDegradedOrHighLoad: Bool
+        isRateDegradedOrHighLoad: Bool,
+        isEstimatedFromRawLogs: Bool = false
     ) {
         self.validElapsedSeconds = validElapsedSeconds
         self.completedBatchCount = completedBatchCount
@@ -49,5 +66,24 @@ nonisolated public struct ConnectionSessionAcquisitionLoadSummary: Sendable, Equ
         self.activePIDCount = activePIDCount
         self.highFrequencyPIDCount = highFrequencyPIDCount
         self.isRateDegradedOrHighLoad = isRateDegradedOrHighLoad
+        self.isEstimatedFromRawLogs = isEstimatedFromRawLogs
+    }
+
+    /// 旧JSON（`isEstimatedFromRawLogs` キー欠落）との後方互換性を保って復号します。
+    ///
+    /// 責務: `isEstimatedFromRawLogs` 欠落時は `false` として補完し、既定の負荷サマリーと同一型へ復号します。
+    /// - Parameter decoder: 復号元のデコーダ。
+    /// - Throws: 必須キー欠落または型不一致の場合の `DecodingError`。
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        validElapsedSeconds = try container.decode(Double.self, forKey: .validElapsedSeconds)
+        completedBatchCount = try container.decode(Int.self, forKey: .completedBatchCount)
+        averageRoundDurationSeconds = try container.decodeIfPresent(Double.self, forKey: .averageRoundDurationSeconds)
+        effectiveStandardHighRateHz = try container.decodeIfPresent(Double.self, forKey: .effectiveStandardHighRateHz)
+        hasExtendedHeaderPID = try container.decode(Bool.self, forKey: .hasExtendedHeaderPID)
+        activePIDCount = try container.decode(Int.self, forKey: .activePIDCount)
+        highFrequencyPIDCount = try container.decode(Int.self, forKey: .highFrequencyPIDCount)
+        isRateDegradedOrHighLoad = try container.decode(Bool.self, forKey: .isRateDegradedOrHighLoad)
+        isEstimatedFromRawLogs = try container.decodeIfPresent(Bool.self, forKey: .isEstimatedFromRawLogs) ?? false
     }
 }

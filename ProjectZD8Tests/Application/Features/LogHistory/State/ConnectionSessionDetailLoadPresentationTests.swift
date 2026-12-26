@@ -158,5 +158,59 @@ final class ConnectionSessionDetailLoadPresentationTests: XCTestCase {
         XCTAssertEqual(presentation.averageRoundValueText, "0.80")
         XCTAssertEqual(presentation.validElapsedText, "1h 1m 5s")
         XCTAssertEqual(presentation.completedBatchCountText, "1,500")
+        XCTAssertFalse(presentation.isEstimatedFromRawLogs)
+        XCTAssertNil(presentation.estimationFootnoteKey)
+    }
+
+    /// `isEstimatedFromRawLogs` の真偽に応じて `estimationFootnoteKey` の有無が切り替わることを検証します。
+    ///
+    /// 責務: Rawログ事後推定サマリーのみ注記キー `"history.detail.load.estimated_note"` が設定され、実測値では `nil` となることを確認します。
+    func testIsEstimatedFromRawLogsControlsEstimationFootnoteKey() throws {
+        let estimatedNormal = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200.0,
+            completedBatchCount: 100,
+            averageRoundDurationSeconds: 1.0,
+            effectiveStandardHighRateHz: 1.0,
+            hasExtendedHeaderPID: false,
+            activePIDCount: 10,
+            highFrequencyPIDCount: 4,
+            isRateDegradedOrHighLoad: false,
+            isEstimatedFromRawLogs: true
+        )
+        let sessionEstimated = ConnectionSession(
+            accountIdentifier: "account",
+            startedAt: Date(timeIntervalSince1970: 100),
+            acquisitionLoadSummary: estimatedNormal
+        )
+        let estimatedPres = try XCTUnwrap(
+            ConnectionSessionDetailLoadPresentation.make(from: sessionEstimated, locale: posixLocale)
+        )
+        XCTAssertTrue(estimatedPres.isEstimatedFromRawLogs)
+        XCTAssertEqual(estimatedPres.estimationFootnoteKey, "history.detail.load.estimated_note")
+        XCTAssertFalse(estimatedPres.isRateDegradedOrHighLoad)
+        XCTAssertNil(estimatedPres.noticeTitleKey)
+
+        let measuredDegraded = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200.0,
+            completedBatchCount: 40,
+            averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 25,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true,
+            isEstimatedFromRawLogs: false
+        )
+        let sessionMeasured = ConnectionSession(
+            accountIdentifier: "account",
+            startedAt: Date(timeIntervalSince1970: 100),
+            acquisitionLoadSummary: measuredDegraded
+        )
+        let measuredPres = try XCTUnwrap(
+            ConnectionSessionDetailLoadPresentation.make(from: sessionMeasured, locale: posixLocale)
+        )
+        XCTAssertFalse(measuredPres.isEstimatedFromRawLogs)
+        XCTAssertNil(measuredPres.estimationFootnoteKey)
+        XCTAssertTrue(measuredPres.isRateDegradedOrHighLoad)
     }
 }

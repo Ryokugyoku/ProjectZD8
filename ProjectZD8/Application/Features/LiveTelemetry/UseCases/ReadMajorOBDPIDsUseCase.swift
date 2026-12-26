@@ -53,7 +53,7 @@ struct ReadMajorOBDPIDsUseCase {
 
     /// 車両設定で収集有効な対応PIDに一致する数値化可能定義を読み込み、`canonicalMetricKey` 統合を適用します。
     ///
-    /// 責務: 車両型式・年式に適合し収集有効な定義（`.experimental` の裏収集対象含む）へ絞り込み、
+    /// 責務: 車両型式・年式および実験的PID収集許可（`resolve` 前に `.experimental` を除外し同義 `.verified` へフォールバック）へ絞り込み、
     /// `request` 単位一意化と手動採用元選択・標準PID優先のフォールバック統合を適用します。
     /// - Parameters:
     ///   - capabilities: 車両で確認済みの対応PID設定。
@@ -61,6 +61,7 @@ struct ReadMajorOBDPIDsUseCase {
     ///   - modelYear: 対象車両のモデル年。
     ///   - vehicleID: 採用元設定の参照先車両ID。省略時は `capabilities` 先頭要素の車両IDを使用します。
     ///   - metricPreferences: 明示的に注入された採用元選択辞書。`nil` 時は `metricPreferenceRepository` から読み込みます。
+    ///   - collectsExperimentalPIDs: `.experimental` 定義を収集対象に含めるかどうか（既定は `false`）。
     /// - Returns: 収集有効かつ重複のない統合済み数値化可能定義一覧。
     /// - Throws: PIDカタログまたは採用元設定の読込に失敗した場合、もしくは対象が空の場合のエラー。
     func loadDefinitions(
@@ -68,10 +69,14 @@ struct ReadMajorOBDPIDsUseCase {
         vehicleModelCode: String? = nil,
         modelYear: Int? = nil,
         vehicleID: VehicleID? = nil,
-        metricPreferences: [String: OBDPIDRequest]? = nil
+        metricPreferences: [String: OBDPIDRequest]? = nil,
+        collectsExperimentalPIDs: Bool = false
     ) throws -> [OBDPIDDefinition] {
         let enabled = Set(capabilities.filter(\.isCollectionEnabled).map(\.id.request))
-        let candidates = try loadDefinitions().filter { enabled.contains($0.request) }
+        let candidates = try loadDefinitions().filter {
+            enabled.contains($0.request)
+                && (collectsExperimentalPIDs || $0.verificationStatus != .experimental)
+        }
         let normalizedCode = VehicleConnectionMatchingPolicy().normalizedModelCode(vehicleModelCode)
         let standards = Self.uniqueByRequest(candidates.filter { !$0.isVehicleSpecific })
         let vehicleSpecifics: [OBDPIDDefinition]

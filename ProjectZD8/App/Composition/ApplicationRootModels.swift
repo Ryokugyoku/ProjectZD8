@@ -27,6 +27,8 @@ struct ApplicationRootModels {
     let drivingRouteDetail: DrivingRouteDetailModel
     /// セッション詳細の走行KPIのモデルです。
     let connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel
+    /// セッション詳細の取得負荷要約のモデルです。
+    let connectionSessionAcquisitionLoad: ConnectionSessionAcquisitionLoadModel
     /// 解析画面の走行ルート(色分けとグラフ連動)のモデルです。
     let routeAnalysis: RouteAnalysisModel
     /// 現在のセッション・許可・前面かどうかを走行ルート記録へ伝える型です。`launch()` が未呼出しの状態で渡します。
@@ -66,6 +68,7 @@ struct ApplicationRootModels {
         analysisWorkspace: AnalysisWorkspaceModel? = nil,
         drivingRouteDetail: DrivingRouteDetailModel,
         connectionSessionDrivingKPI: ConnectionSessionDrivingKPIModel? = nil,
+        connectionSessionAcquisitionLoad: ConnectionSessionAcquisitionLoadModel? = nil,
         routeAnalysis: RouteAnalysisModel,
         sessionLocationRecording: SessionLocationRecordingDriver,
         roadRegulationSettings: RoadRegulationSettingsModel,
@@ -91,6 +94,7 @@ struct ApplicationRootModels {
         self.analysisWorkspace = resolvedAnalysisWorkspace
         self.drivingRouteDetail = drivingRouteDetail
         self.connectionSessionDrivingKPI = connectionSessionDrivingKPI ?? Self.makeFallbackConnectionSessionDrivingKPI()
+        self.connectionSessionAcquisitionLoad = connectionSessionAcquisitionLoad ?? ConnectionSessionAcquisitionLoadComposition.makeFallbackModel()
         self.routeAnalysis = routeAnalysis
         self.sessionLocationRecording = sessionLocationRecording
         self.roadRegulationSettings = roadRegulationSettings
@@ -199,6 +203,7 @@ extension ApplicationRootModels {
         analysisWorkspace.send(.vehiclesChanged(vehicleManagement.state.vehicles))
         drivingRouteDetail.send(.accountIdentifierChanged(userIdentifier))
         connectionSessionDrivingKPI.send(.accountIdentifierChanged(userIdentifier))
+        connectionSessionAcquisitionLoad.send(.accountIdentifierChanged(userIdentifier))
         routeAnalysis.send(.accountIdentifierChanged(userIdentifier))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(userIdentifier))
     }
@@ -217,6 +222,7 @@ extension ApplicationRootModels {
         analysisWorkspace.send(.accountIdentifierChanged(nil))
         drivingRouteDetail.send(.accountIdentifierChanged(nil))
         connectionSessionDrivingKPI.send(.accountIdentifierChanged(nil))
+        connectionSessionAcquisitionLoad.send(.accountIdentifierChanged(nil))
         routeAnalysis.send(.accountIdentifierChanged(nil))
         sessionRoadRegulationReview.send(.accountIdentifierChanged(nil))
         accountSettings.send(.accountIdentifierChanged(nil))

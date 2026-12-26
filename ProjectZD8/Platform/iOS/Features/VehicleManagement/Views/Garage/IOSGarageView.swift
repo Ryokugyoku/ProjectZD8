@@ -90,7 +90,11 @@ struct IOSGarageView: View {
                 pidReprobeNoticeKey: state.pidReprobeNoticeKey,
                 showsExperimentalPIDs: showsExperimentalPIDs,
                 isConnectionActive: isConnectionActive,
-                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
+                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
+                collectsExperimentalPIDs: selectedPIDSettingsVehicleCollectsExperimentalPIDs,
+                changeCollectsExperimentalPIDs: { isEnabled, completion in
+                    updateExperimentalCollection(isEnabled: isEnabled, completion: completion)
+                }
             )
             .environment(\.locale, locale)
         }
@@ -172,6 +176,33 @@ struct IOSGarageView: View {
             get: { state.pidSettingsVehicleID != nil },
             set: { if !$0 { send(.pidSettingsClosed) } }
         )
+    }
+
+    /// PID 設定シートの対象車両が実験的 PID の裏収集を有効にしているかを返します。
+    private var selectedPIDSettingsVehicleCollectsExperimentalPIDs: Bool {
+        guard let vehicleID = state.pidSettingsVehicleID else { return false }
+        return state.vehicles.first(where: { $0.id == vehicleID })?.collectsExperimentalPIDs ?? false
+    }
+
+    /// 対象車両の収集モード変更を `VehicleManagementAction.experimentalCollectionUpdated` として送出します。
+    ///
+    /// 責務: 対象車両が特定できない場合はサイレント成功を防ぎ失敗結果を返します。
+    /// - Parameters:
+    ///   - isEnabled: 探索・収集モード（実験的 PID 収集）を有効にする場合は `true`。
+    ///   - completion: 永続化結果を受け取るコールバック。
+    private func updateExperimentalCollection(
+        isEnabled: Bool,
+        completion: @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void
+    ) {
+        guard let vehicleID = state.pidSettingsVehicleID else {
+            completion(.failure(VehicleAnalysisPreferencesUpdateError.vehicleNotFound))
+            return
+        }
+        send(.experimentalCollectionUpdated(
+            vehicleID: vehicleID,
+            isEnabled: isEnabled,
+            completion: completion
+        ))
     }
 
     /// 削除確認アラートの表示バインディングです。

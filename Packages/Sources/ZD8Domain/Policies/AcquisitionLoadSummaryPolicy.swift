@@ -29,13 +29,15 @@ nonisolated public struct AcquisitionLoadSummaryPolicy: Sendable {
     ///   - hasExtendedHeaderPID: 拡張CANヘッダー付きPIDを含むかどうか。
     ///   - activePIDCount: 有効収集PID総数。
     ///   - highFrequencyPIDCount: 高頻度（`.high`）PID件数。
+    ///   - isEstimatedFromRawLogs: Rawログからの事後推定サマリーかどうか。
     /// - Returns: 実測指標と高負荷判定フラグを含む `ConnectionSessionAcquisitionLoadSummary`。
     public func evaluate(
         validElapsedSeconds: Double,
         completedBatchCount: Int,
         hasExtendedHeaderPID: Bool,
         activePIDCount: Int,
-        highFrequencyPIDCount: Int
+        highFrequencyPIDCount: Int,
+        isEstimatedFromRawLogs: Bool = false
     ) -> ConnectionSessionAcquisitionLoadSummary {
         let safeElapsed = validElapsedSeconds.isFinite ? max(0.0, validElapsedSeconds) : 0.0
         let safeBatchCount = max(0, completedBatchCount)
@@ -67,7 +69,8 @@ nonisolated public struct AcquisitionLoadSummaryPolicy: Sendable {
             hasExtendedHeaderPID: hasExtendedHeaderPID,
             activePIDCount: safeActiveCount,
             highFrequencyPIDCount: safeHighCount,
-            isRateDegradedOrHighLoad: isDegraded
+            isRateDegradedOrHighLoad: isDegraded,
+            isEstimatedFromRawLogs: isEstimatedFromRawLogs
         )
     }
 
@@ -105,12 +108,14 @@ nonisolated public struct AcquisitionLoadSummaryPolicy: Sendable {
     ///   - hasExtendedHeaderPID: 拡張CANヘッダー付きPIDを含むかどうか。
     ///   - activePIDCount: 有効収集PID総数。
     ///   - highFrequencyPIDCount: 高頻度（`.high`）PID件数。
+    ///   - isEstimatedFromRawLogs: Rawログからの事後推定サマリーかどうか。
     /// - Returns: 評価済みの `ConnectionSessionAcquisitionLoadSummary`。
     public func evaluate(
         batches: [AcquisitionBatchEvidence],
         hasExtendedHeaderPID: Bool,
         activePIDCount: Int,
-        highFrequencyPIDCount: Int
+        highFrequencyPIDCount: Int,
+        isEstimatedFromRawLogs: Bool = false
     ) -> ConnectionSessionAcquisitionLoadSummary {
         var totalElapsed = 0.0
         var completedCount = 0
@@ -124,7 +129,8 @@ nonisolated public struct AcquisitionLoadSummaryPolicy: Sendable {
             completedBatchCount: completedCount,
             hasExtendedHeaderPID: hasExtendedHeaderPID,
             activePIDCount: activePIDCount,
-            highFrequencyPIDCount: highFrequencyPIDCount
+            highFrequencyPIDCount: highFrequencyPIDCount,
+            isEstimatedFromRawLogs: isEstimatedFromRawLogs
         )
     }
 }

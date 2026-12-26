@@ -192,4 +192,55 @@ final class GRDBConnectionSessionRepositoryLoadSummaryTests: XCTestCase {
             firstSummary
         )
     }
+
+    /// `isEstimatedFromRawLogs` の保存・復元（`NULL`→`false` 含む）と `metadataPendingPublish` 非変更を検証します。
+    ///
+    /// 責務: `save(_:)` と `saveAcquisitionLoadSummary` の双方が `isEstimatedFromRawLogs` を往復保持し、再公開フラグを立てないことを確認します。
+    func testSaveAndRestoreEstimatedFromRawLogsFlagWithoutSettingMetadataPendingPublish() throws {
+        let fixture = try GRDBConnectionSessionRepositoryFixtures()
+        let session = try fixture.seedEndedSession(rawCount: 2, account: "account")
+        let estimated = ConnectionSessionAcquisitionLoadSummary(
+            validElapsedSeconds: 200.0,
+            completedBatchCount: 40,
+            averageRoundDurationSeconds: 2.0,
+            effectiveStandardHighRateHz: 0.5,
+            hasExtendedHeaderPID: true,
+            activePIDCount: 26,
+            highFrequencyPIDCount: 8,
+            isRateDegradedOrHighLoad: true,
+            isEstimatedFromRawLogs: true
+        )
+
+        let saved = try XCTUnwrap(
+            fixture.repository.saveAcquisitionLoadSummary(estimated, for: session.id, accountIdentifier: "account")
+        )
+        XCTAssertEqual(saved.acquisitionLoadSummary, estimated)
+        XCTAssertTrue(try XCTUnwrap(saved.acquisitionLoadSummary).isEstimatedFromRawLogs)
+        XCTAssertEqual(try fixture.storedRecord(session.id).acquisitionLoadIsEstimatedFromRawLogs, true)
+        XCTAssertFalse(try fixture.storedRecord(session.id).metadataPendingPublish)
+        XCTAssertEqual(
+            try fixture.repository.sessions(for: "account").first { $0.id == session.id }?.acquisitionLoadSummary,
+            estimated
+        )
+
+        // incoming == nil の save(_:) でも isEstimatedFromRawLogs == true を保持し続ける
+        var updatedSession = saved
+        updatedSession.acquisitionLoadSummary = nil
+        updatedSession.stopReviewDecision = .userInitiated
+        try fixture.repository.save(updatedSession)
+        let afterSave = try XCTUnwrap(
+            fixture.repository.sessions(for: "account").first { $0.id == session.id }
+        )
+        XCTAssertEqual(afterSave.acquisitionLoadSummary, estimated)
+
+        // DB列が NULL の旧データ相当でも false として復元される
+        try fixture.updateSessionRow(
+            [Column("acquisitionLoadIsEstimatedFromRawLogs").set(to: nil)],
+            id: session.id
+        )
+        let restoredWithNullFlag = try XCTUnwrap(
+            fixture.repository.sessions(for: "account").first { $0.id == session.id }?.acquisitionLoadSummary
+        )
+        XCTAssertFalse(restoredWithNullFlag.isEstimatedFromRawLogs)
+    }
 }

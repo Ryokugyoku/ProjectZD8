@@ -103,7 +103,8 @@ struct VehiclePersistenceFlow {
             deletedAt: vehicle.deletedAt,
             analysisPreferences: vehicle.analysisPreferences,
             modelCode: matchingPolicy.normalizedModelCode(vehicle.modelCode),
-            inspectionDueDate: vehicle.inspectionDueDate
+            inspectionDueDate: vehicle.inspectionDueDate,
+            collectsExperimentalPIDs: vehicle.collectsExperimentalPIDs
         )
     }
 

@@ -1,7 +1,7 @@
 import Foundation
 import ZD8Domain
 
-/// `VehicleManagementModel` の解析専用設定パッチ更新（編集ドラフト非破壊）を実装します。
+/// `VehicleManagementModel` の車両プロフィール部分パッチ更新（編集ドラフト非破壊）を実装します。
 extension VehicleManagementModel {
     /// セッション活動通知と解析設定パッチ更新を振り分けます。
     ///
@@ -36,19 +36,8 @@ extension VehicleManagementModel {
         preferences: VehicleAnalysisPreferences,
         completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)?
     ) {
-        let taskID = UUID()
-        let resultTask = enqueueAnalysisPreferencesPatch(
-            vehicleID: vehicleID,
-            preferences: preferences,
-            completion: completion
-        )
-        analysisPreferencesTasks[taskID] = Task { [weak self] in
-            await withTaskCancellationHandler {
-                _ = await resultTask.value
-            } onCancel: {
-                resultTask.cancel()
-            }
-            self?.analysisPreferencesTasks[taskID] = nil
+        enqueueVehicleProfilePatch(vehicleID: vehicleID, completion: completion) { target in
+            target.analysisPreferences = preferences
         }
     }
 
@@ -66,19 +55,8 @@ extension VehicleManagementModel {
         _ preferences: VehicleAnalysisPreferences,
         for vehicleID: VehicleID
     ) async throws -> VehicleProfile {
-        let taskID = UUID()
-        let resultTask = enqueueAnalysisPreferencesPatch(
-            vehicleID: vehicleID,
-            preferences: preferences,
-            completion: nil
-        )
-        analysisPreferencesTasks[taskID] = Task { [weak self] in
-            await withTaskCancellationHandler {
-                _ = await resultTask.value
-            } onCancel: {
-                resultTask.cancel()
-            }
-            self?.analysisPreferencesTasks[taskID] = nil
+        let resultTask = enqueueVehicleProfilePatch(vehicleID: vehicleID) { target in
+            target.analysisPreferences = preferences
         }
         let result = await withTaskCancellationHandler {
             await resultTask.value
@@ -88,13 +66,20 @@ extension VehicleManagementModel {
         return try result.get()
     }
 
-    /// 同一アカウントの永続化キューへパッチ保存タスクを直列連結します。
+    /// 同一アカウントの永続化キューへ編集ドラフト非破壊の車両プロフィールパッチ保存を直列登録します。
     ///
-    /// 責務: 先行する保存・削除タスクの完了を待機した上でパッチ更新を実行し、`storageTasksByAccount` を更新します。
-    private func enqueueAnalysisPreferencesPatch(
+    /// 責務: 先行する保存・削除タスクの完了を待機した上で `patch` を適用・保存し、`storageTasksByAccount` と
+    /// `analysisPreferencesTasks` の双方でキャンセル追従できるようにします。
+    /// - Parameters:
+    ///   - vehicleID: 更新対象の車両識別子。
+    ///   - completion: 成功・失敗を受け取る任意コールバック。
+    ///   - patch: 最新ローカルプロフィールへ適用する部分更新クロージャ。
+    /// - Returns: 更新結果を返すタスク。
+    @discardableResult
+    func enqueueVehicleProfilePatch(
         vehicleID: VehicleID,
-        preferences: VehicleAnalysisPreferences,
-        completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)?
+        completion: (@MainActor (Result<VehicleProfile, any Error>) -> Void)? = nil,
+        patch: @escaping @MainActor (inout VehicleProfile) -> Void
     ) -> Task<Result<VehicleProfile, any Error>, Never> {
         guard let expectedAccount = accountIdentifier else {
             return Task { @MainActor in
@@ -120,11 +105,11 @@ extension VehicleManagementModel {
                 completion?(cancelled)
                 return cancelled
             }
-            let outcome = await self.performAnalysisPreferencesPatch(
+            let outcome = await self.performVehicleProfilePatch(
                 vehicleID: vehicleID,
-                preferences: preferences,
                 expectedAccount: expectedAccount,
-                expectedGeneration: expectedGeneration
+                expectedGeneration: expectedGeneration,
+                patch: patch
             )
             completion?(outcome)
             return outcome
@@ -136,17 +121,26 @@ extension VehicleManagementModel {
                 resultTask.cancel()
             }
         }
+        let taskID = UUID()
+        analysisPreferencesTasks[taskID] = Task { [weak self] in
+            await withTaskCancellationHandler {
+                _ = await resultTask.value
+            } onCancel: {
+                resultTask.cancel()
+            }
+            self?.analysisPreferencesTasks[taskID] = nil
+        }
         return resultTask
     }
 
     /// 最新ローカル車両の再読込・パッチ適用・保存・状態反映・CloudKit 同期を実行します。
     ///
     /// 責務: ドラフトやフェーズを破壊せずローカル永続化を確定し、保存失敗時は UI 状態を一切変更せずにエラーを返します。
-    private func performAnalysisPreferencesPatch(
+    private func performVehicleProfilePatch(
         vehicleID: VehicleID,
-        preferences: VehicleAnalysisPreferences,
         expectedAccount: String,
-        expectedGeneration: UInt
+        expectedGeneration: UInt,
+        patch: @MainActor (inout VehicleProfile) -> Void
     ) async -> Result<VehicleProfile, any Error> {
         guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else {
             return .failure(CancellationError())
@@ -159,7 +153,7 @@ extension VehicleManagementModel {
             guard var target = persisted.first(where: { $0.id == vehicleID && $0.deletedAt == nil }) else {
                 return .failure(VehicleAnalysisPreferencesUpdateError.vehicleNotFound)
             }
-            target.analysisPreferences = preferences
+            patch(&target)
             target.updatedAt = max(Date(), target.updatedAt)
 
             try await repository.saveVehicle(target, for: expectedAccount)

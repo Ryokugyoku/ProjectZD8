@@ -101,19 +101,7 @@ struct MacOSGarageView: View {
             adoptExternalSelection(newID)
         }
         .sheet(isPresented: pidSettingsBinding) {
-            MacOSVehiclePIDSettingsView(
-                items: state.pidSelectionItems,
-                send: send,
-                vehicleID: state.pidSettingsVehicleID,
-                metricPreferences: state.metricPreferenceMap,
-                isReprobingPIDs: state.isReprobingPIDs,
-                pidReprobeErrorKey: state.pidReprobeErrorKey,
-                pidReprobeNoticeKey: state.pidReprobeNoticeKey,
-                showsExperimentalPIDs: showsExperimentalPIDs,
-                isConnectionActive: isConnectionActive,
-                changeShowsExperimentalPIDs: changeShowsExperimentalPIDs
-            )
-            .environment(\.locale, locale)
+            pidSettingsSheet
         }
         .alert(
             "garage.delete.title",
@@ -249,6 +237,53 @@ struct MacOSGarageView: View {
             get: { state.pidSettingsVehicleID != nil },
             set: { if !$0 { send(.pidSettingsClosed) } }
         )
+    }
+
+    /// 現在 PID 設定シートを開いている対象車両の実験的 PID 収集フラグです。
+    private var collectsExperimentalPIDsForActiveSheet: Bool {
+        state.vehicles
+            .first(where: { $0.id == state.pidSettingsVehicleID })?
+            .collectsExperimentalPIDs ?? false
+    }
+
+    /// 現在表示中の PID 設定シート本体を構築します。
+    private var pidSettingsSheet: some View {
+        MacOSVehiclePIDSettingsView(
+            items: state.pidSelectionItems,
+            send: send,
+            vehicleID: state.pidSettingsVehicleID,
+            metricPreferences: state.metricPreferenceMap,
+            isReprobingPIDs: state.isReprobingPIDs,
+            pidReprobeErrorKey: state.pidReprobeErrorKey,
+            pidReprobeNoticeKey: state.pidReprobeNoticeKey,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            collectsExperimentalPIDs: collectsExperimentalPIDsForActiveSheet,
+            isConnectionActive: isConnectionActive,
+            changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
+            onExperimentalCollectionChanged: handleExperimentalCollectionChange
+        )
+        .environment(\.locale, locale)
+    }
+
+    /// PID 設定シートから実験的 PID 収集モードの切替を Application へ送出します。
+    ///
+    /// 責務: 対象車両が特定できている場合のみ `experimentalCollectionUpdated` を送出し、未特定時は完了コールバックへ失敗を返します。
+    /// - Parameters:
+    ///   - isEnabled: 探索・収集モードを有効にする場合は `true`。
+    ///   - completion: 永続化結果を受け取る完了コールバック。
+    private func handleExperimentalCollectionChange(
+        isEnabled: Bool,
+        completion: @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void
+    ) {
+        guard let vehicleID = state.pidSettingsVehicleID else {
+            completion(.failure(CancellationError()))
+            return
+        }
+        send(.experimentalCollectionUpdated(
+            vehicleID: vehicleID,
+            isEnabled: isEnabled,
+            completion: completion
+        ))
     }
 
     /// 削除確認アラートの表示バインディングです。

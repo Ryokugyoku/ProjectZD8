@@ -358,7 +358,8 @@ actor LiveTelemetryAcquisitionLoop {
     ) async throws -> LiveTelemetryInterruptionCause {
         while true {
             try Task.checkCancellation()
-            let round = pollingPolicy.definitionsToPoll(from: cursor.targets, tick: cursor.tick)
+            let effectiveTick = cursor.isConfirmed ? max(1, cursor.tick) : 0
+            let round = pollingPolicy.definitionsToPoll(from: cursor.targets, tick: effectiveTick)
             let result = try await pollRound(round, cursor: cursor, tracker: &tracker, input: input, continuation: continuation)
             switch result {
             case let .interrupted(cause):

@@ -64,6 +64,7 @@ struct IOSApplicationRoot {
         let liveTelemetry = makeLiveTelemetryModel(
             foundation: foundation,
             coordinator: coordinator,
+            authentication: authentication,
             vehicleManagement: { weakVehicleManagement }
         )
         let vehicleManagement = makeVehicleManagementModel(
@@ -174,6 +175,12 @@ struct IOSApplicationRoot {
             analysisWorkspace: analysisWorkspace,
             drivingRouteDetail: foundation.drivingRouteDetail,
             connectionSessionDrivingKPI: foundation.connectionSessionDrivingKPI,
+            connectionSessionAcquisitionLoad: ConnectionSessionAcquisitionLoadComposition.makeModel(
+                storage: foundation.storage,
+                definitionRepository: foundation.definitionRepository,
+                vehicleRepository: foundation.vehicleRepository,
+                history: foundation.history
+            ),
             routeAnalysis: foundation.routeAnalysis,
             sessionLocationRecording: foundation.sessionLocationRecording,
             roadRegulationSettings: foundation.roadRegulationSettings,
@@ -262,13 +269,17 @@ struct IOSApplicationRoot {
     /// - Parameters:
     ///   - foundation: 共通の土台。
     ///   - coordinator: 記録の調停役。
+    ///   - authentication: 認証状態の持ち主。
+    ///   - vehicleManagement: 車両管理モデルの遅延参照。
     /// - Returns: 手動接続と常駐リンクの両方から取得を始められるモデル。
     private static func makeLiveTelemetryModel(
         foundation: ApplicationRootFoundation,
         coordinator: VehicleRecordingCoordinator,
+        authentication: AuthenticationSessionModel,
         vehicleManagement: @escaping @MainActor () -> VehicleManagementModel?
     ) -> LiveTelemetryModel {
         let lifecycle = foundation.lifecycle
+        let vehicleRepository = foundation.vehicleRepository
         let model = IOSApplicationComposition.makeLiveTelemetryModel(
             database: foundation.database,
             connectionSessionStorage: foundation.storage,
@@ -278,7 +289,16 @@ struct IOSApplicationRoot {
                 lifecycle.send(.endRequested(reason, endedAt: endedAt))
                 coordinator.telemetryDidEnd(reason: reason)
             },
-            distanceDidChange: { lifecycle.send(.distanceObserved($0)) }
+            distanceDidChange: { lifecycle.send(.distanceObserved($0)) },
+            collectsExperimentalPIDs: { vehicleID in
+                let accountIdentifier = lifecycle.activeSession?.accountIdentifier
+                    ?? authentication.state.session?.userIdentifier
+                guard let accountIdentifier, !accountIdentifier.isEmpty else {
+                    return false
+                }
+                let vehicles = try await vehicleRepository.loadVehicles(for: accountIdentifier)
+                return vehicles.first { $0.id == vehicleID }?.collectsExperimentalPIDs ?? false
+            }
         )
         model.sessionWillRestartForVehicleUpdate = { vehicleContext, endedAt in
             VehicleConnectionStartWiring.handleSessionRestartForVehicleUpdate(

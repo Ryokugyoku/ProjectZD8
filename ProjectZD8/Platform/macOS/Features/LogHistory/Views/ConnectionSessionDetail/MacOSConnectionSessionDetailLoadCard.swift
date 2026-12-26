@@ -21,6 +21,9 @@ struct MacOSConnectionSessionDetailLoadCard: View {
             if presentation.isRateDegradedOrHighLoad {
                 degradedNoticeBox
             }
+            if let estimationFootnoteKey = presentation.estimationFootnoteKey {
+                estimationFootnote(key: estimationFootnoteKey)
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-history-load-card")
@@ -191,6 +194,18 @@ struct MacOSConnectionSessionDetailLoadCard: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-history-load-notice-box")
+    }
+
+    /// Raw ログから遅延推定された要約である場合の控えめな注記行です。
+    ///
+    /// 責務: 推定値の前提（高頻度 PID 応答なし区間や失敗バッチとの差異）をカード下部へ控えめに表示します。
+    /// - Parameter key: 表示する注記文言のローカライズキー。
+    private func estimationFootnote(key: String) -> some View {
+        Text(LocalizedStringKey(key))
+            .font(DesignTypographyTokens.footnote)
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("macos-history-load-estimated-note")
     }
 }
 #endif

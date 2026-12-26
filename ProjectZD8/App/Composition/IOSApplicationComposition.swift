@@ -21,6 +21,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
     /// - Parameter connectionSessionStorage: 同じGRDB Queueを共有する接続session・取得証拠・チャンク・区間・欠損の保存先。
     /// - Parameter activeSessionID: 現在Logging sessionの識別子を返す境界。
     /// - Parameter performanceEvents: 方式B取得区間を通知する匿名計測境界。
+    /// - Parameter collectsExperimentalPIDs: 対象車両が実験的PIDを収集するかどうかを返す境界（既定は `false`）。
     ///
     /// BLEおよびBluetooth Classic終端が常駐リンクの保持するアダプターなら、常駐リンク上のトランスポートを使います。
     static func makeLiveTelemetryModel(
@@ -29,7 +30,8 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         activeSessionID: @escaping @Sendable () async -> ConnectionSessionID?,
         performanceEvents: any AcquisitionPerformanceEventPort = NoOpAcquisitionPerformanceEventPort(),
         sessionDidEnd: @escaping @MainActor (ConnectionSessionEndReason, Date?) -> Void = { _, _ in },
-        distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void = { _ in }
+        distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void = { _ in },
+        collectsExperimentalPIDs: @escaping @MainActor (VehicleID) async throws -> Bool = { _ in false }
     ) -> LiveTelemetryModel {
         let externalAccessoryConfiguration = IOSExternalAccessoryProtocolConfiguration()
         let residentLink = residentLink
@@ -55,6 +57,7 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
             performanceEvents: performanceEvents,
             sessionDidEnd: sessionDidEnd,
             distanceDidChange: distanceDidChange,
+            collectsExperimentalPIDs: collectsExperimentalPIDs,
             systemSleepInhibitor: IOSVehicleConnectionScreenSleepInhibitor(),
             acquisitionDiagnostics: OSLogLiveTelemetryAcquisitionDiagnosticsAdapter()
         )

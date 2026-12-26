@@ -96,6 +96,80 @@ final class ReadMajorOBDPIDsUseCaseTests: XCTestCase {
         }
     }
 
+    /// `collectsExperimentalPIDs == false` では `.experimental` を除外して同義指標の `.verified` へフォールバックし、`true` では両者を取得します。
+    ///
+    /// 責務: `resolve` 前の実験的PIDフィルタと、手動採用元が `.experimental` を指していた場合の `.verified` フォールバックを確認します。
+    func testLoadDefinitionsForCapabilitiesRespectsCollectsExperimentalFlagAndCanonicalFallback() throws {
+        let stdOdo = OBDPIDDefinition(
+            service: 0x01, pid: 0xA6, canonicalMetricKey: "odometer",
+            nameKey: "pid.a6", requiredByteCount: 4, formula: "A", unit: "km",
+            minimumValue: 0, maximumValue: nil, verificationStatus: .verified, sourceURI: "test://a6", revision: 1
+        )
+        let expOdo = OBDPIDDefinition(
+            service: 0x22, pid: 0x10E5, header: 0x7A2, vehicleModelCode: "ZD8",
+            canonicalMetricKey: "odometer", nameKey: "pid.10e5", requiredByteCount: 2, formula: "A", unit: "km",
+            minimumValue: 0, maximumValue: nil, verificationStatus: .experimental, sourceURI: "test://10e5", revision: 2
+        )
+        let expStandalone = OBDPIDDefinition(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, vehicleModelCode: "ZD8",
+            nameKey: "pid.10cb", requiredByteCount: 1, formula: "A", unit: "raw",
+            minimumValue: nil, maximumValue: nil, verificationStatus: .experimental, sourceURI: "test://10cb", revision: 2
+        )
+        let catalog = [stdOdo, expOdo, expStandalone]
+        let capabilities = catalog.map { StubVehiclePIDCapabilityRepository.capability($0, enabled: true) }
+        let useCase = makeUseCase(catalog: catalog)
+
+        let disabled = try useCase.loadDefinitions(
+            for: capabilities,
+            vehicleModelCode: "ZD8",
+            metricPreferences: ["odometer": expOdo.request],
+            collectsExperimentalPIDs: false
+        )
+        XCTAssertEqual(disabled.map(\.request), [stdOdo.request])
+
+        let enabledWithPref = try useCase.loadDefinitions(
+            for: capabilities,
+            vehicleModelCode: "ZD8",
+            metricPreferences: ["odometer": expOdo.request],
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(enabledWithPref.map(\.request), [expOdo.request, expStandalone.request])
+
+        let enabledDefaultPref = try useCase.loadDefinitions(
+            for: capabilities,
+            vehicleModelCode: "ZD8",
+            metricPreferences: [:],
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(enabledDefaultPref.map(\.request), [stdOdo.request, expStandalone.request])
+    }
+
+    /// 収集有効な対象がすべて `.experimental` のみのとき、`collectsExperimentalPIDs == false` なら `definitionCatalogUnavailable` を送出します。
+    ///
+    /// 責務: 実験PID除外で対象が空になった場合に空配列成功へ潰さずエラーとなることを確認します。
+    func testLoadDefinitionsForCapabilitiesThrowsWhenOnlyExperimentalExistAndFlagIsFalse() throws {
+        let expOnly = OBDPIDDefinition(
+            service: 0x22, pid: 0x10CB, header: 0x7A3, vehicleModelCode: "ZD8",
+            nameKey: "pid.10cb", requiredByteCount: 1, formula: "A", unit: "raw",
+            minimumValue: nil, maximumValue: nil, verificationStatus: .experimental, sourceURI: "test://10cb", revision: 1
+        )
+        let capabilities = [StubVehiclePIDCapabilityRepository.capability(expOnly, enabled: true)]
+        let useCase = makeUseCase(catalog: [expOnly])
+
+        XCTAssertThrowsError(
+            try useCase.loadDefinitions(for: capabilities, vehicleModelCode: "ZD8", collectsExperimentalPIDs: false)
+        ) { error in
+            XCTAssertEqual(error as? OBDPIDTelemetryError, .definitionCatalogUnavailable)
+        }
+
+        let enabled = try useCase.loadDefinitions(
+            for: capabilities,
+            vehicleModelCode: "ZD8",
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(enabled.map(\.request), [expOnly.request])
+    }
+
     // MARK: - loadStandardDefinitions(supported:)
 
     /// ECUが対応を1件も返さなければ、カタログ利用不能として失敗します。
