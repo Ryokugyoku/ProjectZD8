@@ -124,10 +124,10 @@ final class ReadMajorOBDPIDsExtendedTests: XCTestCase {
         XCTAssertEqual(fromA6?.kilometers, 500)
     }
 
-    /// `metricPreferenceRepository` による手動採用元選択と `.experimental` PID の裏収集継続を検証します。
+    /// `metricPreferenceRepository` による手動採用元選択と `collectsExperimentalPIDs: true` 指定時の `.experimental` PID 収集を検証します。
     ///
     /// 責務: `CanonicalMetricPreference` 設定時は標準より車種専用を優先採用し、未設定/無効時は標準フォールバックすること、
-    /// および `.experimental` PID が常に収集対象へ含まれることを確認します。
+    /// および `collectsExperimentalPIDs: true` 指定時に `.experimental` PID が収集対象へ含まれることを確認します。
     func testAppliesManualMetricPreferenceAndKeepsExperimentalCollected() throws {
         let vehicleID = VehicleID()
         let stdOdo = makeDef(service: 0x01, pid: 0xA6, header: nil, modelCode: nil, canonicalKey: "odometer", revision: 1)
@@ -154,7 +154,7 @@ final class ReadMajorOBDPIDsExtendedTests: XCTestCase {
             metricPreferenceRepository: prefRepo
         )
 
-        let preferred = try useCase.loadDefinitions(for: caps, vehicleModelCode: "ZD8", modelYear: 2024)
+        let preferred = try useCase.loadDefinitions(for: caps, vehicleModelCode: "ZD8", modelYear: 2024, collectsExperimentalPIDs: true)
         XCTAssertEqual(preferred.map(\.request), [zd8Odo.request, experimental.request])
 
         // 採用元を収集無効にしたら標準PIDへフォールバックし、experimentalは依然残る
@@ -163,7 +163,7 @@ final class ReadMajorOBDPIDsExtendedTests: XCTestCase {
             VehiclePIDCapability(vehicleID: vehicleID, request: zd8Odo.request, isCollectionEnabled: false, discoveredAt: Date()),
             VehiclePIDCapability(vehicleID: vehicleID, request: experimental.request, isCollectionEnabled: true, discoveredAt: Date())
         ]
-        let fallback = try useCase.loadDefinitions(for: disabledCaps, vehicleModelCode: "ZD8", modelYear: 2024)
+        let fallback = try useCase.loadDefinitions(for: disabledCaps, vehicleModelCode: "ZD8", modelYear: 2024, collectsExperimentalPIDs: true)
         XCTAssertEqual(fallback.map(\.request), [stdOdo.request, experimental.request])
     }
 

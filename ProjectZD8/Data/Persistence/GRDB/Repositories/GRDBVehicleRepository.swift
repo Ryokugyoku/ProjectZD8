@@ -89,8 +89,8 @@ final class GRDBVehicleRepository: VehicleRepository, @unchecked Sendable {
 
     /// 指定アカウントの車両へ削除墓石を設定します。
     ///
-    /// 責務: 対象行に削除日時と更新日時を設定して写真・解析設定・型式コード・検査期限を消去します。未存在時は `VehicleRepositoryError.notFound` を送出し、
-    /// 既に削除済みの行は冪等に成功します。
+    /// 責務: 対象行に削除日時と更新日時を設定して写真・解析設定・型式コード・検査期限・実験的PID収集フラグを消去します。未存在時は
+    /// `VehicleRepositoryError.notFound` を送出し、既に削除済みの行は冪等に成功します。
     /// - Parameters:
     ///   - id: 削除する車両ID。
     ///   - accountIdentifier: Apple アカウントのアプリ固有識別子。
@@ -114,6 +114,7 @@ final class GRDBVehicleRepository: VehicleRepository, @unchecked Sendable {
             vehicle.analysisPreferences = nil
             vehicle.modelCode = nil
             vehicle.inspectionDueDate = nil
+            vehicle.collectsExperimentalPIDs = false
             let updated = try VehicleRecord(vehicle: vehicle, accountIdentifier: accountIdentifier)
             try updated.save(database)
         }

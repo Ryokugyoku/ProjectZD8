@@ -63,7 +63,9 @@ struct ReadMajorOBDPIDsUseCase {
     ///   - metricPreferences: 明示的に注入された採用元選択辞書。`nil` 時は `metricPreferenceRepository` から読み込みます。
     ///   - collectsExperimentalPIDs: `.experimental` 定義を収集対象に含めるかどうか（既定は `false`）。
     /// - Returns: 収集有効かつ重複のない統合済み数値化可能定義一覧。
-    /// - Throws: PIDカタログまたは採用元設定の読込に失敗した場合、もしくは対象が空の場合のエラー。
+    /// - Throws: PIDカタログまたは採用元設定の読込に失敗した場合、または対象が空の場合にエラーを送出します
+    ///   （収集有効かつ車両条件一致の候補が `.experimental` のみで通常走行モードの場合は `OBDPIDTelemetryError.onlyExperimentalPIDsSelectable`、
+    ///   それ以外のカタログ不可・対象なし時は `OBDPIDTelemetryError.definitionCatalogUnavailable`）。
     func loadDefinitions(
         for capabilities: [VehiclePIDCapability],
         vehicleModelCode: String? = nil,
@@ -73,21 +75,22 @@ struct ReadMajorOBDPIDsUseCase {
         collectsExperimentalPIDs: Bool = false
     ) throws -> [OBDPIDDefinition] {
         let enabled = Set(capabilities.filter(\.isCollectionEnabled).map(\.id.request))
-        let candidates = try loadDefinitions().filter {
-            enabled.contains($0.request)
-                && (collectsExperimentalPIDs || $0.verificationStatus != .experimental)
-        }
+        let catalogDefinitions = try loadDefinitions()
         let normalizedCode = VehicleConnectionMatchingPolicy().normalizedModelCode(vehicleModelCode)
-        let standards = Self.uniqueByRequest(candidates.filter { !$0.isVehicleSpecific })
-        let vehicleSpecifics: [OBDPIDDefinition]
-        if let normalizedCode {
-            let matching = candidates.filter {
-                Self.matchesVehicleScope($0, modelCode: normalizedCode, modelYear: modelYear)
+        let standardsCandidates = catalogDefinitions.filter { enabled.contains($0.request) && !$0.isVehicleSpecific }
+        let vehicleSpecificCandidates = normalizedCode.map { code in
+            catalogDefinitions.filter {
+                enabled.contains($0.request)
+                    && Self.matchesVehicleScope($0, modelCode: code, modelYear: modelYear)
             }
-            vehicleSpecifics = Self.uniqueByRequest(matching)
-        } else {
-            vehicleSpecifics = []
-        }
+        } ?? []
+        let scopedCandidates = standardsCandidates + vehicleSpecificCandidates
+        let standards = Self.uniqueByRequest(
+            standardsCandidates.filter { collectsExperimentalPIDs || $0.verificationStatus != .experimental }
+        )
+        let vehicleSpecifics = Self.uniqueByRequest(
+            vehicleSpecificCandidates.filter { collectsExperimentalPIDs || $0.verificationStatus != .experimental }
+        )
         let resolvedPreferences = try resolveMetricPreferences(
             explicit: metricPreferences,
             vehicleID: vehicleID ?? capabilities.first?.id.vehicleID
@@ -99,7 +102,12 @@ struct ReadMajorOBDPIDsUseCase {
                 preferences: resolvedPreferences
             )
         )
-        guard !resolved.isEmpty else { throw OBDPIDTelemetryError.definitionCatalogUnavailable }
+        guard !resolved.isEmpty else {
+            if !collectsExperimentalPIDs && scopedCandidates.contains(where: { $0.verificationStatus == .experimental }) {
+                throw OBDPIDTelemetryError.onlyExperimentalPIDsSelectable
+            }
+            throw OBDPIDTelemetryError.definitionCatalogUnavailable
+        }
         return resolved
     }
 

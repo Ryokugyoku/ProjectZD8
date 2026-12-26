@@ -422,4 +422,63 @@ final class VehiclePIDSelectionContentTests: XCTestCase {
         XCTAssertEqual(included.highFrequencyEnabledCount, 1)
         XCTAssertEqual(included.backgroundExperimentalEnabledCount, 2)
     }
+
+    /// `pollingLoadIndicator` が `isDeprecated: true` の有効項目および重複グループ内廃止候補を除外することを検証します。
+    ///
+    /// 責務: 単独廃止項目・グループ内優先廃止項目・全候補廃止グループが負荷カウントに含まれないことを確認します。
+    func testPollingLoadIndicatorExcludesDeprecatedItemsAndDeprecatedGroupCandidates() {
+        let deprecatedStandalone = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x0C),
+            nameKey: "pid.rpm.dep",
+            isEnabled: true,
+            vehicleModelCode: nil,
+            pollingTier: .high,
+            isDeprecated: true
+        )
+        let deprecatedPreferred = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x05),
+            nameKey: "pid.coolant.dep",
+            isEnabled: true,
+            vehicleModelCode: nil,
+            canonicalMetricKey: "coolant_temp",
+            pollingTier: .high,
+            priority: 10,
+            isDeprecated: true
+        )
+        let activeFallback = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1005, header: 0x7E0),
+            nameKey: "pid.coolant.act",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "coolant_temp",
+            pollingTier: .normal,
+            priority: 1,
+            isDeprecated: false
+        )
+        let allDepA = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x01, pid: 0x11),
+            nameKey: "pid.all_dep_a",
+            isEnabled: true,
+            vehicleModelCode: nil,
+            canonicalMetricKey: "throttle",
+            isDeprecated: true
+        )
+        let allDepB = VehiclePIDSelectionItem(
+            id: OBDPIDRequest(service: 0x22, pid: 0x1011, header: 0x7E0),
+            nameKey: "pid.all_dep_b",
+            isEnabled: true,
+            vehicleModelCode: "ZD8",
+            canonicalMetricKey: "throttle",
+            isDeprecated: true
+        )
+
+        let load = VehiclePIDSelectionContent.pollingLoadIndicator(
+            from: [deprecatedStandalone, deprecatedPreferred, activeFallback, allDepA, allDepB],
+            preferences: ["coolant_temp": deprecatedPreferred.id],
+            collectsExperimentalPIDs: true
+        )
+        XCTAssertEqual(load.totalEnabledCount, 1)
+        XCTAssertEqual(load.highFrequencyEnabledCount, 0)
+        XCTAssertEqual(load.backgroundExperimentalEnabledCount, 0)
+    }
 }

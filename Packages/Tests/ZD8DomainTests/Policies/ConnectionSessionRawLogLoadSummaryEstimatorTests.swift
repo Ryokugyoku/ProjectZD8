@@ -85,19 +85,49 @@ final class ConnectionSessionRawLogLoadSummaryEstimatorTests: XCTestCase {
 
     /// 4条件ガードが1つでも未達の場合に `isRateDegradedOrHighLoad == false` となることを検証します。
     ///
-    /// 責務: 180秒未満、10周回未満、高負荷寄与なしの条件で誤報を出さないことを確認します。
+    /// 責務: 180秒未満、10周回未満、レート/周回時間正常、高負荷寄与なしの単独未達で誤報を出さないことを確認します。
     func testFourConditionGuardUnmetReturnsFalseDegradedFlag() throws {
-        // 180秒以上・10周回以上だが拡張ヘッダーなし・PID 2件・高頻度 1件 -> 条件4未達
-        var entries: [ConnectionSessionRawLogEntry] = []
-        for idx in 0..<10 {
-            entries.append(monotonicEntry(
+        // 条件1未達: 179.0秒 (< 180.0s), 10周回, 拡張PIDあり
+        let shortElapsed = try XCTUnwrap(
+            ConnectionSessionRawLogLoadSummaryEstimator.estimate(
+                entries: makeTwoPIDExtendedRounds(rounds: 10, roundNanos: 17_900_000_000)
+            )
+        )
+        XCTAssertEqual(shortElapsed.validElapsedSeconds, 179.0, accuracy: 1e-6)
+        XCTAssertEqual(shortElapsed.completedBatchCount, 10)
+        XCTAssertTrue(shortElapsed.hasExtendedHeaderPID)
+        XCTAssertFalse(shortElapsed.isRateDegradedOrHighLoad)
+
+        // 条件2未達: 180.0秒, 9周回 (< 10), 拡張PIDあり
+        let fewRounds = try XCTUnwrap(
+            ConnectionSessionRawLogLoadSummaryEstimator.estimate(
+                entries: makeTwoPIDExtendedRounds(rounds: 9, roundNanos: 20_000_000_000)
+            )
+        )
+        XCTAssertEqual(fewRounds.validElapsedSeconds, 180.0, accuracy: 1e-6)
+        XCTAssertEqual(fewRounds.completedBatchCount, 9)
+        XCTAssertFalse(fewRounds.isRateDegradedOrHighLoad)
+
+        // 条件3未達: 180.0秒, 180周回 (1.0 Hz >= 1.0 && 1.0s < 1.5s), 拡張PIDあり
+        let normalRate = try XCTUnwrap(
+            ConnectionSessionRawLogLoadSummaryEstimator.estimate(
+                entries: makeTwoPIDExtendedRounds(rounds: 180, roundNanos: 1_000_000_000)
+            )
+        )
+        XCTAssertEqual(normalRate.effectiveStandardHighRateHz ?? -1, 1.0, accuracy: 1e-6)
+        XCTAssertEqual(normalRate.averageRoundDurationSeconds ?? -1, 1.0, accuracy: 1e-6)
+        XCTAssertFalse(normalRate.isRateDegradedOrHighLoad)
+
+        // 条件4未達: 180秒以上・10周回以上だが拡張ヘッダーなし・PID 1件・高頻度 1件
+        let entries = (0..<10).map { idx in
+            monotonicEntry(
                 seq: Int64(idx),
                 segment: 0,
                 monoNanos: UInt64(idx) * 20_000_000_000,
                 batchElapsedNanos: 20_000_000_000,
                 service: 0x01,
                 pid: 0x0C
-            ))
+            )
         }
         let summary = try XCTUnwrap(ConnectionSessionRawLogLoadSummaryEstimator.estimate(entries: entries))
         XCTAssertEqual(summary.validElapsedSeconds, 200.0, accuracy: 1e-6)
@@ -124,6 +154,16 @@ final class ConnectionSessionRawLogLoadSummaryEstimatorTests: XCTestCase {
         ]
 
         let batchResult = try XCTUnwrap(ConnectionSessionRawLogLoadSummaryEstimator.estimate(entries: entries))
+        XCTAssertEqual(batchResult.validElapsedSeconds, 9.7, accuracy: 1e-6)
+        XCTAssertEqual(batchResult.completedBatchCount, 4)
+        XCTAssertEqual(batchResult.averageRoundDurationSeconds ?? -1, 2.425, accuracy: 1e-6)
+        XCTAssertEqual(batchResult.effectiveStandardHighRateHz ?? -1, 4.0 / 9.7, accuracy: 1e-6)
+        XCTAssertFalse(batchResult.hasExtendedHeaderPID)
+        XCTAssertEqual(batchResult.activePIDCount, 2)
+        XCTAssertEqual(batchResult.highFrequencyPIDCount, 2)
+        XCTAssertFalse(batchResult.isRateDegradedOrHighLoad)
+        XCTAssertTrue(batchResult.isEstimatedFromRawLogs)
+
         let sorted = entries.sorted { $0.sequence < $1.sequence }
 
         for pageSize in [1, 2, 3, 4] {
@@ -301,6 +341,80 @@ final class ConnectionSessionRawLogLoadSummaryEstimatorTests: XCTestCase {
         emptyAcc.append([])
         XCTAssertNil(emptyAcc.finalize())
         XCTAssertNil(emptyAcc.finalize(definitions: [:]))
+    }
+
+    /// 片側 `nil` の単調情報がレガシー経路へフォールバックし、`.infinity` しきい値が30秒へ正規化されることを検証します。
+    ///
+    /// 責務: `monotonicNanoseconds` と `segmentOrdinal` の片方のみ非 `nil` ならレガシー分割となり、`.infinity` が30秒分割となることを確認します。
+    func testPartialMonotonicMetadataFallsBackToLegacyAndInfinityThresholdNormalizes() throws {
+        XCTAssertEqual(
+            ConnectionSessionRawLogLoadSummaryEstimator.Accumulator(legacyGapThresholdSeconds: .infinity).legacyGapThresholdSeconds,
+            30.0,
+            accuracy: 1e-9
+        )
+
+        let entries = [
+            partialMonotonicEntry(seq: 0, offsetSeconds: 0.0, monoNanos: 1_000_000_000, segment: nil, pid: 0x0C),
+            partialMonotonicEntry(seq: 1, offsetSeconds: 10.0, monoNanos: nil, segment: 0, pid: 0x0D),
+            partialMonotonicEntry(seq: 2, offsetSeconds: 50.0, monoNanos: 99_000_000_000, segment: nil, pid: 0x0C),
+            partialMonotonicEntry(seq: 3, offsetSeconds: 55.0, monoNanos: nil, segment: 1, pid: 0x0D)
+        ]
+        let summary = try XCTUnwrap(
+            ConnectionSessionRawLogLoadSummaryEstimator.estimate(
+                entries: entries,
+                legacyGapThresholdSeconds: .infinity
+            )
+        )
+        XCTAssertEqual(summary.validElapsedSeconds, 15.0, accuracy: 1e-6)
+        XCTAssertEqual(summary.completedBatchCount, 2)
+        XCTAssertEqual(summary.activePIDCount, 2)
+        XCTAssertEqual(summary.highFrequencyPIDCount, 2)
+        XCTAssertTrue(summary.isEstimatedFromRawLogs)
+    }
+
+    /// 拡張PIDを含む2PID周回のモノトニックRawログ配列を生成します。
+    ///
+    /// 責務: 4条件ガードの各境界を検証するための標準＋拡張PID周回列を組み立てます。
+    private func makeTwoPIDExtendedRounds(rounds: Int, roundNanos: UInt64) -> [ConnectionSessionRawLogEntry] {
+        (0..<rounds).flatMap { round in
+            let monoBase = UInt64(round) * roundNanos
+            let half = roundNanos / 2
+            return [
+                monotonicEntry(seq: Int64(round * 2), segment: 0, monoNanos: monoBase, batchElapsedNanos: half, service: 0x01, pid: 0x0C),
+                monotonicEntry(
+                    seq: Int64(round * 2 + 1),
+                    segment: 0,
+                    monoNanos: monoBase + half,
+                    batchElapsedNanos: half,
+                    service: 0x22,
+                    pid: 0x1001,
+                    header: 0x7E0
+                )
+            ]
+        }
+    }
+
+    /// `monotonicNanoseconds` または `segmentOrdinal` の片側のみ設定したテスト用エントリを生成します。
+    ///
+    /// 責務: レガシーフォールバック境界検証用の部分モノトニックエントリを組み立てます。
+    private func partialMonotonicEntry(
+        seq: Int64,
+        offsetSeconds: TimeInterval,
+        monoNanos: UInt64?,
+        segment: Int?,
+        pid: UInt16
+    ) -> ConnectionSessionRawLogEntry {
+        ConnectionSessionRawLogEntry(
+            sequence: seq,
+            observedAt: baseDate.addingTimeInterval(offsetSeconds),
+            batchElapsedNanoseconds: 100_000,
+            service: 0x01,
+            pid: pid,
+            header: nil,
+            payload: [0x01],
+            monotonicNanoseconds: monoNanos,
+            segmentOrdinal: segment
+        )
     }
 
     /// モノトニック時刻とセグメント番号付きのRawログエントリを生成します。

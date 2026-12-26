@@ -115,6 +115,8 @@ nonisolated enum LiveTelemetrySamplePresentationSupport {
         switch error {
         case OBDPIDTelemetryError.definitionCatalogUnavailable:
             (.failed, "telemetry.error.pid_catalog_unavailable", .acquisitionFailed)
+        case OBDPIDTelemetryError.onlyExperimentalPIDsSelectable:
+            (.failed, "telemetry.error.only_experimental_pids_selectable", .acquisitionFailed)
         case OBDPIDTelemetryError.unavailable:
             (.failed, "telemetry.error.unavailable", .acquisitionFailed)
         case OBDPIDTelemetryError.noVehicleResponse:

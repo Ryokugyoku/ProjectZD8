@@ -267,4 +267,35 @@ final class GRDBVehicleRepositoryTests: XCTestCase {
         XCTAssertNil(tombstone.modelCode)
         XCTAssertNil(tombstone.inspectionDueDate)
     }
+
+    /// `deleteVehicle` の墓石設定時に `collectsExperimentalPIDs` が `false` へリセットされることを検証します。
+    ///
+    /// 責務: `collectsExperimentalPIDs == true` の車両を削除した際、墓石レコードに残留しないことを確認します。
+    func testDeleteVehicleResetsCollectsExperimentalPIDsOnTombstone() async throws {
+        let deleteDate = Date(timeIntervalSince1970: 1_100)
+        let repository = try GRDBVehicleRepository(databaseQueue: DatabaseQueue(), now: { deleteDate })
+        let vehicle = VehicleProfile(
+            id: VehicleID(),
+            vin: "JF1ZD8A11P9000999",
+            name: "BRZ Experimental",
+            updatedAt: Date(timeIntervalSince1970: 500),
+            collectsExperimentalPIDs: true
+        )
+
+        try await repository.saveVehicle(vehicle, for: "account-a")
+        let saved = try await repository.loadVehicles(for: "account-a")
+        XCTAssertEqual(saved.first?.collectsExperimentalPIDs, true)
+
+        try await repository.deleteVehicle(id: vehicle.id, for: "account-a")
+        let allAfterFirstDelete = try await repository.allVehiclesIncludingDeleted(for: "account-a")
+        let tombstone = try XCTUnwrap(allAfterFirstDelete.first)
+        XCTAssertEqual(tombstone.deletedAt, deleteDate)
+        XCTAssertFalse(tombstone.collectsExperimentalPIDs)
+
+        // 冪等な再削除後も false が維持される
+        try await repository.deleteVehicle(id: vehicle.id, for: "account-a")
+        let allAfterSecondDelete = try await repository.allVehiclesIncludingDeleted(for: "account-a")
+        let tombstoneAgain = try XCTUnwrap(allAfterSecondDelete.first)
+        XCTAssertFalse(tombstoneAgain.collectsExperimentalPIDs)
+    }
 }

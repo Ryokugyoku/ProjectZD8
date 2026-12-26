@@ -54,7 +54,9 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
             (3, [0x23, 0x24]), // cycle 0 phase 2: normal 2
             (4, [0x25, 0x26]), // cycle 0 phase 3: normal 2
             (5, [0x27, 0x31]), // cycle 1 phase 0: normal 1 + low 1
-            (6, [0x20, 0x21])  // cycle 1 phase 1: wrap around
+            (6, [0x20, 0x21]), // cycle 1 phase 1: wrap around
+            (7, [0x22, 0x23]), // cycle 1 phase 2: normal 2
+            (8, [0x24, 0x25])  // cycle 1 phase 3: cycle 1 完結
         ]
 
         for entry in expectedBackgroundByTick {
@@ -104,9 +106,9 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
         XCTAssertTrue(policy.definitionsToPoll(from: [], tick: 1).isEmpty)
     }
 
-    /// `.normal` が1件で `.low` が複数ある場合、重複排除しつつ不足スロットを `.low` で補完します。
+    /// `.normal` が1件で `.low` が複数ある場合、重複排除しつつ不足スロットをフェーズ巡回で `.low` から補完します。
     ///
-    /// 責務: `normal.count == 1 && low.count >= 1` の全フェーズで同一PID重複がなく2スロットが埋まることを確認します。
+    /// 責務: `normal.count == 1 && low.count >= 1` の全フェーズで同一PID重複がなく2スロットが均等巡回することを確認します。
     func testSingleNormalWithMultipleLowsDeduplicatesAndBackfillsFromLow() {
         let high = definition(pid: 0x0C)
         let normal = definition(pid: 0x20, pollingTier: .normal)
@@ -114,14 +116,19 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
         let all = [high, normal] + lows
         let policy = OBDPIDPollingPolicy()
 
-        // phase 0: normal(0x20) + low[0](0x30)
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 1).map(\.pid), [0x0C, 0x20, 0x30])
-        // phase 1: normal は1件のみのため重複せず、補完枠から low[0](0x30) を追加
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 2).map(\.pid), [0x0C, 0x20, 0x30])
-        // cycle 1 phase 0: normal(0x20) + low[1](0x31)
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 5).map(\.pid), [0x0C, 0x20, 0x31])
-        // cycle 1 phase 1: normal(0x20) + fallback low[1](0x31)
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 6).map(\.pid), [0x0C, 0x20, 0x31])
+        let expectedByTick: [(tick: UInt, pids: [UInt16])] = [
+            (1, [0x0C, 0x20, 0x30]), // cycle 0 phase 0
+            (2, [0x0C, 0x20, 0x31]), // cycle 0 phase 1 (補完 +1)
+            (3, [0x0C, 0x20, 0x32]), // cycle 0 phase 2 (補完 +2)
+            (4, [0x0C, 0x20, 0x30]), // cycle 0 phase 3 (補完 +3 wrap)
+            (5, [0x0C, 0x20, 0x31]), // cycle 1 phase 0
+            (6, [0x0C, 0x20, 0x32]), // cycle 1 phase 1 (補完 +1)
+            (7, [0x0C, 0x20, 0x30]), // cycle 1 phase 2 (補完 +2)
+            (8, [0x0C, 0x20, 0x31])  // cycle 1 phase 3 (補完 +3 wrap)
+        ]
+        for entry in expectedByTick {
+            XCTAssertEqual(policy.definitionsToPoll(from: all, tick: entry.tick).map(\.pid), entry.pids, "tick \(entry.tick)")
+        }
 
         // 1件ずつの場合も重複追加されず [high, normal, low] のみ返却
         let singleEach = [high, normal, lows[0]]
@@ -131,14 +138,9 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
         // high と同一 request の normal が入力にあっても重複排除して low で補完（非標準PIDで .normal 判定させる）
         let customHigh = definition(pid: 0x20, pollingTier: .high)
         let duplicateNormal = definition(pid: 0x20, pollingTier: .normal)
-        XCTAssertEqual(
-            policy.definitionsToPoll(from: [customHigh, duplicateNormal] + lows, tick: 1).map(\.pid),
-            [0x20, 0x30, 0x31]
-        )
-        XCTAssertEqual(
-            policy.definitionsToPoll(from: [customHigh, duplicateNormal] + lows, tick: 2).map(\.pid),
-            [0x20, 0x30, 0x31]
-        )
+        XCTAssertEqual(policy.definitionsToPoll(from: [customHigh, duplicateNormal] + lows, tick: 1).map(\.pid), [0x20, 0x30, 0x31])
+        XCTAssertEqual(policy.definitionsToPoll(from: [customHigh, duplicateNormal] + lows, tick: 2).map(\.pid), [0x20, 0x31, 0x32])
+        XCTAssertEqual(policy.definitionsToPoll(from: [customHigh, duplicateNormal] + lows, tick: 3).map(\.pid), [0x20, 0x32, 0x30])
     }
 
     // MARK: - ECUヘッダー順ソートとオーバーフロー境界
@@ -184,6 +186,12 @@ final class OBDPIDPollingPolicyTests: XCTestCase {
             XCTAssertEqual(selected.count, 3, "tick \(tick)")
             XCTAssertEqual(selected.dropFirst().map(\.pollingTier), [.normal, .normal], "tick \(tick)")
             XCTAssertEqual(Set(selected.map(\.request)).count, 3, "重複なし tick \(tick)")
+        }
+
+        if UInt.bitWidth == 64 {
+            XCTAssertEqual(phase0Selected.map(\.pid), [0x0C, 0x21, 0x31])
+            XCTAssertEqual(policy.definitionsToPoll(from: all, tick: UInt.max - 1).map(\.pid), [0x0C, 0x22, 0x23])
+            XCTAssertEqual(policy.definitionsToPoll(from: all, tick: UInt.max).map(\.pid), [0x0C, 0x24, 0x25])
         }
     }
 

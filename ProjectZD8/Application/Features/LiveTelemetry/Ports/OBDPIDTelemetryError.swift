@@ -2,6 +2,8 @@
 enum OBDPIDTelemetryError: Error, Equatable {
     /// PID定義DBが利用不能または空です。
     case definitionCatalogUnavailable
+    /// 収集有効かつ車両条件に一致するPID定義が実験的（`.experimental`）のみで、通常走行モードでは収集できる検証済みPIDがありません。
+    case onlyExperimentalPIDsSelectable
     /// 実車読取実装が現在のプラットフォームにありません。
     case unavailable
     /// 要求PIDが固定許可リストにありません。

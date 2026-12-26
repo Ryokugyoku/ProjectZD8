@@ -267,7 +267,7 @@ struct MacOSGarageView: View {
 
     /// PID 設定シートから実験的 PID 収集モードの切替を Application へ送出します。
     ///
-    /// 責務: 対象車両が特定できている場合のみ `experimentalCollectionUpdated` を送出し、未特定時は完了コールバックへ失敗を返します。
+    /// 責務: 対象車両が特定できている場合のみ `experimentalCollectionUpdated` を送出し、未特定時は `VehicleAnalysisPreferencesUpdateError.vehicleNotFound` を返します。
     /// - Parameters:
     ///   - isEnabled: 探索・収集モードを有効にする場合は `true`。
     ///   - completion: 永続化結果を受け取る完了コールバック。
@@ -276,7 +276,7 @@ struct MacOSGarageView: View {
         completion: @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void
     ) {
         guard let vehicleID = state.pidSettingsVehicleID else {
-            completion(.failure(CancellationError()))
+            completion(.failure(VehicleAnalysisPreferencesUpdateError.vehicleNotFound))
             return
         }
         send(.experimentalCollectionUpdated(

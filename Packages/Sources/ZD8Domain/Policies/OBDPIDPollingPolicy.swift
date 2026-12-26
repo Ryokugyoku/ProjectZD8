@@ -152,7 +152,7 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
 
     /// `.normal` と `.low` の双方がある場合に4周回サイクルで2スロットを配分します。
     ///
-    /// 責務: `phase == 0` で `.normal` 1件＋`.low` 1件、`phase == 1..3` で `.normal` 2件を選び、不足時は `.low` から補完します。
+    /// 責務: `phase == 0` で `.normal` 1件＋`.low` 1件、`phase == 1..3` で `.normal` 2件を選び、不足時はフェーズ巡回オフセットで `.low` から補完します。
     /// - Parameters:
     ///   - normal: ヘッダー順に整列された `.normal` 定義一覧（非空）。
     ///   - low: ヘッダー順に整列された `.low` 定義一覧（非空）。
@@ -197,7 +197,7 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
             let fallbackStart = wrappedStartIndex(
                 base: cycle,
                 multiplier: 1,
-                addend: phase == 0 ? 1 : 0,
+                addend: phase == 0 ? 1 : phase,
                 count: low.count
             )
             appendWrappedDefinitions(

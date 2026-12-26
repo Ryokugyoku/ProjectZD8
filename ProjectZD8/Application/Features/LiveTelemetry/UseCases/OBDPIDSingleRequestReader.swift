@@ -75,8 +75,8 @@ nonisolated struct OBDPIDSingleRequestReader: Sendable {
         switch error {
         case .connectionLost, .unavailable:
             return .transportFailure
-        case .definitionCatalogUnavailable, .unsupportedPID, .commandRejected,
-             .malformedResponse, .incompleteResponse, .noVehicleResponse:
+        case .definitionCatalogUnavailable, .onlyExperimentalPIDsSelectable, .unsupportedPID,
+             .commandRejected, .malformedResponse, .incompleteResponse, .noVehicleResponse:
             return .unclassifiedResponse
         }
     }

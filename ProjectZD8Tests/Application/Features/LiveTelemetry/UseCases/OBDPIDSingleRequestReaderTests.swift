@@ -54,6 +54,7 @@ final class OBDPIDSingleRequestReaderTests: XCTestCase {
             (OBDPIDTelemetryError.connectionLost, .transportFailure),
             (OBDPIDTelemetryError.unavailable, .transportFailure),
             (OBDPIDTelemetryError.definitionCatalogUnavailable, .unclassifiedResponse),
+            (OBDPIDTelemetryError.onlyExperimentalPIDsSelectable, .unclassifiedResponse),
             (OBDPIDTelemetryError.unsupportedPID, .unclassifiedResponse),
             (OBDPIDTelemetryError.commandRejected, .unclassifiedResponse),
             (OBDPIDTelemetryError.malformedResponse, .unclassifiedResponse),
