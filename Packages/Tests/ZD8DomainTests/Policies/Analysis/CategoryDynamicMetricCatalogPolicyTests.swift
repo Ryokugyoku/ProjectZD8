@@ -458,4 +458,39 @@ final class CategoryDynamicMetricCatalogPolicyTests: XCTestCase {
         let summary = CategoryDynamicMetricCatalogPolicy.summarize(category: .drivetrain, samples: samples)
         XCTAssertEqual(summary.items.map(\.request), [reqA, reqB, reqC])
     }
+
+    /// インスタンス/静的 `summarize(category:sessions:)` と `summarizeAll(sessions:)` のギャップ非汚染・後方互換を検証します。
+    ///
+    /// 責務: セッション間大空白があっても `medianGapSeconds` と `samplingNote` がセッション内実測間隔を維持することを確認します。
+    func testSummarizeAndSummarizeAllSessionsIgnoreInterSessionGaps() throws {
+        let vvtReq = OBDPIDRequest(service: 0x22, pid: 0x1601, header: 0x7E0)
+        let vvtKey = CanonicalMetricKey.vvtIntakeAngleBank1.rawValue
+        let session1 = [
+            makeSample(sequence: 1, offsetSeconds: 0.0, request: vvtReq, value: 10.0, unit: "°", canonicalMetricKey: vvtKey),
+            makeSample(sequence: 2, offsetSeconds: 2.0, request: vvtReq, value: 12.0, unit: "°", canonicalMetricKey: vvtKey)
+        ]
+        let session2 = [
+            makeSample(sequence: 3, offsetSeconds: 10_800.0, request: vvtReq, value: 14.0, unit: "°", canonicalMetricKey: vvtKey),
+            makeSample(sequence: 4, offsetSeconds: 10_802.0, request: vvtReq, value: 16.0, unit: "°", canonicalMetricKey: vvtKey)
+        ]
+        let instancePolicy = CategoryDynamicMetricCatalogPolicy()
+        XCTAssertTrue(CategoryDynamicMetricCatalogPolicy.summarizeAll(sessions: []).values.allSatisfy { $0.items.isEmpty })
+
+        let instanceSummary = instancePolicy.summarize(category: .engine, sessions: [session1, session2])
+        XCTAssertEqual(instanceSummary, CategoryDynamicMetricCatalogPolicy.summarize(category: .engine, sessions: [session1, session2]))
+        XCTAssertEqual(instanceSummary, CategoryDynamicMetricCatalogPolicy.summarizeAll(sessions: [session1, session2])[.engine])
+
+        let item = try XCTUnwrap(instanceSummary.items.first)
+        XCTAssertEqual(item.sampleCount, 4)
+        XCTAssertEqual(item.medianGapSeconds ?? -1, 2.0, accuracy: 1e-9)
+        XCTAssertTrue(item.evidence.limitations.contains { $0.contains("約 2.0 秒") })
+        XCTAssertEqual(
+            instancePolicy.summarize(category: .engine, samples: session1),
+            instancePolicy.summarize(category: .engine, sessions: [session1])
+        )
+        XCTAssertEqual(
+            CategoryDynamicMetricCatalogPolicy.summarizeAll(samples: session1),
+            CategoryDynamicMetricCatalogPolicy.summarizeAll(sessions: [session1])
+        )
+    }
 }

@@ -22,6 +22,7 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
         let key: CanonicalMetricKey
         let request: OBDPIDRequest
         let samples: [SessionTelemetrySampleInput]
+        let samplesBySession: [[SessionTelemetrySampleInput]]
         let definition: OBDPIDDefinition?
         let displayName: String
         let unit: String
@@ -47,68 +48,67 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
 
     /// セッションのテレメトリサンプル列から駆動・ミッション系統 Tier 1 拡張診断を算出します。
     ///
-    /// 責務: 検証済みサンプルのみを用い、トルコン結合解析・ギア段・シフト位置・クラッチ・ロックアップ・ライン圧を算出します。
-    /// - Parameters:
-    ///   - samples: セッション内の PID 観測入力配列。
-    ///   - resolvedDefinitions: 解決済みの PID 定義辞書（任意）。
-    /// - Returns: 拡張診断の統合結果。未観測項目は `nil` となります。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲します。
     public func analyze(
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> Result {
-        let tcAnalysis = analyzeTorqueConverter(samples: samples, resolvedDefinitions: resolvedDefinitions)
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションのテレメトリサンプル群から駆動・ミッション系統 Tier 1 拡張診断を算出します。
+    ///
+    /// 責務: セッション跨ぎギャップ汚染・誤結合を排しつつ、検証済みサンプルのみから駆動・ミッション拡張診断を算出します。
+    public func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> Result {
+        let tcAnalysis = analyzeTorqueConverter(sessions: sessions, resolvedDefinitions: resolvedDefinitions)
         return Result(
             torqueConverter: tcAnalysis.isEmpty ? nil : tcAnalysis,
-            gearPosition: buildDiscreteObservation(key: .gearPosition, includesBinaryOn: false, from: samples, defs: resolvedDefinitions),
-            shiftPosition: buildDiscreteObservation(key: .shiftPosition, includesBinaryOn: false, from: samples, defs: resolvedDefinitions),
-            clutchSwitch: buildDiscreteObservation(key: .clutchSwitch, includesBinaryOn: true, from: samples, defs: resolvedDefinitions),
-            lockupClutchState: buildDiscreteObservation(key: .lockupClutchState, includesBinaryOn: true, from: samples, defs: resolvedDefinitions),
-            linePressure: buildContinuousObservation(key: .linePressure, from: samples, defs: resolvedDefinitions)
+            gearPosition: buildDiscreteObservation(key: .gearPosition, includesBinaryOn: false, fromSessions: sessions, defs: resolvedDefinitions),
+            shiftPosition: buildDiscreteObservation(key: .shiftPosition, includesBinaryOn: false, fromSessions: sessions, defs: resolvedDefinitions),
+            clutchSwitch: buildDiscreteObservation(key: .clutchSwitch, includesBinaryOn: true, fromSessions: sessions, defs: resolvedDefinitions),
+            lockupClutchState: buildDiscreteObservation(key: .lockupClutchState, includesBinaryOn: true, fromSessions: sessions, defs: resolvedDefinitions),
+            linePressure: buildContinuousObservation(key: .linePressure, fromSessions: sessions, defs: resolvedDefinitions)
         )
     }
 
     /// `turbine_speed`（疎側）起点で `engine_speed`（密側）を二分探索結合し、トルコン速度比・スリップ回転差を算出します。
     ///
-    /// 責務: 疎側 0 件時は空結果を返し、密側 0 rpm または非有限時は速度比を `nil` としてゼロ除算を防止します。
-    /// - Parameters:
-    ///   - samples: セッション内の PID 観測入力配列。
-    ///   - resolvedDefinitions: 解決済みの PID 定義辞書（任意）。
-    /// - Returns: トルコン結合解析結果（実採用許容窓と算出根拠を含む）。
+    /// 責務: 単一セッション配列を `analyzeTorqueConverter(sessions:resolvedDefinitions:)` へ委譲します。
     public func analyzeTorqueConverter(
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> TorqueConverterAnalysis {
-        let turbineSeries = extractAdoptedSeries(for: .turbineSpeed, fallback: nil, from: samples, defs: resolvedDefinitions)
+        analyzeTorqueConverter(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションのテレメトリサンプル群からセッション内部のみで `turbine_speed` と `engine_speed` を結合し、トルコン解析結果を算出します。
+    ///
+    /// 責務: 密側 p95 に基づく許容窓をセッション跨ぎ空白なしで算出し、各セッション内部のみで最近傍結合して速度比・スリップを返します。
+    public func analyzeTorqueConverter(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> TorqueConverterAnalysis {
+        let turbineSeries = extractAdoptedSeries(for: .turbineSpeed, fallback: nil, fromSessions: sessions, defs: resolvedDefinitions)
         let engineSeries = extractAdoptedSeries(
-            for: .engineSpeed,
-            fallback: Self.standardEngineSpeedRequest,
-            from: samples,
-            defs: resolvedDefinitions
+            for: .engineSpeed, fallback: Self.standardEngineSpeedRequest, fromSessions: sessions, defs: resolvedDefinitions
         )
-        let turbineSamples = turbineSeries?.samples ?? []
-        let engineSamples = engineSeries?.samples ?? []
+        let turbineBySession = turbineSeries?.samplesBySession ?? []
+        let engineBySession = engineSeries?.samplesBySession ?? []
         let joinResult = AnalysisTelemetrySeries.joinPairs(
-            sparseSamples: turbineSamples,
-            denseSamples: engineSamples,
-            defaultWindowSeconds: Self.defaultJoinWindowSeconds
+            sparseSessions: turbineBySession, denseSessions: engineBySession, defaultWindowSeconds: Self.defaultJoinWindowSeconds
         )
-        guard !turbineSamples.isEmpty else {
+        let turbineCount = turbineSeries?.samples.count ?? 0
+        guard turbineCount > 0 else {
             let evidence = buildTorqueConverterEvidence(
-                turbineSeries: nil,
-                engineSeries: engineSeries,
-                toleranceSeconds: joinResult.toleranceSeconds,
-                joinedSampleCount: 0,
-                sparseSampleCount: 0,
-                denseEval: nil
+                turbineSeries: nil, engineSeries: engineSeries, toleranceSeconds: joinResult.toleranceSeconds,
+                joinedSampleCount: 0, sparseSampleCount: 0, denseEval: nil
             )
             return TorqueConverterAnalysis(
-                sparseSampleCount: 0,
-                joinedPairCount: 0,
-                toleranceSeconds: joinResult.toleranceSeconds,
-                joinedSamples: [],
-                speedRatioStatistics: nil,
-                slipRPMStatistics: nil,
-                evidence: evidence
+                sparseSampleCount: 0, joinedPairCount: 0, toleranceSeconds: joinResult.toleranceSeconds,
+                joinedSamples: [], speedRatioStatistics: nil, slipRPMStatistics: nil, evidence: evidence
             )
         }
         let joinedSamples = joinResult.pairs.compactMap { pair -> TorqueConverterJoinedSample? in
@@ -117,27 +117,18 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
             let rawRatio = (pair.denseValue.isFinite && pair.denseValue != 0) ? (pair.sparseValue / pair.denseValue) : nil
             let safeRatio = (rawRatio?.isFinite == true) ? rawRatio : nil
             return TorqueConverterJoinedSample(
-                observedAt: pair.observedAt,
-                turbineSpeedRPM: pair.sparseValue,
-                engineSpeedRPM: pair.denseValue,
-                speedRatio: safeRatio,
-                slipRPM: slip
+                observedAt: pair.observedAt, turbineSpeedRPM: pair.sparseValue,
+                engineSpeedRPM: pair.denseValue, speedRatio: safeRatio, slipRPM: slip
             )
         }
-        let denseEval = AnalysisTelemetrySeries.gapEvaluation(for: engineSamples, profile: .highFrequencyControl)
+        let denseEval = AnalysisTelemetrySeries.gapEvaluation(forSessions: engineBySession, profile: .highFrequencyControl)
         let evidence = buildTorqueConverterEvidence(
-            turbineSeries: turbineSeries,
-            engineSeries: engineSeries,
-            toleranceSeconds: joinResult.toleranceSeconds,
-            joinedSampleCount: joinedSamples.count,
-            sparseSampleCount: turbineSamples.count,
-            denseEval: denseEval
+            turbineSeries: turbineSeries, engineSeries: engineSeries, toleranceSeconds: joinResult.toleranceSeconds,
+            joinedSampleCount: joinedSamples.count, sparseSampleCount: turbineCount, denseEval: denseEval
         )
         return TorqueConverterAnalysis(
-            sparseSampleCount: turbineSamples.count,
-            joinedPairCount: joinedSamples.count,
-            toleranceSeconds: joinResult.toleranceSeconds,
-            joinedSamples: joinedSamples,
+            sparseSampleCount: turbineCount, joinedPairCount: joinedSamples.count,
+            toleranceSeconds: joinResult.toleranceSeconds, joinedSamples: joinedSamples,
             speedRatioStatistics: TelemetryMetricStatistics.compute(from: joinedSamples.compactMap(\.speedRatio)),
             slipRPMStatistics: TelemetryMetricStatistics.compute(from: joinedSamples.map(\.slipRPM)),
             evidence: evidence
@@ -200,10 +191,10 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
     private func buildDiscreteObservation(
         key: CanonicalMetricKey,
         includesBinaryOn: Bool,
-        from samples: [SessionTelemetrySampleInput],
+        fromSessions sessions: [[SessionTelemetrySampleInput]],
         defs: [OBDPIDRequest: OBDPIDDefinition]
     ) -> DiscreteMetricObservation? {
-        guard let series = extractAdoptedSeries(for: key, fallback: nil, from: samples, defs: defs),
+        guard let series = extractAdoptedSeries(for: key, fallback: nil, fromSessions: sessions, defs: defs),
               let stats = TelemetryMetricStatistics.compute(from: series.samples.compactMap(\.value)) else {
             return nil
         }
@@ -211,23 +202,11 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
         let formula = includesBinaryOn
             ? "\(key.rawValue): state_counts, on_count (v >= 0.5), on_transitions (n = \(stats.sampleCount))"
             : "\(key.rawValue): min / median / p95 / max / state_counts (n = \(stats.sampleCount))"
-        let evidence = buildMetricEvidence(
-            series: series,
-            formula: formula,
-            sampleCount: stats.sampleCount,
-            profile: .slowThermalOrState
-        )
+        let evidence = buildMetricEvidence(series: series, formula: formula, sampleCount: stats.sampleCount, profile: .slowThermalOrState)
         return DiscreteMetricObservation(
-            canonicalMetricKey: key,
-            request: series.request,
-            displayName: series.displayName,
-            unit: series.unit,
-            statistics: stats,
-            stateCounts: summary.stateCounts,
-            onSampleCount: summary.onSampleCount,
-            onTransitionCount: summary.onTransitionCount,
-            onRatio: summary.onRatio,
-            evidence: evidence
+            canonicalMetricKey: key, request: series.request, displayName: series.displayName, unit: series.unit,
+            statistics: stats, stateCounts: summary.stateCounts, onSampleCount: summary.onSampleCount,
+            onTransitionCount: summary.onTransitionCount, onRatio: summary.onRatio, evidence: evidence
         )
     }
 
@@ -236,64 +215,60 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
     /// 責務: 有効サンプル列からロバスト統計と算出根拠を生成します。
     private func buildContinuousObservation(
         key: CanonicalMetricKey,
-        from samples: [SessionTelemetrySampleInput],
+        fromSessions sessions: [[SessionTelemetrySampleInput]],
         defs: [OBDPIDRequest: OBDPIDDefinition]
     ) -> ContinuousMetricObservation? {
-        guard let series = extractAdoptedSeries(for: key, fallback: nil, from: samples, defs: defs),
+        guard let series = extractAdoptedSeries(for: key, fallback: nil, fromSessions: sessions, defs: defs),
               let stats = TelemetryMetricStatistics.compute(from: series.samples.compactMap(\.value)) else {
             return nil
         }
         let evidence = buildMetricEvidence(
             series: series,
             formula: "\(key.rawValue): min / median / p95 / max / latest (n = \(stats.sampleCount))",
-            sampleCount: stats.sampleCount,
-            profile: .highFrequencyControl
+            sampleCount: stats.sampleCount, profile: .highFrequencyControl
         )
         return ContinuousMetricObservation(
-            canonicalMetricKey: key,
-            request: series.request,
-            displayName: series.displayName,
-            unit: series.unit,
-            statistics: stats,
-            evidence: evidence
+            canonicalMetricKey: key, request: series.request, displayName: series.displayName,
+            unit: series.unit, statistics: stats, evidence: evidence
         )
     }
 
-    /// 指定共通指標キーに一致する検証済み・単一代表 PID の時刻昇順サンプル列を抽出します。
+    /// 指定共通指標キーに一致する検証済み・単一代表 PID のセッション別および統合時系列サンプル列を抽出します。
     ///
-    /// 責務: P0 境界を適用し、複数候補時は直接一致・標準優先・件数・要求コード昇順で 1 PID を採用します。
+    /// 責務: P0 境界を適用し、複数候補時は直接一致・標準優先・件数・要求コード昇順で 1 PID を採用しセッション単位で整列します。
     private func extractAdoptedSeries(
         for key: CanonicalMetricKey,
         fallback: OBDPIDRequest?,
-        from samples: [SessionTelemetrySampleInput],
+        fromSessions sessions: [[SessionTelemetrySampleInput]],
         defs: [OBDPIDRequest: OBDPIDDefinition]
     ) -> AdoptedSeries? {
-        var grouped: [OBDPIDRequest: (directCount: Int, samples: [SessionTelemetrySampleInput])] = [:]
-        for sample in samples {
-            let def = defs[sample.request]
-            guard let isDirect = matchState(sample: sample, targetRaw: key.rawValue, fallback: fallback, def: def) else {
-                continue
+        var totalsByRequest: [OBDPIDRequest: (directCount: Int, samples: [SessionTelemetrySampleInput])] = [:]
+        let matchedBySession: [[SessionTelemetrySampleInput]] = sessions.map { session in
+            session.filter { sample in
+                let def = defs[sample.request]
+                guard let isDirect = matchState(sample: sample, targetRaw: key.rawValue, fallback: fallback, def: def) else {
+                    return false
+                }
+                totalsByRequest[sample.request, default: (0, [])].samples.append(sample)
+                if isDirect { totalsByRequest[sample.request]?.directCount += 1 }
+                return true
             }
-            grouped[sample.request, default: (0, [])].samples.append(sample)
-            if isDirect { grouped[sample.request]?.directCount += 1 }
         }
-        guard let (selectedRequest, chosen) = grouped.min(by: {
+        guard let (selectedRequest, _) = totalsByRequest.min(by: {
             candidateRank(request: $0.key, entry: $0.value) < candidateRank(request: $1.key, entry: $1.value)
         }) else {
             return nil
         }
-        let sorted = chosen.samples.sorted {
+        let byOrder: (SessionTelemetrySampleInput, SessionTelemetrySampleInput) -> Bool = {
             $0.observedAt != $1.observedAt ? $0.observedAt < $1.observedAt : $0.sequence < $1.sequence
         }
+        let samplesBySession = matchedBySession.map { $0.filter { $0.request == selectedRequest }.sorted(by: byOrder) }
+        let sorted = samplesBySession.flatMap { $0 }.sorted(by: byOrder)
         let def = defs[selectedRequest]
         let meta = resolveMetadata(key: key, request: selectedRequest, samples: sorted, definition: def)
         return AdoptedSeries(
-            key: key,
-            request: selectedRequest,
-            samples: sorted,
-            definition: def,
-            displayName: meta.displayName,
-            unit: meta.unit
+            key: key, request: selectedRequest, samples: sorted, samplesBySession: samplesBySession,
+            definition: def, displayName: meta.displayName, unit: meta.unit
         )
     }
 
@@ -427,7 +402,10 @@ nonisolated public struct DrivetrainExtendedDiagnosticsPolicy: Sendable {
         sampleCount: Int,
         profile: AdaptiveTelemetryGapPolicy.Profile
     ) -> CalculationEvidenceDescriptor {
-        let gapEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: series.samples.map(\.observedAt), profile: profile)
+        let gapEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: series.samplesBySession.map { $0.map(\.observedAt) },
+            profile: profile
+        )
         var conditions = ["検証済み（verified）・非廃止（!isDeprecated）かつ端末独自定義（localCustom）以外の有限値・値域内サンプルを採用"]
         if let revision = series.definition?.revision {
             conditions.append("定義リビジョン: rev.\(revision)")

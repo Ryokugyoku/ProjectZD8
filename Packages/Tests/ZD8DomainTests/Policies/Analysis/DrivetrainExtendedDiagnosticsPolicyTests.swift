@@ -357,4 +357,54 @@ final class DrivetrainExtendedDiagnosticsPolicyTests: XCTestCase {
         XCTAssertFalse(allTexts.isEmpty)
         XCTAssertEqual(validator.validateAll(allTexts), .valid)
     }
+
+    /// `analyze(sessions:)` と `analyzeTorqueConverter(sessions:)` のセッション跨ぎ誤結合防止・ギャップ非汚染・後方互換を検証します。
+    ///
+    /// 責務: 別セッションの近接サンプルがトルコン結合されず、セッション間大空白でも許容窓とサンプリング注記が汚染されないことを確認します。
+    func testAnalyzeSessionsAndTorqueConverterSessionsPreventCrossSessionJoinAndGapPollution() throws {
+        // セッション1は engine_speed のみ (t=0, 1)、セッション2は turbine_speed のみ (t=1.5) -> 0.5秒差でも跨ぎ結合しない
+        let crossBlockedTC = policy.analyzeTorqueConverter(sessions: [
+            [
+                makeSample(seq: 1, offset: 0.0, request: standardEngine, value: 2_000, canonicalKey: "engine_speed"),
+                makeSample(seq: 2, offset: 1.0, request: standardEngine, value: 2_200, canonicalKey: "engine_speed")
+            ],
+            [
+                makeSample(seq: 3, offset: 1.5, request: turbinePID, value: 1_800, canonicalKey: "turbine_speed")
+            ]
+        ])
+        XCTAssertEqual(crossBlockedTC.sparseSampleCount, 1)
+        XCTAssertEqual(crossBlockedTC.joinedPairCount, 0)
+        XCTAssertTrue(crossBlockedTC.joinedSamples.isEmpty)
+
+        let session1 = [
+            makeSample(seq: 1, offset: 0.0, request: standardEngine, value: 2_000, canonicalKey: "engine_speed"),
+            makeSample(seq: 2, offset: 1.0, request: standardEngine, value: 2_200, canonicalKey: "engine_speed"),
+            makeSample(seq: 3, offset: 0.1, request: turbinePID, value: 1_600, canonicalKey: "turbine_speed"),
+            makeSample(seq: 4, offset: 0.0, request: linePressurePID, value: 600, canonicalKey: "line_pressure"),
+            makeSample(seq: 5, offset: 1.0, request: linePressurePID, value: 620, canonicalKey: "line_pressure")
+        ]
+        let session2 = [
+            makeSample(seq: 6, offset: 10_800.0, request: standardEngine, value: 2_400, canonicalKey: "engine_speed"),
+            makeSample(seq: 7, offset: 10_801.0, request: standardEngine, value: 2_500, canonicalKey: "engine_speed"),
+            makeSample(seq: 8, offset: 10_800.2, request: turbinePID, value: 2_100, canonicalKey: "turbine_speed"),
+            makeSample(seq: 9, offset: 10_800.0, request: linePressurePID, value: 700, canonicalKey: "line_pressure"),
+            makeSample(seq: 10, offset: 10_801.0, request: linePressurePID, value: 720, canonicalKey: "line_pressure")
+        ]
+
+        XCTAssertFalse(policy.analyze(sessions: []).hasAnyObservation)
+        let multi = policy.analyze(sessions: [session1, session2])
+        let tc = try XCTUnwrap(multi.torqueConverter)
+        XCTAssertEqual(tc.joinedPairCount, 2)
+        XCTAssertEqual(tc.toleranceSeconds, 2.5, accuracy: 1e-9)
+        XCTAssertTrue(tc.evidence.limitations.contains { $0.contains("約 1.0 秒") })
+
+        let line = try XCTUnwrap(multi.linePressure)
+        XCTAssertEqual(line.statistics.sampleCount, 4)
+        XCTAssertTrue(line.evidence.limitations.contains { $0.contains("約 1.0 秒") })
+        XCTAssertEqual(policy.analyze(samples: session1), policy.analyze(sessions: [session1]))
+        XCTAssertEqual(
+            policy.analyzeTorqueConverter(samples: session1),
+            policy.analyzeTorqueConverter(sessions: [session1])
+        )
+    }
 }

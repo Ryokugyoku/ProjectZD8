@@ -241,7 +241,7 @@ nonisolated public struct EngineCylinderRoughnessDiagnosticsPolicy: Sendable {
 
     /// 単一セッションのテレメトリサンプルから気筒別ラフネス・失火診断結果を算出します。
     ///
-    /// 責務: 非廃止・`.verified`・非 `.localCustom` の有限サンプルから気筒別統計・ばらつきレンジ・失火増分を算出します。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲し、気筒別統計・ばらつきレンジ・失火増分を算出します。
     /// - Parameters:
     ///   - samples: セッションの観測サンプル配列。
     ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
@@ -250,14 +250,28 @@ nonisolated public struct EngineCylinderRoughnessDiagnosticsPolicy: Sendable {
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> Result {
-        let (grouped, excludedCount) = EngineFuelTorqueDiagnosticsPolicy.collectSamples(
-            samples: samples,
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションのテレメトリサンプル群から気筒別ラフネス・失火診断結果を算出します。
+    ///
+    /// 責務: 非廃止・`.verified`・非 `.localCustom` の有限サンプルからセッション跨ぎ空白・跨ぎリセット誤集計を防ぎつつ気筒別統計を算出します。
+    /// - Parameters:
+    ///   - sessions: セッション単位に分割された観測サンプル配列の配列。
+    ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
+    /// - Returns: 気筒別ラフネスおよび失火サマリーを含む診断結果。
+    public func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> Result {
+        let (groupedBySession, merged, excludedCount) = EngineFuelTorqueDiagnosticsPolicy.collectSamplesBySession(
+            sessions: sessions,
             resolvedDefinitions: resolvedDefinitions,
             resolveKey: Self.resolveTargetKey
         )
         return Result(
-            roughness: buildRoughnessSummary(from: grouped),
-            misfire: buildMisfireSummary(from: grouped),
+            roughness: buildRoughnessSummary(groupedBySession: groupedBySession, merged: merged),
+            misfire: buildMisfireSummary(groupedBySession: groupedBySession, merged: merged),
             excludedUnverifiedOrLocalCount: excludedCount
         )
     }
@@ -280,14 +294,21 @@ nonisolated public struct EngineCylinderRoughnessDiagnosticsPolicy: Sendable {
     /// 気筒別ラフネス（cyl 1〜4）の統計と気筒間レンジを構築します。
     ///
     /// 責務: 各気筒の統計計算と、2 気筒以上観測時の気筒間最小−最大レンジ算出を行います。
-    private func buildRoughnessSummary(from grouped: [CanonicalMetricKey: [CollectedSample]]) -> RoughnessSummary {
+    private func buildRoughnessSummary(
+        groupedBySession: [CanonicalMetricKey: [[CollectedSample]]],
+        merged: [CanonicalMetricKey: [CollectedSample]]
+    ) -> RoughnessSummary {
         var observations: [CylinderRoughnessObservation] = []
         var allSamples: [CollectedSample] = []
         for (cylinder, key) in Self.roughnessKeys {
-            guard let list = grouped[key], !list.isEmpty,
+            guard let list = merged[key], !list.isEmpty,
                   let stats = TelemetryMetricStatistics.compute(from: list.map(\.value)) else { continue }
             allSamples.append(contentsOf: list)
-            let gapEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: list.map(\.observedAt), profile: .highFrequencyControl)
+            let sessionTimestamps = (groupedBySession[key] ?? []).map { $0.map(\.observedAt) }
+            let gapEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+                sessionTimestamps: sessionTimestamps,
+                profile: .highFrequencyControl
+            )
             let last = list[list.count - 1]
             let evidence = EngineFuelTorqueDiagnosticsPolicy.makeEvidence(
                 title: "analysis.engine.roughness.cyl\(cylinder.rawValue).title",
@@ -324,15 +345,23 @@ nonisolated public struct EngineCylinderRoughnessDiagnosticsPolicy: Sendable {
 
     /// 気筒別失火カウンタ（cyl 1〜4）の増分・最新値・発生気筒を構築します。
     ///
-    /// 責務: 隣接正増分総和と最新値を計算し、未観測気筒を 0 に潰さず客観集計します。
-    private func buildMisfireSummary(from grouped: [CanonicalMetricKey: [CollectedSample]]) -> MisfireSummary {
+    /// 責務: セッション単位で隣接正増分総和と最新値を計算し、セッション跨ぎリセット誤集計を防止しつつ客観集計します。
+    private func buildMisfireSummary(
+        groupedBySession: [CanonicalMetricKey: [[CollectedSample]]],
+        merged: [CanonicalMetricKey: [CollectedSample]]
+    ) -> MisfireSummary {
         var observations: [CylinderMisfireObservation] = []
         var allSamples: [CollectedSample] = []
         for (cylinder, key) in Self.misfireKeys {
-            guard let list = grouped[key], !list.isEmpty else { continue }
+            guard let list = merged[key], !list.isEmpty else { continue }
             allSamples.append(contentsOf: list)
             let values = list.map(\.value)
-            let gapEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: list.map(\.observedAt), profile: .highFrequencyControl)
+            let sessionLists = groupedBySession[key] ?? []
+            let gapEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+                sessionTimestamps: sessionLists.map { $0.map(\.observedAt) },
+                profile: .highFrequencyControl
+            )
+            let sessionIncrement = sessionLists.reduce(0.0) { $0 + computePositiveIncrementSum($1.map(\.value)) }
             let last = list[list.count - 1]
             let evidence = EngineFuelTorqueDiagnosticsPolicy.makeEvidence(
                 title: "analysis.engine.misfire.cyl\(cylinder.rawValue).title",
@@ -345,7 +374,7 @@ nonisolated public struct EngineCylinderRoughnessDiagnosticsPolicy: Sendable {
             observations.append(CylinderMisfireObservation(
                 cylinder: cylinder, sampleCount: values.count, initialValue: values[0],
                 latestValue: values[values.count - 1], minimumValue: values.min() ?? values[0],
-                maximumValue: values.max() ?? values[0], sessionIncrement: computePositiveIncrementSum(values),
+                maximumValue: values.max() ?? values[0], sessionIncrement: sessionIncrement,
                 unit: last.unit, medianGapSeconds: gapEval.medianGapSeconds,
                 definitionRevision: last.definition?.revision, originKind: last.originKind, evidence: evidence
             ))

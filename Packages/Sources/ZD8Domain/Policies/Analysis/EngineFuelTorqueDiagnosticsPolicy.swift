@@ -213,7 +213,7 @@ nonisolated public struct EngineFuelTorqueDiagnosticsPolicy: Sendable {
 
     /// 単一セッションのテレメトリサンプルから燃圧・トルク・燃料消費率・EGR 診断結果を算出します。
     ///
-    /// 責務: `.verified` かつ非 `.localCustom` の有限サンプルのみを対象とし、7 指標のロバスト統計と算出根拠を返します。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲し、7 指標のロバスト統計と算出根拠を返します。
     /// - Parameters:
     ///   - samples: セッションの観測サンプル配列。
     ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
@@ -222,14 +222,32 @@ nonisolated public struct EngineFuelTorqueDiagnosticsPolicy: Sendable {
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> Result {
-        let (grouped, excludedCount) = Self.collectSamples(
-            samples: samples,
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションのテレメトリサンプル群から燃圧・トルク・燃料消費率・EGR 診断結果を算出します。
+    ///
+    /// 責務: `.verified` かつ非 `.localCustom` の有限サンプルのみを対象とし、セッション跨ぎ空白を除外したギャップ評価で 7 指標を算出します。
+    /// - Parameters:
+    ///   - sessions: セッション単位に分割された観測サンプル配列の配列。
+    ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
+    /// - Returns: 燃圧・トルク・燃料消費率・EGR の診断結果。
+    public func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> Result {
+        let (groupedBySession, merged, excludedCount) = Self.collectSamplesBySession(
+            sessions: sessions,
             resolvedDefinitions: resolvedDefinitions,
             resolveKey: Self.resolveTargetKey
         )
         let byKind = Dictionary(
             uniqueKeysWithValues: Self.specs.compactMap { spec -> (MetricKind, MetricObservation)? in
-                guard let obs = buildObservation(spec: spec, samples: grouped[spec.key] ?? []) else { return nil }
+                guard let obs = buildObservation(
+                    spec: spec,
+                    samples: merged[spec.key] ?? [],
+                    sessionSamples: groupedBySession[spec.key] ?? []
+                ) else { return nil }
                 return (spec.kind, obs)
             }
         )
@@ -243,6 +261,39 @@ nonisolated public struct EngineFuelTorqueDiagnosticsPolicy: Sendable {
             commandedEGR: byKind[.commandedEGR],
             excludedUnverifiedOrLocalCount: excludedCount
         )
+    }
+
+    /// セッション単位の配列から P0 境界・値域検証済みのサンプルを収集し、セッション構造を保った辞書と統合辞書を返します。
+    ///
+    /// 責務: セッション跨ぎギャップ汚染や跨ぎ誤結合を防ぐため、各セッションのインデックスを保持したまま有効サンプルを整列収集します。
+    internal static func collectSamplesBySession(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition],
+        resolveKey: (SessionTelemetrySampleInput, OBDPIDDefinition?) -> CanonicalMetricKey?
+    ) -> (groupedBySession: [CanonicalMetricKey: [[CollectedSample]]], merged: [CanonicalMetricKey: [CollectedSample]], excludedCount: Int) {
+        var perSessionResults: [[CanonicalMetricKey: [CollectedSample]]] = []
+        var allKeys: Set<CanonicalMetricKey> = []
+        var totalExcluded = 0
+        for session in sessions {
+            let (grouped, excluded) = collectSamples(
+                samples: session,
+                resolvedDefinitions: resolvedDefinitions,
+                resolveKey: resolveKey
+            )
+            perSessionResults.append(grouped)
+            allKeys.formUnion(grouped.keys)
+            totalExcluded += excluded
+        }
+        var groupedBySession: [CanonicalMetricKey: [[CollectedSample]]] = [:]
+        var merged: [CanonicalMetricKey: [CollectedSample]] = [:]
+        for key in allKeys {
+            let sessionLists = perSessionResults.map { $0[key] ?? [] }
+            groupedBySession[key] = sessionLists
+            merged[key] = sessionLists.flatMap { $0 }.sorted {
+                $0.observedAt != $1.observedAt ? $0.observedAt < $1.observedAt : $0.sequence < $1.sequence
+            }
+        }
+        return (groupedBySession, merged, totalExcluded)
     }
 
     /// 対象キー解決後に P0 境界・有限性・値域検証を適用し、`CanonicalMetricKey` ごとに時刻整列した辞書を返します。
@@ -305,10 +356,17 @@ nonisolated public struct EngineFuelTorqueDiagnosticsPolicy: Sendable {
 
     /// 単一指標のロバスト統計・適応ギャップ評価・算出根拠を構築します。
     ///
-    /// 責務: 0 件時は `nil` を返し、1 件以上時は min/median/p95/max/latest と `CalculationEvidenceDescriptor` を生成します。
-    private func buildObservation(spec: MetricSpec, samples: [CollectedSample]) -> MetricObservation? {
+    /// 責務: 0 件時は `nil` を返し、1 件以上時は min/median/p95/max/latest とセッション単位ギャップ評価・算出根拠を生成します。
+    private func buildObservation(
+        spec: MetricSpec,
+        samples: [CollectedSample],
+        sessionSamples: [[CollectedSample]]
+    ) -> MetricObservation? {
         guard !samples.isEmpty, let stats = TelemetryMetricStatistics.compute(from: samples.map(\.value)) else { return nil }
-        let gapEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: samples.map(\.observedAt), profile: spec.gapProfile)
+        let gapEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: sessionSamples.map { $0.map(\.observedAt) },
+            profile: spec.gapProfile
+        )
         let last = samples[samples.count - 1]
         let evidence = Self.makeEvidence(
             title: spec.titleKey, samples: samples, sampleCount: stats.sampleCount,

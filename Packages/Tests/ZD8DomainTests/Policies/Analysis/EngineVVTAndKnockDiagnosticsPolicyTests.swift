@@ -328,4 +328,54 @@ final class EngineVVTAndKnockDiagnosticsPolicyTests: XCTestCase {
         XCTAssertEqual(corr.summary.evidence.usedPIDs.first?.label, "obd.pid.knock_corr")
         XCTAssertTrue(corr.summary.evidence.limitations.contains(where: { $0.contains("良否断定を行うものではありません") }))
     }
+
+    /// `analyze(sessions:)` がセッション跨ぎ VVT 誤結合とセッション間ギャップ汚染を防ぐことを検証します。
+    ///
+    /// 責務: 別セッションの近接時刻サンプルが偏差結合されず、セッション間大空白があっても許容窓と中央間隔が汚染されないことを確認します。
+    func testAnalyzeSessionsPreventsCrossSessionVVTDeviationAndGapPollution() throws {
+        let inAct = OBDPIDRequest(service: 0x22, pid: 0x1060, header: 0x7E0)
+        let inTgt = OBDPIDRequest(service: 0x22, pid: 0x1061, header: 0x7E0)
+        let knockReq = OBDPIDRequest(service: 0x22, pid: 0x1062, header: 0x7E0)
+        let actKey = CanonicalMetricKey.vvtIntakeAngleBank1.rawValue
+        let tgtKey = CanonicalMetricKey.vvtIntakeTargetBank1.rawValue
+        let knockKey = CanonicalMetricKey.knockRetard.rawValue
+
+        // セッション1は actual のみ (t=0, 1)、セッション2は target のみ (t=1.5) -> 0.5秒差でもセッション跨ぎ結合しない
+        let crossBlocked = policy.analyze(sessions: [
+            [
+                makeSample(sequence: 1, offsetSeconds: 0.0, request: inAct, value: 10.0, canonicalMetricKey: actKey),
+                makeSample(sequence: 2, offsetSeconds: 1.0, request: inAct, value: 12.0, canonicalMetricKey: actKey)
+            ],
+            [
+                makeSample(sequence: 3, offsetSeconds: 1.5, request: inTgt, value: 20.0, canonicalMetricKey: tgtKey)
+            ]
+        ])
+        XCTAssertNil(crossBlocked.intakeBank1.deviation)
+
+        // 各セッション内でペアが揃う場合、セッション間3時間空白でも tolerance=2.5s・medianGap=1.0s を維持
+        let session1 = [
+            makeSample(sequence: 1, offsetSeconds: 0.0, request: inAct, value: 10.0, canonicalMetricKey: actKey),
+            makeSample(sequence: 2, offsetSeconds: 1.0, request: inAct, value: 14.0, canonicalMetricKey: actKey),
+            makeSample(sequence: 3, offsetSeconds: 0.1, request: inTgt, value: 12.0, canonicalMetricKey: tgtKey),
+            makeSample(sequence: 4, offsetSeconds: 1.1, request: inTgt, value: 15.0, canonicalMetricKey: tgtKey),
+            makeSample(sequence: 5, offsetSeconds: 0.0, request: knockReq, value: -1.0, canonicalMetricKey: knockKey),
+            makeSample(sequence: 6, offsetSeconds: 1.0, request: knockReq, value: -2.0, canonicalMetricKey: knockKey)
+        ]
+        let session2 = [
+            makeSample(sequence: 7, offsetSeconds: 10_800.0, request: inAct, value: 20.0, canonicalMetricKey: actKey),
+            makeSample(sequence: 8, offsetSeconds: 10_801.0, request: inAct, value: 22.0, canonicalMetricKey: actKey),
+            makeSample(sequence: 9, offsetSeconds: 10_800.1, request: inTgt, value: 21.0, canonicalMetricKey: tgtKey),
+            makeSample(sequence: 10, offsetSeconds: 10_801.1, request: inTgt, value: 23.0, canonicalMetricKey: tgtKey),
+            makeSample(sequence: 11, offsetSeconds: 10_800.0, request: knockReq, value: 0.0, canonicalMetricKey: knockKey),
+            makeSample(sequence: 12, offsetSeconds: 10_801.0, request: knockReq, value: -3.0, canonicalMetricKey: knockKey)
+        ]
+
+        let multi = policy.analyze(sessions: [session1, session2])
+        let deviation = try XCTUnwrap(multi.intakeBank1.deviation)
+        XCTAssertEqual(deviation.pairedSampleCount, 4)
+        XCTAssertEqual(deviation.joinToleranceSeconds, 2.5, accuracy: 1e-9)
+        XCTAssertEqual(multi.intakeBank1.actual?.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertEqual(multi.knock.retard?.summary.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertEqual(policy.analyze(samples: session1), policy.analyze(sessions: [session1]))
+    }
 }

@@ -96,19 +96,42 @@ struct IOSEngineAnalysisView: View {
                 onInspect: presentInspector(id: "engine.o2_fluctuation")
             )
         }
-        IOSEngineAnalysisExtendedCard(
-            presentation: extendedPresentation,
-            onInspect: presentInspector(id: "engine.extended")
-        )
-        IOSAnalysisDynamicMetricsCard(
-            section: extendedPresentation.dynamicMetricsSection,
-            onInspect: presentInspector(id: "engine.dynamic")
-        )
+        extendedSections(extendedPresentation)
         if !presentation.hasAnyVisibleTelemetrySection && !extendedPresentation.hasAnyVisibleSection {
             emptyTelemetryCard
         }
 
         IOSEngineAnalysisMaintenanceCard(section: presentation.maintenanceSection)
+    }
+
+    /// Tier 1 拡張診断カードおよび Tier 2 動的指標カードを表示対象時のみ配置します。
+    ///
+    /// 責務: 非表示時の不要なビュー構築を抑止し、macOS 側と対称の可視性ガードを適用します。
+    @ViewBuilder
+    private func extendedSections(_ extendedPresentation: EngineExtendedAnalysisPresentation) -> some View {
+        if hasVisibleTier1(extendedPresentation) {
+            IOSEngineAnalysisExtendedCard(
+                presentation: extendedPresentation,
+                onInspect: presentInspector(id: "engine.extended")
+            )
+        }
+        if extendedPresentation.dynamicMetricsSection.isVisible {
+            IOSAnalysisDynamicMetricsCard(
+                section: extendedPresentation.dynamicMetricsSection,
+                onInspect: presentInspector(id: "engine.dynamic")
+            )
+        }
+    }
+
+    /// Tier 1 拡張診断カードがいずれかのサブセクションで表示対象かを判定します。
+    ///
+    /// 責務: VVT・ノック・ラフネス・失火・燃圧/トルクの可視性を統合判定します。
+    private func hasVisibleTier1(_ extendedPresentation: EngineExtendedAnalysisPresentation) -> Bool {
+        extendedPresentation.vvtSection.isVisible
+            || extendedPresentation.knockSection.isVisible
+            || extendedPresentation.roughnessSection.isVisible
+            || extendedPresentation.misfireSection.isVisible
+            || extendedPresentation.fuelTorqueSection.isVisible
     }
 
     /// 車両名・任意エンジン型式・解析セッション件数ヘッダーです。

@@ -226,6 +226,47 @@ final class AdaptiveTelemetryGapPolicyTests: XCTestCase {
         XCTAssertEqual(AdaptiveTelemetryGapPolicy.chartBreakGapSeconds(medianGapSeconds: 4.0), 14.0, accuracy: 1e-9)
     }
 
+    /// `evaluateSessions` がセッション間大空白を除外し、空配列・単一要素セッションでも安全に動作することを検証します。
+    ///
+    /// 責務: 数時間のセッション間空白が `medianGapSeconds`・`p95GapSeconds`・`maxGapSeconds`・`samplingNote` を汚染しないことを確認します。
+    func testEvaluateSessionsIgnoresInterSessionGapsAndHandlesEmptyOrSinglePointSessions() {
+        let emptySessions = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: [],
+            profile: .highFrequencyControl
+        )
+        XCTAssertNil(emptySessions.medianGapSeconds)
+        XCTAssertNil(emptySessions.p95GapSeconds)
+        XCTAssertNil(emptySessions.samplingNote)
+        XCTAssertEqual(emptySessions.maxGapSeconds, 8.0, accuracy: 1e-9)
+
+        let singlePointSessions = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: [[], makeTimestamps(offsets: [0.0]), makeTimestamps(offsets: [3_600.0])],
+            profile: .slowThermalOrState
+        )
+        XCTAssertNil(singlePointSessions.medianGapSeconds)
+        XCTAssertNil(singlePointSessions.p95GapSeconds)
+        XCTAssertNil(singlePointSessions.samplingNote)
+        XCTAssertEqual(singlePointSessions.maxGapSeconds, 5.0, accuracy: 1e-9)
+
+        let session1 = makeTimestamps(offsets: [0.0, 1.0, 2.0, 3.0])
+        let session2 = makeTimestamps(offsets: [10_800.0, 10_801.0, 10_802.0, 10_804.0])
+        let multiEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: [session1, session2],
+            profile: .highFrequencyControl
+        )
+        XCTAssertEqual(multiEval.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertEqual(multiEval.p95GapSeconds ?? -1, 2.0, accuracy: 1e-9)
+        XCTAssertEqual(multiEval.maxGapSeconds, 8.0, accuracy: 1e-9)
+        XCTAssertEqual(multiEval.samplingNote, "実測中央サンプリング間隔 約 1.0 秒に基づく補間限界あり")
+
+        // 単一配列に平坦化するとセッション間空白 10797 秒が p95 へ混入する対比を確認
+        let flatEval = AdaptiveTelemetryGapPolicy.evaluate(
+            timestamps: session1 + session2,
+            profile: .highFrequencyControl
+        )
+        XCTAssertEqual(flatEval.p95GapSeconds ?? -1, 10_797.0, accuracy: 1e-9)
+    }
+
     private func makeTimestamps(offsets: [TimeInterval]) -> [Date] {
         offsets.map { baseDate.addingTimeInterval($0) }
     }

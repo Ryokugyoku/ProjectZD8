@@ -85,6 +85,7 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             driving: drivingResult,
             electrical: electricalResult,
             maintenance: input.maintenanceSummary,
+            extendedSnapshot: extendedOutput.extendedSnapshot,
             extendedSampleCountsBySystem: extendedOutput.extendedSampleCountsBySystem
         )
         let hubSummary = AnalysisHubSummaryPolicy().summarize(hubInputs)
@@ -290,6 +291,7 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         driving: DrivingBehaviorAnalysisResult,
         electrical: ElectricalHealthAnalysisResult,
         maintenance: AnalysisMaintenanceSummary,
+        extendedSnapshot: AnalysisWorkspaceExtendedSnapshot? = nil,
         extendedSampleCountsBySystem: [AnalysisHubSystemKind: Int] = [:]
     ) -> AnalysisHubDomainInputs {
         let standardInputs = [
@@ -301,6 +303,7 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         ]
         let systemInputs = AnalysisWorkspaceExtendedSnapshotBuilder.mergeHubSystemInputs(
             standardInputs,
+            extendedSnapshot: extendedSnapshot,
             extendedSampleCountsBySystem: extendedSampleCountsBySystem
         )
         return AnalysisHubDomainInputs(
@@ -411,10 +414,9 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             score -= min(35.0, sticking * 45.0)
             if sticking >= 0.25 { attention += 1 }
         }
-        if let atfHighRatio = result.atfTemperature?.highTemperatureRatio {
-            score -= min(30.0, atfHighRatio * 40.0)
-            if atfHighRatio > 0.05 { attention += 1 }
-        }
+        let atfImpact = atfTemperaturePenaltyAndAttention(result.atfTemperature)
+        score -= atfImpact.penalty
+        attention += atfImpact.attention
         let key = attention > 0 ? "analysis.hub.system.drivetrain.highlight.attention" : "analysis.hub.system.drivetrain.highlight.stable"
         return .init(
             kind: .drivetrain,
@@ -424,6 +426,18 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             highlightSummaryKey: key,
             attentionTopicCount: attention
         )
+    }
+
+    /// AT 油温サマリーからスコア減点量と注目件数増分を算出します。
+    ///
+    /// 責務: 高温滞在率と最高到達油温（110°C 以上）に基づく早期不調検知の減点・注目件数を計算します。
+    private static func atfTemperaturePenaltyAndAttention(_ atf: ATFTemperatureSummary?) -> (penalty: Double, attention: Int) {
+        guard let atf else { return (0.0, 0) }
+        let atfHighRatio = atf.highTemperatureRatio.isFinite ? max(0.0, atf.highTemperatureRatio) : 0.0
+        let isHighTempPeak = atf.maxTemperatureCelsius.isFinite && atf.maxTemperatureCelsius >= 110.0
+        let penalty = min(30.0, max(atfHighRatio * 40.0, isHighTempPeak ? 10.0 : 0.0))
+        let attention = (atfHighRatio > 0.02 || isHighTempPeak) ? 1 : 0
+        return (penalty, attention)
     }
 
     /// 走行・ドライビング系統のハブ入力を生成します。

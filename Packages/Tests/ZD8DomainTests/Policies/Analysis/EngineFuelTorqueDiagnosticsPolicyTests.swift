@@ -253,4 +253,30 @@ final class EngineFuelTorqueDiagnosticsPolicyTests: XCTestCase {
         XCTAssertEqual(gauge.latestValue, 15000.0)
         XCTAssertEqual(gauge.definitionRevision, 3)
     }
+
+    /// `analyze(sessions:)` が複数セッション間の大空白を除外してギャップ評価し、後方互換を保つことを検証します。
+    ///
+    /// 責務: 数時間のセッション間空白があっても `medianGapSeconds` と `samplingNote` がセッション内実測間隔を維持することを確認します。
+    func testAnalyzeSessionsIgnoresInterSessionGapsAndMaintainsBackwardCompatibility() throws {
+        let fuelReq = OBDPIDRequest(service: 0x01, pid: 0x5E)
+        let session1 = [
+            makeSample(sequence: 1, offsetSeconds: 0.0, request: fuelReq, value: 2.0),
+            makeSample(sequence: 2, offsetSeconds: 1.0, request: fuelReq, value: 3.0)
+        ]
+        let session2 = [
+            makeSample(sequence: 3, offsetSeconds: 10_800.0, request: fuelReq, value: 4.0),
+            makeSample(sequence: 4, offsetSeconds: 10_801.0, request: fuelReq, value: 5.0)
+        ]
+
+        XCTAssertFalse(policy.analyze(sessions: []).hasAnyObservedData)
+        let multi = policy.analyze(sessions: [session1, session2])
+        let fuel = try XCTUnwrap(multi.engineFuelRate)
+        XCTAssertEqual(fuel.sampleCount, 4)
+        XCTAssertEqual(fuel.minValue, 2.0, accuracy: 1e-9)
+        XCTAssertEqual(fuel.maxValue, 5.0, accuracy: 1e-9)
+        XCTAssertEqual(fuel.latestValue ?? -1, 5.0, accuracy: 1e-9)
+        XCTAssertEqual(fuel.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertTrue(fuel.evidence.limitations.contains(where: { $0.contains("約 1.0 秒") }))
+        XCTAssertEqual(policy.analyze(samples: session1), policy.analyze(sessions: [session1]))
+    }
 }

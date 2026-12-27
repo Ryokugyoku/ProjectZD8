@@ -416,4 +416,45 @@ final class ElectricalExtendedDiagnosticsPolicyTests: XCTestCase {
         XCTAssertEqual(clampedResult.excludedUnverifiedOrLocalCustomCount, 0)
         XCTAssertEqual(clampedResult.excludedOutOfRangeOrNonFiniteCount, 0)
     }
+
+    /// インスタンス/静的 `analyze(sessions:)` のセッション間ギャップ非汚染と後方互換を検証します。
+    ///
+    /// 責務: セッション間大空白があってもスカラー指標・オドメータの `medianGapSeconds` と `samplingNote` が汚染されないことを確認します。
+    func testAnalyzeSessionsIgnoresInterSessionGapsForScalarsAndOdometer() throws {
+        let session1 = [
+            makeSample(1, offset: 0.0, request: currentPID, value: 8.0, canonicalKey: CanonicalMetricKey.batteryCurrent.rawValue),
+            makeSample(2, offset: 10.0, request: currentPID, value: 12.0, canonicalKey: CanonicalMetricKey.batteryCurrent.rawValue),
+            makeSample(3, offset: 0.0, request: stdOdoPID, value: 1_000.0),
+            makeSample(4, offset: 10.0, request: stdOdoPID, value: 1_002.0)
+        ]
+        let session2 = [
+            makeSample(5, offset: 7_200.0, request: currentPID, value: 14.0, canonicalKey: CanonicalMetricKey.batteryCurrent.rawValue),
+            makeSample(6, offset: 7_210.0, request: currentPID, value: 16.0, canonicalKey: CanonicalMetricKey.batteryCurrent.rawValue),
+            makeSample(7, offset: 7_200.0, request: stdOdoPID, value: 1_005.0),
+            makeSample(8, offset: 7_210.0, request: stdOdoPID, value: 1_008.0)
+        ]
+
+        XCTAssertEqual(ElectricalExtendedDiagnosticsPolicy.analyze(sessions: []).observedMetricCount, 0)
+
+        let instanceMulti = policy.analyze(sessions: [session1, session2])
+        let staticMulti = ElectricalExtendedDiagnosticsPolicy.analyze(sessions: [session1, session2])
+        XCTAssertEqual(instanceMulti, staticMulti)
+
+        let current = try XCTUnwrap(instanceMulti.batteryCurrent)
+        XCTAssertEqual(current.statistics.sampleCount, 4)
+        XCTAssertEqual(current.medianGapSeconds ?? -1, 10.0, accuracy: 1e-9)
+        XCTAssertEqual(current.samplingNote, "実測中央サンプリング間隔 約 10.0 秒に基づく補間限界あり")
+
+        let odometer = try XCTUnwrap(instanceMulti.odometer)
+        XCTAssertEqual(odometer.sampleCount, 4)
+        XCTAssertEqual(odometer.deltaKilometers ?? -1, 8.0, accuracy: 1e-9)
+        XCTAssertEqual(odometer.medianGapSeconds ?? -1, 10.0, accuracy: 1e-9)
+        XCTAssertEqual(odometer.samplingNote, "実測中央サンプリング間隔 約 10.0 秒に基づく補間限界あり")
+
+        XCTAssertEqual(policy.analyze(samples: session1), policy.analyze(sessions: [session1]))
+        XCTAssertEqual(
+            ElectricalExtendedDiagnosticsPolicy.analyze(samples: session1),
+            ElectricalExtendedDiagnosticsPolicy.analyze(sessions: [session1])
+        )
+    }
 }

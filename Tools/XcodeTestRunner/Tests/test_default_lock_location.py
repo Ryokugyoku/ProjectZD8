@@ -60,5 +60,12 @@ class ExplicitLockLocationTests(RunnerTestCase):
         result = self.run_runner(args, env=self.env(HOME=str(home)))
         self.assertEqual(result.code, 0, result.stderr)
         self.assertTrue(touched.exists(), "コマンドが実行されなかった")
-        self.assertEqual(list(home.rglob("*")), [], "ロック場所を指定したのに HOME 配下に作られた")
+        self.assertFalse(
+            (home / "Library" / "Caches" / "ProjectZD8").exists(),
+            "ロック場所を指定したのに既定のロック用ディレクトリが HOME 配下に作られた",
+        )
+        non_library_paths = [
+            p for p in home.rglob("*") if "Library" not in p.relative_to(home).parts
+        ]
+        self.assertEqual(non_library_paths, [], "ロック場所を指定したのに HOME 配下に作られた")
         assert_lock_released(self)

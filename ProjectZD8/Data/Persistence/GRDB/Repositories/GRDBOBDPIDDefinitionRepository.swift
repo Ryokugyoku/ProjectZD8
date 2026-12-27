@@ -148,7 +148,7 @@ final class GRDBOBDPIDDefinitionRepository: OBDPIDDefinitionRepository {
             sql: "SELECT revision FROM obd_pid_definitions WHERE definitionKey = ?",
             arguments: [record.definitionKey]
         )
-        guard currentRevision == nil || definition.revision > currentRevision! else { return }
+        if let currentRevision, definition.revision <= currentRevision { return }
         try record.save(database)
     }
 

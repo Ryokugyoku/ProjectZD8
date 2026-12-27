@@ -22,6 +22,7 @@ nonisolated public struct ElectricalExtendedDiagnosticsPolicy: Sendable {
     /// 収集フェーズの集計バケットです。
     private struct CollectionBucket {
         var samplesByKey: [CanonicalMetricKey: [ValidSample]] = [:]
+        var sessionTimestampsByKey: [CanonicalMetricKey: [[Date]]] = [:]
         var outOfRangeByKey: [CanonicalMetricKey: Int] = [:]
         var excludedUnverifiedOrLocalCustomCount: Int = 0
         var excludedOutOfRangeOrNonFiniteCount: Int = 0
@@ -46,22 +47,42 @@ nonisolated public struct ElectricalExtendedDiagnosticsPolicy: Sendable {
 
     /// 入力サンプル列から電装・ヘルス Tier 1 拡張診断結果を算出します。
     ///
-    /// 責務: 検証済み公式・承認済み定義の有限値のみを採用し、未観測指標を 0 に潰さず客観統計と算出根拠を返します。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲します。
     public func analyze(
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> ElectricalExtendedDiagnosticsResult {
-        Self.analyze(samples: samples, resolvedDefinitions: resolvedDefinitions)
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションの入力サンプル列から電装・ヘルス Tier 1 拡張診断結果を算出します。
+    ///
+    /// 責務: セッション単位でギャップ評価しつつ、検証済み公式・承認済み定義の有限値のみから客観統計と算出根拠を返します。
+    public func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> ElectricalExtendedDiagnosticsResult {
+        Self.analyze(sessions: sessions, resolvedDefinitions: resolvedDefinitions)
     }
 
     /// 入力サンプル列から電装・ヘルス Tier 1 拡張診断結果を算出します。
     ///
-    /// 責務: 検証済み公式・承認済み定義の有限値のみを採用し、未観測指標を 0 に潰さず客観統計と算出根拠を返します。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲します。
     public static func analyze(
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> ElectricalExtendedDiagnosticsResult {
-        let bucket = collectTargetSamples(from: samples, resolvedDefinitions: resolvedDefinitions)
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションの入力サンプル列から電装・ヘルス Tier 1 拡張診断結果を算出します。
+    ///
+    /// 責務: セッション単位でギャップ評価しつつ、検証済み公式・承認済み定義の有限値のみから客観統計と算出根拠を返します。
+    public static func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> ElectricalExtendedDiagnosticsResult {
+        let bucket = collectTargetSamplesBySession(from: sessions, resolvedDefinitions: resolvedDefinitions)
         return ElectricalExtendedDiagnosticsResult(
             batteryCurrent: buildMetricSummary(for: .batteryCurrent, bucket: bucket, resolvedDefinitions: resolvedDefinitions),
             batteryTemperature: buildMetricSummary(for: .batteryTemperature, bucket: bucket, resolvedDefinitions: resolvedDefinitions),
@@ -71,6 +92,36 @@ nonisolated public struct ElectricalExtendedDiagnosticsPolicy: Sendable {
             excludedUnverifiedOrLocalCustomCount: bucket.excludedUnverifiedOrLocalCustomCount,
             excludedOutOfRangeOrNonFiniteCount: bucket.excludedOutOfRangeOrNonFiniteCount
         )
+    }
+
+    /// 複数セッションから対象 5 指標を収集し、セッション別タイムスタンプを保持したまま統合バケットを構築します。
+    ///
+    /// 責務: セッション跨ぎギャップ汚染を防ぐため各セッション独立の整列時刻列を保持し、全体配列は時系列昇順で統合します。
+    private static func collectTargetSamplesBySession(
+        from sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition]
+    ) -> CollectionBucket {
+        let sessionBuckets = sessions.map { collectTargetSamples(from: $0, resolvedDefinitions: resolvedDefinitions) }
+        var merged = CollectionBucket()
+        for sessionBucket in sessionBuckets {
+            merged.excludedUnverifiedOrLocalCustomCount += sessionBucket.excludedUnverifiedOrLocalCustomCount
+            merged.excludedOutOfRangeOrNonFiniteCount += sessionBucket.excludedOutOfRangeOrNonFiniteCount
+            for (key, count) in sessionBucket.outOfRangeByKey {
+                merged.outOfRangeByKey[key, default: 0] += count
+            }
+            for (key, samples) in sessionBucket.samplesByKey {
+                merged.samplesByKey[key, default: []].append(contentsOf: samples)
+            }
+        }
+        for key in merged.samplesByKey.keys {
+            merged.samplesByKey[key]?.sort {
+                $0.observedAt != $1.observedAt ? $0.observedAt < $1.observedAt : $0.sequence < $1.sequence
+            }
+            merged.sessionTimestampsByKey[key] = sessionBuckets.map {
+                ($0.samplesByKey[key] ?? []).map(\.observedAt)
+            }
+        }
+        return merged
     }
 
     /// 対象 5 指標のサンプルを収集し、未検証・独自定義・廃止定義・不正値を除外します。
@@ -182,8 +233,8 @@ nonisolated public struct ElectricalExtendedDiagnosticsPolicy: Sendable {
         let unit = firstNonEmptyString(
             samples.map(\.unit) + samples.map { resolvedDefinitions[$0.request]?.unit }
         ) ?? CanonicalMetricCatalog.descriptor(for: key).expectedUnit
-        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluate(
-            timestamps: samples.map(\.observedAt),
+        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: bucket.sessionTimestampsByKey[key] ?? [],
             profile: .slowThermalOrState
         )
         let usedPIDs = buildPIDReferences(from: samples, resolvedDefinitions: resolvedDefinitions)
@@ -217,8 +268,8 @@ nonisolated public struct ElectricalExtendedDiagnosticsPolicy: Sendable {
         let unit = firstNonEmptyString(
             samples.map(\.unit) + samples.map { resolvedDefinitions[$0.request]?.unit }
         ) ?? CanonicalMetricCatalog.descriptor(for: .odometer).expectedUnit
-        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluate(
-            timestamps: samples.map(\.observedAt),
+        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: bucket.sessionTimestampsByKey[.odometer] ?? [],
             profile: .slowThermalOrState
         )
         let maxGapText = gapEvaluation.maxGapSeconds.rounded() == gapEvaluation.maxGapSeconds

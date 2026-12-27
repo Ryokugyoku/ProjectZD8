@@ -199,6 +199,54 @@ final class AnalysisTelemetrySeriesTests: XCTestCase {
         XCTAssertEqual(emptyStatic.toleranceSeconds, 3.6, accuracy: 1e-9)
     }
 
+    /// セッション単位 `joinPairs(sparseSessions:denseSessions:)` のセッション跨ぎ誤結合防止と許容窓非汚染を検証します。
+    ///
+    /// 責務: セッション間大空白で許容窓が拡大せず、近接時刻でも別セッション同士が結合されないことを確認します。
+    func testJoinPairsSessionsPreventsCrossSessionJoinAndGapPollution() {
+        let emptyResult = AnalysisTelemetrySeries.joinPairs(sparseSessions: [], denseSessions: [])
+        XCTAssertTrue(emptyResult.pairs.isEmpty)
+        XCTAssertEqual(emptyResult.toleranceSeconds, 2.5, accuracy: 1e-9)
+
+        // セッション1は dense のみ (t=0, 1, 2.0)、セッション2は t=2.5 に sparse・t=10800..10802 に dense/sparse
+        let denseSession1 = [
+            makeSample(seq: 1, offset: 0.0, request: densePID, value: 1_000),
+            makeSample(seq: 2, offset: 1.0, request: densePID, value: 1_200),
+            makeSample(seq: 3, offset: 2.0, request: densePID, value: 1_500)
+        ]
+        let sparseSession1: [SessionTelemetrySampleInput] = []
+        let denseSession2 = [
+            makeSample(seq: 4, offset: 10_800.0, request: densePID, value: 2_000),
+            makeSample(seq: 5, offset: 10_801.0, request: densePID, value: 2_100),
+            makeSample(seq: 6, offset: 10_802.0, request: densePID, value: 2_200)
+        ]
+        let sparseSession2 = [
+            // セッション1末尾 (2.0) からは 0.5 秒差だがセッション2側なので結合不可
+            makeSample(seq: 7, offset: 2.5, request: sparsePID, value: 88),
+            makeSample(seq: 8, offset: 10_800.2, request: sparsePID, value: 94)
+        ]
+
+        let sessionJoin = AnalysisTelemetrySeries.joinPairs(
+            sparseSessions: [sparseSession1, sparseSession2],
+            denseSessions: [denseSession1, denseSession2]
+        )
+        XCTAssertEqual(sessionJoin.toleranceSeconds, 2.5, accuracy: 1e-9)
+        XCTAssertEqual(sessionJoin.pairs, [
+            AnalysisTelemetrySeries.JoinedSamplePair(
+                observedAt: baseDate.addingTimeInterval(10_800.2),
+                sparseValue: 94,
+                denseValue: 2_000
+            )
+        ])
+
+        // 複数セッション間の大空白が gapEvaluation(forSessions:) へ混入しないことも確認
+        let evalSessions = AnalysisTelemetrySeries.gapEvaluation(
+            forSessions: [denseSession1, denseSession2],
+            profile: .highFrequencyControl
+        )
+        XCTAssertEqual(evalSessions.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertEqual(evalSessions.p95GapSeconds ?? -1, 1.0, accuracy: 1e-9)
+    }
+
     /// `SessionTelemetrySampleInput` の既定 `originKind` 後方互換と検証済み公式/コミュニティ判定を検証します。
     ///
     /// 責務: `originKind` 省略時が `.officialAdmin` となり、`.localCustom` と `.experimental` が確実に除外されることを確認します。

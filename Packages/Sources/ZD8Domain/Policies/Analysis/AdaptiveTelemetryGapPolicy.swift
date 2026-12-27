@@ -49,7 +49,7 @@ nonisolated public enum AdaptiveTelemetryGapPolicy: Sendable {
 
     /// タイムスタンプ配列から実測ギャップ統計と適応途絶上限を評価します。
     ///
-    /// 責務: 有限時刻を昇順整列した上で正の間隔列から中央値・p95・適応途絶上限・安全表現準拠の注記を算出します。
+    /// 責務: 単一セッション配列を `evaluateSessions(sessionTimestamps:profile:)` へ委譲し、実測ギャップ統計と適応途絶上限を返します。
     /// - Parameters:
     ///   - timestamps: 評価対象の観測時刻配列。
     ///   - profile: 指標種別に応じたプロファイル。
@@ -58,7 +58,23 @@ nonisolated public enum AdaptiveTelemetryGapPolicy: Sendable {
         timestamps: [Date],
         profile: Profile
     ) -> Evaluation {
-        let sortedGaps = extractPositiveSortedGaps(from: timestamps)
+        evaluateSessions(sessionTimestamps: [timestamps], profile: profile)
+    }
+
+    /// 複数セッションのタイムスタンプ配列群からセッション跨ぎ空白を除外してギャップ統計と適応途絶上限を評価します。
+    ///
+    /// 責務: 各セッション配列内で個別に正間隔を抽出し、全セッションの正間隔をプールして中央値・p95・適応途絶上限・注記を算出します。
+    /// - Parameters:
+    ///   - sessionTimestamps: セッション単位に分割された観測時刻配列の配列。
+    ///   - profile: 指標種別に応じたプロファイル。
+    /// - Returns: セッション間空白を混入させないギャップ統計と適用上限を含む評価結果。
+    public static func evaluateSessions(
+        sessionTimestamps: [[Date]],
+        profile: Profile
+    ) -> Evaluation {
+        let sortedGaps = sessionTimestamps
+            .flatMap { extractPositiveSortedGaps(from: $0) }
+            .sorted()
         guard !sortedGaps.isEmpty else {
             return Evaluation(
                 medianGapSeconds: nil,

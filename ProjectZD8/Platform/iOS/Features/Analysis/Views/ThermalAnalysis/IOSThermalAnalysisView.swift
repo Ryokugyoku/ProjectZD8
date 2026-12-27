@@ -104,21 +104,36 @@ struct IOSThermalAnalysisView: View {
                 onInspect: presentInspector(id: "thermal.cruise_coolant")
             )
         }
+        extendedSections(presentation: presentation, extendedPresentation: extendedPresentation)
+
+        IOSThermalAnalysisMaintenanceCard(section: presentation.maintenanceSection)
+    }
+
+    /// Tier 1 拡張診断カード・Tier 2 動的指標カードおよびデータ不足案内を配置します。
+    ///
+    /// 責務: 非表示時の不要なビュー構築を抑止し、macOS 側と対称の可視性ガードを適用します。
+    @ViewBuilder
+    private func extendedSections(
+        presentation: ThermalAnalysisPresentation,
+        extendedPresentation: ThermalExtendedAnalysisPresentation?
+    ) -> some View {
         if let extendedPresentation {
-            IOSThermalAnalysisExtendedCard(
-                presentation: extendedPresentation,
-                onInspect: presentInspector(id: "thermal.extended")
-            )
-            IOSAnalysisDynamicMetricsCard(
-                section: extendedPresentation.dynamicMetricsSection,
-                onInspect: presentInspector(id: "thermal.dynamic")
-            )
+            if !extendedPresentation.visibleMetrics.isEmpty {
+                IOSThermalAnalysisExtendedCard(
+                    presentation: extendedPresentation,
+                    onInspect: presentInspector(id: "thermal.extended")
+                )
+            }
+            if extendedPresentation.dynamicMetricsSection.isVisible {
+                IOSAnalysisDynamicMetricsCard(
+                    section: extendedPresentation.dynamicMetricsSection,
+                    onInspect: presentInspector(id: "thermal.dynamic")
+                )
+            }
         }
         if !presentation.hasAnyVisibleTelemetrySection && !(extendedPresentation?.hasAnyVisibleSection ?? false) {
             emptyTelemetryCard
         }
-
-        IOSThermalAnalysisMaintenanceCard(section: presentation.maintenanceSection)
     }
 
     /// 対応 PID 未取得時の空状態カードです。

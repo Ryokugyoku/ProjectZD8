@@ -17,7 +17,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
         /// 登録車両プロフィールと任意の補完型式から車両属性コンテキストを生成します。
         ///
-        /// 責務: `VehicleProfile` の型式・年式・VIN・駆動設定から定義照合用の属性を安全に抽出します。
+        /// 責務: `VehicleProfile` の型式・年式・VIN および明示指定の変速機区分から定義照合用の属性を安全に抽出します。
         init(
             vehicle: VehicleProfile? = nil,
             fallbackModelCode: String? = nil,
@@ -30,13 +30,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
                 ?? matching.normalizedModelCode(fallbackModelCode)
             self.modelYear = explicitModelYear ?? vehicle?.modelYear
             self.vinPrefix = matching.normalizedIdentifier(explicitVINPrefix ?? vehicle?.vin)
-            if let explicitTransmissionType {
-                self.transmissionType = explicitTransmissionType
-            } else if vehicle?.analysisPreferences?.transmissionProfile?.mode == .cvt {
-                self.transmissionType = .cvt
-            } else {
-                self.transmissionType = nil
-            }
+            self.transmissionType = explicitTransmissionType
         }
     }
 
@@ -65,7 +59,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// 基準集合と解決済み有効定義・実験的確認定義を結合した動的抽出対象 PID 集合を返します。
     ///
-    /// 責務: `canonicalMetricKey` を持つ有効定義・`.experimental` 確認用定義・旧 `0x21 0x17` を動的に結合し、`.localCustom` を除外します。
+    /// 責務: `canonicalMetricKey` または `category` を持つ有効定義・`.experimental` 確認用定義・旧 `0x21 0x17` を動的に結合し、`.localCustom` を除外します。
     static func requiredPIDRequests(
         from resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> Set<OBDPIDRequest> {
@@ -73,7 +67,8 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
         for definition in resolvedDefinitions.values
         where !definition.isDeprecated && definition.originKind != .localCustom {
             let hasCanonical = normalizedKey(definition.canonicalMetricKey) != nil
-            if (definition.isDecodable && hasCanonical) || definition.verificationStatus == .experimental {
+            let hasCategory = definition.category != nil
+            if (definition.isDecodable && (hasCanonical || hasCategory)) || definition.verificationStatus == .experimental {
                 requests.insert(definition.request)
             }
         }

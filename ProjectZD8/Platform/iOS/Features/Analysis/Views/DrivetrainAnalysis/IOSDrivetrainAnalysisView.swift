@@ -134,7 +134,17 @@ struct IOSDrivetrainAnalysisView: View {
             )
         }
 
-        if let extendedPresentation {
+        extendedSections
+
+        IOSDrivetrainAnalysisMaintenanceCard(section: presentation.maintenanceSection)
+    }
+
+    /// Tier 1 拡張診断カードおよび Tier 2 動的指標カードを表示対象時のみ配置します。
+    ///
+    /// 責務: 非表示時の不要なビュー構築を抑止し、macOS 側と対称の可視性ガードを適用します。
+    @ViewBuilder
+    private var extendedSections: some View {
+        if let extendedPresentation, hasVisibleTier1(extendedPresentation) {
             IOSDrivetrainAnalysisExtendedCard(
                 presentation: extendedPresentation,
                 onInspect: { inspector, id in
@@ -143,7 +153,7 @@ struct IOSDrivetrainAnalysisView: View {
             )
         }
 
-        if let dynamicPresentation {
+        if let dynamicPresentation, dynamicPresentation.isVisible {
             IOSAnalysisDynamicMetricsCard(
                 presentation: dynamicPresentation,
                 onInspect: { inspector in
@@ -151,8 +161,15 @@ struct IOSDrivetrainAnalysisView: View {
                 }
             )
         }
+    }
 
-        IOSDrivetrainAnalysisMaintenanceCard(section: presentation.maintenanceSection)
+    /// Tier 1 拡張診断カードが表示対象かを判定します。
+    ///
+    /// 責務: トルコン・離散状態・ライン圧の可視性を統合判定します。
+    private func hasVisibleTier1(_ extendedPresentation: DrivetrainExtendedAnalysisPresentation) -> Bool {
+        extendedPresentation.torqueConverterSection.isVisible
+            || !extendedPresentation.visibleDiscreteMetrics.isEmpty
+            || extendedPresentation.linePressureSection.isVisible
     }
 
     /// 解析スナップショット不在時の案内カードです。

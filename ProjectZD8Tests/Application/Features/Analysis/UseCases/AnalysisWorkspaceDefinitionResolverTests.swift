@@ -36,7 +36,7 @@ final class AnalysisWorkspaceDefinitionResolverTests: XCTestCase {
         XCTAssertEqual(cvtContext.vehicleModelCode, "ZD8")
         XCTAssertEqual(cvtContext.modelYear, 2023)
         XCTAssertEqual(cvtContext.vinPrefix, "JF1ZD8AA1P9000001")
-        XCTAssertEqual(cvtContext.transmissionType, .cvt)
+        XCTAssertNil(cvtContext.transmissionType)
 
         let steppedVehicle = VehicleProfile(
             vin: "JF1ZN8AA1P9000002",

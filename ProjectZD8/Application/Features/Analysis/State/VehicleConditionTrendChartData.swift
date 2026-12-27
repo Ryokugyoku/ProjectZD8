@@ -70,13 +70,9 @@ nonisolated struct VehicleConditionTrendChartData: Equatable, Sendable {
     ) -> VehicleConditionTrendChartData {
         let points = comparison.sessionPoints.map { sessionPoint in
             let peakSystem = sessionPoint.systemMaxDeviations
-                .sorted { lhs, rhs in
-                    if lhs.value != rhs.value {
-                        return lhs.value > rhs.value
-                    }
-                    return lhs.key.displayOrder < rhs.key.displayOrder
-                }
-                .first?.key
+                .min { lhs, rhs in
+                    lhs.value != rhs.value ? lhs.value > rhs.value : lhs.key.displayOrder < rhs.key.displayOrder
+                }?.key
             return Point(
                 sessionID: sessionPoint.sessionID,
                 startedAt: sessionPoint.startedAt,

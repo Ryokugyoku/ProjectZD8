@@ -101,7 +101,7 @@ final class SessionLogAnalysisModelDefinitionsTests: XCTestCase {
         model.send(.accountIdentifierChanged("acc-1"))
         let context = await model.resolveSessionDecodingContext(for: session)
         XCTAssertEqual(context.vehicleContext.vehicleModelCode, "ZD8")
-        XCTAssertEqual(context.vehicleContext.transmissionType, .cvt)
+        XCTAssertNil(context.vehicleContext.transmissionType)
         XCTAssertEqual(context.metricPreferences[CanonicalMetricKey.atFluidTemperature.rawValue], legacyATF)
 
         model.send(.sessionSelected(session))

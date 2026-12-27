@@ -238,7 +238,7 @@ nonisolated public struct EngineVVTAndKnockDiagnosticsPolicy: Sendable {
 
     /// 単一セッションのテレメトリサンプルから VVT・ノック拡張診断結果を算出します。
     ///
-    /// 責務: 非廃止・`.verified`・非 `.localCustom` の有限サンプルのみを抽出し、VVT 統計・偏差およびノック統計を返します。
+    /// 責務: 単一セッション配列を `analyze(sessions:resolvedDefinitions:)` へ委譲し、VVT 統計・偏差およびノック統計を返します。
     /// - Parameters:
     ///   - samples: セッションの観測サンプル配列。
     ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
@@ -247,15 +247,31 @@ nonisolated public struct EngineVVTAndKnockDiagnosticsPolicy: Sendable {
         samples: [SessionTelemetrySampleInput],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> Result {
-        let (grouped, excludedCount) = EngineFuelTorqueDiagnosticsPolicy.collectSamples(
-            samples: samples,
+        analyze(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションのテレメトリサンプル群から VVT・ノック拡張診断結果を算出します。
+    ///
+    /// 責務: 非廃止・`.verified`・非 `.localCustom` の有限サンプルのみを抽出し、セッション跨ぎ結合と空白汚染を排除して診断結果を返します。
+    /// - Parameters:
+    ///   - sessions: セッション単位に分割された観測サンプル配列の配列。
+    ///   - resolvedDefinitions: 解決済み PID 定義辞書（任意）。
+    /// - Returns: VVT 4 チャネルとノック指標を含む診断結果。
+    public func analyze(
+        sessions: [[SessionTelemetrySampleInput]],
+        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> Result {
+        let (groupedBySession, merged, excludedCount) = EngineFuelTorqueDiagnosticsPolicy.collectSamplesBySession(
+            sessions: sessions,
             resolvedDefinitions: resolvedDefinitions,
             resolveKey: Self.resolveTargetKey
         )
-        let channels = Self.channelSpecs.map { buildChannelObservation(spec: $0, grouped: grouped) }
+        let channels = Self.channelSpecs.map {
+            buildChannelObservation(spec: $0, groupedBySession: groupedBySession, merged: merged)
+        }
         let knock = KnockDiagnosticsObservation(
-            correction: buildKnockObservation(key: .knockCorrection, grouped: grouped),
-            retard: buildKnockObservation(key: .knockRetard, grouped: grouped)
+            correction: buildKnockObservation(key: .knockCorrection, groupedBySession: groupedBySession, merged: merged),
+            retard: buildKnockObservation(key: .knockRetard, groupedBySession: groupedBySession, merged: merged)
         )
         return Result(
             intakeBank1: channels[0], exhaustBank1: channels[1],
@@ -281,35 +297,59 @@ nonisolated public struct EngineVVTAndKnockDiagnosticsPolicy: Sendable {
 
     /// VVT 単一チャネルの実角・目標角統計と結合偏差を構築します。
     ///
-    /// 責務: 実角・目標角を別タイトルキーで識別し、双方が揃う場合は異密度結合を行います。
-    private func buildChannelObservation(spec: ChannelSpec, grouped: [CanonicalMetricKey: [CollectedSample]]) -> VVTChannelObservation {
-        let actualSamples = grouped[spec.actualKey] ?? []
-        let targetSamples = spec.targetKey.flatMap { grouped[$0] } ?? []
+    /// 責務: 実角・目標角を別タイトルキーで識別し、双方が揃う場合は同一セッション内部のみで異密度結合を行います。
+    private func buildChannelObservation(
+        spec: ChannelSpec,
+        groupedBySession: [CanonicalMetricKey: [[CollectedSample]]],
+        merged: [CanonicalMetricKey: [CollectedSample]]
+    ) -> VVTChannelObservation {
+        let actualSamples = merged[spec.actualKey] ?? []
+        let actualBySession = groupedBySession[spec.actualKey] ?? []
+        let targetSamples = spec.targetKey.flatMap { merged[$0] } ?? []
+        let targetBySession = spec.targetKey.flatMap { groupedBySession[$0] } ?? []
         return VVTChannelObservation(
             channel: spec.kind,
-            actual: buildMetricSummary(samples: actualSamples, title: "\(spec.titleKey).actual"),
-            target: buildMetricSummary(samples: targetSamples, title: "\(spec.titleKey).target"),
-            deviation: buildVVTDeviation(titleKey: "\(spec.titleKey).deviation", actualSamples: actualSamples, targetSamples: targetSamples)
+            actual: buildMetricSummary(samples: actualSamples, sessionSamples: actualBySession, title: "\(spec.titleKey).actual"),
+            target: buildMetricSummary(samples: targetSamples, sessionSamples: targetBySession, title: "\(spec.titleKey).target"),
+            deviation: buildVVTDeviation(
+                titleKey: "\(spec.titleKey).deviation",
+                actualSamples: actualSamples,
+                actualBySession: actualBySession,
+                targetSamples: targetSamples,
+                targetBySession: targetBySession
+            )
         )
     }
 
     /// ノック関連 1 指標の観察結果を構築します。
     ///
     /// 責務: ノック統計サマリーに加え、非ゼロイベント件数と観測有無を客観集計します。
-    private func buildKnockObservation(key: CanonicalMetricKey, grouped: [CanonicalMetricKey: [CollectedSample]]) -> KnockMetricObservation? {
-        let samples = grouped[key] ?? []
+    private func buildKnockObservation(
+        key: CanonicalMetricKey,
+        groupedBySession: [CanonicalMetricKey: [[CollectedSample]]],
+        merged: [CanonicalMetricKey: [CollectedSample]]
+    ) -> KnockMetricObservation? {
+        let samples = merged[key] ?? []
+        let sessionSamples = groupedBySession[key] ?? []
         let title = key == .knockCorrection ? "analysis.engine.knock.correction.title" : "analysis.engine.knock.retard.title"
-        guard let summary = buildMetricSummary(samples: samples, title: title) else { return nil }
+        guard let summary = buildMetricSummary(samples: samples, sessionSamples: sessionSamples, title: title) else { return nil }
         let nonZeroCount = samples.reduce(0) { abs($1.value) > 1e-6 ? $0 + 1 : $0 }
         return KnockMetricObservation(canonicalMetricKey: key, summary: summary, nonZeroSampleCount: nonZeroCount)
     }
 
     /// 整列済みサンプル列から単一指標のロバスト統計と算出根拠を構築します。
     ///
-    /// 責務: `TelemetryMetricStatistics` と `.highFrequencyControl` ギャップ評価を統合し、0 件時は `nil` を返します。
-    private func buildMetricSummary(samples: [CollectedSample], title: String) -> MetricSummary? {
+    /// 責務: `TelemetryMetricStatistics` とセッション単位 `.highFrequencyControl` ギャップ評価を統合し、0 件時は `nil` を返します。
+    private func buildMetricSummary(
+        samples: [CollectedSample],
+        sessionSamples: [[CollectedSample]],
+        title: String
+    ) -> MetricSummary? {
         guard !samples.isEmpty, let stats = TelemetryMetricStatistics.compute(from: samples.map(\.value)) else { return nil }
-        let gapEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: samples.map(\.observedAt), profile: .highFrequencyControl)
+        let gapEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: sessionSamples.map { $0.map(\.observedAt) },
+            profile: .highFrequencyControl
+        )
         let last = samples[samples.count - 1]
         let evidence = EngineFuelTorqueDiagnosticsPolicy.makeEvidence(
             title: title, samples: samples, sampleCount: stats.sampleCount,
@@ -326,24 +366,31 @@ nonisolated public struct EngineVVTAndKnockDiagnosticsPolicy: Sendable {
         )
     }
 
-    /// VVT 実角・目標角列を異密度許容窓で結合し、目標−実角偏差を算出します。
+    /// VVT 実角・目標角列を異密度許容窓で各セッション内部のみで結合し、目標−実角偏差を算出します。
     ///
-    /// 責務: 密側 p95 間隔から `AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds` で窓を決め二分探索結合します。
+    /// 責務: 密側 p95 間隔から `AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds` で窓を決め、セッション跨ぎを排除して結合します。
     private func buildVVTDeviation(
-        titleKey: String, actualSamples: [CollectedSample], targetSamples: [CollectedSample]
+        titleKey: String,
+        actualSamples: [CollectedSample],
+        actualBySession: [[CollectedSample]],
+        targetSamples: [CollectedSample],
+        targetBySession: [[CollectedSample]]
     ) -> VVTDeviationSummary? {
         guard !actualSamples.isEmpty, !targetSamples.isEmpty else { return nil }
         let targetIsSparse = targetSamples.count <= actualSamples.count
-        let sparse = targetIsSparse ? targetSamples : actualSamples
-        let dense = targetIsSparse ? actualSamples : targetSamples
-        let denseEval = AdaptiveTelemetryGapPolicy.evaluate(timestamps: dense.map(\.observedAt), profile: .highFrequencyControl)
+        let sparseBySession = targetIsSparse ? targetBySession : actualBySession
+        let denseBySession = targetIsSparse ? actualBySession : targetBySession
+        let denseEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: denseBySession.map { $0.map(\.observedAt) },
+            profile: .highFrequencyControl
+        )
         let tolerance = AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds(denseP95GapSeconds: denseEval.p95GapSeconds)
-        let signedDiffs: [Double] = sparse.compactMap { s in
-            let d = dense[nearestIndex(in: dense, around: s.observedAt)]
-            guard abs(d.observedAt.timeIntervalSince(s.observedAt)) <= tolerance else { return nil }
-            let diff = (targetIsSparse ? s.value : d.value) - (targetIsSparse ? d.value : s.value)
-            return diff.isFinite ? diff : nil
-        }
+        let signedDiffs = collectSignedDeviations(
+            sparseBySession: sparseBySession,
+            denseBySession: denseBySession,
+            targetIsSparse: targetIsSparse,
+            tolerance: tolerance
+        )
         guard !signedDiffs.isEmpty else { return nil }
         let absDiffs = signedDiffs.map { abs($0) }.sorted()
         let evidence = EngineFuelTorqueDiagnosticsPolicy.makeEvidence(
@@ -363,6 +410,26 @@ nonisolated public struct EngineVVTAndKnockDiagnosticsPolicy: Sendable {
             maximumAbsoluteDeviationDegrees: absDiffs[absDiffs.count - 1],
             joinToleranceSeconds: tolerance, evidence: evidence
         )
+    }
+
+    /// セッション単位の疎密配列を各セッション内部のみで最近傍結合し、符号付き偏差配列を返します。
+    ///
+    /// 責務: セッション跨ぎ誤結合を防ぎつつ、許容窓内の `target - actual` 有限偏差を抽出します。
+    private func collectSignedDeviations(
+        sparseBySession: [[CollectedSample]],
+        denseBySession: [[CollectedSample]],
+        targetIsSparse: Bool,
+        tolerance: TimeInterval
+    ) -> [Double] {
+        zip(sparseBySession, denseBySession).flatMap { sparse, dense -> [Double] in
+            guard !sparse.isEmpty, !dense.isEmpty else { return [] }
+            return sparse.compactMap { s in
+                let d = dense[nearestIndex(in: dense, around: s.observedAt)]
+                guard abs(d.observedAt.timeIntervalSince(s.observedAt)) <= tolerance else { return nil }
+                let diff = (targetIsSparse ? s.value : d.value) - (targetIsSparse ? d.value : s.value)
+                return diff.isFinite ? diff : nil
+            }
+        }
     }
 
     /// 昇順時刻配列から対象時刻に最も近いインデックスを二分探索で返します。

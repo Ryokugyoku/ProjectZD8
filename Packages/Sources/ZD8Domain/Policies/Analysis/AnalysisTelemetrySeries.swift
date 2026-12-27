@@ -201,46 +201,77 @@ nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
 
     /// サンプル列に対するギャップ統計と適応途絶上限を評価します。
     ///
-    /// 責務: 未デコード・非有限値・定義値域外を除外した有効サンプル列から実測中央間隔・p95 間隔・途絶上限・補間限界注記を返します。
+    /// 責務: 単一セッションのサンプル列を `gapEvaluation(forSessions:profile:)` へ委譲してギャップ評価結果を返します。
     public static func gapEvaluation(
         for points: [SessionTelemetrySampleInput],
         profile: AdaptiveTelemetryGapPolicy.Profile
     ) -> AdaptiveTelemetryGapPolicy.Evaluation {
-        let validTimestamps = points.filter(isValidSample).map(\.observedAt)
-        return AdaptiveTelemetryGapPolicy.evaluate(
-            timestamps: validTimestamps,
+        gapEvaluation(forSessions: [points], profile: profile)
+    }
+
+    /// セッション単位のサンプル列群に対するギャップ統計と適応途絶上限を評価します。
+    ///
+    /// 責務: 各セッションで未デコード・非有限値・定義値域外を除外し、セッション間空白を混入させずにギャップ統計を返します。
+    public static func gapEvaluation(
+        forSessions sessions: [[SessionTelemetrySampleInput]],
+        profile: AdaptiveTelemetryGapPolicy.Profile
+    ) -> AdaptiveTelemetryGapPolicy.Evaluation {
+        let validTimestampsBySession = sessions.map { points in
+            points.filter(isValidSample).map(\.observedAt)
+        }
+        return AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: validTimestampsBySession,
             profile: profile
         )
     }
 
     /// 疎サンプル列の各観測時刻を起点に密サンプル列から二分探索で最近傍点を結合します。
     ///
-    /// 責務: 任意抽出済みの疎・密サンプル配列から有効値のみを整列し、異密度結合ペアと実採用許容窓を返します。
+    /// 責務: 単一セッションの疎・密サンプル配列を `joinPairs(sparseSessions:denseSessions:defaultWindowSeconds:)` へ委譲します。
     public static func joinPairs(
         sparseSamples: [SessionTelemetrySampleInput],
         denseSamples: [SessionTelemetrySampleInput],
         defaultWindowSeconds: TimeInterval = 2.5
     ) -> JoinResult {
-        let validSparse = sparseSamples.filter(isValidSample).sorted(by: isEarlierSample)
-        let validDense = denseSamples.filter(isValidSample).sorted(by: isEarlierSample)
-        let denseEval = gapEvaluation(for: validDense, profile: .highFrequencyControl)
+        joinPairs(
+            sparseSessions: [sparseSamples],
+            denseSessions: [denseSamples],
+            defaultWindowSeconds: defaultWindowSeconds
+        )
+    }
+
+    /// セッション単位の疎・密サンプル列群を各セッション内部のみで二分探索結合します。
+    ///
+    /// 責務: 全密セッションの正間隔プールから算出した許容窓を用い、セッション跨ぎ誤結合を防ぎつつ結合ペアを連結します。
+    public static func joinPairs(
+        sparseSessions: [[SessionTelemetrySampleInput]],
+        denseSessions: [[SessionTelemetrySampleInput]],
+        defaultWindowSeconds: TimeInterval = 2.5
+    ) -> JoinResult {
+        let validSparseBySession = sparseSessions.map { $0.filter(isValidSample).sorted(by: isEarlierSample) }
+        let validDenseBySession = denseSessions.map { $0.filter(isValidSample).sorted(by: isEarlierSample) }
+        let denseEval = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: validDenseBySession.map { $0.map(\.observedAt) },
+            profile: .highFrequencyControl
+        )
         let tolerance = AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds(
             denseP95GapSeconds: denseEval.p95GapSeconds,
             defaultWindowSeconds: defaultWindowSeconds
         )
-        guard !validSparse.isEmpty, !validDense.isEmpty else {
-            return JoinResult(pairs: [], toleranceSeconds: tolerance)
-        }
-        let pairs = validSparse.compactMap { sparse -> JoinedSamplePair? in
-            guard let sparseValue = sparse.value else { return nil }
-            let idx = nearestIndex(in: validDense, around: sparse.observedAt)
-            let delta = abs(validDense[idx].observedAt.timeIntervalSince(sparse.observedAt))
-            guard delta <= tolerance, let denseValue = validDense[idx].value else { return nil }
-            return JoinedSamplePair(
-                observedAt: sparse.observedAt,
-                sparseValue: sparseValue,
-                denseValue: denseValue
-            )
+        var pairs: [JoinedSamplePair] = []
+        for (validSparse, validDense) in zip(validSparseBySession, validDenseBySession) {
+            guard !validSparse.isEmpty, !validDense.isEmpty else { continue }
+            for sparse in validSparse {
+                guard let sparseValue = sparse.value else { continue }
+                let idx = nearestIndex(in: validDense, around: sparse.observedAt)
+                let delta = abs(validDense[idx].observedAt.timeIntervalSince(sparse.observedAt))
+                guard delta <= tolerance, let denseValue = validDense[idx].value else { continue }
+                pairs.append(JoinedSamplePair(
+                    observedAt: sparse.observedAt,
+                    sparseValue: sparseValue,
+                    denseValue: denseValue
+                ))
+            }
         }
         return JoinResult(pairs: pairs, toleranceSeconds: tolerance)
     }

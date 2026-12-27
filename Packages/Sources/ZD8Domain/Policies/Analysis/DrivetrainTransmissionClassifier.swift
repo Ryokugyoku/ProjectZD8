@@ -324,7 +324,7 @@ nonisolated enum DrivetrainTransmissionClassifier {
         peakLogs: [Double],
         profile: TransmissionAnalysisProfile?
     ) -> ClassificationOutcome {
-        let hasConfiguredGears = !(profile?.gearRatios.filter { $0.isFinite && $0 > 0 }.isEmpty ?? true)
+        let hasConfiguredGears = profile?.gearRatios.contains { $0.isFinite && $0 > 0 } ?? false
         if windows.count < minimumClassificationWindows {
             return ClassificationOutcome(
                 effectiveKind: .stepped,

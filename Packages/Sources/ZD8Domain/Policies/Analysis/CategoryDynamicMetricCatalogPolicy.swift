@@ -136,70 +136,67 @@ nonisolated public struct CategoryDynamicMetricCatalogPolicy: Sendable {
 
     /// 指定系統の Tier 2 動的指標サマリーを算出します。
     ///
-    /// 責務: `.experimental`/`.localCustom` と未分類・Tier 1 消費済み・非有限値を除外し、ロバスト統計と算出根拠を生成します。
-    /// - Parameters:
-    ///   - category: 集計対象の 5 系統カテゴリ。
-    ///   - samples: セッションの観測サンプル配列。
-    ///   - resolvedDefinitions: 解決済みの PID 定義辞書（任意）。
-    /// - Returns: 当該系統の Tier 2 動的指標サマリー。
+    /// 責務: 単一セッション配列を `summarize(category:sessions:resolvedDefinitions:)` へ委譲します。
     public func summarize(
-        category: OBDPIDCategory,
-        samples: [SessionTelemetrySampleInput],
-        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        category: OBDPIDCategory, samples: [SessionTelemetrySampleInput], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> CategoryDynamicMetricSummary {
-        Self.summarize(
-            category: category,
-            samples: samples,
-            resolvedDefinitions: resolvedDefinitions
-        )
+        Self.summarize(category: category, sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションから指定系統の Tier 2 動的指標サマリーを算出します。
+    ///
+    /// 責務: `.experimental`/`.localCustom` と未分類・Tier 1 消費済み・非有限値を除外し、セッション単位ギャップ評価でロバスト統計を算出します。
+    public func summarize(
+        category: OBDPIDCategory, sessions: [[SessionTelemetrySampleInput]], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> CategoryDynamicMetricSummary {
+        Self.summarize(category: category, sessions: sessions, resolvedDefinitions: resolvedDefinitions)
     }
 
     /// 指定系統の Tier 2 動的指標サマリーを算出します。
     ///
-    /// 責務: `.experimental`/`.localCustom` と未分類・Tier 1 消費済み・非有限値を除外し、ロバスト統計と算出根拠を生成します。
-    /// - Parameters:
-    ///   - category: 集計対象の 5 系統カテゴリ。
-    ///   - samples: セッションの観測サンプル配列。
-    ///   - resolvedDefinitions: 解決済みの PID 定義辞書（任意）。
-    /// - Returns: 当該系統の Tier 2 動的指標サマリー。
+    /// 責務: 単一セッション配列を `summarize(category:sessions:resolvedDefinitions:)` へ委譲します。
     public static func summarize(
-        category: OBDPIDCategory,
-        samples: [SessionTelemetrySampleInput],
-        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        category: OBDPIDCategory, samples: [SessionTelemetrySampleInput], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> CategoryDynamicMetricSummary {
-        let bucket = collectDynamicSamples(
-            samples: samples,
-            targetCategory: category,
-            resolvedDefinitions: resolvedDefinitions
-        )
-        let items = buildSortedItems(
-            from: bucket.groupedByRequest,
-            resolvedDefinitions: resolvedDefinitions
-        )
+        summarize(category: category, sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションから指定系統の Tier 2 動的指標サマリーを算出します。
+    ///
+    /// 責務: `.experimental`/`.localCustom` と未分類・Tier 1 消費済み・非有限値を除外し、セッション単位ギャップ評価でロバスト統計を算出します。
+    public static func summarize(
+        category: OBDPIDCategory, sessions: [[SessionTelemetrySampleInput]], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> CategoryDynamicMetricSummary {
+        let sessionBuckets = sessions.map {
+            collectDynamicSamples(samples: $0, targetCategory: category, resolvedDefinitions: resolvedDefinitions)
+        }
+        let items = buildSortedItems(from: sessionBuckets, resolvedDefinitions: resolvedDefinitions)
         return CategoryDynamicMetricSummary(
             category: category,
             items: items,
-            excludedExperimentalOrLocalCount: bucket.excludedExperimentalOrLocalCount,
-            excludedUnclassifiedCount: bucket.excludedUnclassifiedCount
+            excludedExperimentalOrLocalCount: sessionBuckets.reduce(0) { $0 + $1.excludedExperimentalOrLocalCount },
+            excludedUnclassifiedCount: sessionBuckets.reduce(0) { $0 + $1.excludedUnclassifiedCount }
         )
     }
 
     /// 全 5 系統分の Tier 2 動的指標サマリーを一括算出します。
     ///
-    /// 責務: 1 回の走査基準を共有して全 5 系統の Tier 2 サマリー辞書を構築します。
-    /// - Parameters:
-    ///   - samples: セッションの観測サンプル配列。
-    ///   - resolvedDefinitions: 解決済みの PID 定義辞書（任意）。
-    /// - Returns: 5 系統ごとの `CategoryDynamicMetricSummary` 辞書。
+    /// 責務: 単一セッション配列を `summarizeAll(sessions:resolvedDefinitions:)` へ委譲します。
     public static func summarizeAll(
-        samples: [SessionTelemetrySampleInput],
-        resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+        samples: [SessionTelemetrySampleInput], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
     ) -> [OBDPIDCategory: CategoryDynamicMetricSummary] {
-        Dictionary(
-            uniqueKeysWithValues: OBDPIDCategory.allCases.map { category in
-                (category, summarize(category: category, samples: samples, resolvedDefinitions: resolvedDefinitions))
-            }
-        )
+        summarizeAll(sessions: [samples], resolvedDefinitions: resolvedDefinitions)
+    }
+
+    /// 複数セッションから全 5 系統分の Tier 2 動的指標サマリーを一括算出します。
+    ///
+    /// 責務: 1 回の走査基準を共有し、セッション跨ぎ空白を除外して全 5 系統の Tier 2 サマリー辞書を構築します。
+    public static func summarizeAll(
+        sessions: [[SessionTelemetrySampleInput]], resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
+    ) -> [OBDPIDCategory: CategoryDynamicMetricSummary] {
+        Dictionary(uniqueKeysWithValues: OBDPIDCategory.allCases.map {
+            ($0, summarize(category: $0, sessions: sessions, resolvedDefinitions: resolvedDefinitions))
+        })
     }
 
     /// サンプル群へ P0 除外境界・3 段分類・Tier 1 除外・値域検証を適用し PID ごとにグループ化します。
@@ -295,82 +292,58 @@ nonisolated public struct CategoryDynamicMetricCatalogPolicy: Sendable {
 
     /// グループ化済みサンプルから決定論的順序で `CategoryDynamicMetricItem` 配列を構築します。
     ///
-    /// 責務: 各 PID について統計値とギャップ評価を行い、有効 0 件の PID を出力から除外します。
+    /// 責務: 各 PID について統計値とセッション単位ギャップ評価を行い、有効 0 件の PID を出力から除外します。
     private static func buildSortedItems(
-        from grouped: [OBDPIDRequest: [ValidDynamicSample]],
+        from sessionBuckets: [FilteredSamplesBucket],
         resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> [CategoryDynamicMetricItem] {
-        let sortedRequests = grouped.keys.sorted { lhs, rhs in
-            (lhs.service, lhs.pid, lhs.header.map(Int.init) ?? -1)
-                < (rhs.service, rhs.pid, rhs.header.map(Int.init) ?? -1)
+        let allRequests = Set(sessionBuckets.flatMap { $0.groupedByRequest.keys })
+        let sortedRequests = allRequests.sorted { lhs, rhs in
+            (lhs.service, lhs.pid, lhs.header.map(Int.init) ?? -1) < (rhs.service, rhs.pid, rhs.header.map(Int.init) ?? -1)
         }
         return sortedRequests.compactMap { request in
-            guard let group = grouped[request], !group.isEmpty else { return nil }
-            return buildItem(request: request, samples: group, definition: resolvedDefinitions[request])
+            let sessionSamples = sessionBuckets.map { $0.groupedByRequest[request] ?? [] }
+            guard sessionSamples.contains(where: { !$0.isEmpty }) else { return nil }
+            return buildItem(request: request, sessionSamples: sessionSamples, definition: resolvedDefinitions[request])
         }
     }
 
     /// 単一 PID グループから統計値・ギャップ情報・算出根拠を含む項目を生成します。
     ///
-    /// 責務: 時系列整列・ロバスト統計・適応ギャップ評価・定義メタデータ記録を行います。
+    /// 責務: 時系列整列・ロバスト統計・セッション単位適応ギャップ評価・定義メタデータ記録を行います。
     private static func buildItem(
         request: OBDPIDRequest,
-        samples: [ValidDynamicSample],
+        sessionSamples: [[ValidDynamicSample]],
         definition: OBDPIDDefinition?
     ) -> CategoryDynamicMetricItem? {
-        let sorted = samples.sorted {
+        let byOrder: (ValidDynamicSample, ValidDynamicSample) -> Bool = {
             $0.observedAt != $1.observedAt ? $0.observedAt < $1.observedAt : $0.sequence < $1.sequence
         }
-        guard let stats = TelemetryMetricStatistics.compute(from: sorted.map(\.value)) else {
-            return nil
-        }
+        let sortedBySession = sessionSamples.map { $0.sorted(by: byOrder) }
+        let sorted = sortedBySession.flatMap { $0 }.sorted(by: byOrder)
+        guard let stats = TelemetryMetricStatistics.compute(from: sorted.map(\.value)) else { return nil }
         let category = sorted[0].category
         let canonicalKey = sorted.lazy.compactMap(\.canonicalMetricKey).first
-        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluate(
-            timestamps: sorted.map(\.observedAt),
-            profile: gapProfile(for: category)
+        let profile: AdaptiveTelemetryGapPolicy.Profile =
+            (category == .thermalManagement || category == .electrical) ? .slowThermalOrState : .highFrequencyControl
+        let gapEvaluation = AdaptiveTelemetryGapPolicy.evaluateSessions(
+            sessionTimestamps: sortedBySession.map { $0.map(\.observedAt) },
+            profile: profile
         )
         let displayName = resolveDisplayName(request: request, samples: sorted, definition: definition)
         let unit = resolveUnit(samples: sorted, definition: definition, canonicalKey: canonicalKey)
         let originKind = definition?.originKind ?? sorted[sorted.count - 1].originKind
         let evidence = makeEvidence(
-            request: request,
-            displayName: displayName,
-            sampleCount: stats.sampleCount,
-            definition: definition,
-            originKind: originKind,
-            samplingNote: gapEvaluation.samplingNote
+            request: request, displayName: displayName, sampleCount: stats.sampleCount,
+            definition: definition, originKind: originKind, samplingNote: gapEvaluation.samplingNote
         )
         return CategoryDynamicMetricItem(
-            id: request.formattedCode,
-            request: request,
-            canonicalMetricKey: canonicalKey,
-            category: category,
-            displayName: displayName,
-            unit: unit,
-            sampleCount: stats.sampleCount,
-            minValue: stats.minimum,
-            medianValue: stats.median,
-            p95Value: stats.p95,
-            maxValue: stats.maximum,
-            latestValue: stats.latestValue,
-            medianGapSeconds: gapEvaluation.medianGapSeconds,
-            definitionRevision: definition?.revision,
-            originKind: originKind,
-            evidence: evidence
+            id: request.formattedCode, request: request, canonicalMetricKey: canonicalKey, category: category,
+            displayName: displayName, unit: unit, sampleCount: stats.sampleCount, minValue: stats.minimum,
+            medianValue: stats.median, p95Value: stats.p95, maxValue: stats.maximum, latestValue: stats.latestValue,
+            medianGapSeconds: gapEvaluation.medianGapSeconds, definitionRevision: definition?.revision,
+            originKind: originKind, evidence: evidence
         )
-    }
-
-    /// 系統に応じた適応ギャッププロファイルを返します。
-    ///
-    /// 責務: 緩慢変化系は `.slowThermalOrState`、制御応答系は `.highFrequencyControl` を選択します。
-    private static func gapProfile(for category: OBDPIDCategory) -> AdaptiveTelemetryGapPolicy.Profile {
-        switch category {
-        case .thermalManagement, .electrical:
-            return .slowThermalOrState
-        case .engine, .drivetrain, .drivingBehavior:
-            return .highFrequencyControl
-        }
     }
 
     /// 算出根拠インスペクター向けの `CalculationEvidenceDescriptor` を構築します。

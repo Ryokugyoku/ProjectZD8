@@ -43,7 +43,7 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
     /// フィルタ通過・ローカル Raw 保持セッション群と解決済み定義から 5 系統拡張スナップショットを構築します。
     ///
     /// 責務: P0 除外境界（非廃止・`.verified`・非 `.localCustom`）を通過したサンプルのみを用い、5 系統 Tier 1 拡張・Tier 2 動的指標・系統別拡張サンプル数を算出します。
-    /// - Note: Domain 層の単一配列 IF を持つポリシー（Engine 3種 / Drivetrain / Electrical / Tier 2）へは時系列順結合サンプルを投入するため、複数セッション間の空白がサンプリング注記へ影響し得ます。
+    /// - Note: 全ポリシーへセッション配列単位（`sessions:`）でサンプルを供給し、セッション間空白を除外したギャップ評価・セッション内結合・セッション内増分算出を行います。
     /// - Parameters:
     ///   - analyzedSessions: フィルタ一致かつローカル Raw 保持済みセッション群（開始時刻昇順）。
     ///   - resolvedDefinitions: 車両属性を反映して解決された PID 定義辞書。
@@ -55,7 +55,6 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
         let filteredSamplesBySession = analyzedSessions.map { cached in
             filterVerifiedSamples(cached.telemetrySamples, resolvedDefinitions: resolvedDefinitions)
         }
-        let allVerifiedSamples = filteredSamplesBySession.flatMap { $0 }
         let thermalInputs = buildThermalInputs(
             analyzedSessions: analyzedSessions,
             filteredSamplesBySession: filteredSamplesBySession
@@ -66,15 +65,15 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
         )
 
         let engineVVTAndKnock = EngineVVTAndKnockDiagnosticsPolicy().analyze(
-            samples: allVerifiedSamples,
+            sessions: filteredSamplesBySession,
             resolvedDefinitions: resolvedDefinitions
         )
         let engineCylinderRoughness = EngineCylinderRoughnessDiagnosticsPolicy().analyze(
-            samples: allVerifiedSamples,
+            sessions: filteredSamplesBySession,
             resolvedDefinitions: resolvedDefinitions
         )
         let engineFuelTorque = EngineFuelTorqueDiagnosticsPolicy().analyze(
-            samples: allVerifiedSamples,
+            sessions: filteredSamplesBySession,
             resolvedDefinitions: resolvedDefinitions
         )
         let thermalExtended = ThermalExtendedDiagnosticsPolicy().analyze(
@@ -82,7 +81,7 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
             resolvedDefinitions: resolvedDefinitions
         )
         let drivetrainExtended = DrivetrainExtendedDiagnosticsPolicy().analyze(
-            samples: allVerifiedSamples,
+            sessions: filteredSamplesBySession,
             resolvedDefinitions: resolvedDefinitions
         )
         let drivingChassisDynamics = DrivingChassisDynamicsPolicy().analyze(
@@ -90,11 +89,11 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
             resolvedDefinitions: resolvedDefinitions
         )
         let electricalExtended = ElectricalExtendedDiagnosticsPolicy().analyze(
-            samples: allVerifiedSamples,
+            sessions: filteredSamplesBySession,
             resolvedDefinitions: resolvedDefinitions
         )
         let dynamicMetricsByCategory = CategoryDynamicMetricCatalogPolicy.summarizeAll(
-            samples: allVerifiedSamples.filter(\.isDecodable),
+            sessions: filteredSamplesBySession.map { $0.filter(\.isDecodable) },
             resolvedDefinitions: resolvedDefinitions
         )
 
@@ -115,41 +114,69 @@ nonisolated enum AnalysisWorkspaceExtendedSnapshotBuilder {
         )
     }
 
-    /// 標準 5 系統のハブ入力へ拡張観察件数および `hasExtendedDataOnly` を統合します。
+    /// 標準 5 系統のハブ入力へ拡張観察件数・`hasExtendedDataOnly`・早期不調兆候シグナルを統合します。
     ///
-    /// 責務: 標準 PID がある系統はスコア・重みを 100% 不変維持し、標準不在かつ拡張あり系統のみ `hasExtendedDataOnly: true` を設定します。
+    /// 責務: 異常兆候がない系統は標準スコア・重み・注目件数を 100% 不変維持し、兆候検知時のみ減点・注目件数加算・attention キー更新を行います。
     static func mergeHubSystemInputs(
         _ standardInputs: [AnalysisHubDomainInputs.SystemInput],
+        extendedSnapshot: AnalysisWorkspaceExtendedSnapshot? = nil,
         extendedSampleCountsBySystem: [AnalysisHubSystemKind: Int]
     ) -> [AnalysisHubDomainInputs.SystemInput] {
         standardInputs.map { input in
             let extendedCount = max(0, extendedSampleCountsBySystem[input.kind] ?? 0)
-            if input.hasData {
-                return .init(
-                    kind: input.kind,
-                    hasData: true,
-                    observationStabilityScore: input.observationStabilityScore,
-                    sampleCount: input.sampleCount,
-                    highlightSummaryKey: input.highlightSummaryKey,
-                    attentionTopicCount: input.attentionTopicCount,
-                    weight: input.weight,
-                    hasExtendedDataOnly: false,
-                    extendedSampleCount: extendedCount
-                )
-            }
-            guard extendedCount > 0 else { return input }
+            let signal = extendedSnapshot.map {
+                AnalysisExtendedHealthSignalEvaluator.evaluate(system: input.kind, extendedSnapshot: $0)
+            } ?? .none
+            return mergedSystemInput(input, extendedCount: extendedCount, signal: signal)
+        }
+    }
+
+    /// 単一系統の標準入力へ拡張件数と早期不調兆候シグナルを統合した `SystemInput` を構築します。
+    ///
+    /// 責務: 標準データあり/なし双方に対して、シグナル有無に応じたスコア減点・注目件数・ハイライトキーを適用します。
+    private static func mergedSystemInput(
+        _ input: AnalysisHubDomainInputs.SystemInput,
+        extendedCount: Int,
+        signal: AnalysisExtendedHealthSignalEvaluator.Signal
+    ) -> AnalysisHubDomainInputs.SystemInput {
+        let hasSignal = signal.attentionCount > 0 || signal.scorePenalty > 0
+        if input.hasData {
+            let adjustedScore = hasSignal
+                ? input.observationStabilityScore.map { max(0.0, $0 - signal.scorePenalty) }
+                : input.observationStabilityScore
+            let attentionCount = hasSignal
+                ? input.attentionTopicCount + signal.attentionCount
+                : input.attentionTopicCount
+            let highlightKey = hasSignal
+                ? AnalysisExtendedHealthSignalEvaluator.attentionHighlightKey(for: input.kind)
+                : input.highlightSummaryKey
             return .init(
                 kind: input.kind,
-                hasData: false,
-                observationStabilityScore: nil,
-                sampleCount: 0,
-                highlightSummaryKey: "analysis.hub.system.insufficient_data",
-                attentionTopicCount: 0,
-                weight: nil,
-                hasExtendedDataOnly: true,
+                hasData: true,
+                observationStabilityScore: adjustedScore,
+                sampleCount: input.sampleCount,
+                highlightSummaryKey: highlightKey,
+                attentionTopicCount: attentionCount,
+                weight: input.weight,
+                hasExtendedDataOnly: false,
                 extendedSampleCount: extendedCount
             )
         }
+        guard extendedCount > 0 else { return input }
+        let highlightKey = hasSignal
+            ? AnalysisExtendedHealthSignalEvaluator.attentionHighlightKey(for: input.kind)
+            : "analysis.hub.system.insufficient_data"
+        return .init(
+            kind: input.kind,
+            hasData: false,
+            observationStabilityScore: nil,
+            sampleCount: 0,
+            highlightSummaryKey: highlightKey,
+            attentionTopicCount: signal.attentionCount,
+            weight: nil,
+            hasExtendedDataOnly: true,
+            extendedSampleCount: extendedCount
+        )
     }
 
     /// `OBDPIDCategoryResolver.resolveOptional` 等へ渡す前に P0 除外境界を通過したサンプルだけを抽出します。

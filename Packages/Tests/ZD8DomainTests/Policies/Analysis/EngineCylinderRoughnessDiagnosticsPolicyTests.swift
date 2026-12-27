@@ -272,4 +272,47 @@ final class EngineCylinderRoughnessDiagnosticsPolicyTests: XCTestCase {
         XCTAssertEqual(cyl2.originKind, .communityApproved)
         XCTAssertTrue(result.misfire.cylinders.isEmpty)
     }
+
+    /// `analyze(sessions:)` がセッション跨ぎ失火カウンタ増分の誤加算とセッション間ギャップ汚染を防ぐことを検証します。
+    ///
+    /// 責務: 別セッションの初期カウンタ値が前セッション末より大きくても増分に合算せず、1.0 秒間隔の注記を維持することを確認します。
+    func testAnalyzeSessionsPreventsCrossSessionMisfireAccumulationAndGapPollution() throws {
+        let roughReq = OBDPIDRequest(service: 0x22, pid: 0x1141, header: 0x7E0)
+        let misfireReq = OBDPIDRequest(service: 0x22, pid: 0x1142, header: 0x7E0)
+        let roughKey = CanonicalMetricKey.cylinderRoughnessCyl1.rawValue
+        let misfireKey = CanonicalMetricKey.misfireCountCyl1.rawValue
+
+        let session1 = [
+            makeSample(sequence: 1, offsetSeconds: 0.0, request: roughReq, value: 1.0, canonicalMetricKey: roughKey),
+            makeSample(sequence: 2, offsetSeconds: 1.0, request: roughReq, value: 3.0, canonicalMetricKey: roughKey),
+            makeSample(sequence: 3, offsetSeconds: 0.0, request: misfireReq, value: 2.0, canonicalMetricKey: misfireKey),
+            makeSample(sequence: 4, offsetSeconds: 1.0, request: misfireReq, value: 5.0, canonicalMetricKey: misfireKey)
+        ]
+        // 3時間後の別セッション: 失火カウンタは 10 -> 12（セッション内増分 2 のみ、前セッション末 5 からの +5 は加算しない）
+        let session2 = [
+            makeSample(sequence: 5, offsetSeconds: 10_800.0, request: roughReq, value: 2.0, canonicalMetricKey: roughKey),
+            makeSample(sequence: 6, offsetSeconds: 10_801.0, request: roughReq, value: 4.0, canonicalMetricKey: roughKey),
+            makeSample(sequence: 7, offsetSeconds: 10_800.0, request: misfireReq, value: 10.0, canonicalMetricKey: misfireKey),
+            makeSample(sequence: 8, offsetSeconds: 10_801.0, request: misfireReq, value: 12.0, canonicalMetricKey: misfireKey)
+        ]
+
+        let emptyResult = policy.analyze(sessions: [])
+        XCTAssertFalse(emptyResult.hasAnyObservedData)
+
+        let multiResult = policy.analyze(sessions: [session1, session2])
+        let cyl1Misfire = try XCTUnwrap(multiResult.misfire.observation(for: .cylinder1))
+        XCTAssertEqual(cyl1Misfire.sessionIncrement, 5.0, accuracy: 1e-9)
+        XCTAssertEqual(cyl1Misfire.latestValue, 12.0, accuracy: 1e-9)
+        XCTAssertEqual(cyl1Misfire.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(multiResult.misfire.totalSessionIncrement), 5.0, accuracy: 1e-9)
+        XCTAssertTrue(cyl1Misfire.evidence.limitations.contains(where: { $0.contains("約 1.0 秒") }))
+
+        let cyl1Roughness = try XCTUnwrap(multiResult.roughness.observation(for: .cylinder1))
+        XCTAssertEqual(cyl1Roughness.sampleCount, 4)
+        XCTAssertEqual(cyl1Roughness.medianGapSeconds ?? -1, 1.0, accuracy: 1e-9)
+        XCTAssertTrue(cyl1Roughness.evidence.limitations.contains(where: { $0.contains("約 1.0 秒") }))
+
+        // 単一配列の analyze(samples:) は analyze(sessions: [samples]) と一致する（後方互換）
+        XCTAssertEqual(policy.analyze(samples: session1), policy.analyze(sessions: [session1]))
+    }
 }
