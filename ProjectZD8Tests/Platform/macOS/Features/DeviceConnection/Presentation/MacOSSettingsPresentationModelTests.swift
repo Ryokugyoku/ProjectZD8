@@ -31,15 +31,16 @@ final class MacOSSettingsPresentationModelTests: XCTestCase {
         XCTAssertNil(model.state.inspectedAdapter)
     }
 
-    /// 「設定しない」で既存のプライマリー設定を維持することを検証します。
+    /// 「設定しない」で既存のプライマリー設定と候補一覧を維持し詳細表示だけ閉じることを検証します。
     ///
-    /// 責務: 候補の設定中止が既存のプライマリーアダプターを変更しないことを確認します。
+    /// 責務: 候補の設定中止が既存のプライマリーアダプターと候補一覧を変更せず詳細表示と競合フラグだけ閉じることを確認します。
     func testDecliningCandidatePreservesExistingPrimaryAdapter() {
         let existing = makeAdapter(id: "existing", name: "Existing")
         var state = MacOSSettingsState()
         state.selectedAdapters[.primary] = existing
         state.presentedAdapterSlot = .primary
         state.inspectedAdapter = makeAdapter(id: "candidate", name: "Candidate")
+        state.hasAdapterAssignmentConflict = true
         let model = makeModel(
             state: state,
             discoveryPort: SettingsAdapterDiscoveryPortFake(adapters: [])
@@ -48,7 +49,9 @@ final class MacOSSettingsPresentationModelTests: XCTestCase {
         model.send(.inspectedAdapterDeclined)
 
         XCTAssertEqual(model.state.selectedAdapters[.primary], existing)
-        XCTAssertNil(model.state.presentedAdapterSlot)
+        XCTAssertEqual(model.state.presentedAdapterSlot, .primary)
+        XCTAssertNil(model.state.inspectedAdapter)
+        XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
     }
 
     /// Bluetooth探索中でも選択モーダルをキャンセルできることを検証します。

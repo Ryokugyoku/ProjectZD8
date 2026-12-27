@@ -7,9 +7,6 @@ struct IOSAppShellView: View {
     /// iOSシェルが現在表示している遷移先です。
     @State private var selectedDestination: IOSAppShellDestination = .home
 
-    /// 設定シートの表示状態です。
-    @State private var isSettingsPresented = false
-
     /// AppShell 全体で共有する選択中車両 ID です。
     @State private var selectedVehicleID: VehicleID?
 
@@ -239,7 +236,10 @@ struct IOSAppShellView: View {
             syncMaintenanceSelectionIfAllowed()
             analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
         }
-        .sheet(isPresented: $isSettingsPresented) {
+        .sheet(isPresented: Binding(
+            get: { settingsModel.state.isSettingsPresented },
+            set: { if !$0 { settingsModel.send(.settingsDismissed) } }
+        )) {
             settingsSheetContent
         }
         .modifier(
@@ -284,7 +284,7 @@ struct IOSAppShellView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
-                        isSettingsPresented = false
+                        settingsModel.send(.settingsDismissed)
                     } label: {
                         Image(systemName: "xmark")
                     }
@@ -352,7 +352,7 @@ struct IOSAppShellView: View {
             sendVehicleUnknownSessionWarningAction: { vehicleUnknownSessionModel.send(.warningActionSelected($0)) },
             historyNavigationState: $historyNavigationState,
             selectedVehicleID: $selectedVehicleID,
-            openSettings: { isSettingsPresented = true },
+            openSettings: { settingsModel.send(.settingsOpened(.manual)) },
             openAnalysisHub: openAnalysisHub(for:),
             drivingKPIState: connectionSessionDrivingKPIModel?.state ?? ConnectionSessionDrivingKPIState(),
             sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) },
@@ -486,8 +486,7 @@ struct IOSAppShellView: View {
     private func handleHomeAction(_ action: IOSHomeAction) {
         switch action {
         case .adapterSetupRequested:
-            isSettingsPresented = true
-            settingsModel.send(.adapterAttentionRequested)
+            settingsModel.send(.settingsOpened(.homeAdapterSetup))
         case let .vehicleConnectionRequested(endpoint):
             startVehicleConnection.execute(endpoint: endpoint)
         case .vehicleDisconnectionRequested:

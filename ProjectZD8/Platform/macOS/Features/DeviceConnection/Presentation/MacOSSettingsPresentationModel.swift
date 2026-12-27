@@ -54,10 +54,10 @@ final class MacOSSettingsPresentationModel {
             state.hasAdapterAssignmentConflict = false
         case .inspectedAdapterConfirmed:
             confirmInspectedAdapter()
-        case .inspectedAdapterDeclined, .adapterSelectionCancelled:
+        case .inspectedAdapterDeclined, .adapterDetailsDismissed:
+            dismissInspectedAdapterDetails()
+        case .adapterSelectionCancelled:
             closeAdapterSelection()
-        case .adapterDetailsDismissed:
-            state.inspectedAdapter = nil
         case .adapterAttentionRequested:
             state.adapterAttentionSequence &+= 1
         case let .adapterAttentionConsumed(sequence):
@@ -178,6 +178,14 @@ final class MacOSSettingsPresentationModel {
         state.inspectedAdapter = nil
         state.hasAdapterAssignmentConflict = false
         state.presentedAdapterSlot = nil
+    }
+
+    /// 接続情報の詳細表示だけを閉じ、候補一覧と探索状態を維持します。
+    ///
+    /// 責務: 詳細シート閉鎖時に選択候補と役割競合フラグだけを解除して候補一覧へ戻します。
+    private func dismissInspectedAdapterDetails() {
+        state.inspectedAdapter = nil
+        state.hasAdapterAssignmentConflict = false
     }
 }
 #endif

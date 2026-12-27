@@ -127,24 +127,27 @@ struct MacOSPIDExplorerSubmissionSheet: View {
                 .font(DesignTypographyTokens.caption.weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textSecondary)
             if let score = reliabilityScore {
-                let pct = Int((score.normalizedScore * 100).rounded())
-                let failPct = Int((score.failureRate * 100).rounded())
+                let summary = PIDExplorerDisplayFormatting.reliabilityMetricsSummary(for: score)
+                let tint = reliabilityToneColor(for: summary.tone)
                 HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.sm) {
-                    Text(verbatim: "\(pct)%")
+                    Text(verbatim: summary.scorePercentText)
                         .font(DesignTypographyTokens.kpiValue)
-                        .foregroundStyle(DesignColorTokens.accentCyan)
+                        .foregroundStyle(tint)
                     DesignStatusCapsuleBadge(
-                        titleKey: MacOSPIDExplorerPresentation.reliabilityGradeKey(for: score.grade),
-                        foregroundColor: DesignColorTokens.accentCyan,
-                        backgroundColor: DesignColorTokens.accentCyan.opacity(0.12)
+                        titleKey: summary.gradeKey,
+                        foregroundColor: tint,
+                        backgroundColor: tint.opacity(0.14)
                     )
                 }
-                let metricsLine = "n=\(score.totalObservedSampleCount) · "
-                    + "reporters=\(score.uniqueReporterCount) · "
-                    + "fail=\(failPct)% · ref=\(score.referenceMeterVerifiedCount)"
-                Text(verbatim: metricsLine)
-                    .designNumericFont(DesignTypographyTokens.caption.monospaced())
-                    .foregroundStyle(DesignColorTokens.textSecondary)
+                let samples = summary.totalSampleCount
+                let reporters = summary.uniqueReporterCount
+                let failText = summary.failurePercentText
+                let verified = summary.referenceVerifiedCount
+                Text(
+                    "pid_explorer.reliability.metrics_summary \(samples) \(reporters) \(failText) \(verified)"
+                )
+                .designNumericFont(DesignTypographyTokens.caption.monospaced())
+                .foregroundStyle(DesignColorTokens.textSecondary)
             } else {
                 Text("pid_explorer.reliability_grade.insufficient")
                     .font(DesignTypographyTokens.caption)
@@ -163,6 +166,18 @@ struct MacOSPIDExplorerSubmissionSheet: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.md))
         .accessibilityIdentifier("macos-pid-explorer-sheet-reliability-card")
+    }
+
+    /// 信頼性トーンに対応する配色トークンを返します。
+    ///
+    /// 責務: iOS 版基準に準拠した 4 段階の信頼性評価色を返します。
+    private func reliabilityToneColor(for tone: PIDExplorerDisplayFormatting.ReliabilityTone) -> Color {
+        switch tone {
+        case .healthyGreen: DesignColorTokens.connectedGreen
+        case .accentCyan: DesignColorTokens.accentCyan
+        case .warningOrange: DesignColorTokens.warningPeakOrange
+        case .neutral: DesignColorTokens.textSecondary
+        }
     }
 
     /// アカウント削除時の匿名技術データ維持・個人紐付け消去注記を表示します。

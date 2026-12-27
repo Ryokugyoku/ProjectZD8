@@ -290,4 +290,93 @@ final class VehicleProfileEditingFlowTests: XCTestCase {
         XCTAssertNil(cleared.identificationFailureStage)
         XCTAssertNil(cleared.editingSessionID)
     }
+
+    /// `photoDataSelected` の有効データ反映・失敗ガード・永続化中無視を検証します。
+    ///
+    /// 責務: 編集中のみ受け付け、空データや 20 MB 超過では `editorFailureKey` を設定し、有効データ時は写真と `photoRevision` を更新することを確認します。
+    func testPhotoDataSelectedValidationAndGuards() throws {
+        let validBytes = Data([0xFF, 0xD8, 0xFF, 0xE0])
+        // 非編集時は無視
+        XCTAssertEqual(applied(.photoDataSelected(validBytes), to: VehicleManagementState()), VehicleManagementState())
+
+        var editing = applied(.manualRegistrationRequested, to: VehicleManagementState())
+        let rev0 = editing.photoRevision
+
+        // 保存中・削除中は無視
+        var saving = editing
+        saving.isSaving = true
+        XCTAssertEqual(applied(.photoDataSelected(validBytes), to: saving), saving)
+        var deleting = editing
+        deleting.isDeleting = true
+        XCTAssertEqual(applied(.photoDataSelected(validBytes), to: deleting), deleting)
+
+        // 空データは失敗キー設定（photoData・photoRevision は不変）
+        let afterEmpty = applied(.photoDataSelected(Data()), to: editing)
+        XCTAssertEqual(afterEmpty.editorFailureKey, "garage.error.photo")
+        XCTAssertNil(afterEmpty.editingVehicle?.photoData)
+        XCTAssertEqual(afterEmpty.photoRevision, rev0)
+
+        // 上限超過データ（20 MB + 1 byte）も失敗キー設定
+        let oversized = Data(repeating: 0x01, count: VehicleProfileEditingFlow.maximumPhotoByteCount + 1)
+        let afterOversized = applied(.photoDataSelected(oversized), to: editing)
+        XCTAssertEqual(afterOversized.editorFailureKey, "garage.error.photo")
+        XCTAssertNil(afterOversized.editingVehicle?.photoData)
+        XCTAssertEqual(afterOversized.photoRevision, rev0)
+
+        // 有効データ時は写真反映・photoRevision 更新・既存 editorFailureKey クリア
+        editing.editorFailureKey = "garage.error.photo"
+        let afterValid = applied(.photoDataSelected(validBytes), to: editing)
+        XCTAssertEqual(afterValid.editingVehicle?.photoData, validBytes)
+        XCTAssertEqual(afterValid.photoRevision, rev0 &+ 1)
+        XCTAssertNil(afterValid.editorFailureKey)
+
+        // 上限ちょうど（20 MB）は許容される
+        XCTAssertTrue(
+            VehicleProfileEditingFlow.isValidPhotoData(
+                Data(repeating: 0x02, count: VehicleProfileEditingFlow.maximumPhotoByteCount)
+            )
+        )
+    }
+
+    /// 既存車両の編集中に `photoDataSelected` の最小/最大境界値適用と失敗時の既存写真保持を検証します。
+    ///
+    /// 責務: 1 バイト・20 MB ちょうどの写真データが反映され、空・上限超過時は既存写真と `photoRevision` が保たれることを確認します。
+    func testPhotoDataSelectedExactBoundaryAndPreservesExistingPhotoOnFailure() throws {
+        let initialPhoto = Data([0x01, 0x02, 0x03])
+        var existing = VehicleProfile(vin: "VIN-EXIST", name: "BRZ")
+        existing.photoData = initialPhoto
+        var base = VehicleManagementState()
+        base.vehicles = [existing]
+
+        var editing = applied(.editRequested(existing.id), to: base)
+        XCTAssertEqual(editing.phase, .editing)
+        let revAfterEditStart = editing.photoRevision
+
+        // 空データ・20 MB + 1 バイト失敗時は既存の photoData と photoRevision を消さない
+        let failedEmpty = applied(.photoDataSelected(Data()), to: editing)
+        XCTAssertEqual(failedEmpty.editorFailureKey, "garage.error.photo")
+        XCTAssertEqual(failedEmpty.editingVehicle?.photoData, initialPhoto)
+        XCTAssertEqual(failedEmpty.photoRevision, revAfterEditStart)
+
+        let oversized = Data(repeating: 0x04, count: VehicleProfileEditingFlow.maximumPhotoByteCount + 1)
+        let failedOversized = applied(.photoDataSelected(oversized), to: editing)
+        XCTAssertEqual(failedOversized.editorFailureKey, "garage.error.photo")
+        XCTAssertEqual(failedOversized.editingVehicle?.photoData, initialPhoto)
+        XCTAssertEqual(failedOversized.photoRevision, revAfterEditStart)
+
+        // 最小有効サイズ（1 バイト）で上書きできる
+        let oneByte = Data([0x09])
+        editing.editorFailureKey = "garage.error.photo"
+        let afterOneByte = applied(.photoDataSelected(oneByte), to: editing)
+        XCTAssertEqual(afterOneByte.editingVehicle?.photoData, oneByte)
+        XCTAssertEqual(afterOneByte.photoRevision, revAfterEditStart &+ 1)
+        XCTAssertNil(afterOneByte.editorFailureKey)
+
+        // 上限ちょうど（20 MB）もアクション適用でそのまま反映される
+        let exactLimit = Data(repeating: 0x0A, count: VehicleProfileEditingFlow.maximumPhotoByteCount)
+        let afterExactLimit = applied(.photoDataSelected(exactLimit), to: afterOneByte)
+        XCTAssertEqual(afterExactLimit.editingVehicle?.photoData?.count, VehicleProfileEditingFlow.maximumPhotoByteCount)
+        XCTAssertEqual(afterExactLimit.photoRevision, revAfterEditStart &+ 2)
+        XCTAssertNil(afterExactLimit.editorFailureKey)
+    }
 }

@@ -16,6 +16,9 @@ struct MacOSAdapterConnectionDetailView: View {
     /// 現在のウインドウサイズに対応する表示寸法です。
     let metrics: MacOSAppShellMetrics
 
+    /// 現在適用中のロケールです。
+    @Environment(\.locale) private var locale
+
     /// 候補の完全な識別情報と設定判断操作を提供します。
     ///
     /// 責務: 1件のアダプター候補について省略されていない接続情報と設定判断を描画します。
@@ -38,9 +41,9 @@ struct MacOSAdapterConnectionDetailView: View {
             }
 
             VStack(spacing: 0) {
-                detailRow("settings.adapter.details.transport", value: adapter.transportMode.detailTitle)
-                detailRow("settings.adapter.details.manufacturer", value: adapter.manufacturerName ?? String(localized: "settings.adapter.details.unknown"))
-                detailRow("settings.adapter.details.product", value: adapter.productName ?? String(localized: "settings.adapter.details.unknown"))
+                detailRow("settings.adapter.details.transport", value: Self.transportTitle(for: adapter.transportMode, locale: locale))
+                detailRow("settings.adapter.details.manufacturer", value: adapter.manufacturerName ?? Self.unknownText(locale: locale))
+                detailRow("settings.adapter.details.product", value: adapter.productName ?? Self.unknownText(locale: locale))
                 detailRow("settings.adapter.details.identifier", value: adapter.systemIdentifier, monospaced: true)
 
                 if let serialNumber = adapter.serialNumber {
@@ -124,17 +127,29 @@ struct MacOSAdapterConnectionDetailView: View {
             Divider().opacity(0.5)
         }
     }
-}
 
-/// 接続情報モーダルで使う接続方式名称を提供します。
-private extension AdapterTransportMode {
-    /// 接続方式の詳細表示用名称です。
-    var detailTitle: String {
-        switch self {
+    /// アダプター情報が不明な場合の表示文言を指定ロケールで返します。
+    ///
+    /// 責務: 製造元や製品名が取得できない項目に表示する不明ラベルを、指定ロケールで解決します。
+    /// - Parameter locale: 文字列解決に適用するロケール。
+    /// - Returns: ローカライズされた不明表示文字列。
+    nonisolated static func unknownText(locale: Locale) -> String {
+        String(localized: LocalizedStringResource("settings.adapter.details.unknown", locale: locale))
+    }
+
+    /// 接続方式の表示名称を指定ロケールで返します。
+    ///
+    /// 責務: アダプターの接続方式に対応する名称を、指定ロケールで解決します。
+    /// - Parameters:
+    ///   - mode: 表示対象のアダプター接続方式。
+    ///   - locale: 文字列解決に適用するロケール。
+    /// - Returns: ローカライズされた接続方式名称。
+    nonisolated static func transportTitle(for mode: AdapterTransportMode, locale: Locale) -> String {
+        switch mode {
         case .usb:
-            String(localized: "settings.adapter.transport.usb")
+            String(localized: LocalizedStringResource("settings.adapter.transport.usb", locale: locale))
         case .bluetooth:
-            String(localized: "settings.adapter.transport.bluetooth")
+            String(localized: LocalizedStringResource("settings.adapter.transport.bluetooth", locale: locale))
         }
     }
 }

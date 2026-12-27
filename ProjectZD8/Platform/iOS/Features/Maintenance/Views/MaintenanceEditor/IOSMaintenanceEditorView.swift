@@ -72,6 +72,7 @@ struct IOSMaintenanceEditorView: View {
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
+        .iosKeyboardDoneToolbar()
     }
 
     /// 保存・削除・写真取込失敗時にエディタ先頭へ表示するインラインエラーバナーセクションです。

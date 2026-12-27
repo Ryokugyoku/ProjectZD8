@@ -3,7 +3,7 @@ import SwiftUI
 import ZD8Domain
 
 /// iPhone で登録車両の一覧・サマリー・新規追加・編集・PID 設定導線を表示します。
-struct IOSGarageView: View {
+struct IOSGarageView<WarningHeader: View>: View {
     /// 親 View から引き継ぐ現在のロケールです。
     @Environment(\.locale) private var locale
     /// 削除確認中の車両です。
@@ -26,10 +26,22 @@ struct IOSGarageView: View {
     let pidExplorer: PIDExplorerModel?
     /// 探索画面のセッション Hex 抽出で参照可能な接続セッション一覧です。
     let availableSessions: [ConnectionSession]
+    /// スクロール領域先頭に差し込む警告ヘッダーです。
+    private let warningHeader: WarningHeader
 
-    /// 車両管理状態と実験 PID・接続状態の中継引数を指定して iOS Garage 画面を生成します。
+    /// 車両管理状態、実験 PID・接続状態の中継引数、警告ヘッダーを指定して iOS Garage 画面を生成します。
     ///
-    /// 責務: 既存 AppShell 呼び出し互換を保ちながら、PID 設定シート向けの実験表示・接続中状態・探索モデルを受け取ります。
+    /// 責務: AppShell から渡される車両管理状態・PID 設定シート向け引数・警告ヘッダースロットを受け取ります。
+    /// - Parameters:
+    ///   - state: 車両管理状態。
+    ///   - send: 車両管理操作の通知先。
+    ///   - onOpenAnalysisHub: 指定車両の全体解析ハブを開くコールバック。
+    ///   - showsExperimentalPIDs: 実験的／検証 PID を PID 設定一覧へ表示するかどうか。
+    ///   - isConnectionActive: 現在接続または走行記録が進行中かどうか。
+    ///   - changeShowsExperimentalPIDs: 実験的／検証 PID 表示設定の変更通知クロージャ。
+    ///   - pidExplorer: 独自 PID 探索・数式ラボ・コミュニティ共有モデル。
+    ///   - availableSessions: 探索画面で参照可能な接続セッション一覧。
+    ///   - warningHeader: スクロール先頭に差し込む警告カード群。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
@@ -38,7 +50,8 @@ struct IOSGarageView: View {
         isConnectionActive: Bool = false,
         changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
         pidExplorer: PIDExplorerModel? = nil,
-        availableSessions: [ConnectionSession] = []
+        availableSessions: [ConnectionSession] = [],
+        @ViewBuilder warningHeader: () -> WarningHeader
     ) {
         self.state = state
         self.send = send
@@ -48,6 +61,7 @@ struct IOSGarageView: View {
         self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
         self.pidExplorer = pidExplorer
         self.availableSessions = availableSessions
+        self.warningHeader = warningHeader()
     }
 
     /// 登録車両一覧を表示します。
@@ -65,6 +79,7 @@ struct IOSGarageView: View {
         )
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+                warningHeader
                 IOSGarageStatusBanner(state: state, send: send)
                 IOSGarageSummarySection(metrics: summaryMetrics)
                 vehicleListSection
@@ -255,6 +270,43 @@ struct IOSGarageView: View {
         Binding(
             get: { deletionCandidate != nil },
             set: { if !$0 { deletionCandidate = nil } }
+        )
+    }
+}
+
+extension IOSGarageView where WarningHeader == EmptyView {
+    /// 警告ヘッダーを省略して iOS Garage 画面を生成する互換イニシャライザです。
+    ///
+    /// 責務: 既存呼び出し元向けに警告ヘッダーを `EmptyView` として主イニシャライザへ委譲します。
+    /// - Parameters:
+    ///   - state: 車両管理状態。
+    ///   - send: 車両管理操作の通知先。
+    ///   - onOpenAnalysisHub: 指定車両の全体解析ハブを開くコールバック。
+    ///   - showsExperimentalPIDs: 実験的／検証 PID を PID 設定一覧へ表示するかどうか。
+    ///   - isConnectionActive: 現在接続または走行記録が進行中かどうか。
+    ///   - changeShowsExperimentalPIDs: 実験的／検証 PID 表示設定の変更通知クロージャ。
+    ///   - pidExplorer: 独自 PID 探索・数式ラボ・コミュニティ共有モデル。
+    ///   - availableSessions: 探索画面で参照可能な接続セッション一覧。
+    init(
+        state: VehicleManagementState,
+        send: @escaping (VehicleManagementAction) -> Void,
+        onOpenAnalysisHub: @escaping (VehicleID) -> Void,
+        showsExperimentalPIDs: Bool = false,
+        isConnectionActive: Bool = false,
+        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
+        pidExplorer: PIDExplorerModel? = nil,
+        availableSessions: [ConnectionSession] = []
+    ) {
+        self.init(
+            state: state,
+            send: send,
+            onOpenAnalysisHub: onOpenAnalysisHub,
+            showsExperimentalPIDs: showsExperimentalPIDs,
+            isConnectionActive: isConnectionActive,
+            changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
+            pidExplorer: pidExplorer,
+            availableSessions: availableSessions,
+            warningHeader: { EmptyView() }
         )
     }
 }

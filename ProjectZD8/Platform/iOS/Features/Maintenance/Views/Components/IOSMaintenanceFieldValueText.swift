@@ -4,6 +4,8 @@ import ZD8Domain
 
 /// 部品別履歴などで、項目の値を読み取り専用のテキストで表示します。
 struct IOSMaintenanceFieldValueText: View {
+    /// アプリ内言語設定から注入される現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する項目の要約です。
     let entry: MaintenanceFieldValueSummaryEntry
 
@@ -17,10 +19,22 @@ struct IOSMaintenanceFieldValueText: View {
         case let .number(number):
             numberText(number)
         case .choice, .choices:
-            Text(entry.optionLocalizationKeys.map { String(localized: String.LocalizationValue($0)) }.joined(separator: " / "))
+            Text(Self.formattedChoices(keys: entry.optionLocalizationKeys, locale: locale))
         case let .flag(flag):
             Image(systemName: flag ? "checkmark.circle.fill" : "circle")
         }
+    }
+
+    /// 選択肢のローカライズキーを指定されたロケールで翻訳し、スラッシュ区切りで結合します。
+    ///
+    /// 責務: 選択肢キー配列を `locale` に従ってローカライズし、` / ` 区切りの表示文字列を返します。
+    /// - Parameters:
+    ///   - keys: ローカライズキーの配列。
+    ///   - locale: 適用するロケール。
+    /// - Returns: 結合された表示文字列。
+    nonisolated static func formattedChoices(keys: [String], locale: Locale) -> String {
+        keys.map { String(localized: LocalizedStringResource(String.LocalizationValue($0), locale: locale)) }
+            .joined(separator: " / ")
     }
 
     /// 数値と、あれば単位をつないだテキストです。

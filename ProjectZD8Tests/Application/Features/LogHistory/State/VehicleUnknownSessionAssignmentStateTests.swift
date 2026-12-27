@@ -27,7 +27,7 @@ final class VehicleUnknownSessionAssignmentStateTests: XCTestCase {
         )
     }
 
-    /// 既定の状態は非表示・候補なし・選択なし・失敗なしです。
+    /// 既定の状態は非表示・候補なし・選択なし・失敗なし・登録退避なしです。
     ///
     /// 責務: 初期値を確認します。
     func testDefaultState() {
@@ -37,6 +37,7 @@ final class VehicleUnknownSessionAssignmentStateTests: XCTestCase {
         XCTAssertEqual(state.selectedSessionIDs, [])
         XCTAssertNil(state.selectedVehicleID)
         XCTAssertNil(state.failureKey)
+        XCTAssertEqual(state.registrationFlowPhase, .idle)
     }
 
     /// ログを1件以上選び、選んだ車両が候補にある時だけ紐付けられます。
@@ -77,5 +78,15 @@ final class VehicleUnknownSessionAssignmentStateTests: XCTestCase {
         XCTAssertEqual(state.noVehicleMessageKey(among: []), "vehicle_unknown.assignment.no_vehicles")
         XCTAssertNil(state.noVehicleMessageKey(among: [F.vehicle]))
         XCTAssertNil(state.noVehicleMessageKey(among: [F.vehicle, F.otherVehicle]))
+    }
+
+    /// 候補の車両が無い時だけ、車両登録ボタンのタイトルキーを返します。
+    ///
+    /// 責務: 候補0台で登録ボタンキー、1台・複数台で `nil` であることを確認します。
+    func testRegisterVehicleButtonTitleKey() {
+        let state = VehicleUnknownSessionAssignmentState()
+        XCTAssertEqual(state.registerVehicleButtonTitleKey(among: []), "vehicle_unknown.assignment.register_vehicle")
+        XCTAssertNil(state.registerVehicleButtonTitleKey(among: [F.vehicle]))
+        XCTAssertNil(state.registerVehicleButtonTitleKey(among: [F.vehicle, F.otherVehicle]))
     }
 }

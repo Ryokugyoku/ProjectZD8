@@ -95,9 +95,9 @@ final class IOSSettingsPresentationModelSignOutAndActionsTests: XCTestCase {
         XCTAssertTrue(missingSlotModel.state.selectedAdapters.isEmpty)
     }
 
-    /// 候補再選択で競合フラグを解除し、詳細閉鎖では確認中候補だけを消去することを検証します。
+    /// 候補再選択と詳細閉鎖（スワイプ／辞退）で確認中候補と競合フラグだけを解除し候補一覧を維持することを検証します。
     ///
-    /// 責務: `.adapterCandidateSelected` と `.adapterDetailsDismissed` が選択モーダル状態を正しく維持・更新することを確認します。
+    /// 責務: `.adapterCandidateSelected`・`.adapterDetailsDismissed`・`.inspectedAdapterDeclined` が候補一覧を維持しつつ安全に詳細状態を閉じることを確認します。
     func testCandidateSelectedClearsConflictAndDetailsDismissedKeepsSlot() {
         let other = makeAdapter(id: "other", name: "Other")
         var state = IOSSettingsState()
@@ -113,40 +113,70 @@ final class IOSSettingsPresentationModelSignOutAndActionsTests: XCTestCase {
         XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
         XCTAssertEqual(model.state.presentedAdapterSlot, .secondary)
 
+        model.state.hasAdapterAssignmentConflict = true
+        model.send(.adapterDetailsDismissed)
+        XCTAssertNil(model.state.inspectedAdapter)
+        XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
+        XCTAssertEqual(model.state.presentedAdapterSlot, .secondary)
+
+        model.send(.inspectedAdapterDeclined)
         model.send(.adapterDetailsDismissed)
         XCTAssertNil(model.state.inspectedAdapter)
         XCTAssertEqual(model.state.presentedAdapterSlot, .secondary)
     }
 
-    /// 候補辞退と選択キャンセルの双方で進行中探索を停止しモーダル関連状態をすべて閉じることを検証します。
+    /// 詳細シートの「設定しない」押下時は詳細表示だけ閉じ、候補一覧と進行中探索を維持したまま別候補を確定できることを検証します。
     ///
-    /// 責務: `.inspectedAdapterDeclined` と `.adapterSelectionCancelled` が `closeAdapterSelection()` を通じて探索をキャンセルすることを確認します。
-    func testDeclinedAndCancelledCancelDiscoveryAndClearSelectionState() async {
-        let candidate = makeAdapter(id: "c1", name: "C1")
+    /// 責務: `.inspectedAdapterDeclined` が `dismissInspectedAdapterDetails()` を通じて探索を継続し再選択を許可することを確認します。
+    func testInspectedAdapterDeclinedKeepsSelectionSheetAndContinuesDiscovery() async {
+        let first = makeAdapter(id: "c1", name: "C1")
+        let second = makeAdapter(id: "c2", name: "C2")
         let discoveryPort = ControlledSignOutIOSDiscoveryPortFake()
         let model = makeModel(discoveryPort: discoveryPort)
 
         model.send(.adapterSelectionRequested(.primary))
         await waitForRequestCount(1, in: discoveryPort)
-        model.send(.adapterCandidateSelected(candidate))
+        model.send(.adapterCandidateSelected(first))
         model.state.hasAdapterAssignmentConflict = true
         model.send(.inspectedAdapterDeclined)
+        await Task.yield()
+
+        XCTAssertTrue(discoveryPort.cancelledRequestIndices.isEmpty)
+        XCTAssertEqual(model.state.presentedAdapterSlot, .primary)
+        XCTAssertNil(model.state.inspectedAdapter)
+        XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
+        XCTAssertEqual(model.state.bluetoothDiscoveryStatus, .searching)
+
+        discoveryPort.complete(at: 0, with: [first, second])
+        await waitForDiscovery(in: model)
+        XCTAssertEqual(model.state.discoveredAdapters, [first, second])
+
+        model.send(.adapterCandidateSelected(second))
+        model.send(.inspectedAdapterConfirmed)
+        XCTAssertEqual(model.state.selectedAdapters[.primary], second)
+        XCTAssertNil(model.state.presentedAdapterSlot)
+        XCTAssertNil(model.state.inspectedAdapter)
+    }
+
+    /// 候補一覧のキャンセル時のみ進行中探索を停止しモーダル関連状態をすべて閉じることを検証します。
+    ///
+    /// 責務: `.adapterSelectionCancelled` が `closeAdapterSelection()` を通じて探索をキャンセルすることを確認します。
+    func testAdapterSelectionCancelledStopsDiscoveryAndClearsSelectionState() async {
+        let candidate = makeAdapter(id: "c1", name: "C1")
+        let discoveryPort = ControlledSignOutIOSDiscoveryPortFake()
+        let model = makeModel(discoveryPort: discoveryPort)
+
+        model.send(.adapterSelectionRequested(.secondary))
+        await waitForRequestCount(1, in: discoveryPort)
+        model.send(.adapterCandidateSelected(candidate))
+        model.state.hasAdapterAssignmentConflict = true
+        model.send(.adapterSelectionCancelled)
         await waitForCancelledCount(1, in: discoveryPort)
 
         XCTAssertEqual(discoveryPort.cancelledRequestIndices, [0])
         XCTAssertNil(model.state.presentedAdapterSlot)
         XCTAssertNil(model.state.inspectedAdapter)
         XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
-
-        model.send(.adapterSelectionRequested(.secondary))
-        await waitForRequestCount(2, in: discoveryPort)
-        model.send(.adapterCandidateSelected(candidate))
-        model.send(.adapterSelectionCancelled)
-        await waitForCancelledCount(2, in: discoveryPort)
-
-        XCTAssertEqual(discoveryPort.cancelledRequestIndices, [0, 1])
-        XCTAssertNil(model.state.presentedAdapterSlot)
-        XCTAssertNil(model.state.inspectedAdapter)
     }
 
     /// 注目要求番号の境界（初期0・不一致番号・一致番号）で消費判定が正しく動作することを検証します。

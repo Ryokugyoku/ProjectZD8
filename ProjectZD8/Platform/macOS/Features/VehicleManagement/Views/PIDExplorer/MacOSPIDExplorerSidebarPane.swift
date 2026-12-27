@@ -15,6 +15,9 @@ struct MacOSPIDExplorerSidebarPane: View {
     /// 操作送出先です。
     let send: (PIDExplorerAction) -> Void
 
+    /// 現在適用中のロケールです。
+    @Environment(\.locale) private var locale
+
     @State private var isConstantValuesExpanded = false
     @State private var isManualTargetExpanded = false
     @State private var manualService: UInt8 = 0x22
@@ -58,7 +61,7 @@ struct MacOSPIDExplorerSidebarPane: View {
 
             HStack(spacing: DesignSpacingTokens.sm) {
                 Image(systemName: "magnifyingglass").font(DesignTypographyTokens.footnote).foregroundStyle(DesignColorTokens.textSecondary)
-                TextField("garage.pid_settings.search", text: $searchQuery).textFieldStyle(.plain).font(DesignTypographyTokens.subheadline)
+                TextField("pid_explorer.sidebar.search", text: $searchQuery).textFieldStyle(.plain).font(DesignTypographyTokens.subheadline)
                 if !searchQuery.isEmpty {
                     Button { searchQuery = "" } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(DesignColorTokens.textTertiary)
@@ -72,7 +75,7 @@ struct MacOSPIDExplorerSidebarPane: View {
             .overlay { shape.strokeBorder(DesignColorTokens.separatorSubtle, lineWidth: 1) }
 
             Toggle(isOn: Binding(get: { state.changedOnlyFilter }, set: { send(.changedOnlyFilterChanged($0)) })) {
-                Text(verbatim: "Δ > 1").designNumericFont(DesignTypographyTokens.caption.weight(.medium))
+                Text("pid_explorer.filter.changed_only").font(DesignTypographyTokens.caption.weight(.medium))
             }
             .toggleStyle(.checkbox)
             .tint(DesignColorTokens.accentCyan)
@@ -103,7 +106,7 @@ struct MacOSPIDExplorerSidebarPane: View {
                     .foregroundStyle(count >= limit ? DesignColorTokens.warningPeakOrange : DesignColorTokens.accentCyan)
                 Spacer(minLength: 0)
                 if count > 0 {
-                    Button("history.filter.reset") { send(.clearSamplingTargets) }
+                    Button("pid_explorer.action.clear_targets") { send(.clearSamplingTargets) }
                         .buttonStyle(.borderless)
                         .font(DesignTypographyTokens.caption)
                 }
@@ -148,11 +151,11 @@ struct MacOSPIDExplorerSidebarPane: View {
                     Text(verbatim: "22").tag(UInt8(0x22))
                 }
                 .labelsHidden().frame(width: 60)
-                TextField("", text: $manualPIDText, prompt: Text(verbatim: "PID"))
+                TextField("", text: $manualPIDText, prompt: Text("pid_explorer.field.pid_short"))
                     .textFieldStyle(.roundedBorder).font(.system(.caption, design: .monospaced))
-                TextField("", text: $manualHeaderText, prompt: Text(verbatim: "TX"))
+                TextField("", text: $manualHeaderText, prompt: Text("pid_explorer.field.tx_short"))
                     .textFieldStyle(.roundedBorder).font(.system(.caption, design: .monospaced)).frame(width: 56)
-                TextField("", text: $manualResponseHeaderText, prompt: Text(verbatim: "RX"))
+                TextField("", text: $manualResponseHeaderText, prompt: Text("pid_explorer.field.rx_short"))
                     .textFieldStyle(.roundedBorder).font(.system(.caption, design: .monospaced)).frame(width: 56)
                 Button { submitManualTarget() } label: {
                     Image(systemName: "plus.circle.fill").foregroundStyle(DesignColorTokens.accentCyan)
@@ -161,7 +164,9 @@ struct MacOSPIDExplorerSidebarPane: View {
             }
             .padding(.top, DesignSpacingTokens.xs)
         } label: {
-            Text("pid_explorer.toolbar.new_draft").font(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textSecondary)
+            Text("pid_explorer.discovery.manual_target_header")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
         }
     }
 
@@ -173,7 +178,7 @@ struct MacOSPIDExplorerSidebarPane: View {
                 set: { if let nextID = $0 { send(.extractSessionHex(sessionID: nextID)) } }
             )) {
                 ForEach(availableSessions) { session in
-                    Text(verbatim: session.startedAt.formatted(date: .abbreviated, time: .shortened))
+                    Text(verbatim: Self.formattedSessionDate(session.startedAt, locale: locale))
                         .designNumericFont(DesignTypographyTokens.caption)
                         .tag(Optional(session.id))
                 }
@@ -233,7 +238,7 @@ struct MacOSPIDExplorerSidebarPane: View {
         @ViewBuilder rowBuilder: @escaping (Item) -> Row
     ) -> some View {
         if changing.isEmpty && (state.changedOnlyFilter || constant.isEmpty) {
-            Text(searchQuery.isEmpty ? "garage.pid_settings.empty" : "garage.pid_settings.no_results")
+            Text(LocalizedStringKey(searchQuery.isEmpty ? "pid_explorer.sidebar.empty" : "pid_explorer.sidebar.no_results"))
                 .font(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textSecondary).padding(DesignSpacingTokens.sm)
         } else {
             ForEach(changing) { rowBuilder($0) }
@@ -243,7 +248,7 @@ struct MacOSPIDExplorerSidebarPane: View {
                         .padding(.top, DesignSpacingTokens.xs)
                 } label: {
                     HStack(spacing: DesignSpacingTokens.xs) {
-                        Text(verbatim: "Δ = 0").designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
+                        Text("pid_explorer.section.unchanged").font(DesignTypographyTokens.caption.weight(.semibold))
                         Text(verbatim: "(\(constant.count))").designNumericFont(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textSecondary)
                     }
                 }
@@ -255,7 +260,7 @@ struct MacOSPIDExplorerSidebarPane: View {
     /// データ元 3 種別のカタログ一覧セクションを描画します。
     private var catalogSection: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-            Text("pid_explorer.submission.column.definition_preview")
+            Text("pid_explorer.catalog.title")
                 .font(DesignTypographyTokens.caption.weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textSecondary)
                 .padding(.horizontal, DesignSpacingTokens.xs)
@@ -359,9 +364,10 @@ struct MacOSPIDExplorerSidebarPane: View {
                             .font(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textTertiary)
                     }
                     if let score = entry.reliabilityScore {
-                        Text(verbatim: "\(Int((score.normalizedScore * 100).rounded()))%")
+                        let summary = PIDExplorerDisplayFormatting.reliabilityMetricsSummary(for: score)
+                        Text(verbatim: summary.scorePercentText)
                             .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
-                            .foregroundStyle(DesignColorTokens.accentCyan)
+                            .foregroundStyle(reliabilityGradeColor(for: summary.tone))
                     }
                     Spacer(minLength: 0)
                 }
@@ -375,9 +381,21 @@ struct MacOSPIDExplorerSidebarPane: View {
         .contextMenu {
             Button("pid_explorer.report.submit") { send(.presentReliabilityReportSheet(entry.definition)) }
             if let custom = entry.customDefinition {
-                if custom.isDraft { Button("analysis.common.save") { send(.finalizeDraft(custom.id)) } }
-                Button("analysis.common.delete", role: .destructive) { send(.deleteCustomPID(custom.id)) }
+                if custom.isDraft { Button("pid_explorer.action.save") { send(.finalizeDraft(custom.id)) } }
+                Button("pid_explorer.action.delete_custom", role: .destructive) { send(.deleteCustomPID(custom.id)) }
             }
+        }
+    }
+
+    /// 信頼性トーンに対応する表示色を返します。
+    ///
+    /// 責務: iOS 版基準に準拠した 4 段階の信頼性評価色をカタログ行スコアへ適用します。
+    private func reliabilityGradeColor(for tone: PIDExplorerDisplayFormatting.ReliabilityTone) -> Color {
+        switch tone {
+        case .healthyGreen: DesignColorTokens.connectedGreen
+        case .accentCyan: DesignColorTokens.accentCyan
+        case .warningOrange: DesignColorTokens.warningPeakOrange
+        case .neutral: DesignColorTokens.textSecondary
         }
     }
 
@@ -434,6 +452,17 @@ struct MacOSPIDExplorerSidebarPane: View {
     /// 1pt の水平区切り線です。
     private var hairlineDivider: some View {
         Rectangle().fill(DesignColorTokens.separator).frame(height: 1)
+    }
+
+    /// セッション開始日時を指定ロケールの短縮書式で文字列化します。
+    ///
+    /// 責務: 過去セッション選択ピッカーに表示する開始日時を、指定ロケールの書式に合わせて整形します。
+    /// - Parameters:
+    ///   - date: 整形対象のセッション開始日時。
+    ///   - locale: 日時書式に適用するロケール。
+    /// - Returns: ロケールに応じた短縮日付・時刻文字列。
+    nonisolated static func formattedSessionDate(_ date: Date, locale: Locale) -> String {
+        date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))
     }
 }
 #endif

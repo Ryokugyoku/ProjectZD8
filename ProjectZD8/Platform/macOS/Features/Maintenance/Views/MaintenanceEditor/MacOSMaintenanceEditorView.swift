@@ -20,7 +20,14 @@ struct MacOSMaintenanceEditorView: View {
             }
         }
         .background(DesignColorTokens.backgroundGrouped)
-        .frame(width: MacOSMaintenanceMetrics.editorSheetWidth, height: MacOSMaintenanceMetrics.editorSheetHeight)
+        .frame(
+            minWidth: MacOSMaintenanceMetrics.editorSheetMinWidth,
+            idealWidth: MacOSMaintenanceMetrics.editorSheetIdealWidth,
+            maxWidth: MacOSMaintenanceMetrics.editorSheetMaxWidth,
+            minHeight: MacOSMaintenanceMetrics.editorSheetMinHeight,
+            idealHeight: MacOSMaintenanceMetrics.editorSheetIdealHeight,
+            maxHeight: MacOSMaintenanceMetrics.editorSheetMaxHeight
+        )
         .alert(
             Text(LocalizedStringKey(state.pendingConfirmation?.titleKey ?? "")),
             isPresented: confirmationPresented,

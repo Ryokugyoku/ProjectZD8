@@ -15,4 +15,10 @@ enum VehicleUnknownSessionAction: Equatable, Sendable {
     case vehicleSelected(VehicleID)
     /// 選んだログを、候補の車両のうち選んだ車両へ紐付けます。
     case assignRequested(vehicles: [VehicleProfile])
+    /// 登録済み車両が0台の時に車両の新規登録へ進みます。
+    case registerVehicleRequested
+    /// 紐付け画面を退避して車両登録モーダルを表示しました。
+    case vehicleRegistrationPresentationStarted
+    /// 車両登録モーダルを閉じ、最新の登録済み車両一覧で紐付け画面へ復帰します。
+    case vehicleRegistrationFinished(vehicles: [VehicleProfile])
 }

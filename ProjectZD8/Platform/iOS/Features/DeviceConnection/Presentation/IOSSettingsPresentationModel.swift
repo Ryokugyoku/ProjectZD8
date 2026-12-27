@@ -76,28 +76,10 @@ final class IOSSettingsPresentationModel {
     /// 責務: 1件のiOS設定操作を対応する表示状態遷移へ変換します。
     /// - Parameter action: 設定画面から通知された型付き操作。
     func send(_ action: IOSSettingsAction) {
-        switch action {
-        case let .adapterSelectionRequested(slot):
-            state.presentedAdapterSlot = slot
-            startBluetoothDiscovery()
-        case .bluetoothRefreshRequested:
-            startBluetoothDiscovery()
-        case let .adapterCandidateSelected(adapter):
-            state.inspectedAdapter = adapter
-            state.hasAdapterAssignmentConflict = false
-        case .inspectedAdapterConfirmed:
-            confirmInspectedAdapter()
-        case .inspectedAdapterDeclined, .adapterSelectionCancelled:
-            closeAdapterSelection()
-        case .adapterDetailsDismissed:
-            state.inspectedAdapter = nil
-        case .adapterAttentionRequested:
-            state.adapterAttentionSequence &+= 1
-        case let .adapterAttentionConsumed(sequence):
-            consumeAdapterAttention(sequence)
-        case .settingsAppeared:
-            refreshForCurrentPreferenceIfReady()
+        if handleAdapterSelectionAction(action) {
+            return
         }
+        handleSettingsPresentationAction(action)
     }
 
     /// アプリの前面復帰時に、既定アダプター方式に応じた軽量な状態同期・再照合を行います。
@@ -180,6 +162,66 @@ final class IOSSettingsPresentationModel {
             state.defaultAdapterPreference = defaultAdapterPreference.save(adapter: adapter)
         }
         closeAdapterSelection()
+        if slot == .primary, state.settingsPresentationOrigin == .homeAdapterSetup {
+            state.isSettingsPresented = false
+            state.settingsPresentationOrigin = nil
+        }
+    }
+
+    /// アダプター候補の探索と選択・詳細確認に関する操作を処理します。
+    ///
+    /// 責務: アダプター選択フローの操作を処理した場合は `true` を返し、設定シート系操作の判定を分離します。
+    /// - Parameter action: 設定画面から通知された型付き操作。
+    /// - Returns: このサブルーターで操作を処理した場合は `true`。
+    private func handleAdapterSelectionAction(_ action: IOSSettingsAction) -> Bool {
+        switch action {
+        case let .adapterSelectionRequested(slot):
+            state.presentedAdapterSlot = slot
+            startBluetoothDiscovery()
+        case .bluetoothRefreshRequested:
+            startBluetoothDiscovery()
+        case let .adapterCandidateSelected(adapter):
+            state.inspectedAdapter = adapter
+            state.hasAdapterAssignmentConflict = false
+        case .inspectedAdapterConfirmed:
+            confirmInspectedAdapter()
+        case .inspectedAdapterDeclined, .adapterDetailsDismissed:
+            dismissInspectedAdapterDetails()
+        case .adapterSelectionCancelled:
+            closeAdapterSelection()
+        default:
+            return false
+        }
+        return true
+    }
+
+    /// 設定シート開閉・注目誘導・再照合に関する操作を処理します。
+    ///
+    /// 責務: 設定シートの提示起点管理と表示中更新の操作を状態へ反映します。
+    /// - Parameter action: 設定画面から通知された型付き操作。
+    private func handleSettingsPresentationAction(_ action: IOSSettingsAction) {
+        switch action {
+        case let .settingsOpened(origin):
+            state.isSettingsPresented = true
+            state.settingsPresentationOrigin = origin
+            if origin == .homeAdapterSetup {
+                state.adapterAttentionSequence &+= 1
+            }
+        case .settingsDismissed:
+            state.isSettingsPresented = false
+            state.settingsPresentationOrigin = nil
+            if state.presentedAdapterSlot != nil || state.inspectedAdapter != nil {
+                closeAdapterSelection()
+            }
+        case .adapterAttentionRequested:
+            state.adapterAttentionSequence &+= 1
+        case let .adapterAttentionConsumed(sequence):
+            consumeAdapterAttention(sequence)
+        case .settingsAppeared:
+            refreshForCurrentPreferenceIfReady()
+        default:
+            break
+        }
     }
 
     /// 未消費の注目要求番号が現在の要求と一致する場合に限り消費済みとして記録します。
@@ -338,6 +380,14 @@ final class IOSSettingsPresentationModel {
         state.inspectedAdapter = nil
         state.hasAdapterAssignmentConflict = false
         state.presentedAdapterSlot = nil
+    }
+
+    /// 接続情報の詳細表示だけを閉じ、候補一覧と探索状態を維持します。
+    ///
+    /// 責務: 詳細シート閉鎖時に選択候補と役割競合フラグだけを解除して候補一覧へ戻します。
+    private func dismissInspectedAdapterDetails() {
+        state.inspectedAdapter = nil
+        state.hasAdapterAssignmentConflict = false
     }
 }
 #endif

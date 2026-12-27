@@ -3,6 +3,8 @@ import SwiftUI
 
 /// iOSのホームと車両画面で、未登録車両のログがあることと車両登録への導線を描画します。
 struct IOSUnassignedObservedVINWarningCard: View {
+    /// 環境から受け取る現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する警告です。
     let warning: UnassignedObservedVINWarning
     /// 主要操作が選ばれたことを通知するクロージャです。
@@ -13,16 +15,17 @@ struct IOSUnassignedObservedVINWarningCard: View {
     /// 責務: 警告の内容を描画し、選ばれた主要操作を型付き値で通知します。非表示の警告では何も描画しません。
     var body: some View {
         if let titleKey = warning.titleKey {
+            let shape = DesignRadiusTokens.shape(IOSUnassignedObservedVINWarningMetrics.cornerRadius)
             VStack(alignment: .leading, spacing: IOSUnassignedObservedVINWarningMetrics.spacing) {
                 Label(LocalizedStringKey(titleKey), systemImage: warning.systemImageName ?? "exclamationmark.triangle.fill")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(.orange)
+                    .font(DesignTypographyTokens.subheadline.weight(.bold))
+                    .foregroundStyle(DesignColorTokens.warningPeakOrange)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if let message = IOSUnassignedObservedVINWarningMessageFormatter.message(for: warning) {
+                if let message = IOSUnassignedObservedVINWarningMessageFormatter.message(for: warning, locale: locale) {
                     Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -32,10 +35,9 @@ struct IOSUnassignedObservedVINWarningCard: View {
             }
             .padding(IOSUnassignedObservedVINWarningMetrics.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: IOSUnassignedObservedVINWarningMetrics.cornerRadius, style: .continuous))
+            .background(DesignColorTokens.backgroundElevated, in: shape)
             .overlay {
-                RoundedRectangle(cornerRadius: IOSUnassignedObservedVINWarningMetrics.cornerRadius, style: .continuous)
-                    .stroke(Color.orange.opacity(0.35), lineWidth: 1)
+                shape.strokeBorder(DesignColorTokens.warningPeakOrange.opacity(0.35), lineWidth: 1)
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("ios-unassigned-vin-warning")
@@ -52,10 +54,11 @@ struct IOSUnassignedObservedVINWarningCard: View {
             send(action)
         } label: {
             Label(LocalizedStringKey(action.titleKey), systemImage: action.systemImageName)
-                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, minHeight: IOSUnassignedObservedVINWarningMetrics.actionMinHeight)
         }
         .buttonStyle(.borderedProminent)
+        .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("ios-unassigned-vin-warning-action")
     }
 }

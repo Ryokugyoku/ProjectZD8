@@ -10,29 +10,24 @@ struct MacOSHomeView<LiveTelemetryPanel: View>: View {
 
     /// ホームに表示する状態です。
     let state: MacOSHomeState
-    /// 応答が確認できている PID 件数です。受信中かつ 1 件以上の時のみ値を持ちます。
-    let respondingPIDCount: Int?
     /// ホームの操作を AppShell へ通知するクロージャです。
     let send: (MacOSHomeAction) -> Void
     /// AppShell が差し込むリアルタイム表示パネルです。
     private let liveTelemetryPanel: LiveTelemetryPanel
 
-    /// 表示状態、応答 PID 件数、操作の通知先、差し込むパネルを受け取ります。
+    /// 表示状態、操作の通知先、差し込むパネルを受け取ります。
     ///
-    /// 責務: ホームの画面ルートを、状態・応答 PID 件数・操作の通知先・パネル差し込み口へ結び付けます。
+    /// 責務: ホームの画面ルートを、状態・操作の通知先・パネル差し込み口へ結び付けます。
     /// - Parameters:
     ///   - state: ホームに表示する状態。
-    ///   - respondingPIDCount: 受信中に表示する応答 PID 件数。未接続時や件数 0 の時は `nil`。
     ///   - send: ホームの操作の通知先。
     ///   - liveTelemetryPanel: 未接続・接続中のどちらの配置にも出すリアルタイム表示パネル。
     init(
         state: MacOSHomeState,
-        respondingPIDCount: Int? = nil,
         send: @escaping (MacOSHomeAction) -> Void,
         @ViewBuilder liveTelemetryPanel: () -> LiveTelemetryPanel
     ) {
         self.state = state
-        self.respondingPIDCount = respondingPIDCount
         self.send = send
         self.liveTelemetryPanel = liveTelemetryPanel()
     }
@@ -65,52 +60,15 @@ struct MacOSHomeView<LiveTelemetryPanel: View>: View {
         .accessibilityIdentifier("macos-home-screen")
     }
 
-    /// 統合ツールバーの左右アイテム群です。
+    /// 統合ツールバーのアイテム群です。
     @ToolbarContentBuilder
     private var homeToolbarContent: some ToolbarContent {
-        if state.connectionStatus.isVerifiedConnected, let respondingPIDCount, respondingPIDCount > 0 {
-            ToolbarItem(placement: .navigation) {
-                respondingPIDPill(count: respondingPIDCount)
-            }
-        }
         ToolbarItem(placement: .primaryAction) {
             MacOSHomeConnectionStatusChip(status: state.connectionStatus)
         }
         ToolbarItem(placement: .primaryAction) {
             toolbarActionButton(state.toolbarItem)
         }
-    }
-
-    /// 受信中かつ応答 PID 件数がある時にツールバー左へ表示する PID 件数ピルです。
-    ///
-    /// 責務: 応答中の PID 件数を等幅数字のコンパクトなピルとして表示します。
-    /// - Parameter count: 応答中の PID 件数。
-    /// - Returns: 応答 PID 件数ピル。
-    private func respondingPIDPill(count: Int) -> some View {
-        HStack(spacing: DesignSpacingTokens.xs) {
-            Circle()
-                .fill(DesignColorTokens.accentCyan)
-                .frame(width: 6, height: 6)
-                .accessibilityHidden(true)
-            Text(count, format: .number)
-                .designNumericFont(DesignTypographyTokens.caption.weight(.bold))
-                .foregroundStyle(DesignColorTokens.textPrimary)
-            Text("telemetry.status.responding_count")
-                .font(DesignTypographyTokens.caption.weight(.medium))
-                .foregroundStyle(DesignColorTokens.textSecondary)
-        }
-        .padding(.horizontal, DesignSpacingTokens.sm)
-        .padding(.vertical, DesignSpacingTokens.xs)
-        .background(
-            DesignColorTokens.backgroundElevated,
-            in: Capsule(style: DesignRadiusTokens.cornerStyle)
-        )
-        .overlay {
-            Capsule(style: DesignRadiusTokens.cornerStyle)
-                .strokeBorder(DesignColorTokens.separator, lineWidth: 1)
-        }
-        .lineLimit(1)
-        .accessibilityElement(children: .combine)
     }
 
     /// 統合ツールバー右端に配置する主要アクションボタンです。

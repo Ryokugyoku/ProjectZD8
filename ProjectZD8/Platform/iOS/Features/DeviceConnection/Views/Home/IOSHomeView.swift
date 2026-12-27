@@ -4,36 +4,41 @@ import SwiftUI
 /// iOS ホームの画面ルートです。未接続時はアダプターの接続準備を、接続中は車両＆接続バナーとリアルタイム表示を並べます。
 ///
 /// リアルタイム表示は LiveTelemetry の画面部品を名指しせず、差し込み口として受け取ります。
-struct IOSHomeView<LiveTelemetryPanel: View>: View {
+struct IOSHomeView<LiveTelemetryPanel: View, WarningHeader: View>: View {
     /// ホームに表示する状態です。
     let state: IOSHomeState
     /// ホームの操作を AppShell へ通知するクロージャです。
     let send: (IOSHomeAction) -> Void
     /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
     let openSettings: () -> Void
+    /// スクロール領域先頭に差し込む警告ヘッダーです。
+    private let warningHeader: WarningHeader
     /// AppShell が差し込むリアルタイム表示パネルです。
     private let liveTelemetryPanel: LiveTelemetryPanel
 
     /// 現在の Dynamic Type 設定です。
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// 表示状態、操作の通知先、差し込むパネルを受け取ります。
+    /// 表示状態、操作の通知先、警告ヘッダー、差し込むパネルを受け取ります。
     ///
-    /// 責務: ホームの画面ルートを、状態と操作の通知先とパネルの差し込み口へ結び付けます。
+    /// 責務: ホームの画面ルートを、状態と操作の通知先、警告ヘッダー、リアルタイムパネルの差し込み口へ結び付けます。
     /// - Parameters:
     ///   - state: ホームに表示する状態。
     ///   - send: ホームの操作の通知先。
     ///   - openSettings: 上部設定歯車ボタン押下時に設定シートを開くクロージャ。
+    ///   - warningHeader: スクロール先頭に差し込む警告カード群。
     ///   - liveTelemetryPanel: 未接続・接続中のどちらの配置にも出すリアルタイム表示パネル。
     init(
         state: IOSHomeState,
         send: @escaping (IOSHomeAction) -> Void,
         openSettings: @escaping () -> Void = {},
+        @ViewBuilder warningHeader: () -> WarningHeader,
         @ViewBuilder liveTelemetryPanel: () -> LiveTelemetryPanel
     ) {
         self.state = state
         self.send = send
         self.openSettings = openSettings
+        self.warningHeader = warningHeader()
         self.liveTelemetryPanel = liveTelemetryPanel()
     }
 
@@ -43,6 +48,7 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: IOSHomeMetrics.sectionSpacing) {
+                warningHeader
                 switch state.screen.layout {
                 case .adapterSetup:
                     adapterSetupContent
@@ -117,6 +123,31 @@ struct IOSHomeView<LiveTelemetryPanel: View>: View {
     /// 文字サイズに応じた左右の余白です。
     private var horizontalPadding: CGFloat {
         dynamicTypeSize.isAccessibilitySize ? IOSHomeMetrics.accessibilityHorizontalPadding : IOSHomeMetrics.horizontalPadding
+    }
+}
+
+extension IOSHomeView where WarningHeader == EmptyView {
+    /// 警告ヘッダーを省略して iOS ホーム画面を生成する互換イニシャライザです。
+    ///
+    /// 責務: 既存呼び出し元向けに警告ヘッダーを `EmptyView` として主イニシャライザへ委譲します。
+    /// - Parameters:
+    ///   - state: ホームに表示する状態。
+    ///   - send: ホームの操作の通知先。
+    ///   - openSettings: 上部設定歯車ボタン押下時に設定シートを開くクロージャ。
+    ///   - liveTelemetryPanel: 未接続・接続中のどちらの配置にも出すリアルタイム表示パネル。
+    init(
+        state: IOSHomeState,
+        send: @escaping (IOSHomeAction) -> Void,
+        openSettings: @escaping () -> Void = {},
+        @ViewBuilder liveTelemetryPanel: () -> LiveTelemetryPanel
+    ) {
+        self.init(
+            state: state,
+            send: send,
+            openSettings: openSettings,
+            warningHeader: { EmptyView() },
+            liveTelemetryPanel: liveTelemetryPanel
+        )
     }
 }
 #endif

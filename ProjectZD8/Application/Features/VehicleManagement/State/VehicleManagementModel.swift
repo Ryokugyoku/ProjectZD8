@@ -207,7 +207,7 @@ final class VehicleManagementModel {
         case .identifyRequested, .identificationRetryRequested: startIdentification(for: action)
         case .identificationConfirmed, .observedVINRegistrationRequested,
              .manualRegistrationRequested, .unregisteredConnectionRegistrationRequested,
-             .editRequested, .photoRemoved:
+             .editRequested, .photoDataSelected, .photoRemoved:
             applyProfileEditingAction(action)
         case let .linkPendingIdentificationToExistingVehicle(vehicleID):
             startPendingIdentificationMerge(into: vehicleID)

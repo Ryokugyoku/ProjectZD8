@@ -3,14 +3,17 @@ import ZD8Domain
 
 /// `VehicleManagementModel` の車両識別・接続確認・登録編集遷移を担当します。
 extension VehicleManagementModel {
-    /// 登録・編集開始および写真削除操作を適用し、必要な進行中タスクを停止します。
+    /// 登録・編集開始および写真データ反映・写真削除操作を適用し、必要な進行中タスクを停止します。
     ///
-    /// 責務: 写真削除時は取込タスクを停止し、編集・登録開始時は一覧読込タスクを停止して競合を防ぎます。
+    /// 責務: 写真変更・削除時は取込タスクを停止し、編集・登録開始時は一覧読込タスクを停止して競合を防ぎます。
     func applyProfileEditingAction(_ action: VehicleManagementAction) {
         let previousEditingSessionID = state.editingSessionID
-        if case .photoRemoved = action {
+        switch action {
+        case .photoRemoved, .photoDataSelected:
             photoImportTask?.cancel()
             photoImportTask = nil
+        default:
+            break
         }
         profileEditing.apply(action, to: &state)
         if state.editingSessionID != previousEditingSessionID {

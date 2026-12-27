@@ -51,6 +51,7 @@ struct IOSPIDExplorerView: View {
             catalogSection
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(LocalizedStringKey("pid_explorer.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { explorerToolbar }

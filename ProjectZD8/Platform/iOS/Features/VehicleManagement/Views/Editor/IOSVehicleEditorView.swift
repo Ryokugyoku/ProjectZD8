@@ -1,14 +1,11 @@
 #if os(iOS)
 import SwiftUI
-import UniformTypeIdentifiers
 import ZD8Domain
 
 /// iPhone で車両プロフィールと写真を編集し、ドラフト保護と保存時インラインエラー再試行を提供します。
 struct IOSVehicleEditorView: View {
     /// 保存前の編集ドラフト状態です。
     @State private var draft: VehicleEditorDraft
-    /// 写真選択シートの表示状態です。
-    @State private var isPhotoImporterPresented = false
     /// 未保存変更破棄確認アラートの表示状態です。
     @State private var isDiscardAlertPresented = false
     /// 諸元補完シートを開く際に初期表示するタブです。
@@ -80,11 +77,6 @@ struct IOSVehicleEditorView: View {
                     isSaving: isSaving
                 )
             )
-            .fileImporter(isPresented: $isPhotoImporterPresented, allowedContentTypes: [.image]) { result in
-                if case let .success(url) = result {
-                    send(.photoSelected(url))
-                }
-            }
             .sheet(isPresented: specificationLookupSheetBinding(isVINEditable: isVINEditable)) {
                 IOSVehicleSpecificationLookupSheet(
                     currentProfile: specificationLookup.targetDraftProfile
@@ -136,8 +128,11 @@ struct IOSVehicleEditorView: View {
             }
             IOSVehicleEditorPhotoSection(
                 photoData: draft.profile.photoData,
+                editingSessionID: editingSessionID,
                 isSaving: isSaving,
-                onChoosePhoto: { isPhotoImporterPresented = true },
+                onSelectPhotoData: { data in
+                    send(.photoDataSelected(data))
+                },
                 onRemovePhoto: {
                     draft.profile.photoData = nil
                     send(.photoRemoved)
@@ -153,6 +148,7 @@ struct IOSVehicleEditorView: View {
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
+        .iosKeyboardDoneToolbar()
         .navigationTitle("garage.editor.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)

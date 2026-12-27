@@ -8,6 +8,8 @@ struct MacOSMaintenanceRecordHeadlineText: View {
     let record: MaintenanceRecord
     /// 部品の表示名キーを引くカタログです。
     let catalog: MaintenanceCatalog
+    /// 表示言語と書式に追従するための環境ロケールです。
+    @Environment(\.locale) private var locale
 
     /// 見出しの要素を1行の文言へ並べます。
     ///
@@ -17,44 +19,60 @@ struct MacOSMaintenanceRecordHeadlineText: View {
         if let customTitle = parts.customTitle {
             Text(customTitle)
         } else if parts.damageKindLocalizationKey != nil || !parts.damageLocationLocalizationKeys.isEmpty {
-            Text(damageTitle(parts))
+            Text(Self.damageTitle(parts, locale: locale))
         } else {
-            composed(parts)
+            Text(Self.composedText(parts, locale: locale))
         }
     }
 
     /// 傷の種類と場所を空白でつないだ見出しです。
     ///
-    /// 責務: 種類の名前と、場所の名前の列(言語に合わせた区切り)を連結します。
-    /// - Parameter parts: 見出しの要素。
+    /// 責務: 種類の名前と、場所の名前の列(指定ロケールの言語に合わせた区切り)を連結します。
+    /// - Parameters:
+    ///   - parts: 見出しの要素。
+    ///   - locale: 文言の解決とリスト区切りに使うロケール。
     /// - Returns: 連結した文字列。
-    private func damageTitle(_ parts: MaintenanceRecordHeadline) -> String {
-        let kind = parts.damageKindLocalizationKey.map { String(localized: String.LocalizationValue($0)) }
-        let locations = ListFormatter.localizedString(
-            byJoining: parts.damageLocationLocalizationKeys.map { String(localized: String.LocalizationValue($0)) }
-        )
-        return [kind, locations.isEmpty ? nil : locations].compactMap { $0 }.joined(separator: " ")
+    nonisolated static func damageTitle(_ parts: MaintenanceRecordHeadline, locale: Locale) -> String {
+        let kind = parts.damageKindLocalizationKey.map {
+            String(localized: LocalizedStringResource(String.LocalizationValue($0), locale: locale))
+        }
+        let localizedLocations = parts.damageLocationLocalizationKeys.map {
+            String(localized: LocalizedStringResource(String.LocalizationValue($0), locale: locale))
+        }
+        let locations: String?
+        if localizedLocations.isEmpty {
+            locations = nil
+        } else {
+            let formatter = ListFormatter()
+            formatter.locale = locale
+            let joined = formatter.string(from: localizedLocations) ?? ""
+            locations = joined.isEmpty ? nil : joined
+        }
+        return [kind, locations].compactMap { $0 }.joined(separator: " ")
     }
 
-    /// 部品、作業の型、残りの件数を空白でつないだテキストです。
+    /// 部品、作業の型、残りの件数を空白でつないだ文字列です。
     ///
-    /// 責務: 自動の見出しの要素を順に連結します。
-    /// - Parameter parts: 見出しの要素。
-    /// - Returns: 連結したテキスト。
-    private func composed(_ parts: MaintenanceRecordHeadline) -> Text {
+    /// 責務: 自動の見出しの要素を指定ロケールの言語と書式で順に連結します。
+    /// - Parameters:
+    ///   - parts: 見出しの要素。
+    ///   - locale: 文言の解決と数値書式に使うロケール。
+    /// - Returns: 連結した文字列。
+    nonisolated static func composedText(_ parts: MaintenanceRecordHeadline, locale: Locale) -> String {
         var words: [String] = []
         if let key = parts.partLocalizationKey {
-            words.append(String(localized: String.LocalizationValue(key)))
+            words.append(String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale)))
         } else if let name = parts.customPartName {
             words.append(name)
         }
         if let key = parts.workTypeLocalizationKey {
-            words.append(String(localized: String.LocalizationValue(key)))
+            words.append(String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale)))
         }
         if parts.additionalItemCount > 0 {
-            words.append(String(format: String(localized: "maintenance.headline.more"), parts.additionalItemCount))
+            let format = String(localized: LocalizedStringResource("maintenance.headline.more", locale: locale))
+            words.append(String(format: format, locale: locale, parts.additionalItemCount))
         }
-        return Text(words.joined(separator: " "))
+        return words.joined(separator: " ")
     }
 }
 #endif

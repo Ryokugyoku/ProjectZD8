@@ -27,7 +27,7 @@ struct MacOSVehiclePIDSettingsSidebar: View {
             }
             .padding(DesignSpacingTokens.md)
         }
-        .frame(width: 230)
+        .frame(width: MacOSVehicleManagementMetrics.pidSettingsSidebarWidth)
         .background(DesignColorTokens.backgroundGrouped)
     }
 

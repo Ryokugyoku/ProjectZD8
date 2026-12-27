@@ -35,7 +35,11 @@ final class VehicleUnknownSessionAndRecordingStartFailureLocalizationTests: XCTe
             keys += [warning.titleKey, warning.messageKey, warning.primaryAction?.titleKey].compactMap { $0 }
         }
         let assignment = VehicleUnknownSessionAssignmentState()
-        keys += [assignment.noVehicleMessageKey(among: []), "vehicle_unknown.assignment.failure"].compactMap { $0 }
+        keys += [
+            assignment.noVehicleMessageKey(among: []),
+            assignment.registerVehicleButtonTitleKey(among: []),
+            "vehicle_unknown.assignment.failure",
+        ].compactMap { $0 }
         keys += assignmentScreenKeys
         return Set(keys)
     }
@@ -46,7 +50,7 @@ final class VehicleUnknownSessionAndRecordingStartFailureLocalizationTests: XCTe
     func testAllKeysHaveNonEmptyValuesInEveryLanguage() throws {
         let values = try Self.localizedValues()
         let keys = Self.collectedKeys()
-        XCTAssertGreaterThanOrEqual(keys.count, 16)
+        XCTAssertGreaterThanOrEqual(keys.count, 17)
         for key in keys.sorted() {
             for language in Self.languages {
                 let value = try XCTUnwrap(values[key]?[language], "キーか \(language) の値が無い: \(key)")

@@ -115,6 +115,107 @@ final class VehicleManagementModelGarageWorkflowTests: XCTestCase {
         try await BLEBoundedWaiter.waitUntil("写真失敗") { model.state.editorFailureKey == "garage.error.photo" }
     }
 
+    /// `PhotosPicker` 由来の `.photoDataSelected` 反映と、進行中ファイル取込タスクのキャンセルを検証します。
+    ///
+    /// 責務: 画像データ直接反映時に `photoRevision` 更新・エラークリア・先行 `photoImportTask` 停止が正しく動くことを確認します。
+    func testPhotoDataSelectedUpdatesPhotoAndCancelsPendingFileImport() async throws {
+        let repo = GarageWorkflowVehicleRepositoryFake()
+        let photoImporter = GarageWorkflowPhotoImporterFake()
+        let model = VehicleManagementModel(
+            state: VehicleManagementState(),
+            repository: repo,
+            identifyForConnection: IdentifyVehicleForConnectionUseCase(
+                identification: ScriptedVehicleIdentificationPort(result: .failure(VehicleIdentificationError.connectionFailed))
+            ),
+            photoImporter: photoImporter
+        )
+        model.send(.accountIdentifierChanged(Self.account))
+        try await BLEBoundedWaiter.waitUntil("初回読込") { model.state.hasLoadedVehicles }
+        model.send(.manualRegistrationRequested)
+
+        // 先行のファイル取込失敗エラーがあっても .photoDataSelected で即時上書き・クリアされる
+        photoImporter.error = GarageWorkflowPhotoImporterFake.StubError.importFailed
+        let url = URL(fileURLWithPath: "/tmp/sample.jpg")
+        model.send(.photoSelected(url))
+        try await BLEBoundedWaiter.waitUntil("写真失敗") { model.state.editorFailureKey == "garage.error.photo" }
+
+        let libraryData = Data([0x89, 0x50, 0x4E, 0x47])
+        let revBeforeData = model.state.photoRevision
+        model.send(.photoDataSelected(libraryData))
+        XCTAssertEqual(model.state.editingVehicle?.photoData, libraryData)
+        XCTAssertEqual(model.state.photoRevision, revBeforeData &+ 1)
+        XCTAssertNil(model.state.editorFailureKey)
+
+        // 先行の .photoSelected 進行中に .photoDataSelected を送ると古い取込結果が新しい写真を上書きしない
+        photoImporter.error = nil
+        var importStarted = false
+        photoImporter.onImportStarted = { importStarted = true }
+        model.send(.photoSelected(url))
+        try await BLEBoundedWaiter.waitUntil("取込待機") { importStarted }
+        let newerData = Data([0x0A, 0x0B, 0x0C])
+        model.send(.photoDataSelected(newerData))
+        photoImporter.resumeImport()
+        try await BLEBoundedWaiter.settle()
+        XCTAssertEqual(model.state.editingVehicle?.photoData, newerData)
+    }
+
+    /// `photoDataSelected` の異常データ時に既存写真保持・先行ファイル取込停止・再選択復帰および保存中ガードを検証します。
+    ///
+    /// 責務: 空データ・容量超過時に古い取込結果で上書きされずエラー表示され、再選択で復帰し、保存中は無視されることを確認します。
+    func testPhotoDataSelectedFailurePreservesPhotoCancelsImportAndRecovers() async throws {
+        let repo = GarageWorkflowVehicleRepositoryFake()
+        let photoImporter = GarageWorkflowPhotoImporterFake()
+        let model = VehicleManagementModel(
+            state: VehicleManagementState(),
+            repository: repo,
+            identifyForConnection: IdentifyVehicleForConnectionUseCase(
+                identification: ScriptedVehicleIdentificationPort(result: .failure(VehicleIdentificationError.connectionFailed))
+            ),
+            photoImporter: photoImporter
+        )
+        model.send(.accountIdentifierChanged(Self.account))
+        try await BLEBoundedWaiter.waitUntil("初回読込") { model.state.hasLoadedVehicles }
+        model.send(.manualRegistrationRequested)
+
+        let existingData = Data([0x11, 0x22, 0x33])
+        model.send(.photoDataSelected(existingData))
+        let revWithPhoto = model.state.photoRevision
+
+        // 先行 .photoSelected 進行中に空データ（読込失敗相当）を送ると、古い取込をキャンセルしつつ既存写真を保持する
+        var importStarted = false
+        photoImporter.onImportStarted = { importStarted = true }
+        model.send(.photoSelected(URL(fileURLWithPath: "/tmp/pending.jpg")))
+        try await BLEBoundedWaiter.waitUntil("取込待機") { importStarted }
+
+        model.send(.photoDataSelected(Data()))
+        XCTAssertEqual(model.state.editorFailureKey, "garage.error.photo")
+        XCTAssertEqual(model.state.editingVehicle?.photoData, existingData)
+        XCTAssertEqual(model.state.photoRevision, revWithPhoto)
+
+        photoImporter.resumeImport()
+        try await BLEBoundedWaiter.settle()
+        XCTAssertEqual(model.state.editingVehicle?.photoData, existingData)
+
+        // 再選択で有効データを送るとエラーが解消される
+        let recoveredData = Data([0x44, 0x55])
+        model.send(.photoDataSelected(recoveredData))
+        XCTAssertNil(model.state.editorFailureKey)
+        XCTAssertEqual(model.state.editingVehicle?.photoData, recoveredData)
+        XCTAssertEqual(model.state.photoRevision, revWithPhoto &+ 1)
+
+        // 保存中は .photoDataSelected が無視される
+        var draft = try XCTUnwrap(model.state.editingVehicle)
+        draft.name = "BRZ"
+        var saveStarted = false
+        repo.onSaveStarted = { saveStarted = true }
+        model.send(.vehicleSaved(draft))
+        try await BLEBoundedWaiter.waitUntil("保存開始") { saveStarted }
+        model.send(.photoDataSelected(Data([0x99])))
+        XCTAssertEqual(model.state.editingVehicle?.photoData, recoveredData)
+        repo.resumeSave()
+        try await BLEBoundedWaiter.waitUntil("保存完了") { model.state.phase == .idle }
+    }
+
     /// 保存中の二重送信ガード、保存失敗時のエディタ維持、および一覧同期失敗時に Home タブを乗っ取らないことを検証します。
     ///
     /// 責務: `isSaving` 排他、保存失敗時の `.registering`＋`editorFailureKey` 維持、同期失敗時の `.idle` 復帰を確認します。

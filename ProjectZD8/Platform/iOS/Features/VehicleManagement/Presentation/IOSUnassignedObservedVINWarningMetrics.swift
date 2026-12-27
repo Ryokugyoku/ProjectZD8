@@ -4,15 +4,11 @@ import CoreGraphics
 /// iOSの未登録車両の警告カードに使う表示寸法です。
 enum IOSUnassignedObservedVINWarningMetrics {
     /// カード内の要素間隔です。
-    static let spacing: CGFloat = 12
+    static let spacing: CGFloat = DesignSpacingTokens.md
     /// カード内側の余白です。
-    static let padding: CGFloat = 16
+    static let padding: CGFloat = DesignSpacingTokens.lg
     /// カードの角丸半径です。
-    static let cornerRadius: CGFloat = 20
-    /// 画面端からの左右の余白です。
-    static let horizontalInset: CGFloat = 20
-    /// 画面上端からの余白です。
-    static let topInset: CGFloat = 8
+    static let cornerRadius: CGFloat = DesignRadiusTokens.lg
     /// 操作ボタンの最小の高さです。
     static let actionMinHeight: CGFloat = 44
 }

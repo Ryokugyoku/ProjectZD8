@@ -27,10 +27,10 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// - Returns: モーダルを接続した表示。
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(isPresented: vehicleEditorBinding) {
+            .fullScreenCover(isPresented: vehicleEditorBinding, onDismiss: handleVehicleEditorDismiss) {
                 vehicleEditorCoverContent
             }
-            .sheet(isPresented: vehicleUnknownSessionAssignmentBinding) {
+            .sheet(isPresented: vehicleUnknownSessionAssignmentBinding, onDismiss: handleAssignmentSheetDismiss) {
                 IOSVehicleUnknownSessionAssignmentView(
                     state: vehicleUnknownSessionModel.assignment,
                     vehicles: vehicleManagementModel.state.vehicles,
@@ -86,12 +86,17 @@ struct IOSAppShellSheetPresentation: ViewModifier {
 
     /// 車両を特定できなかったログの紐付け画面の表示状態です。
     ///
-    /// スワイプで閉じた時は、閉じる操作としてモデルへ通知します。
+    /// スワイプで閉じた時は、通常表示中の操作としてモデルへ通知し、車両登録への一時退避中は選択状態を保持します。
     private var vehicleUnknownSessionAssignmentBinding: Binding<Bool> {
         Binding(
             get: { vehicleUnknownSessionModel.assignment.isPresented },
             set: { isPresented in
-                if !isPresented { vehicleUnknownSessionModel.send(.assignmentDismissed) }
+                if IOSVehicleUnknownAssignmentSheetTransition.shouldDismissAssignmentInteractively(
+                    isPresented: isPresented,
+                    registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+                ) {
+                    vehicleUnknownSessionModel.send(.assignmentDismissed)
+                }
             }
         )
     }
@@ -104,6 +109,33 @@ struct IOSAppShellSheetPresentation: ViewModifier {
             get: { automaticRecordingModel.state.isChoicePromptPresented },
             set: { _ in }
         )
+    }
+
+    /// 車両登録・編集モーダルが閉じた時に、紐付け画面からの一時退避中であれば完了復帰を通知します。
+    ///
+    /// 責務: 紐付け画面からの車両登録完了またはキャンセル時に、最新車両一覧を渡して紐付け画面へ復帰させます。
+    private func handleVehicleEditorDismiss() {
+        guard IOSVehicleUnknownAssignmentSheetTransition.onVehicleEditorDismiss(
+            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+        ) else { return }
+        vehicleUnknownSessionModel.send(
+            .vehicleRegistrationFinished(vehicles: vehicleManagementModel.state.vehicles)
+        )
+    }
+
+    /// 車両不明ログの紐付けシートが閉じた時に、車両登録への退避中であれば新規車両登録モーダルを開きます。
+    ///
+    /// 責務: シート閉鎖完了後に手動新規登録を開始し、開始成否に応じた状態遷移アクションを紐付けモデルへ通知します。
+    private func handleAssignmentSheetDismiss() {
+        guard IOSVehicleUnknownAssignmentSheetTransition.onAssignmentSheetDismiss(
+            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+        ) else { return }
+        vehicleManagementModel.send(.manualRegistrationRequested)
+        let action = IOSVehicleUnknownAssignmentSheetTransition.resolveEditorStart(
+            isEditorPresented: IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state),
+            vehicles: vehicleManagementModel.state.vehicles
+        )
+        vehicleUnknownSessionModel.send(action)
     }
 }
 #endif

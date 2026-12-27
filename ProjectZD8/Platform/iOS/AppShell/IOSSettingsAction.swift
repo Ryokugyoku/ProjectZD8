@@ -14,7 +14,7 @@ enum IOSSettingsAction: Equatable {
     /// 詳細表示中の候補を選択対象のアダプタースロットへ確定します。
     case inspectedAdapterConfirmed
 
-    /// 詳細表示中の候補を設定せず選択画面を閉じます。
+    /// 詳細表示中の候補を設定せず詳細表示だけを閉じて候補一覧へ戻ります。
     case inspectedAdapterDeclined
 
     /// Bluetooth候補の接続情報詳細だけを閉じます。
@@ -31,5 +31,11 @@ enum IOSSettingsAction: Equatable {
 
     /// 設定画面の表示時に現在の既定アダプター検出状態の軽量再照合を要求します。
     case settingsAppeared
+
+    /// 指定した起点から設定シートを開くことを通知します。
+    case settingsOpened(IOSSettingsPresentationOrigin)
+
+    /// 設定シートが閉じられたことを通知します。
+    case settingsDismissed
 }
 #endif

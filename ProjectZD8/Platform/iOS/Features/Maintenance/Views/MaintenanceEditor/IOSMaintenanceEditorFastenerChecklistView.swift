@@ -4,6 +4,8 @@ import ZD8Domain
 
 /// 部位の進み具合・警告・規定の段階締め・番号つきチェックリストです。
 struct IOSMaintenanceEditorFastenerChecklistView: View {
+    /// アプリ内言語設定から注入される現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 入力中の部位です。
     let group: MaintenanceFastenerGroup
     /// 記録に添付済みの写真です。
@@ -41,7 +43,23 @@ struct IOSMaintenanceEditorFastenerChecklistView: View {
 
     /// 規定の段階締めを1行にした文字列です。
     private var stepsSummary: String {
-        MaintenanceTighteningStepEditing.summaryText(of: group.specifiedSteps) { String(localized: String.LocalizationValue($0)) }
+        Self.formattedStepsSummary(of: group.specifiedSteps, locale: locale)
+    }
+
+    /// 規定の段階締め一覧を指定されたロケールで1行の要約文字列に整形します。
+    ///
+    /// 責務: 各締め段階のローカライズキーを `locale` で解決しながら `MaintenanceTighteningStepEditing.summaryText` へ委譲します。
+    /// - Parameters:
+    ///   - steps: 規定の段階締め手順の配列。
+    ///   - locale: 適用するロケール。
+    /// - Returns: 要約文字列。
+    nonisolated static func formattedStepsSummary(
+        of steps: [MaintenanceTighteningStep],
+        locale: Locale
+    ) -> String {
+        MaintenanceTighteningStepEditing.summaryText(of: steps) {
+            String(localized: LocalizedStringResource(String.LocalizationValue($0), locale: locale))
+        }
     }
 
     /// 回収本数の不足・不一致の警告です。

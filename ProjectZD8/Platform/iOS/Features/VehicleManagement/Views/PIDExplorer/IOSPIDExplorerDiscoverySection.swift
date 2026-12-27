@@ -13,6 +13,9 @@ struct IOSPIDExplorerDiscoverySection: View {
     /// 型付き操作の送出先です。
     let send: (PIDExplorerAction) -> Void
 
+    /// 現在適用中のロケールです。
+    @Environment(\.locale) private var locale
+
     /// 固定値（変化なし）候補の折りたたみ展開状態です。
     @State private var isFixedGroupExpanded = false
     /// 手入力サンプリング対象追加フォームの展開状態です。
@@ -283,7 +286,7 @@ struct IOSPIDExplorerDiscoverySection: View {
                 Picker(LocalizedStringKey("pid_explorer.section.session"), selection: sessionSelectionBinding) {
                     Text(verbatim: "-").tag(ConnectionSessionID?.none)
                     ForEach(availableSessions) { session in
-                        Text(sessionLabel(session)).tag(Optional(session.id))
+                        Text(Self.sessionLabel(session, locale: locale)).tag(Optional(session.id))
                     }
                 }
                 .designNumericFont(DesignTypographyTokens.subheadline)
@@ -440,9 +443,13 @@ struct IOSPIDExplorerDiscoverySection: View {
 
     /// セッション選択行に表示する日時・車両名のラベルを構築します。
     ///
-    /// 責務: 過去の接続セッションを日時と車両名称で識別できる表示文言に整えます。
-    private func sessionLabel(_ session: ConnectionSession) -> String {
-        let dateText = session.startedAt.formatted(date: .numeric, time: .shortened)
+    /// 責務: 指定ロケールの書式を用いて、過去の接続セッションを日時と車両名称で識別できる表示文言に整えます。
+    /// - Parameters:
+    ///   - session: ラベルを生成する接続セッション。
+    ///   - locale: 日時書式に適用するロケール。
+    /// - Returns: ロケール準拠の日時と任意の車両名を結合した文字列。
+    nonisolated static func sessionLabel(_ session: ConnectionSession, locale: Locale) -> String {
+        let dateText = session.startedAt.formatted(Date.FormatStyle(date: .numeric, time: .shortened).locale(locale))
         if let name = session.vehicle?.name, !name.isEmpty {
             return "\(dateText) · \(name)"
         }

@@ -95,7 +95,7 @@ struct MacOSPIDExplorerFormulaPane: View {
         let chips = state.formulaPreview.byteChips
         return VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack {
-                Text("analysis.experimental.hex.label")
+                Text("pid_explorer.hex_table.column.hex")
                     .font(DesignTypographyTokens.cardTitle)
                 Spacer(minLength: 0)
                 Text(verbatim: state.formulaDraft.sampleHexText.isEmpty ? "—" : state.formulaDraft.sampleHexText)
@@ -152,11 +152,11 @@ struct MacOSPIDExplorerFormulaPane: View {
     private func rawHexTable(_ chips: [PIDFormulaEditorPresentation.ByteChip]) -> some View {
         Grid(alignment: .leading, horizontalSpacing: DesignSpacingTokens.lg, verticalSpacing: DesignSpacingTokens.xs) {
             GridRow {
-                Text(verbatim: "Var").font(DesignTypographyTokens.caption.weight(.semibold))
-                Text(verbatim: "Byte").font(DesignTypographyTokens.caption.weight(.semibold))
-                Text(verbatim: "HEX").font(DesignTypographyTokens.caption.weight(.semibold))
-                Text(verbatim: "DEC").font(DesignTypographyTokens.caption.weight(.semibold))
-                Text(verbatim: "A–H").font(DesignTypographyTokens.caption.weight(.semibold))
+                Text("pid_explorer.hex_table.column.var").font(DesignTypographyTokens.caption.weight(.semibold))
+                Text("pid_explorer.hex_table.column.byte").font(DesignTypographyTokens.caption.weight(.semibold))
+                Text("pid_explorer.hex_table.column.hex").font(DesignTypographyTokens.caption.weight(.semibold))
+                Text("pid_explorer.hex_table.column.dec").font(DesignTypographyTokens.caption.weight(.semibold))
+                Text("pid_explorer.hex_table.column.referenced").font(DesignTypographyTokens.caption.weight(.semibold))
             }
             .foregroundStyle(DesignColorTokens.textSecondary)
             Divider()
@@ -207,7 +207,7 @@ struct MacOSPIDExplorerFormulaPane: View {
     private var identityFieldsRow: some View {
         HStack(spacing: DesignSpacingTokens.sm) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "Service").font(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textSecondary)
+                Text("pid_explorer.formula_lab.field.service").font(DesignTypographyTokens.caption).foregroundStyle(DesignColorTokens.textSecondary)
                 Picker("", selection: draftBinding(\.service)) {
                     Text(verbatim: "0x01").tag(UInt8(0x01))
                     Text(verbatim: "0x21").tag(UInt8(0x21))
@@ -216,10 +216,10 @@ struct MacOSPIDExplorerFormulaPane: View {
                 .labelsHidden()
                 .frame(width: 84)
             }
-            labeledMonoField("PID (Hex)", text: draftBinding(\.pidText), width: 92)
-            labeledMonoField("CAN TX", text: draftBinding(\.headerText), width: 84)
-            labeledMonoField("CAN RX", text: draftBinding(\.responseHeaderText), width: 84)
-            labeledMonoField("Model", text: draftBinding(\.vehicleModelCode), width: 96)
+            labeledMonoField("pid_explorer.formula_lab.field.pid_hex", text: draftBinding(\.pidText), width: 92)
+            labeledMonoField("pid_explorer.formula_lab.field.can_tx", text: draftBinding(\.headerText), width: 84)
+            labeledMonoField("pid_explorer.formula_lab.field.can_rx", text: draftBinding(\.responseHeaderText), width: 84)
+            labeledMonoField("pid_explorer.formula_lab.field.model_code", text: draftBinding(\.vehicleModelCode), width: 96)
             Spacer(minLength: 0)
         }
     }
@@ -229,7 +229,7 @@ struct MacOSPIDExplorerFormulaPane: View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack(spacing: DesignSpacingTokens.md) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("analysis.inspector.formula.title")
+                    Text("pid_explorer.formula_lab.field.formula")
                         .font(DesignTypographyTokens.caption)
                         .foregroundStyle(DesignColorTokens.textSecondary)
                     TextField("", text: draftBinding(\.formula), prompt: Text(verbatim: "((A*256)+B)/10"))
@@ -238,13 +238,13 @@ struct MacOSPIDExplorerFormulaPane: View {
                         .accessibilityIdentifier("macos-pid-explorer-formula-field")
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: "Bytes: \(state.formulaDraft.requiredByteCount)")
+                    Text("pid_explorer.formula_lab.field.bytes_count \(state.formulaDraft.requiredByteCount)")
                         .designNumericFont(DesignTypographyTokens.caption)
                         .foregroundStyle(DesignColorTokens.textSecondary)
                     Stepper("", value: draftBinding(\.requiredByteCount), in: 1...8)
                         .labelsHidden()
                 }
-                labeledMonoField("Unit", text: draftBinding(\.unit), width: 80)
+                labeledMonoField("pid_explorer.formula_lab.field.unit", text: draftBinding(\.unit), width: 80)
             }
             HStack(spacing: DesignSpacingTokens.md) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -256,13 +256,13 @@ struct MacOSPIDExplorerFormulaPane: View {
                         .font(.system(.body, design: .monospaced))
                         .accessibilityIdentifier("macos-pid-explorer-sample-hex-field")
                 }
-                labeledMonoField("Min", text: draftBinding(\.minimumValueText), width: 80)
-                labeledMonoField("Max", text: draftBinding(\.maximumValueText), width: 80)
+                labeledMonoField("pid_explorer.formula_lab.field.min", text: draftBinding(\.minimumValueText), width: 80)
+                labeledMonoField("pid_explorer.formula_lab.field.max", text: draftBinding(\.maximumValueText), width: 80)
             }
         }
     }
 
-    /// 表示名・カテゴリ・メモ・出典 URI 入力欄です。
+    /// 表示名・カテゴリ・取得頻度・メモ・出典 URI 入力欄です。
     private var metadataFieldsRow: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
             HStack(spacing: DesignSpacingTokens.md) {
@@ -286,6 +286,7 @@ struct MacOSPIDExplorerFormulaPane: View {
                     .labelsHidden()
                     .frame(width: 170)
                 }
+                pollingTierPicker
             }
             HStack(spacing: DesignSpacingTokens.md) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -304,6 +305,25 @@ struct MacOSPIDExplorerFormulaPane: View {
                         .font(.system(.callout, design: .monospaced))
                 }
             }
+        }
+    }
+
+    /// 応答駆動ポーリングの取得頻度階層を選択するセグメントピッカーです。
+    private var pollingTierPicker: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("pid_explorer.formula_lab.field.polling_tier")
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+            Picker("", selection: draftBinding(\.pollingTier)) {
+                ForEach(OBDPIDPollingTier.allCases, id: \.self) { tier in
+                    Text(LocalizedStringKey(PIDExplorerDisplayFormatting.pollingTierTitleKey(for: tier)))
+                        .tag(tier)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(minWidth: 180)
+            .accessibilityIdentifier("macos-pid-explorer-polling-tier-picker")
         }
     }
 
@@ -338,7 +358,7 @@ struct MacOSPIDExplorerFormulaPane: View {
                 .buttonStyle(.bordered)
                 .disabled(!state.hasUnsavedDraft && state.formulaDraft.editingCustomID == nil)
             if let editingID = state.formulaDraft.editingCustomID {
-                Button("analysis.common.delete", role: .destructive) { send(.deleteCustomPID(editingID)) }
+                Button("pid_explorer.action.delete_custom", role: .destructive) { send(.deleteCustomPID(editingID)) }
                     .buttonStyle(.bordered)
                     .disabled(state.isSavingCustomPID)
             }
@@ -350,10 +370,10 @@ struct MacOSPIDExplorerFormulaPane: View {
                 .buttonStyle(.bordered)
                 .disabled(state.nonEmptyAccountIdentifier == nil || state.submissionSheet.isSubmitting)
             }
-            Button("pid_explorer.formula_lab.new_draft_title") { send(.saveCustomPID(asDraft: true)) }
+            Button("pid_explorer.action.save_draft") { send(.saveCustomPID(asDraft: true)) }
                 .buttonStyle(.bordered)
                 .disabled(state.isSavingCustomPID)
-            Button("analysis.common.save") { send(.saveCustomPID(asDraft: false)) }
+            Button("pid_explorer.action.save") { send(.saveCustomPID(asDraft: false)) }
                 .buttonStyle(.borderedProminent)
                 .tint(DesignColorTokens.accentCyan)
                 .disabled(state.isSavingCustomPID)
@@ -364,9 +384,9 @@ struct MacOSPIDExplorerFormulaPane: View {
     /// 等幅入力用の小見出し付きテキストフィールドを構築します。
     ///
     /// 責務: Hex・数値・型式入力欄の等幅スタイルと幅制約を一貫適用します。
-    private func labeledMonoField(_ title: String, text: Binding<String>, width: CGFloat) -> some View {
+    private func labeledMonoField(_ titleKey: String, text: Binding<String>, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
+            Text(LocalizedStringKey(titleKey))
                 .font(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textSecondary)
             TextField("", text: text)

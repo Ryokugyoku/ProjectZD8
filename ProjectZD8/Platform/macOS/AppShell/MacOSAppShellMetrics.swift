@@ -5,6 +5,21 @@ import CoreGraphics
 ///
 /// Phase 1 で `MacOSSidebarView` から段階的に参照を撤廃しており、Phase 3〜7 の各画面刷新完了後に廃止予定です。
 struct MacOSAppShellMetrics: Equatable {
+    /// macOS ウインドウ全体の最小幅です。
+    static let minimumWindowWidth: CGFloat = 1_020
+
+    /// macOS ウインドウ全体の最小高さです。
+    static let minimumWindowHeight: CGFloat = 540
+
+    /// AppShell 左サイドバー列の最小幅です。
+    static let appSidebarMinWidth: CGFloat = 200
+
+    /// AppShell 左サイドバー列の標準幅です。
+    static let appSidebarIdealWidth: CGFloat = 230
+
+    /// AppShell 左サイドバー列の最大幅です。
+    static let appSidebarMaxWidth: CGFloat = 280
+
     /// タイポグラフィ、シンボル、余白、コントロールへ一貫して適用する倍率です。
     let scale: CGFloat
 

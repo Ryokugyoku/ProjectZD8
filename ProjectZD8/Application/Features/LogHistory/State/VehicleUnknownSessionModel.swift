@@ -49,11 +49,8 @@ final class VehicleUnknownSessionModel {
             reload()
         case .refreshRequested:
             reload()
-        case .warningActionSelected(.reviewSessions):
-            assignment.isPresented = true
-            assignment.failureKey = nil
-        case .warningActionSelected(.retryLoading):
-            reload()
+        case let .warningActionSelected(primaryAction):
+            handleWarningAction(primaryAction)
         case .assignmentDismissed:
             assignment = VehicleUnknownSessionAssignmentState(sessions: assignment.sessions)
         case let .sessionSelectionToggled(id):
@@ -63,7 +60,67 @@ final class VehicleUnknownSessionModel {
             assignment.failureKey = nil
         case let .assignRequested(vehicles):
             assign(among: vehicles)
+        case .registerVehicleRequested,
+             .vehicleRegistrationPresentationStarted,
+             .vehicleRegistrationFinished:
+            handleVehicleRegistrationAction(action)
         }
+    }
+
+    /// 警告カード上の主要操作を反映します。
+    ///
+    /// 責務: 紐付け画面の表示または再読込へ分岐します。
+    /// - Parameter primaryAction: 選ばれた主要操作。
+    private func handleWarningAction(_ primaryAction: VehicleUnknownSessionWarningPrimaryAction) {
+        switch primaryAction {
+        case .reviewSessions:
+            assignment.isPresented = true
+            assignment.failureKey = nil
+            assignment.registrationFlowPhase = .idle
+        case .retryLoading:
+            reload()
+        }
+    }
+
+    /// 紐付け画面から車両登録モーダルへの退避と復帰の操作を反映します。
+    ///
+    /// 責務: 選択中のログを保持したまま登録モーダル起動へ退避し、終了後は最新車両で紐付け画面を再開または終了します。
+    /// - Parameter action: 車両登録連携に関する操作。
+    private func handleVehicleRegistrationAction(_ action: VehicleUnknownSessionAction) {
+        switch action {
+        case .registerVehicleRequested:
+            guard assignment.isPresented, assignment.registrationFlowPhase == .idle else { return }
+            assignment.isPresented = false
+            assignment.failureKey = nil
+            assignment.registrationFlowPhase = .suspendingSheetForRegistration
+        case .vehicleRegistrationPresentationStarted:
+            guard assignment.registrationFlowPhase == .suspendingSheetForRegistration else { return }
+            assignment.registrationFlowPhase = .awaitingRegistrationCompletion
+        case let .vehicleRegistrationFinished(vehicles):
+            finishVehicleRegistration(vehicles: vehicles)
+        default:
+            break
+        }
+    }
+
+    /// 車両登録モーダル終了後の紐付け画面への復帰状態を決定します。
+    ///
+    /// 責務: 退避待機中以外の誤通知を無視し、未紐付けログが残っていれば元の選択を保持したまま再表示・新規車両を自動選択します。
+    /// - Parameter vehicles: 登録完了・キャンセル時点の最新の登録済み車両一覧。
+    private func finishVehicleRegistration(vehicles: [VehicleProfile]) {
+        guard assignment.registrationFlowPhase != .idle else { return }
+        guard !assignment.sessions.isEmpty else {
+            assignment = VehicleUnknownSessionAssignmentState()
+            return
+        }
+        assignment.registrationFlowPhase = .idle
+        assignment.isPresented = true
+        assignment.failureKey = nil
+        if let selectedID = assignment.selectedVehicleID,
+           vehicles.contains(where: { $0.id == selectedID }) {
+            return
+        }
+        assignment.selectedVehicleID = vehicles.first?.id
     }
 
     /// 車両不明ログを読み込み直し、警告と紐付け画面の候補へ反映します。

@@ -181,7 +181,11 @@ struct MacOSAppShellView: View {
                 onOpenGarage: { selectedDestination = .garage },
                 onRetryVehicleLoad: { vehicleManagementModel.send(.refreshRequested) }
             )
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+            .navigationSplitViewColumnWidth(
+                min: MacOSAppShellMetrics.appSidebarMinWidth,
+                ideal: MacOSAppShellMetrics.appSidebarIdealWidth,
+                max: MacOSAppShellMetrics.appSidebarMaxWidth
+            )
         } detail: {
             GeometryReader { proxy in
                 detailContent(metrics: MacOSAppShellMetrics.resolve(for: proxy.size))
@@ -193,7 +197,10 @@ struct MacOSAppShellView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-app-shell")
-        .frame(minWidth: 920, minHeight: 540)
+        .frame(
+            minWidth: MacOSAppShellMetrics.minimumWindowWidth,
+            minHeight: MacOSAppShellMetrics.minimumWindowHeight
+        )
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .onChange(of: vehicleManagementModel.state.phase) { _, phase in
             handleVehicleManagementPhase(phase)

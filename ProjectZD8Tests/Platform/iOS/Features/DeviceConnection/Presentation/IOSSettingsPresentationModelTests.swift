@@ -55,21 +55,24 @@ final class IOSSettingsPresentationModelTests: XCTestCase {
         XCTAssertNil(model.state.inspectedAdapter)
     }
 
-    /// 「設定しない」で既存のプライマリー設定を維持することを検証します。
+    /// 「設定しない」で既存のプライマリー設定と候補一覧を維持し詳細表示だけ閉じることを検証します。
     ///
-    /// 責務: 候補の設定中止が既存のプライマリーアダプターを変更しないことを確認します。
+    /// 責務: 候補の設定中止が既存のプライマリーアダプターと候補一覧を変更せず詳細表示と競合フラグだけ閉じることを確認します。
     func testDecliningCandidatePreservesExistingPrimaryAdapter() {
         let existing = makeAdapter(id: "existing", name: "Existing")
         var state = IOSSettingsState()
         state.selectedAdapters[.primary] = existing
         state.presentedAdapterSlot = .primary
         state.inspectedAdapter = makeAdapter(id: "candidate", name: "Candidate")
+        state.hasAdapterAssignmentConflict = true
         let model = makeModel(state: state, port: ImmediateIOSAdapterDiscoveryPortFake(result: .success([])))
 
         model.send(.inspectedAdapterDeclined)
 
         XCTAssertEqual(model.state.selectedAdapters[.primary], existing)
-        XCTAssertNil(model.state.presentedAdapterSlot)
+        XCTAssertEqual(model.state.presentedAdapterSlot, .primary)
+        XCTAssertNil(model.state.inspectedAdapter)
+        XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
     }
 
     /// 詳細確認した候補をセカンダリー選択状態だけへ反映できることを検証します。
@@ -92,21 +95,24 @@ final class IOSSettingsPresentationModelTests: XCTestCase {
         XCTAssertNil(model.state.inspectedAdapter)
     }
 
-    /// セカンダリーで「設定しない」を選ぶと既存設定を維持することを検証します。
+    /// セカンダリーで「設定しない」を選ぶと既存設定と候補一覧を維持し詳細表示だけ閉じることを検証します。
     ///
-    /// 責務: 共通候補の設定中止が既存セカンダリーアダプターを変更しないことを確認します。
+    /// 責務: 共通候補の設定中止が既存セカンダリーアダプターと候補一覧を変更せず詳細表示と競合フラグだけ閉じることを確認します。
     func testDecliningCandidatePreservesExistingSecondaryAdapter() {
         let existing = makeAdapter(id: "existing-secondary", name: "Existing Secondary")
         var state = IOSSettingsState()
         state.selectedAdapters[.secondary] = existing
         state.presentedAdapterSlot = .secondary
         state.inspectedAdapter = makeAdapter(id: "candidate", name: "Candidate")
+        state.hasAdapterAssignmentConflict = true
         let model = makeModel(state: state, port: ImmediateIOSAdapterDiscoveryPortFake(result: .success([])))
 
         model.send(.inspectedAdapterDeclined)
 
         XCTAssertEqual(model.state.selectedAdapters[.secondary], existing)
-        XCTAssertNil(model.state.presentedAdapterSlot)
+        XCTAssertEqual(model.state.presentedAdapterSlot, .secondary)
+        XCTAssertNil(model.state.inspectedAdapter)
+        XCTAssertFalse(model.state.hasAdapterAssignmentConflict)
     }
 
     /// 同じ物理アダプターを両方の接続役割へ割り当てられないことを検証します。

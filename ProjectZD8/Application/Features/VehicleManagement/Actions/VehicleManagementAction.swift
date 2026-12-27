@@ -37,6 +37,8 @@ enum VehicleManagementAction {
     case editCancelled
     /// 編集中プロフィールへユーザーが選んだ写真を読み込みます。
     case photoSelected(URL)
+    /// 編集中プロフィールへ写真ライブラリ等で得た画像データを反映します。
+    case photoDataSelected(Data)
     /// 編集中プロフィールの設定済み写真を削除します。
     case photoRemoved
     /// 指定車両と車両に紐づく全セッションを削除します。

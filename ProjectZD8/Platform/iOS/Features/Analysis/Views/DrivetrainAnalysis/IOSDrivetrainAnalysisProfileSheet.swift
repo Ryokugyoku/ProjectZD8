@@ -74,6 +74,7 @@ struct IOSDrivetrainAnalysisProfileSheet: View {
                 }
                 resetSection
             }
+            .iosKeyboardDoneToolbar()
             .navigationTitle(Text(LocalizedStringKey("analysis.drivetrain.profile.sheet_title")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }

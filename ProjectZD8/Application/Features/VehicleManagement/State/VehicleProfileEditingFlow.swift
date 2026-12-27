@@ -3,9 +3,12 @@ import ZD8Domain
 
 /// 車両プロフィールの新規登録・編集の入力開始と終了を車両管理状態へ反映します。
 struct VehicleProfileEditingFlow {
+    /// CloudKit Asset へ渡す前に許容する車両写真の最大容量（20 MB）です。
+    static let maximumPhotoByteCount = 20 * 1_024 * 1_024
+
     /// 登録・編集の入力に関する1件の操作を現在状態へ反映します。
     ///
-    /// 責務: 登録確認・観測 VIN 登録・手動追加・途中登録・写真削除・編集開始・終了の各操作を、
+    /// 責務: 登録確認・観測 VIN 登録・手動追加・途中登録・写真データ選択・写真削除・編集開始・終了の各操作を、
     /// 対応する状態遷移1件へ振り分けます。
     /// - Parameters:
     ///   - action: Platform または App から通知された操作。
@@ -27,6 +30,8 @@ struct VehicleProfileEditingFlow {
             clearConnectionIdentification(in: &state, clearsConnectionVehicle: false)
         case let .editRequested(id):
             beginEditing(id, in: &state)
+        case let .photoDataSelected(data):
+            selectEditingPhotoData(data, in: &state)
         case .photoRemoved:
             removeEditingPhoto(in: &state)
         default:
@@ -141,6 +146,32 @@ struct VehicleProfileEditingFlow {
               !state.isDeleting,
               let vehicle = state.vehicles.first(where: { $0.id == id }) else { return }
         startEditingDraft(vehicle, phase: .editing, origin: nil, in: &state)
+    }
+
+    /// 選択された画像データを検証して編集中プロフィールへ反映します。
+    ///
+    /// 責務: 空データや上限超過データ時は `editorFailureKey` のみを設定し、有効データ時は写真と `photoRevision` を更新します。
+    /// - Parameters:
+    ///   - data: 写真ライブラリ等から取得した画像データ。
+    ///   - state: 更新する車両管理状態。
+    private func selectEditingPhotoData(_ data: Data, in state: inout VehicleManagementState) {
+        guard state.editingVehicle != nil, !state.isPersistenceBusy else { return }
+        guard Self.isValidPhotoData(data) else {
+            state.editorFailureKey = "garage.error.photo"
+            return
+        }
+        state.editingVehicle?.photoData = data
+        state.photoRevision &+= 1
+        state.editorFailureKey = nil
+    }
+
+    /// 車両写真データが空でなく許容容量内であるかを判定します。
+    ///
+    /// 責務: 取得失敗による空データや極端に巨大な画像を保存対象から除外する境界判定を提供します。
+    /// - Parameter data: 判定対象の画像データ。
+    /// - Returns: 採用可能なサイズの場合は `true`。
+    static func isValidPhotoData(_ data: Data) -> Bool {
+        !data.isEmpty && data.count <= maximumPhotoByteCount
     }
 
     /// 編集中プロフィールの写真を削除し、エディタ側へ差分を通知します。

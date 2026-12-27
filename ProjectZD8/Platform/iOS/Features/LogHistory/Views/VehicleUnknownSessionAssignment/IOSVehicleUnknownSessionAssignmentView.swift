@@ -72,6 +72,9 @@ struct IOSVehicleUnknownSessionAssignmentView: View {
                     .font(DesignTypographyTokens.subheadline)
                     .foregroundStyle(DesignColorTokens.textSecondary)
             }
+            if let registerTitleKey = state.registerVehicleButtonTitleKey(among: vehicles) {
+                registerVehicleButton(titleKey: registerTitleKey)
+            }
             ForEach(vehicles) { vehicle in
                 IOSVehicleUnknownSessionAssignmentVehicleRow(
                     vehicle: vehicle,
@@ -80,6 +83,24 @@ struct IOSVehicleUnknownSessionAssignmentView: View {
                 )
             }
         }
+    }
+
+    /// 登録済み車両が無い時に新規車両登録へ進む操作ボタンです。
+    ///
+    /// 責務: シアン強調の主操作ボタンを描画し、タップ時に新規車両登録要求を通知します。
+    /// - Parameter titleKey: ボタンに表示するローカライズキー。
+    /// - Returns: 新規車両登録へ遷移するボタン。
+    private func registerVehicleButton(titleKey: String) -> some View {
+        Button {
+            send(.registerVehicleRequested)
+        } label: {
+            Label(LocalizedStringKey(titleKey), systemImage: "plus.circle.fill")
+                .font(DesignTypographyTokens.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: IOSVehicleUnknownSessionMetrics.actionMinHeight)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(DesignColorTokens.accentCyan)
+        .accessibilityIdentifier("ios-vehicle-unknown-session-assignment-register-vehicle")
     }
 }
 #endif

@@ -36,6 +36,7 @@ struct IOSVehicleSpecificationCatalogTab: View {
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
+        .iosKeyboardDoneToolbar()
     }
 
     /// 検索条件の入力セクションです。

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// iOSのホームと車両画面で、車両を特定できなかったログがあることと紐付けへの導線を描画します。
 struct IOSVehicleUnknownSessionWarningCard: View {
+    /// 環境から受け取る現在のロケールです。
+    @Environment(\.locale) private var locale
     /// 表示する警告です。
     let warning: VehicleUnknownSessionWarning
     /// 主要操作が選ばれたことを通知するクロージャです。
@@ -19,7 +21,7 @@ struct IOSVehicleUnknownSessionWarningCard: View {
                     .font(DesignTypographyTokens.subheadline.weight(.bold))
                     .foregroundStyle(DesignColorTokens.warningPeakOrange)
                     .fixedSize(horizontal: false, vertical: true)
-                if let message = IOSVehicleUnknownSessionWarningMessageFormatter.message(for: warning) {
+                if let message = IOSVehicleUnknownSessionWarningMessageFormatter.message(for: warning, locale: locale) {
                     Text(message)
                         .designNumericFont(DesignTypographyTokens.footnote)
                         .foregroundStyle(DesignColorTokens.textSecondary)

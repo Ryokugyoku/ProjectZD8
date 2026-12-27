@@ -7,10 +7,18 @@ enum MacOSMaintenanceMetrics {
     static let sidebarWidth: CGFloat = 276
     /// 第 3 カラム詳細ペインのコンテンツ最大幅です。
     static let detailMaxWidth: CGFloat = 760
-    /// 編集シートの幅です。
-    static let editorSheetWidth: CGFloat = 780
-    /// 編集シートの高さです。
-    static let editorSheetHeight: CGFloat = 680
+    /// 編集シートの最小幅です。
+    static let editorSheetMinWidth: CGFloat = 640
+    /// 編集シートの標準幅です。
+    static let editorSheetIdealWidth: CGFloat = 780
+    /// 編集シートの最大幅です。
+    static let editorSheetMaxWidth: CGFloat = 960
+    /// 編集シートの最小高さです。
+    static let editorSheetMinHeight: CGFloat = 480
+    /// 編集シートの標準高さです。
+    static let editorSheetIdealHeight: CGFloat = 680
+    /// 編集シートの最大高さです。
+    static let editorSheetMaxHeight: CGFloat = 840
     /// 入力欄のラベル列幅です。
     static let fieldLabelWidth: CGFloat = 148
     /// 数値入力欄の幅です。

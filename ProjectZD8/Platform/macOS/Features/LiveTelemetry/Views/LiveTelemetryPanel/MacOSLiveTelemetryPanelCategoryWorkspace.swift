@@ -48,12 +48,16 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: DesignSpacingTokens.lg) {
                     sectionHeader
+                        .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: DesignSpacingTokens.md)
-                    categoryChipBar
+                    categoryChipRow
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
                     sectionHeader
-                    categoryChipBar
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        categoryChipRow
+                    }
                 }
             }
             LazyVGrid(columns: columns, spacing: DesignSpacingTokens.md) {
@@ -81,19 +85,17 @@ struct MacOSLiveTelemetryPanelCategoryWorkspace: View {
         )
     }
 
-    /// 横スクロール可能なカテゴリフィルタチップバーです。
-    private var categoryChipBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DesignSpacingTokens.sm) {
-                ForEach(groups.availableCategories, id: \.self) { category in
-                    MacOSLiveTelemetryPanelCategoryButton(
-                        category: category,
-                        representative: groups.representativeSample(in: category),
-                        showsExperimentalPIDs: showsExperimentalPIDs,
-                        isSelected: category == selectedCategory,
-                        onSelect: { onSelectCategory(category) }
-                    )
-                }
+    /// 横並びに配置するカテゴリフィルタチップ列です。
+    private var categoryChipRow: some View {
+        HStack(spacing: DesignSpacingTokens.sm) {
+            ForEach(groups.availableCategories, id: \.self) { category in
+                MacOSLiveTelemetryPanelCategoryButton(
+                    category: category,
+                    representative: groups.representativeSample(in: category),
+                    showsExperimentalPIDs: showsExperimentalPIDs,
+                    isSelected: category == selectedCategory,
+                    onSelect: { onSelectCategory(category) }
+                )
             }
         }
     }

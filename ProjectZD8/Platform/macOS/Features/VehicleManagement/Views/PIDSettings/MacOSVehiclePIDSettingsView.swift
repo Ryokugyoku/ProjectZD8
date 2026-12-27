@@ -129,7 +129,14 @@ struct MacOSVehiclePIDSettingsView: View {
                 hasNoEntries: hasNoEntries
             )
         }
-        .frame(minWidth: 780, minHeight: 620)
+        .frame(
+            minWidth: MacOSVehicleManagementMetrics.pidSettingsSheetMinWidth,
+            idealWidth: MacOSVehicleManagementMetrics.pidSettingsSheetIdealWidth,
+            maxWidth: MacOSVehicleManagementMetrics.pidSettingsSheetMaxWidth,
+            minHeight: MacOSVehicleManagementMetrics.pidSettingsSheetMinHeight,
+            idealHeight: MacOSVehicleManagementMetrics.pidSettingsSheetIdealHeight,
+            maxHeight: MacOSVehicleManagementMetrics.pidSettingsSheetMaxHeight
+        )
         .background(DesignColorTokens.backgroundPrimary)
         .onDisappear {
             send(.cancelVehiclePIDReprobe)

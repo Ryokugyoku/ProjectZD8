@@ -27,8 +27,12 @@ struct MacOSConnectionSessionDetailRouteMapSheet: View {
             footer
         }
         .frame(
-            width: MacOSDrivingRouteDetailMetrics.sheetWidth,
-            height: MacOSDrivingRouteDetailMetrics.sheetHeight
+            minWidth: MacOSDrivingRouteDetailMetrics.sheetMinWidth,
+            idealWidth: MacOSDrivingRouteDetailMetrics.sheetIdealWidth,
+            maxWidth: MacOSDrivingRouteDetailMetrics.sheetMaxWidth,
+            minHeight: MacOSDrivingRouteDetailMetrics.sheetMinHeight,
+            idealHeight: MacOSDrivingRouteDetailMetrics.sheetIdealHeight,
+            maxHeight: MacOSDrivingRouteDetailMetrics.sheetMaxHeight
         )
     }
 

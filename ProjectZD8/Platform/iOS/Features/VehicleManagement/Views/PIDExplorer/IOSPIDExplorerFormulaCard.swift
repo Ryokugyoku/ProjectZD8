@@ -145,7 +145,7 @@ struct IOSPIDExplorerFormulaCard: View {
     /// 責務: ドラフトの識別情報と代表ペイロード入力を型付き更新アクションへ繋ぎます。
     @ViewBuilder
     private var identityFieldsBlock: some View {
-        Picker("Service", selection: draftBinding(\.service)) {
+        Picker(LocalizedStringKey("pid_explorer.formula_lab.field.service"), selection: draftBinding(\.service)) {
             Text(verbatim: "0x01").tag(UInt8(0x01))
             Text(verbatim: "0x21").tag(UInt8(0x21))
             Text(verbatim: "0x22").tag(UInt8(0x22))
@@ -153,15 +153,15 @@ struct IOSPIDExplorerFormulaCard: View {
         .pickerStyle(.segmented)
 
         HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
-            TextField("PID (Hex)", text: draftBinding(\.pidText))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.pid_hex"), text: draftBinding(\.pidText))
                 .designNumericFont(DesignTypographyTokens.body.monospaced())
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
-            TextField("TX (7E0)", text: draftBinding(\.headerText))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.tx_header_prompt"), text: draftBinding(\.headerText))
                 .designNumericFont(DesignTypographyTokens.body.monospaced())
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
-            TextField("RX (7E8)", text: draftBinding(\.responseHeaderText))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.rx_header_prompt"), text: draftBinding(\.responseHeaderText))
                 .designNumericFont(DesignTypographyTokens.body.monospaced())
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
@@ -187,24 +187,24 @@ struct IOSPIDExplorerFormulaCard: View {
     private var formulaFieldsBlock: some View {
         Stepper(value: draftBinding(\.requiredByteCount), in: 1...8) {
             HStack {
-                Text(verbatim: "Bytes (A–H)")
+                Text(LocalizedStringKey("pid_explorer.formula_lab.field.bytes_ah"))
                     .font(DesignTypographyTokens.subheadline)
                 Spacer()
                 Text("\(state.formulaDraft.requiredByteCount)")
                     .designNumericFont(DesignTypographyTokens.body.weight(.semibold))
             }
         }
-        TextField("Formula (e.g. (A * 256 + B) / 100)", text: draftBinding(\.formula))
+        TextField(LocalizedStringKey("pid_explorer.formula_lab.field.formula_placeholder"), text: draftBinding(\.formula))
             .designNumericFont(DesignTypographyTokens.body.monospaced())
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
         HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
-            TextField(LocalizedStringKey("maintenance.field.unit"), text: draftBinding(\.unit))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.unit"), text: draftBinding(\.unit))
                 .autocorrectionDisabled()
-            TextField("Min", text: draftBinding(\.minimumValueText))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.min"), text: draftBinding(\.minimumValueText))
                 .designNumericFont(DesignTypographyTokens.body)
                 .keyboardType(.numbersAndPunctuation)
-            TextField(LocalizedStringKey("live_activity.ended.maximums"), text: draftBinding(\.maximumValueText))
+            TextField(LocalizedStringKey("pid_explorer.formula_lab.field.max"), text: draftBinding(\.maximumValueText))
                 .designNumericFont(DesignTypographyTokens.body)
                 .keyboardType(.numbersAndPunctuation)
         }
@@ -214,9 +214,10 @@ struct IOSPIDExplorerFormulaCard: View {
                 Text(LocalizedStringKey(category.titleKey)).tag(Optional(category))
             }
         }
-        Picker("Tier", selection: draftBinding(\.pollingTier)) {
+        Picker(LocalizedStringKey("pid_explorer.formula_lab.field.polling_tier"), selection: draftBinding(\.pollingTier)) {
             ForEach(OBDPIDPollingTier.allCases, id: \.self) { tier in
-                Text(verbatim: tier.rawValue.uppercased()).tag(tier)
+                Text(LocalizedStringKey(PIDExplorerDisplayFormatting.pollingTierTitleKey(for: tier)))
+                    .tag(tier)
             }
         }
         .pickerStyle(.segmented)
@@ -241,7 +242,7 @@ struct IOSPIDExplorerFormulaCard: View {
             Button {
                 send(.saveCustomPID(asDraft: false))
             } label: {
-                Text(LocalizedStringKey("analysis.common.save"))
+                Text(LocalizedStringKey("pid_explorer.action.save"))
                     .frame(maxWidth: .infinity, minHeight: IOSPIDExplorerPresentation.Layout.minimumTapTargetHeight)
             }
             .buttonStyle(.borderedProminent)
@@ -267,7 +268,7 @@ struct IOSPIDExplorerFormulaCard: View {
                 Button(role: .destructive) {
                     send(.deleteCustomPID(editingID))
                 } label: {
-                    Label(LocalizedStringKey("analysis.common.delete"), systemImage: "trash")
+                    Label(LocalizedStringKey("pid_explorer.action.delete_custom"), systemImage: "trash")
                         .frame(maxWidth: .infinity, minHeight: IOSPIDExplorerPresentation.Layout.minimumTapTargetHeight)
                 }
                 .buttonStyle(.bordered)

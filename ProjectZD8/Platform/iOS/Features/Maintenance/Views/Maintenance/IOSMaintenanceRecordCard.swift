@@ -11,6 +11,8 @@ struct IOSMaintenanceRecordCard: View {
     let catalog: MaintenanceCatalog
     /// カードを押した時の処理です。
     let onSelect: () -> Void
+    /// 表示言語と地域書式に追従するための環境ロケールです。
+    @Environment(\.locale) private var locale
 
     /// アイコン、見出し、日付・距離・カテゴリバッジ・写真サムネイル・開示矢印を並べます。
     ///
@@ -67,23 +69,35 @@ struct IOSMaintenanceRecordCard: View {
     /// 日付・走行距離・費用を等幅数字で並べる行です。
     private var metadataRow: some View {
         HStack(spacing: DesignSpacingTokens.sm) {
-            Text(record.performedAt, format: .dateTime.year().month().day())
+            Text(record.performedAt, format: .dateTime.year().month().day().locale(locale))
             if let kilometers = record.odometerKilometers {
                 Text("•")
-                Text(Measurement(value: kilometers, unit: UnitLength.kilometers), format: .measurement(
-                    width: .abbreviated,
-                    usage: .asProvided,
-                    numberFormatStyle: .number.precision(.fractionLength(0))
-                ))
+                Text(
+                    Measurement(value: kilometers, unit: UnitLength.kilometers),
+                    format: .measurement(
+                        width: .abbreviated,
+                        usage: .asProvided,
+                        numberFormatStyle: .number.precision(.fractionLength(0)).locale(locale)
+                    ).locale(locale)
+                )
             }
             if let cost = record.totalCost {
                 Text("•")
-                Text(cost, format: .currency(code: Locale.current.currency?.identifier ?? "JPY"))
+                Text(cost, format: .currency(code: Self.currencyCode(for: locale)).locale(locale))
             }
         }
         .designNumericFont(DesignTypographyTokens.footnote)
         .foregroundStyle(DesignColorTokens.textSecondary)
         .lineLimit(1)
+    }
+
+    /// ロケールに対応する通貨コードを返します。
+    ///
+    /// 責務: 指定ロケールの通貨識別子を解決し、未設定時は `"JPY"` へフォールバックします。
+    /// - Parameter locale: 通貨解決に使うロケール。
+    /// - Returns: ISO 4217 通貨コード。
+    nonisolated static func currencyCode(for locale: Locale) -> String {
+        locale.currency?.identifier ?? "JPY"
     }
 
     /// 領域・損傷状態・作業中・トルク完了のバッジ行です。

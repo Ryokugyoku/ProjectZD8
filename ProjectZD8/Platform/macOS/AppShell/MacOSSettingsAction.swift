@@ -17,7 +17,7 @@ enum MacOSSettingsAction: Equatable {
     /// 詳細表示中の候補をプライマリーアダプターとして確定します。
     case inspectedAdapterConfirmed
 
-    /// 詳細表示中の候補を設定せず選択画面を閉じます。
+    /// 詳細表示中の候補を設定せず詳細表示だけを閉じて候補一覧へ戻ります。
     case inspectedAdapterDeclined
 
     /// アダプター接続情報の詳細表示だけを閉じます。

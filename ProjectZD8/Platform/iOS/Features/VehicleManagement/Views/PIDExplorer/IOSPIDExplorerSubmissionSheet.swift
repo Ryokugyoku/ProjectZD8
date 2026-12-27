@@ -37,6 +37,7 @@ struct IOSPIDExplorerSubmissionSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(LocalizedStringKey(
                 mode == .communitySubmission ? compliance.submissionTitleKey : compliance.reliabilityTitleKey
             ))

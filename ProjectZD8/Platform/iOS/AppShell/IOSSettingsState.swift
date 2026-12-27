@@ -33,6 +33,21 @@ struct IOSSettingsState: Equatable {
     var hasPendingAdapterAttention: Bool {
         adapterAttentionSequence > consumedAdapterAttentionSequence
     }
+
+    /// 設定シートが表示中かどうかです。
+    var isSettingsPresented = false
+
+    /// 現在の設定シートを開いた起点です。非表示時は `nil` です。
+    var settingsPresentationOrigin: IOSSettingsPresentationOrigin?
+}
+
+/// iOS設定シートを開いた起点を表します。
+enum IOSSettingsPresentationOrigin: Equatable {
+    /// 歯車ボタンなどから手動で開いた通常起動です。
+    case manual
+
+    /// HOMEの「アダプターを設定」ボタンから開いた接続準備起動です。
+    case homeAdapterSetup
 }
 
 /// iOS設定画面に表示するBluetooth探索状態です。

@@ -204,9 +204,11 @@ struct IOSDestinationView: View {
                 isConnectionActive: liveTelemetryState.isConnectionActive,
                 changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) },
                 pidExplorer: pidExplorer,
-                availableSessions: connectionHistoryState.sessions
+                availableSessions: connectionHistoryState.sessions,
+                warningHeader: {
+                    warningHeaderContent
+                }
             )
-                .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }
     }
 
@@ -256,7 +258,10 @@ struct IOSDestinationView: View {
                     linkState: linkState
                 ),
                 send: sendHomeAction,
-                openSettings: openSettings
+                openSettings: openSettings,
+                warningHeader: {
+                    warningHeaderContent
+                }
             ) {
                 IOSLiveTelemetryPanel(
                     state: liveTelemetryState,
@@ -264,33 +269,31 @@ struct IOSDestinationView: View {
                     send: sendLiveTelemetryAction
                 )
             }
-            .safeAreaInset(edge: .top, spacing: 0) { unassignedVINWarningInset }
         }
     }
 
-    /// ホームと車両画面の上端に重ねる未登録車両の警告と、車両を特定できなかったログの警告(別枠)です。
-    /// 識別・登録・編集の最中は表示しません。
+    /// ホームと車両画面のスクロール先頭に配置する未登録車両の警告と車両不明ログの警告です。
+    /// 識別・登録・編集の最中および両方非表示の時は何も描画せず、上位の `LazyVStack` に余白を挿入しません。
     @ViewBuilder
-    private var unassignedVINWarningInset: some View {
-        let showsVINWarning = IOSUnassignedObservedVINWarningVisibility.isVisible(
-            warning: unassignedVINWarning,
+    private var warningHeaderContent: some View {
+        let visibility = IOSDestinationWarningPresentation(
+            unassignedVINWarning: unassignedVINWarning,
+            vehicleUnknownSessionWarning: vehicleUnknownSessionWarning,
             vehiclePhase: vehicleManagementState.phase
         )
-        let showsUnknownSessionWarning = IOSVehicleUnknownSessionWarningVisibility.isVisible(
-            warning: vehicleUnknownSessionWarning,
-            vehiclePhase: vehicleManagementState.phase
-        )
-        if showsVINWarning || showsUnknownSessionWarning {
-            VStack(spacing: 0) {
-                if showsVINWarning {
-                    IOSUnassignedObservedVINWarningCard(warning: unassignedVINWarning, send: sendUnassignedVINWarningAction)
-                        .padding(.horizontal, IOSUnassignedObservedVINWarningMetrics.horizontalInset)
-                        .padding(.top, IOSUnassignedObservedVINWarningMetrics.topInset)
+        if visibility.hasAnyWarning {
+            VStack(spacing: DesignSpacingTokens.md) {
+                if visibility.showsVINWarning {
+                    IOSUnassignedObservedVINWarningCard(
+                        warning: unassignedVINWarning,
+                        send: sendUnassignedVINWarningAction
+                    )
                 }
-                if showsUnknownSessionWarning {
-                    IOSVehicleUnknownSessionWarningCard(warning: vehicleUnknownSessionWarning, send: sendVehicleUnknownSessionWarningAction)
-                        .padding(.horizontal, IOSVehicleUnknownSessionMetrics.horizontalInset)
-                        .padding(.top, IOSVehicleUnknownSessionMetrics.topInset)
+                if visibility.showsUnknownSessionWarning {
+                    IOSVehicleUnknownSessionWarningCard(
+                        warning: vehicleUnknownSessionWarning,
+                        send: sendVehicleUnknownSessionWarningAction
+                    )
                 }
             }
         }
