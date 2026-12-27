@@ -81,7 +81,14 @@ struct MacOSDrivetrainAnalysisProfileSheet: View {
             footerButtons
         }
         .padding(DesignSpacingTokens.lg)
-        .frame(width: 480, height: 540)
+        .frame(
+            minWidth: MacOSAnalysisMetrics.drivetrainProfileSheetMinWidth,
+            idealWidth: MacOSAnalysisMetrics.drivetrainProfileSheetIdealWidth,
+            maxWidth: MacOSAnalysisMetrics.drivetrainProfileSheetMaxWidth,
+            minHeight: MacOSAnalysisMetrics.drivetrainProfileSheetMinHeight,
+            idealHeight: MacOSAnalysisMetrics.drivetrainProfileSheetIdealHeight,
+            maxHeight: MacOSAnalysisMetrics.drivetrainProfileSheetMaxHeight
+        )
         .background(DesignColorTokens.backgroundPrimary)
         .onChange(of: isSaving) { oldValue, newValue in
             handleSavingTransition(wasSaving: oldValue, nowSaving: newValue)

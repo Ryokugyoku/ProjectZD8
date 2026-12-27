@@ -29,5 +29,33 @@ enum MacOSVehicleManagementMetrics {
     static let pidSettingsSheetMaxHeight: CGFloat = 840
     /// 車両 PID 設定シート左側 5 系統サイドバーの幅です。
     static let pidSettingsSidebarWidth: CGFloat = 230
+    /// 車両 PID 設定シート上部フィルタピッカーの最小幅です。
+    static let pidSettingsFilterPickerMinWidth: CGFloat = 200
+    /// 車両 PID 設定シート上部フィルタピッカーの最大幅です。
+    static let pidSettingsFilterPickerMaxWidth: CGFloat = 260
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの最小幅です。
+    static let pidExplorerSubmissionSheetMinWidth: CGFloat = 700
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの標準幅です。
+    static let pidExplorerSubmissionSheetIdealWidth: CGFloat = 760
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの最大幅です。
+    static let pidExplorerSubmissionSheetMaxWidth: CGFloat = 960
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの最小高さです。
+    static let pidExplorerSubmissionSheetMinHeight: CGFloat = 480
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの標準高さです。
+    static let pidExplorerSubmissionSheetIdealHeight: CGFloat = 540
+    /// 独自 PID コミュニティ投稿・信頼性報告シートの最大高さです。
+    static let pidExplorerSubmissionSheetMaxHeight: CGFloat = 760
+    /// 車両諸元補完シートの最小幅です。
+    static let specificationLookupSheetMinWidth: CGFloat = 640
+    /// 車両諸元補完シートの標準幅です。
+    static let specificationLookupSheetIdealWidth: CGFloat = 700
+    /// 車両諸元補完シートの最大幅です。
+    static let specificationLookupSheetMaxWidth: CGFloat = 880
+    /// 車両諸元補完シートの最小高さです。
+    static let specificationLookupSheetMinHeight: CGFloat = 480
+    /// 車両諸元補完シートの標準高さです。
+    static let specificationLookupSheetIdealHeight: CGFloat = 560
+    /// 車両諸元補完シートの最大高さです。
+    static let specificationLookupSheetMaxHeight: CGFloat = 760
 }
 #endif

@@ -186,7 +186,7 @@ struct IOSPIDExplorerOriginBadge: View {
                         .foregroundStyle(DesignColorTokens.textSecondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("common.close")
+                .accessibilityLabel(LocalizedStringKey("common.close"))
             }
         }
         .padding(DesignSpacingTokens.sm)

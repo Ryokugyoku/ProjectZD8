@@ -21,13 +21,23 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
     /// 責務: `currentLinkState` の変化が `IOSSettingsPresentationModel.synchronizeResidentAdapter()` へ遅延なく伝播することを確認します。
     func testLaunchAndLinkStateChangesSynchronizeRealBLEAdapter() async throws {
         let blePreference = AdapterLinkSupervisionFixtures.blePreference
-        let bleAdapter = DiscoveredAdapter(
+        let bleConnected = DiscoveredAdapter(
             id: blePreference.adapterID,
             transportMode: .bluetooth,
             connectionTransport: .bluetoothLowEnergy,
             displayName: blePreference.displayName,
             systemIdentifier: blePreference.systemIdentifier,
-            isConnected: true
+            isConnected: true,
+            connectionState: .connected
+        )
+        let bleConnecting = DiscoveredAdapter(
+            id: blePreference.adapterID,
+            transportMode: .bluetooth,
+            connectionTransport: .bluetoothLowEnergy,
+            displayName: blePreference.displayName,
+            systemIdentifier: blePreference.systemIdentifier,
+            isConnected: true,
+            connectionState: .connecting
         )
         let supervisionHarness = makeSupervisionHarness(defaultAdapter: blePreference)
         let link = supervisionHarness.link
@@ -43,15 +53,15 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
 
         link.emit(.connecting)
         driver.launch()
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], bleAdapter)
+        XCTAssertEqual(settings.state.selectedAdapters[.primary], bleConnecting)
 
         link.emit(.disconnected(.peripheralDisconnected(errorDescription: nil)))
         await waitUntil("未接続時のプライマリー解除") { settings.state.selectedAdapters[.primary] == nil }
         XCTAssertNil(settings.state.selectedAdapters[.primary])
 
         link.emit(.ready)
-        await waitUntil("ready時のプライマリー同期") { settings.state.selectedAdapters[.primary] == bleAdapter }
-        XCTAssertEqual(settings.state.selectedAdapters[.primary], bleAdapter)
+        await waitUntil("ready時のプライマリー同期") { settings.state.selectedAdapters[.primary] == bleConnected }
+        XCTAssertEqual(settings.state.selectedAdapters[.primary], bleConnected)
     }
 
     /// Bluetooth Classic 設定時も `launch()` と常駐リンク状態変化で同期され、休止・切断時は EA フォールバックが働くことを検証します。

@@ -68,34 +68,69 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
         .padding(DesignSpacingTokens.lg)
     }
 
-    /// タイトル・件数概要・フィルタ・再探索ボタン・閉じるボタンを配置した最上段です。
+    /// タイトル・件数概要・フィルタ・再探索ボタン・閉じるボタンを配置した最上段です（狭幅時は 2 段へ折り返します）。
     private var topActionRow: some View {
-        HStack(spacing: DesignSpacingTokens.md) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("garage.pid_settings.title")
-                    .font(DesignTypographyTokens.screenTitle)
-                    .foregroundStyle(DesignColorTokens.textPrimary)
-                Text("garage.pid_settings.summary \(loadIndicator.totalEnabledCount) \(totalItemCount)")
-                    .designNumericFont(DesignTypographyTokens.caption)
-                    .foregroundStyle(DesignColorTokens.textSecondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignSpacingTokens.md) {
+                titleSummaryBlock
+                Spacer(minLength: DesignSpacingTokens.md)
+                filterPicker
+                reprobeButton
+                closeButton
             }
-            Spacer(minLength: DesignSpacingTokens.md)
-            Picker("garage.pid_settings.filter", selection: $filter) {
-                ForEach(VehiclePIDSelectionContent.FilterOption.allCases) { option in
-                    Text(LocalizedStringKey(option.titleKey)).tag(option)
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+                HStack(spacing: DesignSpacingTokens.md) {
+                    titleSummaryBlock
+                    Spacer(minLength: 0)
+                    closeButton
+                }
+                HStack(spacing: DesignSpacingTokens.md) {
+                    filterPicker
+                    Spacer(minLength: DesignSpacingTokens.sm)
+                    reprobeButton
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 240)
-            .accessibilityIdentifier("macos-pid-filter-picker")
-
-            reprobeButton
-            Button("common.close") {
-                send(.pidSettingsClosed)
-            }
-            .buttonStyle(.bordered)
         }
+    }
+
+    /// シート見出しと有効件数サマリーです。
+    private var titleSummaryBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("garage.pid_settings.title")
+                .font(DesignTypographyTokens.screenTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .lineLimit(1)
+            Text("garage.pid_settings.summary \(loadIndicator.totalEnabledCount) \(totalItemCount)")
+                .designNumericFont(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    /// 収集状態を切り替えるセグメントフィルタピッカーです。
+    private var filterPicker: some View {
+        Picker("garage.pid_settings.filter", selection: $filter) {
+            ForEach(VehiclePIDSelectionContent.FilterOption.allCases) { option in
+                Text(LocalizedStringKey(option.titleKey)).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(
+            minWidth: MacOSVehicleManagementMetrics.pidSettingsFilterPickerMinWidth,
+            maxWidth: MacOSVehicleManagementMetrics.pidSettingsFilterPickerMaxWidth
+        )
+        .accessibilityIdentifier("macos-pid-filter-picker")
+    }
+
+    /// シートを閉じるボタンです。
+    private var closeButton: some View {
+        Button("common.close") {
+            send(.pidSettingsClosed)
+        }
+        .buttonStyle(.bordered)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     /// 非記録中限定の「対応 PID を再探索」シアンボタンです。
@@ -117,6 +152,8 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
                     Image(systemName: "arrow.triangle.2.circlepath")
                 }
                 Text(isReprobingPIDs ? "garage.pid_settings.reprobe.in_progress" : "garage.pid_settings.reprobe.button")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
         }
         .buttonStyle(.borderedProminent)
@@ -125,26 +162,52 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
         .accessibilityIdentifier("macos-pid-reprobe-button")
     }
 
-    /// 実数のみで負荷内訳を表示するサマリーバーです。
+    /// 実数のみで負荷内訳を表示するサマリーバーです（狭幅時は 2 行へ折り返します）。
     private var loadSummaryBar: some View {
-        HStack(spacing: DesignSpacingTokens.sm) {
-            loadMetricPill(
-                key: "garage.pid_settings.load.total \(loadIndicator.totalEnabledCount)",
-                tint: DesignColorTokens.accentCyan
-            )
-            loadMetricPill(
-                key: "garage.pid_settings.load.high_frequency \(loadIndicator.highFrequencyEnabledCount)",
-                tint: loadIndicator.isElevatedLoad
-                    ? DesignColorTokens.warningPeakOrange
-                    : DesignColorTokens.textSecondary
-            )
-            loadMetricPill(
-                key: "garage.pid_settings.load.background_experimental \(loadIndicator.backgroundExperimentalEnabledCount)",
-                tint: DesignColorTokens.textSecondary
-            )
-            Spacer(minLength: 0)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DesignSpacingTokens.sm) {
+                totalLoadPill
+                highFrequencyLoadPill
+                backgroundExperimentalLoadPill
+                Spacer(minLength: 0)
+            }
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                HStack(spacing: DesignSpacingTokens.sm) {
+                    totalLoadPill
+                    highFrequencyLoadPill
+                    Spacer(minLength: 0)
+                }
+                backgroundExperimentalLoadPill
+            }
         }
         .accessibilityIdentifier("macos-pid-load-indicator")
+    }
+
+    /// 有効 PID 総数の負荷ピルです。
+    private var totalLoadPill: some View {
+        loadMetricPill(
+            key: "garage.pid_settings.load.total \(loadIndicator.totalEnabledCount)",
+            tint: DesignColorTokens.accentCyan
+        )
+    }
+
+    /// 高頻度 PID 件数の負荷ピルです。
+    private var highFrequencyLoadPill: some View {
+        loadMetricPill(
+            key: "garage.pid_settings.load.high_frequency \(loadIndicator.highFrequencyEnabledCount)",
+            tint: loadIndicator.isElevatedLoad
+                ? DesignColorTokens.warningPeakOrange
+                : DesignColorTokens.textSecondary
+        )
+    }
+
+    /// 裏収集・実験 PID 件数の負荷ピルです。
+    private var backgroundExperimentalLoadPill: some View {
+        loadMetricPill(
+            key: "garage.pid_settings.load.background_experimental \(loadIndicator.backgroundExperimentalEnabledCount)",
+            tint: DesignColorTokens.textSecondary
+        )
     }
 
     /// 実数指標を表示する等幅数字ピルです。
@@ -154,40 +217,31 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
         Text(key)
             .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
             .foregroundStyle(tint)
+            .lineLimit(1)
             .padding(.horizontal, DesignSpacingTokens.sm)
             .padding(.vertical, DesignSpacingTokens.xs)
             .background(tint.opacity(0.12), in: Capsule(style: DesignRadiusTokens.cornerStyle))
     }
 
-    /// 通常走行モードと探索・収集モードを切り替えるセグメント設定行です。
+    /// 通常走行モードと探索・収集モードを切り替えるセグメント設定行です（狭幅時は 2 段へ折り返します）。
     private var collectionModeRow: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-            HStack(spacing: DesignSpacingTokens.md) {
-                Text("garage.pid_settings.collection_mode.title")
-                    .font(DesignTypographyTokens.subheadline.weight(.medium))
-                    .foregroundStyle(DesignColorTokens.textPrimary)
-                Spacer(minLength: DesignSpacingTokens.md)
-                if isSavingCollectionMode {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityIdentifier("macos-pid-collection-mode-saving")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DesignSpacingTokens.md) {
+                    collectionModeTitle
+                    Spacer(minLength: DesignSpacingTokens.md)
+                    collectionModeSavingIndicator
+                    collectionModePicker
                 }
-                Picker(
-                    "garage.pid_settings.collection_mode.title",
-                    selection: Binding(
-                        get: { collectsExperimentalPIDs },
-                        set: { onExperimentalCollectionChanged($0) }
-                    )
-                ) {
-                    Text("garage.pid_settings.collection_mode.normal").tag(false)
-                    Text("garage.pid_settings.collection_mode.explore").tag(true)
+
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                    HStack(spacing: DesignSpacingTokens.sm) {
+                        collectionModeTitle
+                        collectionModeSavingIndicator
+                        Spacer(minLength: 0)
+                    }
+                    collectionModePicker
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .tint(DesignColorTokens.accentCyan)
-                .disabled(vehicleID == nil || isSavingCollectionMode)
-                .accessibilityIdentifier("macos-pid-collection-mode-picker")
             }
             Text("garage.pid_settings.collection_mode.description")
                 .font(DesignTypographyTokens.caption)
@@ -196,35 +250,95 @@ struct MacOSVehiclePIDSettingsHeaderBar: View {
         }
     }
 
-    /// 実験的 PID 表示トグルと次回接続時反映の注記行です。
-    private var controlsRow: some View {
-        HStack(alignment: .top, spacing: DesignSpacingTokens.lg) {
-            Toggle(
-                isOn: Binding(
-                    get: { showsExperimentalPIDs },
-                    set: { changeShowsExperimentalPIDs($0) }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("garage.pid_settings.experimental_toggle.title")
-                        .font(DesignTypographyTokens.subheadline.weight(.medium))
-                        .foregroundStyle(DesignColorTokens.textPrimary)
-                    Text("garage.pid_settings.experimental_toggle.note")
-                        .font(DesignTypographyTokens.caption)
-                        .foregroundStyle(DesignColorTokens.textSecondary)
-                }
-            }
-            .toggleStyle(.switch)
-            .tint(DesignColorTokens.accentCyan)
-            .accessibilityIdentifier("macos-pid-experimental-toggle")
+    /// 収集モード見出しテキストです。
+    private var collectionModeTitle: some View {
+        Text("garage.pid_settings.collection_mode.title")
+            .font(DesignTypographyTokens.subheadline.weight(.medium))
+            .foregroundStyle(DesignColorTokens.textPrimary)
+            .lineLimit(1)
+    }
 
-            Spacer(minLength: DesignSpacingTokens.md)
-
-            Text("garage.pid_settings.next_connection_note")
-                .font(DesignTypographyTokens.caption)
-                .foregroundStyle(DesignColorTokens.textSecondary)
-                .multilineTextAlignment(.trailing)
+    /// 収集モード保存中に表示するインジケータです。
+    @ViewBuilder
+    private var collectionModeSavingIndicator: some View {
+        if isSavingCollectionMode {
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityIdentifier("macos-pid-collection-mode-saving")
         }
+    }
+
+    /// 通常走行・探索収集を切り替えるセグメントピッカーです。
+    private var collectionModePicker: some View {
+        Picker(
+            "garage.pid_settings.collection_mode.title",
+            selection: Binding(
+                get: { collectsExperimentalPIDs },
+                set: { onExperimentalCollectionChanged($0) }
+            )
+        ) {
+            Text("garage.pid_settings.collection_mode.normal").tag(false)
+            Text("garage.pid_settings.collection_mode.explore").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+        .tint(DesignColorTokens.accentCyan)
+        .disabled(vehicleID == nil || isSavingCollectionMode)
+        .accessibilityIdentifier("macos-pid-collection-mode-picker")
+    }
+
+    /// 実験的 PID 表示トグルと次回接続時反映の注記行です（狭幅時は縦積みへ折り返します）。
+    private var controlsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: DesignSpacingTokens.lg) {
+                experimentalToggle
+                    .frame(minWidth: 340, idealWidth: 420, alignment: .leading)
+                Spacer(minLength: DesignSpacingTokens.md)
+                nextConnectionNote(alignment: .trailing)
+                    .frame(minWidth: 220, idealWidth: 260, alignment: .trailing)
+            }
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                experimentalToggle
+                nextConnectionNote(alignment: .leading)
+            }
+        }
+    }
+
+    /// 実験的／検証 PID の表示切り替えスイッチです。
+    private var experimentalToggle: some View {
+        Toggle(
+            isOn: Binding(
+                get: { showsExperimentalPIDs },
+                set: { changeShowsExperimentalPIDs($0) }
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("garage.pid_settings.experimental_toggle.title")
+                    .font(DesignTypographyTokens.subheadline.weight(.medium))
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("garage.pid_settings.experimental_toggle.note")
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .tint(DesignColorTokens.accentCyan)
+        .accessibilityIdentifier("macos-pid-experimental-toggle")
+    }
+
+    /// 次回車両接続時から設定が反映される旨の補足注記を生成します。
+    ///
+    /// 責務: 横並び時は右揃え、狭幅の縦積み時は左揃えで注記文を折り返し表示します。
+    private func nextConnectionNote(alignment: TextAlignment) -> some View {
+        Text("garage.pid_settings.next_connection_note")
+            .font(DesignTypographyTokens.caption)
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .multilineTextAlignment(alignment)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// 高負荷目安超過時のみ表示するオレンジ注意バナーです。

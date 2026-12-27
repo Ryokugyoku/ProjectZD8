@@ -40,7 +40,14 @@ struct MacOSMaintenanceEntrySheet: View {
             }
         }
         .background(DesignColorTokens.backgroundGrouped)
-        .frame(width: MacOSMaintenanceMetrics.entrySheetWidth, height: MacOSMaintenanceMetrics.entrySheetHeight)
+        .frame(
+            minWidth: MacOSMaintenanceMetrics.entrySheetMinWidth,
+            idealWidth: MacOSMaintenanceMetrics.entrySheetIdealWidth,
+            maxWidth: MacOSMaintenanceMetrics.entrySheetMaxWidth,
+            minHeight: MacOSMaintenanceMetrics.entrySheetMinHeight,
+            idealHeight: MacOSMaintenanceMetrics.entrySheetIdealHeight,
+            maxHeight: MacOSMaintenanceMetrics.entrySheetMaxHeight
+        )
     }
 
     /// 傷・へこみと自由記録の主要入口ボタンです。

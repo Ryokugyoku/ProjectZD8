@@ -58,7 +58,14 @@ struct MacOSVehicleSpecificationLookupSheet: View {
                 lookupWorkspace
             }
         }
-        .frame(minWidth: 640, minHeight: 560)
+        .frame(
+            minWidth: MacOSVehicleManagementMetrics.specificationLookupSheetMinWidth,
+            idealWidth: MacOSVehicleManagementMetrics.specificationLookupSheetIdealWidth,
+            maxWidth: MacOSVehicleManagementMetrics.specificationLookupSheetMaxWidth,
+            minHeight: MacOSVehicleManagementMetrics.specificationLookupSheetMinHeight,
+            idealHeight: MacOSVehicleManagementMetrics.specificationLookupSheetIdealHeight,
+            maxHeight: MacOSVehicleManagementMetrics.specificationLookupSheetMaxHeight
+        )
         .background(DesignColorTokens.backgroundGrouped)
         .interactiveDismissDisabled(lookupState.phase.isBusy)
         .onAppear {

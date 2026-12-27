@@ -27,14 +27,30 @@ enum MacOSMaintenanceMetrics {
     static let photoThumbnailSize: CGFloat = 104
     /// 明細・締結に紐づける小さな写真サムネイルの一辺です。
     static let linkedPhotoSize: CGFloat = 44
-    /// 記録の始め方シートの幅です。
-    static let entrySheetWidth: CGFloat = 560
-    /// 記録の始め方シートの高さです。
-    static let entrySheetHeight: CGFloat = 600
-    /// 部品別履歴シートの幅です。
-    static let historySheetWidth: CGFloat = 520
-    /// 部品別履歴シートの高さです。
-    static let historySheetHeight: CGFloat = 520
+    /// 記録の始め方シートの最小幅です。
+    static let entrySheetMinWidth: CGFloat = 520
+    /// 記録の始め方シートの標準幅です。
+    static let entrySheetIdealWidth: CGFloat = 560
+    /// 記録の始め方シートの最大幅です。
+    static let entrySheetMaxWidth: CGFloat = 720
+    /// 記録の始め方シートの最小高さです。
+    static let entrySheetMinHeight: CGFloat = 460
+    /// 記録の始め方シートの標準高さです。
+    static let entrySheetIdealHeight: CGFloat = 600
+    /// 記録の始め方シートの最大高さです。
+    static let entrySheetMaxHeight: CGFloat = 760
+    /// 部品別履歴シートの最小幅です。
+    static let historySheetMinWidth: CGFloat = 480
+    /// 部品別履歴シートの標準幅です。
+    static let historySheetIdealWidth: CGFloat = 520
+    /// 部品別履歴シートの最大幅です。
+    static let historySheetMaxWidth: CGFloat = 680
+    /// 部品別履歴シートの最小高さです。
+    static let historySheetMinHeight: CGFloat = 420
+    /// 部品別履歴シートの標準高さです。
+    static let historySheetIdealHeight: CGFloat = 520
+    /// 部品別履歴シートの最大高さです。
+    static let historySheetMaxHeight: CGFloat = 720
     /// 部品選択リストの高さです。
     static let partSelectorHeight: CGFloat = 260
     /// チェックリストの✓ボタンの一辺です。

@@ -199,7 +199,14 @@ struct MacOSSessionLogAnalysisView: View {
                 onClose: { isPIDExplorerPresented = false },
                 send: activeExplorer.send
             )
-            .frame(minWidth: 960, minHeight: 640)
+            .frame(
+                minWidth: MacOSVehicleManagementMetrics.pidExplorerSheetMinWidth,
+                idealWidth: MacOSVehicleManagementMetrics.pidExplorerSheetIdealWidth,
+                maxWidth: MacOSVehicleManagementMetrics.pidExplorerSheetMaxWidth,
+                minHeight: MacOSVehicleManagementMetrics.pidExplorerSheetMinHeight,
+                idealHeight: MacOSVehicleManagementMetrics.pidExplorerSheetIdealHeight,
+                maxHeight: MacOSVehicleManagementMetrics.pidExplorerSheetMaxHeight
+            )
             .environment(\.locale, locale)
         }
     }

@@ -301,7 +301,7 @@ struct IOSPIDExplorerSubmissionSheet: View {
     private func readOnlyDefinitionSummary(_ definition: OBDPIDDefinition) -> some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             HStack(spacing: DesignSpacingTokens.sm) {
-                Text(definition.request.formattedCode)
+                Text(verbatim: definition.request.formattedCode)
                     .designNumericFont(DesignTypographyTokens.cardTitle.monospaced())
                 if let modelCode = definition.vehicleModelCode, !modelCode.isEmpty {
                     VehicleModelBadge(modelCode: modelCode)

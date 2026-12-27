@@ -72,7 +72,7 @@ struct IOSPIDExplorerDiscoverySection: View {
                         : DesignColorTokens.warningPeakOrange
                 )
             if !state.selectedSamplingTargets.isEmpty {
-                Button(LocalizedStringKey("pid_explorer.common.cancel")) {
+                Button(LocalizedStringKey("pid_explorer.action.clear_targets")) {
                     send(.clearSamplingTargets)
                 }
                 .font(DesignTypographyTokens.caption.weight(.semibold))
@@ -135,22 +135,22 @@ struct IOSPIDExplorerDiscoverySection: View {
     /// 任意の Service / PID / CAN ヘッダーをサンプリング対象へ手入力追加する折りたたみ欄です。
     private var manualTargetDisclosure: some View {
         DisclosureGroup(isExpanded: $isManualTargetExpanded) {
-            Picker("Service", selection: $manualService) {
+            Picker(LocalizedStringKey("pid_explorer.formula_lab.field.service"), selection: $manualService) {
                 Text(verbatim: "0x01").tag(UInt8(0x01))
                 Text(verbatim: "0x21").tag(UInt8(0x21))
                 Text(verbatim: "0x22").tag(UInt8(0x22))
             }
             .pickerStyle(.segmented)
             HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
-                TextField("PID (Hex)", text: $manualPIDText)
+                TextField(LocalizedStringKey("pid_explorer.formula_lab.field.pid_hex"), text: $manualPIDText)
                     .designNumericFont(DesignTypographyTokens.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                TextField("TX (7E0)", text: $manualHeaderText)
+                TextField(LocalizedStringKey("pid_explorer.formula_lab.field.tx_header_prompt"), text: $manualHeaderText)
                     .designNumericFont(DesignTypographyTokens.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                TextField("RX (7E8)", text: $manualResponseHeaderText)
+                TextField(LocalizedStringKey("pid_explorer.formula_lab.field.rx_header_prompt"), text: $manualResponseHeaderText)
                     .designNumericFont(DesignTypographyTokens.body.monospaced())
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()

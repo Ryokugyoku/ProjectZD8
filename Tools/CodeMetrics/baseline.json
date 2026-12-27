@@ -1,8 +1,5 @@
 {
   "files": {
-    "Packages/Sources/ZD8Domain/Entities/OBDPIDSample.swift": {
-      "long_lines": 1
-    },
     "Packages/Tests/ZD8DomainTests/Policies/AcquisitionManifestCompatibilityPolicyTests.swift": {
       "function_count": 21
     },
@@ -10,7 +7,7 @@
       "long_lines": 1
     },
     "ProjectZD8/Data/Devices/BLELink/BLEAdapterLink.swift": {
-      "file_lines": 597,
+      "file_lines": 581,
       "function_count": 32
     },
     "ProjectZD8/Data/Devices/OBD/AppleCoreBluetoothOBDTransport.swift": {
@@ -21,11 +18,8 @@
       "long_lines": 1
     },
     "ProjectZD8/Data/Network/CloudKit/CloudKitConnectionSessionTransferRepository.swift": {
-      "file_lines": 697,
+      "file_lines": 691,
       "function_count": 25
-    },
-    "ProjectZD8/Data/Persistence/GRDB/Records/OBDPIDDefinitionRecord.swift": {
-      "long_lines": 1
     },
     "ProjectZD8Tests/Application/Features/Analysis/UseCases/DecodeSessionLogTimelineUseCaseTests.swift": {
       "long_lines": 5
@@ -59,7 +53,7 @@
       "file_lines": 527
     },
     "ProjectZD8Tests/Data/Persistence/GRDB/Repositories/GRDBConnectionSessionAcquisitionRepositoryTests.swift": {
-      "file_lines": 611
+      "file_lines": 607
     },
     "ProjectZD8Tests/Data/Persistence/GRDB/Repositories/GRDBConnectionSessionRepositoryQueryTests.swift": {
       "function_count": 21

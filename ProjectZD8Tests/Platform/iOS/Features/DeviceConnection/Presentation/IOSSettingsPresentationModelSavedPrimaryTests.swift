@@ -10,12 +10,12 @@ final class IOSSettingsPresentationModelSavedPrimaryTests: XCTestCase {
     ///
     /// 責務: 再起動後に広告が見えない場合でも「未選択」にならず、「検出済み」「接続中」とも表示しないことを確認します。
     func testSavedPrimaryStaysSelectedButNotDetectedWhenDiscoveryFindsNothing() async {
-        let outcomes: [Result<[DiscoveredAdapter], AdapterDiscoveryError>] = [
+        let outcomes: [Result<[DiscoveredAdapter], any Error>] = [
             .success([]),
-            .failure(.bluetoothPoweredOff),
-            .failure(.bluetoothUnauthorized),
-            .failure(.bluetoothUnsupported),
-            .failure(.bluetoothStateUnavailable)
+            .failure(AdapterDiscoveryError.bluetoothPoweredOff),
+            .failure(AdapterDiscoveryError.bluetoothUnauthorized),
+            .failure(AdapterDiscoveryError.bluetoothUnsupported),
+            .failure(AdapterDiscoveryError.bluetoothStateUnavailable)
         ]
 
         for outcome in outcomes {
@@ -83,6 +83,41 @@ final class IOSSettingsPresentationModelSavedPrimaryTests: XCTestCase {
         )
     }
 
+    /// `AdapterDiscoveryError` 以外の汎用 `Error` で探索が失敗した場合に `.failed` へ遷移し、候補一覧と検出済みプライマリーを解除することを検証します。
+    ///
+    /// 責務: `IOSSettingsPresentationModel.startBluetoothDiscovery()` の `case .failed:` 分岐と保存済み表示名の保持を確認します。
+    func testUnexpectedDiscoveryErrorTransitionsToFailedAndClearsDetectedPrimary() async {
+        struct UnexpectedDiscoveryError: Error {}
+
+        let saved = savedAdapter()
+        var initialState = IOSSettingsState()
+        initialState.discoveredAdapters = [saved]
+        initialState.defaultAdapterPreference = DefaultAdapterPreference(adapter: saved)
+        initialState.selectedAdapters[.primary] = saved
+
+        let model = IOSSettingsPresentationModel(
+            state: initialState,
+            latestDiscovery: LatestAdapterDiscoveryUseCase(
+                discoverAdapters: DiscoverAdaptersUseCase(
+                    discoveryPort: SavedPrimaryDiscoveryPortFake(result: .failure(UnexpectedDiscoveryError()))
+                )
+            ),
+            defaultAdapterPreference: DefaultAdapterPreferenceUseCase(
+                preferencePort: SavedPrimaryPreferencePortFake(preference: DefaultAdapterPreference(adapter: saved))
+            ),
+            startsDiscoveryOnInit: false
+        )
+
+        model.send(.bluetoothRefreshRequested)
+        await waitForDiscovery(in: model)
+
+        XCTAssertEqual(model.state.bluetoothDiscoveryStatus, .failed)
+        XCTAssertTrue(model.state.discoveredAdapters.isEmpty)
+        XCTAssertNil(model.state.selectedAdapters[.primary])
+        XCTAssertEqual(model.state.defaultAdapterPreference, DefaultAdapterPreference(adapter: saved))
+        XCTAssertEqual(describePrimary(of: model), .adapterName("Saved Adapter"))
+    }
+
     /// 探索結果と保存設定を指定してモデルを生成します。
     ///
     /// 責務: 固定の探索結果と保存設定を注入した設定モデルを構築します。
@@ -91,7 +126,7 @@ final class IOSSettingsPresentationModelSavedPrimaryTests: XCTestCase {
     ///   - saved: 保存済みとして復元する候補。nilなら設定なし。
     /// - Returns: 注入済みのモデル。
     private func makeModel(
-        result: Result<[DiscoveredAdapter], AdapterDiscoveryError>,
+        result: Result<[DiscoveredAdapter], any Error>,
         saved: DiscoveredAdapter?
     ) -> IOSSettingsPresentationModel {
         IOSSettingsPresentationModel(
@@ -123,13 +158,13 @@ final class IOSSettingsPresentationModelSavedPrimaryTests: XCTestCase {
 @MainActor
 private final class SavedPrimaryDiscoveryPortFake: AdapterDiscoveryPort {
     /// 返す固定結果です。
-    private let result: Result<[DiscoveredAdapter], AdapterDiscoveryError>
+    private let result: Result<[DiscoveredAdapter], any Error>
 
     /// 固定結果を注入します。
     ///
     /// 責務: 返す結果を保持します。
     /// - Parameter result: 返す候補またはエラー。
-    init(result: Result<[DiscoveredAdapter], AdapterDiscoveryError>) {
+    init(result: Result<[DiscoveredAdapter], any Error>) {
         self.result = result
     }
 

@@ -223,7 +223,7 @@ struct IOSPIDExplorerView: View {
             .tint(DesignColorTokens.accentCyan)
 
             if custom.isDraft {
-                Button(LocalizedStringKey("analysis.common.save")) {
+                Button(LocalizedStringKey("pid_explorer.action.save")) {
                     model.send(.finalizeDraft(custom.id))
                 }
                 .buttonStyle(.bordered)

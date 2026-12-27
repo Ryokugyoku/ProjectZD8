@@ -37,5 +37,17 @@ enum MacOSAnalysisMetrics {
     static let sheetMinWidth: CGFloat = 460
     /// 設定編集シートの最小高さ（pt）です。
     static let sheetMinHeight: CGFloat = 380
+    /// ドライブトレインプロフィール編集シートの最小幅（pt）です。
+    static let drivetrainProfileSheetMinWidth: CGFloat = 460
+    /// ドライブトレインプロフィール編集シートの標準幅（pt）です。
+    static let drivetrainProfileSheetIdealWidth: CGFloat = 520
+    /// ドライブトレインプロフィール編集シートの最大幅（pt）です。
+    static let drivetrainProfileSheetMaxWidth: CGFloat = 680
+    /// ドライブトレインプロフィール編集シートの最小高さ（pt）です。
+    static let drivetrainProfileSheetMinHeight: CGFloat = 420
+    /// ドライブトレインプロフィール編集シートの標準高さ（pt）です。
+    static let drivetrainProfileSheetIdealHeight: CGFloat = 540
+    /// ドライブトレインプロフィール編集シートの最大高さ（pt）です。
+    static let drivetrainProfileSheetMaxHeight: CGFloat = 720
 }
 #endif

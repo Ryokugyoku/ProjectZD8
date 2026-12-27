@@ -51,11 +51,11 @@ struct MacOSRoadRegulationDataView: View {
         .background(DesignColorTokens.backgroundGrouped)
         .frame(
             minWidth: MacOSRoadRegulationDataMetrics.sheetMinWidth,
-            idealWidth: MacOSRoadRegulationDataMetrics.sheetIdealWidth
-        )
-        .frame(
+            idealWidth: MacOSRoadRegulationDataMetrics.sheetIdealWidth,
+            maxWidth: MacOSRoadRegulationDataMetrics.sheetMaxWidth,
             minHeight: MacOSRoadRegulationDataMetrics.sheetMinHeight,
-            idealHeight: MacOSRoadRegulationDataMetrics.sheetIdealHeight
+            idealHeight: MacOSRoadRegulationDataMetrics.sheetIdealHeight,
+            maxHeight: MacOSRoadRegulationDataMetrics.sheetMaxHeight
         )
         .onAppear { send(.appeared) }
         .alert("road_regulation.data.remove_confirm.title", isPresented: removalBinding) {

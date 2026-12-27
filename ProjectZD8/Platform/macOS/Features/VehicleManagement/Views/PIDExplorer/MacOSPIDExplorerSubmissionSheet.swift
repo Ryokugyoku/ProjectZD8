@@ -32,7 +32,14 @@ struct MacOSPIDExplorerSubmissionSheet: View {
             hairlineDivider
             sheetFooter
         }
-        .frame(minWidth: 740, minHeight: 520)
+        .frame(
+            minWidth: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetMinWidth,
+            idealWidth: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetIdealWidth,
+            maxWidth: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetMaxWidth,
+            minHeight: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetMinHeight,
+            idealHeight: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetIdealHeight,
+            maxHeight: MacOSVehicleManagementMetrics.pidExplorerSubmissionSheetMaxHeight
+        )
         .background(DesignColorTokens.backgroundPrimary)
         .task(id: reliabilityTaskIdentifier) {
             if case let .reliabilityReport(report) = mode,

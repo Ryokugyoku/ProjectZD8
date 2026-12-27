@@ -47,7 +47,14 @@ struct MacOSMaintenancePartHistoryView: View {
             }
         }
         .background(DesignColorTokens.backgroundGrouped)
-        .frame(width: MacOSMaintenanceMetrics.historySheetWidth, height: MacOSMaintenanceMetrics.historySheetHeight)
+        .frame(
+            minWidth: MacOSMaintenanceMetrics.historySheetMinWidth,
+            idealWidth: MacOSMaintenanceMetrics.historySheetIdealWidth,
+            maxWidth: MacOSMaintenanceMetrics.historySheetMaxWidth,
+            minHeight: MacOSMaintenanceMetrics.historySheetMinHeight,
+            idealHeight: MacOSMaintenanceMetrics.historySheetIdealHeight,
+            maxHeight: MacOSMaintenanceMetrics.historySheetMaxHeight
+        )
     }
 
     /// 部品名です。カタログにない部品は ID をそのまま出します。

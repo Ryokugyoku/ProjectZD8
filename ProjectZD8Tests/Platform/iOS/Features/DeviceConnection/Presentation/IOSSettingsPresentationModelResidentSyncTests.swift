@@ -231,9 +231,64 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
         XCTAssertNil(bleModel.state.selectedAdapters[.primary])
     }
 
+    /// 引数なし `synchronizeResidentAdapter()` が注入済み常駐クロージャと EA フォールバックへ正しく転送することを検証します。
+    ///
+    /// 責務: 公開メソッド `synchronizeResidentAdapter()` 単体で BLE 同期・Classic EA フォールバック・デモ非上書きが完結することを確認します。
+    func testSynchronizeResidentAdapterWithoutArgumentsReadsInjectedResidentAndFallback() {
+        let ble = makeAdapter(id: "ble-id", transport: .bluetoothLowEnergy)
+        let classicEA = makeAdapter(id: "classic-id", transport: .bluetoothClassic, connectionState: .connected)
+        let demo = DemoOBDAdapter.bluetoothCandidate
+
+        var residentBLE: DiscoveredAdapter? = ble
+        var bleFetchCount = 0
+        let bleModel = makeSyncModel(
+            preference: DefaultAdapterPreference(adapter: ble),
+            isForeground: { false },
+            residentConnectedAdapter: {
+                bleFetchCount += 1
+                return residentBLE
+            }
+        )
+        XCTAssertNil(bleModel.state.selectedAdapters[.primary])
+        bleModel.synchronizeResidentAdapter()
+        XCTAssertEqual(bleFetchCount, 1)
+        XCTAssertEqual(bleModel.state.selectedAdapters[.primary], ble)
+
+        residentBLE = nil
+        bleModel.synchronizeResidentAdapter()
+        XCTAssertEqual(bleFetchCount, 2)
+        XCTAssertNil(bleModel.state.selectedAdapters[.primary])
+
+        let classicModel = makeSyncModel(
+            preference: DefaultAdapterPreference(adapter: classicEA),
+            isForeground: { false },
+            discoverEA: { [classicEA] },
+            residentConnectedAdapter: { nil }
+        )
+        XCTAssertNil(classicModel.state.selectedAdapters[.primary])
+        classicModel.synchronizeResidentAdapter()
+        XCTAssertEqual(classicModel.state.selectedAdapters[.primary], classicEA)
+
+        var demoResidentCount = 0
+        let demoModel = makeSyncModel(
+            preference: DefaultAdapterPreference(adapter: demo),
+            isForeground: { false },
+            residentConnectedAdapter: {
+                demoResidentCount += 1
+                return nil
+            },
+            demoAdapters: { DemoOBDAdapter.bluetoothCandidates }
+        )
+        demoModel.synchronizeResidentAdapter()
+        XCTAssertEqual(demoResidentCount, 0)
+        XCTAssertEqual(demoModel.state.selectedAdapters[.primary], demo)
+    }
+
     private func makeSyncModel(
         preference: DefaultAdapterPreference?,
+        isForeground: @escaping @MainActor () -> Bool = { true },
         discoverEA: (@MainActor () -> [DiscoveredAdapter])? = nil,
+        residentConnectedAdapter: (@MainActor () -> DiscoveredAdapter?)? = nil,
         demoAdapters: (@MainActor () -> [DiscoveredAdapter])? = nil
     ) -> IOSSettingsPresentationModel {
         IOSSettingsPresentationModel(
@@ -245,7 +300,9 @@ final class IOSSettingsPresentationModelResidentSyncTests: XCTestCase {
                 preferencePort: ResidentPreferencePortFake(preference: preference)
             ),
             startsDiscoveryOnInit: false,
+            isForeground: isForeground,
             discoverExternalAccessories: discoverEA,
+            residentConnectedAdapter: residentConnectedAdapter,
             demoBluetoothAdapters: demoAdapters
         )
     }
