@@ -88,15 +88,13 @@ struct VehicleManagementState: Equatable {
 
     /// iOS の Home タブを車両識別・登録画面へ切り替えるべきかを返します。
     ///
-    /// 責務: OBD 識別・確認・Home 由来の登録・OBD 識別失敗時のみ `true` とし、Garage 一覧の同期・保存・削除失敗や
-    /// 手動追加・編集で Home タブが乗っ取られないようにします。
+    /// 責務: OBD 識別中・確認待ち・識別失敗時のみ `true` とし、単一モーダルで提示する登録・編集や
+    /// Garage 一覧の同期・保存・削除失敗で Home タブが乗っ取られないようにします。
     var shouldPresentRegistrationInHome: Bool {
         switch phase {
         case .identifying, .confirmingIdentification, .failed:
             return true
-        case .registering:
-            return registrationOrigin == .connectionIdentification || registrationOrigin == .observedVIN
-        case .idle, .loading, .editing, .readyToConnect:
+        case .registering, .idle, .loading, .editing, .readyToConnect:
             return false
         }
     }
@@ -144,6 +142,13 @@ struct VehicleManagementState: Equatable {
         phase == .identifying
             || phase == .confirmingIdentification
             || (phase == .registering && registrationOrigin == .connectionIdentification)
+    }
+
+    /// OBD 車両識別の実行中であり、ユーザー操作で識別を中断できるかどうかを返します。
+    ///
+    /// 責務: `.identifying` 段階のときだけ `true` とし、一覧読込や他段階では識別キャンセル導線を表示しないよう判定します。
+    var canCancelIdentification: Bool {
+        phase == .identifying
     }
 
     /// 選択中車両の `canonicalMetricKey` ごとの手動採用元要求辞書を返します。

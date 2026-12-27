@@ -26,23 +26,9 @@ struct IOSVehicleRegistrationView: View {
                         send: send
                     )
                 }
-            case .registering, .editing:
-                if let vehicle = state.editingVehicle {
-                    IOSVehicleEditorView(
-                        vehicle: vehicle,
-                        editingSessionID: state.editingSessionID,
-                        photoRevision: state.photoRevision,
-                        specificationLookup: state.specificationLookup,
-                        isSaving: state.isSaving,
-                        isRegistration: state.phase == .registering,
-                        registrationOrigin: state.registrationOrigin,
-                        editorFailureKey: state.editorFailureKey,
-                        send: send
-                    )
-                }
             case .failed:
                 failureView
-            case .idle, .readyToConnect:
+            case .registering, .editing, .idle, .readyToConnect:
                 EmptyView()
             }
         }
@@ -73,6 +59,14 @@ struct IOSVehicleRegistrationView: View {
                     .font(DesignTypographyTokens.subheadline)
                     .foregroundStyle(DesignColorTokens.textSecondary)
                     .multilineTextAlignment(.center)
+            }
+            if state.canCancelIdentification {
+                Button("garage.cancel", role: .cancel) {
+                    send(.registrationCancelled)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("ios-vehicle-identification-cancel")
             }
         }
         .padding(DesignSpacingTokens.xl)

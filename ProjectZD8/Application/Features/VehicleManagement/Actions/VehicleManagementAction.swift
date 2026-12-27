@@ -21,7 +21,7 @@ enum VehicleManagementAction {
     case manualRegistrationRequested
     /// 未登録車両として接続中に、現在接続中の識別情報を引き継いで途中登録入力を開始します。
     case unregisteredConnectionRegistrationRequested
-    /// 未登録の車両識別子に対する登録導線をキャンセルします。
+    /// 進行中の車両識別または未登録の車両識別子に対する登録導線をキャンセルします。
     case registrationCancelled
     /// 新規または既存プロフィールを保存します。
     case vehicleSaved(VehicleProfile)

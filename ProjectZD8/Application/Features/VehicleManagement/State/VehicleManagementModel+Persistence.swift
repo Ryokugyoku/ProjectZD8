@@ -73,6 +73,8 @@ extension VehicleManagementModel {
         loadTask?.cancel(); loadTask = nil
         uploadTargetsTask?.cancel(); uploadTargetsTask = nil
         identificationTask?.cancel(); identificationTask = nil
+        identificationGeneration &+= 1
+        activeIdentificationTaskToken &+= 1
         persistenceTask?.cancel(); persistenceTask = nil
         photoImportTask?.cancel(); photoImportTask = nil
         cancelSpecificationLookupTasks()

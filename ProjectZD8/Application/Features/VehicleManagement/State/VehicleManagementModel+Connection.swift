@@ -52,37 +52,58 @@ extension VehicleManagementModel {
         await cancelPIDDiscoveryAndWait()
     }
 
-    /// 指定アクションから OBD 終端を取り出し、進行中の再プローブやライブ PID 探索をドレインした上で車両識別タスクを開始します。
+    /// 指定アクションから OBD 終端を取り出し、先行タスクや再プローブ・ライブ探索をドレインした上で車両識別タスクを開始します。
     ///
-    /// 責務: 新規識別・再試行で有効な接続終端がある時に進行中の再プローブ・ライブ探索の停止・ドレイン完了を待ち、現在世代の識別処理を起動します。
+    /// 責務: 新規識別・再試行で有効な接続終端がある時に同期的に待機状態へ遷移し、先行識別・再プローブ・ライブ探索の完了後に現在世代の識別処理を起動します。
     func startIdentification(for action: VehicleManagementAction) {
         guard let endpoint = requestedIdentificationEndpoint(for: action),
               let expectedAccount = accountIdentifier,
               canStartIdentification else { return }
         loadTask?.cancel(); loadTask = nil
+        let previousIdentificationTask = identificationTask
         let previousReprobeTask = cancelActiveReprobeForHandover()
         let hadActiveDiscovery = isPIDDiscoveryActive() || isPIDDiscoveryOccupancyOwner
         let expectedAccountGeneration = accountGeneration
         identificationGeneration &+= 1
+        activeIdentificationTaskToken &+= 1
         let expectedIdentificationGeneration = identificationGeneration
+        let expectedTaskToken = activeIdentificationTaskToken
+        prepareIdentifyingState(for: endpoint)
         if isConnectionIdentificationActive {
             adapterOccupancyOwner = .identification(expectedIdentificationGeneration)
         }
         identificationTask = Task { [weak self] in
+            _ = await previousIdentificationTask?.value
             _ = await previousReprobeTask?.value
             await self?.drainPIDDiscoveryIfNeeded(hadActiveDiscovery: hadActiveDiscovery)
             await self?.identifyVehicle(
                 using: endpoint,
                 expectedAccount: expectedAccount,
                 expectedGeneration: expectedAccountGeneration,
-                expectedIdentificationGeneration: expectedIdentificationGeneration
+                expectedIdentificationGeneration: expectedIdentificationGeneration,
+                expectedTaskToken: expectedTaskToken
             )
         }
     }
 
     /// 車両識別タスクを新規に開始できる前提状態かを返します。
     private var canStartIdentification: Bool {
-        !state.isPersistenceBusy && state.phase != .identifying && identificationTask == nil
+        !state.isPersistenceBusy && state.phase != .identifying
+    }
+
+    /// 識別タスク起動前に状態を待機状態（`.identifying`）へ同期初期化します。
+    ///
+    /// 責務: 先行タスクのドレイン待機中でも即座に待機 UI とキャンセル操作を受け付け、連打による二重起動を抑止します。
+    private func prepareIdentifyingState(for endpoint: OBDConnectionEndpoint) {
+        cancelSpecificationLookupAndReset(resetPatch: true)
+        state.connectionEndpoint = endpoint
+        state.pendingIdentification = nil
+        state.editingVehicle = nil
+        state.editingSessionID = nil
+        state.registrationOrigin = nil
+        state.phase = .identifying
+        state.failureKey = nil
+        state.identificationFailureStage = nil
     }
 
     /// 操作種別に応じた接続対象 OBD 終端を返します。
@@ -104,15 +125,20 @@ extension VehicleManagementModel {
 
     /// 登録や編集のキャンセル操作を反映し、関連タスクと識別占有を解放します。
     ///
-    /// 責務: 進行中の写真取込・保存タスクを停止し、編集状態クリアと手動アダプター占有の終了をまとめて行います。
+    /// 責務: 進行中の識別・写真取込・保存タスクを停止して状態クリアを行い、進行中識別タスクが無い場合のみ占有を同期解放します。
     func cancelEditingAndIdentification(for action: VehicleManagementAction) {
+        let hadActiveIdentificationTask = (identificationTask != nil)
+        identificationGeneration &+= 1
+        identificationTask?.cancel()
         photoImportTask?.cancel()
         photoImportTask = nil
         cancelSpecificationLookupAndReset(resetPatch: true)
         persistenceTask?.cancel()
         persistenceTask = nil
         profileEditing.apply(action, to: &state)
-        setConnectionIdentificationActive(false)
+        if !hadActiveIdentificationTask {
+            setConnectionIdentificationActive(false)
+        }
     }
 
     /// 確認待ちの未登録車両について、登録せずに未登録接続・記録を開始します。
@@ -139,6 +165,18 @@ extension VehicleManagementModel {
         if active { connectionIdentificationWillBegin() } else { connectionIdentificationDidEnd() }
     }
 
+    /// 識別タスクが現在アカウント・現在識別世代と一致し、未キャンセルであるかを返します。
+    ///
+    /// 責務: 待機後や識別結果・失敗の反映前に、アカウント切替や識別キャンセルで無効化されていないかを一括判定します。
+    private func isCurrentIdentificationSession(
+        expectedAccount: String,
+        expectedGeneration: UInt,
+        expectedIdentificationGeneration: UInt64
+    ) -> Bool {
+        isCurrentAccount(expectedAccount, generation: expectedGeneration)
+            && identificationGeneration == expectedIdentificationGeneration
+    }
+
     /// OBD 識別結果を登録済み接続または登録確認へ反映します。
     ///
     /// 責務: 1回の HOME 接続要求を車両識別子の照合結果に応じた状態へ進めます。未登録なら確認画面へ留めて先行記録は始めません。
@@ -146,28 +184,34 @@ extension VehicleManagementModel {
         using endpoint: OBDConnectionEndpoint,
         expectedAccount: String,
         expectedGeneration: UInt,
-        expectedIdentificationGeneration: UInt64
+        expectedIdentificationGeneration: UInt64,
+        expectedTaskToken: UInt64
     ) async {
         defer {
             finishIdentificationTask(
                 expectedAccount: expectedAccount,
                 expectedGeneration: expectedGeneration,
-                expectedIdentificationGeneration: expectedIdentificationGeneration
+                expectedIdentificationGeneration: expectedIdentificationGeneration,
+                expectedTaskToken: expectedTaskToken
             )
         }
-        guard isCurrentAccount(expectedAccount, generation: expectedGeneration),
-              identificationGeneration == expectedIdentificationGeneration,
-              state.phase != .identifying else {
+        guard isCurrentIdentificationSession(
+            expectedAccount: expectedAccount,
+            expectedGeneration: expectedGeneration,
+            expectedIdentificationGeneration: expectedIdentificationGeneration
+        ) else {
             return
         }
         beginAdapterOccupancy(for: .identification(expectedIdentificationGeneration))
-        cancelSpecificationLookupAndReset(resetPatch: true)
-        state.connectionEndpoint = endpoint; state.pendingIdentification = nil
-        state.editingVehicle = nil; state.editingSessionID = nil; state.registrationOrigin = nil
-        state.phase = .identifying; state.failureKey = nil; state.identificationFailureStage = nil
         do {
             let result = try await identifyForConnection.execute(endpoint: endpoint, vehicles: state.vehicles)
-            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { setConnectionIdentificationActive(false); return }
+            guard isCurrentIdentificationSession(
+                expectedAccount: expectedAccount,
+                expectedGeneration: expectedGeneration,
+                expectedIdentificationGeneration: expectedIdentificationGeneration
+            ) else {
+                return
+            }
             switch result {
             case let .registered(vehicle, snapshot):
                 state.connectionVehicle = vehicle; state.activeUnregisteredIdentification = nil
@@ -180,7 +224,13 @@ extension VehicleManagementModel {
                 state.phase = .confirmingIdentification
             }
         } catch {
-            guard isCurrentAccount(expectedAccount, generation: expectedGeneration) else { setConnectionIdentificationActive(false); return }
+            guard isCurrentIdentificationSession(
+                expectedAccount: expectedAccount,
+                expectedGeneration: expectedGeneration,
+                expectedIdentificationGeneration: expectedIdentificationGeneration
+            ) else {
+                return
+            }
             let failure = VehicleIdentificationFailure(error: error)
             state.phase = .failed; state.identificationFailureStage = failure.stage; state.failureKey = failure.failureKey
             setConnectionIdentificationActive(false)
@@ -193,16 +243,20 @@ extension VehicleManagementModel {
     private func finishIdentificationTask(
         expectedAccount: String,
         expectedGeneration: UInt,
-        expectedIdentificationGeneration: UInt64
+        expectedIdentificationGeneration: UInt64,
+        expectedTaskToken: UInt64
     ) {
-        if identificationGeneration == expectedIdentificationGeneration {
+        if activeIdentificationTaskToken == expectedTaskToken {
             identificationTask = nil
         }
         guard accountGeneration == expectedGeneration,
               accountIdentifier == expectedAccount else {
             return
         }
-        if state.phase != .confirmingIdentification && state.phase != .registering {
+        let keepsIdentificationOccupancy = identificationGeneration == expectedIdentificationGeneration
+            && (state.phase == .confirmingIdentification
+                || (state.phase == .registering && state.registrationOrigin == .connectionIdentification))
+        if !keepsIdentificationOccupancy {
             releaseAdapterOccupancyIfUnused(owner: .identification(expectedIdentificationGeneration))
         }
     }

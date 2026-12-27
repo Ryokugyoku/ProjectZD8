@@ -74,6 +74,8 @@ final class VehicleManagementModel {
     @ObservationIgnored var accountGeneration: UInt = 0
     /// 手動接続識別要求ごとに更新し、タスク完了時・キャンセル時の世代一致を判定する番号です。
     @ObservationIgnored var identificationGeneration: UInt64 = 0
+    /// 新規接続識別タスク起動ごとに更新し、完了・破棄時の `identificationTask` 参照一致を判定するトークンです。
+    @ObservationIgnored var activeIdentificationTaskToken: UInt64 = 0
     /// 再プローブ要求・キャンセル・シート閉鎖ごとに更新し、古い再プローブ結果を破棄するための世代番号です。
     @ObservationIgnored var reprobeGeneration: UInt64 = 0
     /// 新規再プローブタスク起動ごとに更新し、完了・破棄時の `reprobeTask` 参照一致を判定するトークンです。

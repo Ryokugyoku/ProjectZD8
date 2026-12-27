@@ -6,9 +6,9 @@ import ZD8Domain
 /// `VehicleManagementState` の画面ルーティング・操作可否・競合判定プロパティを検証します。
 @MainActor
 final class VehicleManagementStateTests: XCTestCase {
-    /// `shouldPresentRegistrationInHome` が OBD 識別・確認・Home 由来登録・失敗時のみ `true` を返すことを検証します。
+    /// `shouldPresentRegistrationInHome` が OBD 識別・確認・識別失敗時のみ `true` を返すことを検証します。
     ///
-    /// 責務: Garage の一覧同期失敗・手動登録・編集・接続待機で Home タブを乗っ取らないことを確認します。
+    /// 責務: 単一モーダル提示となった登録（全導線含む）・編集や一覧・接続待機段階で Home タブを乗っ取らないことを確認します。
     func testShouldPresentRegistrationInHomeCoversAllPhasesAndOrigins() {
         var state = VehicleManagementState()
         for phase in [VehicleManagementState.Phase.identifying, .confirmingIdentification, .failed] {
@@ -17,16 +17,13 @@ final class VehicleManagementStateTests: XCTestCase {
         }
 
         state.phase = .registering
-        for origin in [VehicleManagementState.RegistrationOrigin.connectionIdentification, .observedVIN] {
+        let origins: [VehicleManagementState.RegistrationOrigin?] = [
+            .connectionIdentification, .observedVIN, .garageManual, .unregisteredConnection, nil
+        ]
+        for origin in origins {
             state.registrationOrigin = origin
-            XCTAssertTrue(state.shouldPresentRegistrationInHome, "\(origin)")
+            XCTAssertFalse(state.shouldPresentRegistrationInHome, "\(String(describing: origin))")
         }
-        for origin in [VehicleManagementState.RegistrationOrigin.garageManual, .unregisteredConnection] {
-            state.registrationOrigin = origin
-            XCTAssertFalse(state.shouldPresentRegistrationInHome, "\(origin)")
-        }
-        state.registrationOrigin = nil
-        XCTAssertFalse(state.shouldPresentRegistrationInHome)
 
         for phase in [VehicleManagementState.Phase.idle, .loading, .editing, .readyToConnect] {
             state.phase = phase
@@ -93,5 +90,28 @@ final class VehicleManagementStateTests: XCTestCase {
         state.specificationLookup.phase = .runningOCR
         XCTAssertFalse(state.canStartRefresh)
         XCTAssertFalse(state.canApplyLoadedOutcome)
+    }
+
+    /// `canCancelIdentification` が `.identifying` のときだけ `true` を返すことを検証します。
+    ///
+    /// 責務: 一覧読込や確認待ち・登録・編集・失敗・待機中では識別キャンセル導線を出さない境界条件を確認します。
+    func testCanCancelIdentificationCoversAllPhases() {
+        var state = VehicleManagementState()
+        state.phase = .identifying
+        XCTAssertTrue(state.canCancelIdentification)
+
+        let nonCancellablePhases: [VehicleManagementState.Phase] = [
+            .idle,
+            .loading,
+            .confirmingIdentification,
+            .registering,
+            .editing,
+            .readyToConnect,
+            .failed
+        ]
+        for phase in nonCancellablePhases {
+            state.phase = phase
+            XCTAssertFalse(state.canCancelIdentification, "\(phase)")
+        }
     }
 }
