@@ -217,20 +217,26 @@ struct IOSAppShellView: View {
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-app-shell")
-        .onAppear { reconcileVehicleSelection() }
-        .onChange(of: vehicleManagementModel.state.vehicles) { _, _ in
-            reconcileVehicleSelection()
-        }
-        .onChange(of: activeConnectionVehicleID) { _, _ in
-            reconcileVehicleSelection()
-        }
-        .onChange(of: accountDeletionPhase) { _, _ in
-            reconcileVehicleSelection()
-        }
+        .modifier(
+            IOSAppShellVehicleSyncModifier(
+                vehicles: vehicleManagementModel.state.vehicles,
+                activeConnectionVehicleID: activeConnectionVehicleID,
+                accountDeletionPhase: accountDeletionPhase,
+                selectedDestination: selectedDestination,
+                maintenanceState: maintenanceModel.state,
+                onAppearSync: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onVehiclesChange: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onConnectionVehicleChange: { reconcileVehicleSelection(preferActiveConnection: $0 != nil) },
+                onAccountDeletionChange: { reconcileVehicleSelection(preferActiveConnection: false) },
+                onMaintenanceSelectedVehicleChange: adoptMaintenanceSelectionIfNeeded,
+                onMaintenanceSyncOpportunity: syncMaintenanceSelectionIfAllowed
+            )
+        )
         .onChange(of: selectedDestination) { _, destination in
             handleDestinationSelection(destination)
         }
         .onChange(of: selectedVehicleID) { _, newValue in
+            syncMaintenanceSelectionIfAllowed()
             analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
         }
         .sheet(isPresented: $isSettingsPresented) {
@@ -241,7 +247,8 @@ struct IOSAppShellView: View {
                 vehicleUnknownSessionModel: vehicleUnknownSessionModel,
                 vehicleManagementModel: vehicleManagementModel,
                 automaticRecordingModel: automaticRecordingModel,
-                localeIdentifier: accountSettingsModel.settings.language.localeIdentifier
+                localeIdentifier: accountSettingsModel.settings.language.localeIdentifier,
+                appearance: accountSettingsModel.settings.appearance
             )
         )
     }
@@ -380,18 +387,59 @@ struct IOSAppShellView: View {
 
     /// 登録車両・接続中車両・アカウント削除段階の変化に合わせて共通選択車両 ID を再解決します。
     ///
-    /// 責務: 選択中の車両 ID が無効になった場合のフォールバックとアカウント削除時のクリアを一貫管理します。
-    private func reconcileVehicleSelection() {
+    /// 責務: AppShell 選択の優先順位を維持し、解決結果を Maintenance へ安全に同期します。
+    /// - Parameter preferActiveConnection: 新しい接続車両が確定した直後のみ接続中車両を最優先する場合は `true`。
+    private func reconcileVehicleSelection(preferActiveConnection: Bool = false) {
         let resolved = IOSAppShellVehicleSelectionResolver.resolveSelectedVehicleID(
             currentSelectedVehicleID: selectedVehicleID,
             vehicles: vehicleManagementModel.state.vehicles,
             activeConnectionVehicleID: activeConnectionVehicleID,
-            accountDeletionPhase: accountDeletionPhase
+            accountDeletionPhase: accountDeletionPhase,
+            preferActiveConnection: preferActiveConnection
         )
         if selectedVehicleID != resolved {
             selectedVehicleID = resolved
         }
+        syncMaintenanceSelectionIfAllowed()
         analysisWorkspaceModel.syncVehicleSelection(resolved, refreshIfLoaded: false)
+    }
+
+    /// 編集・保存・確認アラート中でない場合のみ、AppShell の選択車両を Maintenance へ同期します。
+    ///
+    /// 責務: Maintenance の編集シート強制終了や不要な破棄確認アラートの発生を抑止しつつ選択を揃えます。
+    private func syncMaintenanceSelectionIfAllowed() {
+        guard accountDeletionPhase == .idle, let selectedVehicleID else { return }
+        let maintenanceState = maintenanceModel.state
+        guard IOSAppShellVehicleSelectionResolver.canSyncMaintenanceSelection(
+            draftIsActive: maintenanceState.draft != nil,
+            isSaving: maintenanceState.phase == .saving,
+            hasPendingConfirmation: maintenanceState.pendingConfirmation != nil
+        ) else {
+            return
+        }
+        guard maintenanceState.vehicles.contains(where: { $0.id == selectedVehicleID }) else { return }
+        if maintenanceState.selectedVehicleID != selectedVehicleID {
+            maintenanceModel.send(.vehicleSelected(selectedVehicleID))
+        }
+    }
+
+    /// Maintenance 画面内 Picker でのユーザー操作による車両切替を AppShell へ反映します。
+    ///
+    /// 責務: Maintenance 側の自動フォールバックを無視し、有効車両間の明示変更のみを採択します。
+    /// - Parameters:
+    ///   - oldValue: 変更前の Maintenance 選択車両 ID。
+    ///   - newValue: 変更後の Maintenance 選択車両 ID。
+    private func adoptMaintenanceSelectionIfNeeded(oldValue: VehicleID?, newValue: VehicleID?) {
+        let shouldAdopt = IOSAppShellVehicleSelectionResolver.shouldAdoptMaintenanceSelection(
+            oldValue: oldValue,
+            newValue: newValue,
+            currentAppShellSelection: selectedVehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            accountDeletionPhase: accountDeletionPhase
+        )
+        if shouldAdopt {
+            selectedVehicleID = newValue
+        }
     }
 
     /// 履歴・ガレージからの導線経由で対象車両を選択し、全体解析ハブタブへ切り替えます。
