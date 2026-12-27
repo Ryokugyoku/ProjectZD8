@@ -46,20 +46,12 @@ struct IOSConnectionHistoryView: View {
     /// 実験的 PID（検証用）を表示するかどうかです。
     var showsExperimentalPIDs: Bool = false
 
-    /// 画面の環境ロケールです。
-    @Environment(\.locale) private var locale
     /// 検索バーに入力中の絞り込み語句です。
     @State private var searchQuery = ""
-    /// iOSの alert 構成です。アップロード失敗には再試行ボタンを置きます。
-    private let alertFactory = ConnectionHistoryAlertFactory()
-    /// alert 本文のRaw件数と容量を整形します。
-    private var rawSummaryFormatter: ConnectionHistoryRawSummaryMessageFormatter {
-        .localized(locale)
-    }
 
     /// iPhone向けの階層化された接続履歴と詳細導線を提供します。
     ///
-    /// 責務: `.insetGrouped` 一覧、検索、再読込、経路同期（`reconcile`）、alert をルート画面へ接続します。
+    /// 責務: `.insetGrouped` 一覧、検索、再読込、経路同期（`reconcile`）をルート画面へ接続します。
     var body: some View {
         List {
             errorBannerSection
@@ -89,11 +81,6 @@ struct IOSConnectionHistoryView: View {
         .onChange(of: Set(state.sessions.map(\.id))) { _, _ in reconcileNavigation() }
         .onChange(of: Set(state.vehicleGroups.map(\.id))) { _, _ in reconcileNavigation() }
         .accessibilityIdentifier("ios-connection-history")
-        .actionAlerts(
-            ConnectionHistoryAlertKind.allCases.map { alertFactory.alert($0, in: state) },
-            send: send,
-            message: alertMessage
-        )
     }
 
     /// 読込成功時のサマリー・警告・進行中・車両別セクション群です。
@@ -219,20 +206,6 @@ struct IOSConnectionHistoryView: View {
             availableSessionIDs: Set(state.sessions.map(\.id)),
             availableGroupIDs: Set(state.vehicleGroups.map(\.id))
         )
-    }
-
-    /// alert 本文の表示元を `Text` へ変換します。
-    ///
-    /// 責務: 1件の alert 本文をローカライズ文言またはRaw集計入りの警告文へ変換します。
-    /// - Parameter message: Applicationが準備した alert 本文。
-    /// - Returns: alert に表示する本文。
-    private func alertMessage(_ message: ConnectionHistoryAlertMessage) -> Text {
-        switch message {
-        case let .localized(key):
-            Text(LocalizedStringKey(key))
-        case let .rawSummary(formatKey, recordCount, byteCount):
-            Text(rawSummaryFormatter.text(formatKey: formatKey, recordCount: recordCount, byteCount: byteCount))
-        }
     }
 }
 #endif

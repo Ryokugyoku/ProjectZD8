@@ -124,18 +124,56 @@ struct IOSDestinationView: View {
     /// 独自 PID 探索・数式ラボ・コミュニティ共有モデルです。
     var pidExplorer: PIDExplorerModel? = nil
 
+    /// 画面の環境ロケールです。
+    @Environment(\.locale) private var locale
+
+    /// iOSの接続履歴 alert 構成です。アップロード失敗には再試行ボタンを置きます。
+    private let alertFactory = ConnectionHistoryAlertFactory()
+
+    /// alert 本文のRaw件数と容量を整形します。
+    private var rawSummaryFormatter: ConnectionHistoryRawSummaryMessageFormatter {
+        .localized(locale)
+    }
+
     /// 選択された遷移先に対応するiOS画面を単一の `NavigationStack` 内で提供します。
     ///
-    /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブはパス同期可能な `NavigationStack` を使用します。
+    /// 責務: 全5タブの遷移先を統一 `NavigationStack` で包み、`.history` タブではパス同期と子画面にも提示される alert を `NavigationStack` 外側へ接続します。
     var body: some View {
         if destination == .history {
             NavigationStack(path: $historyNavigationState.path) {
                 historyContent
             }
+            .actionAlerts(
+                connectionHistoryAlerts(),
+                send: sendConnectionHistoryAction,
+                message: connectionHistoryAlertMessage
+            )
         } else {
             NavigationStack {
                 destinationContent
             }
+        }
+    }
+
+    /// 接続履歴タブで提示対象となる alert 記述列を `ConnectionHistoryAlertKind.allCases` 順で返します。
+    ///
+    /// 責務: 現在の `connectionHistoryState` から各 alert の表示要否と内容を導出し、固定長の配列として返します。
+    /// - Returns: 各 `ConnectionHistoryAlertKind` に対応する alert 記述列。表示不要な位置は `nil`。
+    func connectionHistoryAlerts() -> [ConnectionHistoryAlert?] {
+        ConnectionHistoryAlertKind.allCases.map { alertFactory.alert($0, in: connectionHistoryState) }
+    }
+
+    /// 接続履歴 alert 本文の表示元を `Text` へ変換します。
+    ///
+    /// 責務: 1件の alert 本文をローカライズ文言またはRaw集計入りの警告文へ変換します。
+    /// - Parameter message: Applicationが準備した alert 本文。
+    /// - Returns: alert に表示する本文。
+    func connectionHistoryAlertMessage(_ message: ConnectionHistoryAlertMessage) -> Text {
+        switch message {
+        case let .localized(key):
+            Text(LocalizedStringKey(key))
+        case let .rawSummary(formatKey, recordCount, byteCount):
+            Text(rawSummaryFormatter.text(formatKey: formatKey, recordCount: recordCount, byteCount: byteCount))
         }
     }
 
