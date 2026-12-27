@@ -2,7 +2,7 @@
 import SwiftUI
 import ZD8Domain
 
-/// Stitch モックに準拠した iOS 用の車両カードです。上段に写真・識別・ログ実績、下段に標準リスト操作行を配置します。
+/// 右上集約メニュー仕様に準拠した iOS 用の車両カードです。写真・識別・ログ実績および右上の操作メニューを配置します。
 struct IOSGarageVehicleCard: View {
     /// 表示対象の登録車両です。
     let vehicle: VehicleProfile
@@ -21,21 +21,17 @@ struct IOSGarageVehicleCard: View {
     /// 法定検査期限の当日判定に追従する環境のカレンダーです。
     @Environment(\.calendar) private var calendar
 
-    /// 上段の車両概要と 1pt 区切り線以下の標準操作リストを 1 枚の `contentCard` へ描画します。
+    /// 車両概要および右上の集約操作メニューを 1 枚の `contentCard` へ描画します。
     ///
-    /// 責務: 1 台の車両情報・実績・PID 設定・編集・削除操作を Apple HIG 準拠カードとして提示します。
+    /// 責務: 1 台の車両情報・実績および解析・PID 設定・編集・削除メニューを Apple HIG 準拠カードとして提示します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            headerSection
-                .padding(DesignSpacingTokens.lg)
-            hairlineDivider
-            actionRowsSection
-        }
-        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
-        .accessibilityIdentifier("ios-garage-vehicle-\(vehicle.id.rawValue.uuidString)")
+        headerSection
+            .padding(DesignSpacingTokens.lg)
+            .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+            .accessibilityIdentifier(IOSGarageVehicleCardPresentation.cardAccessibilityIdentifier(for: vehicle.id))
     }
 
-    /// 写真サムネイル、車両名称、接続中バッジ、スペック、実績、法定検査期限をまとめた上段領域です。
+    /// 写真サムネイル、車両名称、接続中バッジ、右上操作メニュー、スペック、実績、法定検査期限をまとめたカード本体領域です。
     private var headerSection: some View {
         let modelCode = GaragePresentationContent.displayModelCode(for: vehicle)
         let inspectionPresentation = GaragePresentationContent.inspectionDeadlinePresentation(
@@ -46,7 +42,7 @@ struct IOSGarageVehicleCard: View {
         return HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
             IOSGarageVehicleThumbnail(photoData: vehicle.photoData)
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                titleRow
+                topHeaderRow
                 if let subtitle = GaragePresentationContent.subtitleText(for: vehicle) {
                     Text(subtitle)
                         .font(DesignTypographyTokens.footnote)
@@ -84,36 +80,29 @@ struct IOSGarageVehicleCard: View {
         .padding(.horizontal, DesignSpacingTokens.sm)
         .padding(.vertical, 2)
         .background(DesignColorTokens.backgroundSecondary, in: Capsule(style: DesignRadiusTokens.cornerStyle))
-        .accessibilityIdentifier("ios-garage-model-code-\(vehicle.id.rawValue.uuidString)")
+        .accessibilityIdentifier(IOSGarageVehicleCardPresentation.modelCodeAccessibilityIdentifier(for: vehicle.id))
     }
 
-    /// 車両名、接続状態バッジ、車種専用型式バッジを配置する見出し行です。
-    @ViewBuilder
-    private var titleRow: some View {
-        if activity.isConnected || specialModelCode != nil {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: DesignSpacingTokens.sm) {
-                    titleText
-                        .font(DesignTypographyTokens.cardTitle)
-                        .foregroundStyle(DesignColorTokens.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    titleBadges
-                }
-                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
-                    titleText
-                        .font(DesignTypographyTokens.cardTitle)
-                        .foregroundStyle(DesignColorTokens.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    titleBadges
-                }
-            }
-        } else {
+    /// 車両名・バッジ群と右上操作メニューを横並びで配置する先頭行です。
+    private var topHeaderRow: some View {
+        HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
+            titleAndBadgesSection
+                .frame(maxWidth: .infinity, alignment: .leading)
+            actionsMenu
+        }
+    }
+
+    /// 車両名、接続状態バッジ、車種専用型式バッジをメニュー領域と干渉せず配置する見出し領域です。
+    private var titleAndBadgesSection: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             titleText
                 .font(DesignTypographyTokens.cardTitle)
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if activity.isConnected || specialModelCode != nil {
+                titleBadges
+            }
         }
     }
 
@@ -212,94 +201,50 @@ struct IOSGarageVehicleCard: View {
         }
     }
 
-    /// 1pt の標準リスト区切り線です。
-    private var hairlineDivider: some View {
-        Rectangle()
-            .fill(DesignColorTokens.separator)
-            .frame(height: 1)
-    }
-
-    /// カード下段の標準リスト操作行（コンディション総括・PID 設定・車両編集・削除）です。
-    private var actionRowsSection: some View {
-        VStack(spacing: 0) {
-            listActionRow(
-                titleKey: "analysis.hub.entry.button",
-                systemImage: "chart.xyaxis.line",
-                tint: DesignColorTokens.textPrimary,
-                showsChevron: true
-            ) {
-                onOpenAnalysisHub(vehicle)
-            }
-            .accessibilityIdentifier("ios-garage-analysis-hub-\(vehicle.id.rawValue.uuidString)")
-            hairlineDivider.padding(.leading, DesignSpacingTokens.lg)
-            listActionRow(
-                titleKey: "garage.pid_settings.open",
-                systemImage: "waveform.path.ecg",
-                tint: DesignColorTokens.textPrimary,
-                showsChevron: true
-            ) {
-                send(.pidSettingsRequested(vehicle.id))
-            }
-            hairlineDivider.padding(.leading, DesignSpacingTokens.lg)
-            listActionRow(
-                titleKey: "garage.edit",
-                systemImage: "slider.horizontal.3",
-                tint: DesignColorTokens.textPrimary,
-                showsChevron: true
-            ) {
-                send(.editRequested(vehicle.id))
-            }
-            hairlineDivider.padding(.leading, DesignSpacingTokens.lg)
-            listActionRow(
-                titleKey: "garage.delete.action",
-                systemImage: "trash",
-                tint: DesignColorTokens.destructiveRed,
-                showsChevron: false
-            ) {
-                onDelete(vehicle)
-            }
-            .accessibilityIdentifier("ios-garage-delete-\(vehicle.id.rawValue.uuidString)")
-        }
-    }
-
-    /// カード下段の 1 行分の操作ボタンを構築します。
-    ///
-    /// 責務: 標準リスト行の余白・タップ領域・右端シェブロンを統一します。
-    /// - Parameters:
-    ///   - titleKey: 操作名称のローカライズキー。
-    ///   - systemImage: 先頭アイコンの SF Symbol 名。
-    ///   - tint: 文字とアイコンの色。
-    ///   - showsChevron: 右端のシェブロン表示有無。
-    ///   - action: タップ時に実行するクロージャ。
-    /// - Returns: リスト行ボタンビュー。
-    private func listActionRow(
-        titleKey: LocalizedStringKey,
-        systemImage: String,
-        tint: Color,
-        showsChevron: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: DesignSpacingTokens.md) {
-                Image(systemName: systemImage)
-                    .font(DesignTypographyTokens.body)
-                    .foregroundStyle(tint == DesignColorTokens.destructiveRed ? tint : DesignColorTokens.accentCyan)
-                    .frame(width: 22)
-                Text(titleKey)
-                    .font(DesignTypographyTokens.body)
-                    .foregroundStyle(tint)
-                Spacer(minLength: 0)
-                if showsChevron {
-                    Image(systemName: "chevron.right")
-                        .font(DesignTypographyTokens.caption.weight(.semibold))
-                        .foregroundStyle(DesignColorTokens.textTertiary)
+    /// 右上に常時配置する車両操作のネイティブメニューです。
+    private var actionsMenu: some View {
+        Menu {
+            ForEach(IOSGarageVehicleCardPresentation.menuSections(for: vehicle.id)) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        Button(role: item.isDestructive ? .destructive : nil) {
+                            handleMenuAction(item.id)
+                        } label: {
+                            Label(LocalizedStringKey(item.titleKey), systemImage: item.systemImage)
+                        }
+                        .accessibilityIdentifier(item.accessibilityIdentifier)
+                    }
                 }
             }
-            .padding(.horizontal, DesignSpacingTokens.lg)
-            .padding(.vertical, DesignSpacingTokens.md)
-            .contentShape(Rectangle())
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .frame(
+                    minWidth: IOSGarageMetrics.actionMenuMinTapSize,
+                    minHeight: IOSGarageMetrics.actionMenuMinTapSize
+                )
+                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .accessibilityLabel(Text(LocalizedStringKey(IOSGarageVehicleCardPresentation.menuAccessibilityLabelKey)))
+        .accessibilityIdentifier(IOSGarageVehicleCardPresentation.menuAccessibilityIdentifier(for: vehicle.id))
+    }
+
+    /// 車両操作メニューで選択された種別に応じて対応アクションを実行します。
+    ///
+    /// 責務: メニュー種別を解析ハブ遷移・PID 収集設定・編集・削除の各ハンドラへ振り分けます。
+    /// - Parameter kind: 選択された操作種別。
+    private func handleMenuAction(_ kind: IOSGarageVehicleCardPresentation.ActionKind) {
+        switch kind {
+        case .openAnalysisHub:
+            onOpenAnalysisHub(vehicle)
+        case .pidSettings:
+            send(.pidSettingsRequested(vehicle.id))
+        case .edit:
+            send(.editRequested(vehicle.id))
+        case .delete:
+            onDelete(vehicle)
+        }
     }
 }
 #endif

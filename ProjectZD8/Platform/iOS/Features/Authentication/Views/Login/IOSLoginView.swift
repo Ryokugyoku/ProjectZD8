@@ -3,6 +3,9 @@ import SwiftUI
 
 /// iOS専用のAppleアカウントログイン画面を描画します。
 struct IOSLoginView: View {
+    /// アクセシビリティ設定で動きを抑える必要があるかどうかです。
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+
     /// Dynamic Typeの現在の文字サイズ分類です。
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -34,8 +37,8 @@ struct IOSLoginView: View {
                     splitLayout(metrics: metrics, height: proxy.size.height)
                 }
             }
-            .animation(.snappy, value: state.phase)
-            .animation(.snappy, value: state.failure)
+            .animation(accessibilityReduceMotion ? nil : .snappy, value: state.phase)
+            .animation(accessibilityReduceMotion ? nil : .snappy, value: state.failure)
         }
         .sheet(isPresented: disclaimerBinding) {
             IOSLoginDisclaimerView(

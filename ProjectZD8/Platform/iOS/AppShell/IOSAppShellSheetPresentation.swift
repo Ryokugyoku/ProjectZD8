@@ -4,11 +4,14 @@ import ZD8Domain
 
 /// iOSシェルの上に出すシートおよびフルスクリーンモーダル（車両登録・編集、車両不明ログ紐付け、記録開始方法選択、設定、PID 設定、独自 PID 探索）を接続する修飾子です。
 ///
-/// 表示の要否は各モデル状態と `IOSPIDSettingsSheetPresentationPolicy` だけで決まり、
-/// 各 `.sheet` を背景プレースホルダ層へ階層分離して SwiftUI Presentation 競合を防止します。
+/// 表示の要否は `IOSAppShellSheetRoute` と各モデル状態および `IOSPIDSettingsSheetPresentationPolicy` で一元解決し、
+/// 単一の `.sheet(item:)` と `.fullScreenCover` の排他制御により SwiftUI Presentation 競合を防止します。
 struct IOSAppShellSheetPresentation: ViewModifier {
     /// 独自 PID 探索・数式ラボシートの表示状態です。
     @State private var isPIDExplorerPresented = false
+
+    /// 閉鎖直前に表示していたルートシートです（退避中 `onDismiss` 判定のため `nil` 変化では上書きしません）。
+    @State private var lastPresentedSheetRoute: IOSAppShellSheetRoute?
 
     /// 車両を特定できなかったログの警告と紐付けを提供するモデルです。
     let vehicleUnknownSessionModel: VehicleUnknownSessionModel
@@ -64,9 +67,9 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// モーダル内容へ適用する外観設定です。
     var appearance: SettingsAppearance = .system
 
-    /// シートとフルスクリーンモーダルを階層分離して接続した表示を返します。
+    /// シートとフルスクリーンモーダルを接続した表示を返します。
     ///
-    /// 責務: 車両登録・編集モーダルと各シート（紐付け、自動記録選択、設定、PID 設定）を独立階層に配置し、外観・ロケールを適用します。
+    /// 責務: 車両登録・編集フルスクリーンモーダルと単一 `.sheet(item:)` によるルートシートを排他接続し、外観・ロケールを適用します。
     /// - Parameter content: モーダルを重ねる表示。
     /// - Returns: モーダルを接続した表示。
     func body(content: Content) -> some View {
@@ -74,43 +77,13 @@ struct IOSAppShellSheetPresentation: ViewModifier {
             .fullScreenCover(isPresented: vehicleEditorBinding, onDismiss: handleVehicleEditorDismiss) {
                 vehicleEditorCoverContent
             }
-            .background {
-                Color.clear
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .sheet(isPresented: vehicleUnknownSessionAssignmentBinding, onDismiss: handleAssignmentSheetDismiss) {
-                        IOSVehicleUnknownSessionAssignmentView(
-                            state: vehicleUnknownSessionModel.assignment,
-                            vehicles: vehicleManagementModel.state.vehicles,
-                            send: vehicleUnknownSessionModel.send
-                        )
-                        .environment(\.locale, Locale(identifier: localeIdentifier))
-                    }
+            .sheet(item: activeSheetBinding, onDismiss: handleActiveSheetDismiss) { route in
+                sheetContent(for: route)
             }
-            .background {
-                Color.clear
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .sheet(isPresented: automaticRecordingChoicePromptBinding) {
-                        IOSAutomaticRecordingChoiceView { automaticRecordingModel.send(.promptChoiceSelected($0)) }
-                            .environment(\.locale, Locale(identifier: localeIdentifier))
-                    }
-            }
-            .background {
-                Color.clear
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .sheet(isPresented: settingsSheetBinding) {
-                        settingsSheetContent
-                    }
-            }
-            .background {
-                Color.clear
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .sheet(isPresented: pidSettingsBinding) {
-                        pidSettingsSheetContent
-                    }
+            .onChange(of: resolvedSheetRoute, initial: true) { _, newValue in
+                if let newValue {
+                    lastPresentedSheetRoute = newValue
+                }
             }
             .onChange(of: vehicleManagementModel.state.pidSettingsVehicleID) { _, _ in
                 dismissPIDExplorerIfNeeded()
@@ -118,6 +91,57 @@ struct IOSAppShellSheetPresentation: ViewModifier {
             .onChange(of: accountDeletionPhase) { _, _ in
                 dismissPIDExplorerIfNeeded()
             }
+    }
+
+    /// 各モデル状態から現在表示すべき単一のルートシートを解決します。
+    private var resolvedSheetRoute: IOSAppShellSheetRoute? {
+        IOSAppShellSheetRoute.resolve(
+            isVehicleEditorPresented: IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state),
+            isAutomaticRecordingChoicePresented: automaticRecordingModel.state.isChoicePromptPresented,
+            isVehicleUnknownAssignmentPresented: vehicleUnknownSessionModel.assignment.isPresented,
+            isSettingsPresented: settingsModel.state.isSettingsPresented,
+            pidSettingsVehicleID: vehicleManagementModel.state.pidSettingsVehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            accountDeletionPhase: accountDeletionPhase
+        )
+    }
+
+    /// 単一 `.sheet(item:)` へ接続するルートシートのバインディングです。
+    ///
+    /// 閉じ操作時はルート種別と車両登録への退避状態に応じて適切なモデルアクションのみを送出します。
+    private var activeSheetBinding: Binding<IOSAppShellSheetRoute?> {
+        Binding(
+            get: { resolvedSheetRoute },
+            set: { newValue in
+                guard newValue == nil, let currentRoute = resolvedSheetRoute else { return }
+                handleInteractiveDismiss(of: currentRoute)
+            }
+        )
+    }
+
+    /// 指定されたルートシートに対応する表示内容を返します。
+    ///
+    /// 責務: 4 種類のルートシートそれぞれに既存のロケール・外観およびネストシート配線を維持した View を構築します。
+    /// - Parameter route: 表示対象のルートシート識別子。
+    /// - Returns: ルートに対応するシート表示。
+    @ViewBuilder
+    private func sheetContent(for route: IOSAppShellSheetRoute) -> some View {
+        switch route {
+        case .automaticRecordingChoice:
+            IOSAutomaticRecordingChoiceView { automaticRecordingModel.send(.promptChoiceSelected($0)) }
+                .environment(\.locale, Locale(identifier: localeIdentifier))
+        case .vehicleUnknownAssignment:
+            IOSVehicleUnknownSessionAssignmentView(
+                state: vehicleUnknownSessionModel.assignment,
+                vehicles: vehicleManagementModel.state.vehicles,
+                send: vehicleUnknownSessionModel.send
+            )
+            .environment(\.locale, Locale(identifier: localeIdentifier))
+        case .settings:
+            settingsSheetContent
+        case .pidSettings:
+            pidSettingsSheetContent
+        }
     }
 
     /// 車両登録・編集フルスクリーンモーダルの表示状態です。
@@ -152,41 +176,6 @@ struct IOSAppShellSheetPresentation: ViewModifier {
         )
     }
 
-    /// 車両を特定できなかったログの紐付け画面の表示状態です。
-    ///
-    /// スワイプで閉じた時は、通常表示中の操作としてモデルへ通知し、車両登録への一時退避中は選択状態を保持します。
-    private var vehicleUnknownSessionAssignmentBinding: Binding<Bool> {
-        Binding(
-            get: { vehicleUnknownSessionModel.assignment.isPresented },
-            set: { isPresented in
-                if IOSVehicleUnknownAssignmentSheetTransition.shouldDismissAssignmentInteractively(
-                    isPresented: isPresented,
-                    registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
-                ) {
-                    vehicleUnknownSessionModel.send(.assignmentDismissed)
-                }
-            }
-        )
-    }
-
-    /// 記録開始方法の選択画面の表示状態です。
-    ///
-    /// 選択せずに閉じる経路は持たないため、書き込みは無視し、表示済みになった時だけ閉じます。
-    private var automaticRecordingChoicePromptBinding: Binding<Bool> {
-        Binding(
-            get: { automaticRecordingModel.state.isChoicePromptPresented },
-            set: { _ in }
-        )
-    }
-
-    /// 設定シートの表示状態です。
-    private var settingsSheetBinding: Binding<Bool> {
-        Binding(
-            get: { settingsModel.state.isSettingsPresented },
-            set: { if !$0 { settingsModel.send(.settingsDismissed) } }
-        )
-    }
-
     /// 歯車ボタンおよびアダプター設定誘導から開く設定シートです。
     private var settingsSheetContent: some View {
         applyLocaleAndAppearance(
@@ -212,36 +201,13 @@ struct IOSAppShellSheetPresentation: ViewModifier {
                 )
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button {
+                        Button("common.close") {
                             settingsModel.send(.settingsDismissed)
-                        } label: {
-                            Image(systemName: "xmark")
                         }
-                        .accessibilityLabel(Text("common.close"))
                         .accessibilityIdentifier("ios-settings-close")
                     }
                 }
             }
-        )
-    }
-
-    /// PID 設定シートの表示状態です。
-    ///
-    /// 他のモーダル表示中またはアカウント削除中は表示を排他抑止します。
-    private var pidSettingsBinding: Binding<Bool> {
-        Binding(
-            get: {
-                IOSPIDSettingsSheetPresentationPolicy.isSheetPresented(
-                    pidSettingsVehicleID: vehicleManagementModel.state.pidSettingsVehicleID,
-                    vehicles: vehicleManagementModel.state.vehicles,
-                    accountDeletionPhase: accountDeletionPhase,
-                    isSettingsPresented: settingsModel.state.isSettingsPresented,
-                    isVehicleEditorPresented: IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state),
-                    isVehicleUnknownAssignmentPresented: vehicleUnknownSessionModel.assignment.isPresented,
-                    isAutomaticRecordingChoicePresented: automaticRecordingModel.state.isChoicePromptPresented
-                )
-            },
-            set: { if !$0 { vehicleManagementModel.send(.pidSettingsClosed) } }
         )
     }
 
@@ -370,6 +336,43 @@ struct IOSAppShellSheetPresentation: ViewModifier {
         vehicleUnknownSessionModel.send(
             .vehicleRegistrationFinished(vehicles: vehicleManagementModel.state.vehicles)
         )
+    }
+
+    /// ユーザーのスワイプ等による対話的シート閉鎖操作を適切なモデルの閉鎖アクションへ変換します。
+    ///
+    /// 責務: `IOSAppShellSheetRoute.interactiveDismissTarget` の判定に従い、許可されたルートのみ閉鎖アクションを送出します。
+    /// - Parameter route: 閉鎖操作を受け付けたルートシート。
+    private func handleInteractiveDismiss(of route: IOSAppShellSheetRoute) {
+        guard let target = IOSAppShellSheetRoute.interactiveDismissTarget(
+            for: route,
+            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+        ) else {
+            return
+        }
+        switch target {
+        case .vehicleUnknownAssignment:
+            vehicleUnknownSessionModel.send(.assignmentDismissed)
+        case .settings:
+            settingsModel.send(.settingsDismissed)
+        case .pidSettings:
+            vehicleManagementModel.send(.pidSettingsClosed)
+        }
+    }
+
+    /// ルートシート閉鎖完了時に、紐付け画面からの一時退避中であれば車両登録モーダルを起動します。
+    ///
+    /// 責務: `nil` 非上書きで保持した直前ルートが紐付けシートであり退避フェーズのときだけ登録遷移を実行し、終了後に保持ルートを最新状態へ同期します。
+    private func handleActiveSheetDismiss() {
+        defer {
+            lastPresentedSheetRoute = resolvedSheetRoute
+        }
+        guard IOSAppShellSheetRoute.shouldHandleAssignmentSheetDismiss(
+            dismissedRoute: lastPresentedSheetRoute,
+            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+        ) else {
+            return
+        }
+        handleAssignmentSheetDismiss()
     }
 
     /// 車両不明ログの紐付けシートが閉じた時に、車両登録への退避中であれば新規車両登録モーダルを開きます。

@@ -309,7 +309,8 @@ struct IOSPIDExplorerView: View {
         }
         if let onClose {
             ToolbarItem(placement: .cancellationAction) {
-                Button(LocalizedStringKey("common.close"), action: onClose)
+                Button("common.close", action: onClose)
+                    .accessibilityIdentifier("ios-pid-explorer-close")
             }
         }
     }

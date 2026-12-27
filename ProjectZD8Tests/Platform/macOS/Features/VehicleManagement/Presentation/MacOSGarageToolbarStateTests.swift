@@ -39,16 +39,16 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
         XCTAssertEqual(addItem.action, .manualRegistration)
     }
 
-    /// 選択車両あり・待機中では編集と PID 設定が提示され、全 4 ボタンが有効であることを検証します。
+    /// 選択車両あり・待機中では編集のみが提示され、全 3 ボタン（編集・同期・追加）が有効であることを検証します。
     ///
-    /// 責務: 選択車両操作群のラベルキー・ヘルプキー・シンボル・強調なし・ID紐付きアクションを確認します。
+    /// 責務: 選択車両操作群が `edit` のみ（PID 設定を含まない）であることと、ラベルキー・ヘルプキー・シンボル・識別子・ID紐付きアクションを確認します。
     func testToolbarStateWithSelectedVehicleWhenIdle() {
         let vehicle = VehicleProfile(vin: "JF1ZD8A11P9000001", name: "BRZ")
         let state = VehicleManagementState(phase: .idle, vehicles: [vehicle])
         let subject = MacOSGarageToolbarState(state: state, selectedVehicle: vehicle)
 
         XCTAssertTrue(subject.isVisible)
-        XCTAssertEqual(subject.selectionItems.count, 2)
+        XCTAssertEqual(subject.selectionItems.count, 1)
         XCTAssertEqual(subject.catalogItems.count, 2)
 
         let editItem = subject.selectionItems[0]
@@ -60,16 +60,6 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
         XCTAssertTrue(editItem.isEnabled)
         XCTAssertEqual(editItem.accessibilityIdentifier, "macos-garage-toolbar-edit")
         XCTAssertEqual(editItem.action, .edit(vehicle.id))
-
-        let pidItem = subject.selectionItems[1]
-        XCTAssertEqual(pidItem.id, "macos-garage-toolbar-pid")
-        XCTAssertEqual(pidItem.titleKey, "garage.toolbar.pid_settings")
-        XCTAssertEqual(pidItem.helpKey, "garage.toolbar.pid_settings")
-        XCTAssertEqual(pidItem.symbolName, "waveform.path.ecg")
-        XCTAssertFalse(pidItem.isProminent)
-        XCTAssertTrue(pidItem.isEnabled)
-        XCTAssertEqual(pidItem.accessibilityIdentifier, "macos-garage-toolbar-pid")
-        XCTAssertEqual(pidItem.action, .pidSettings(vehicle.id))
 
         XCTAssertTrue(subject.catalogItems.allSatisfy(\.isEnabled))
     }
@@ -83,7 +73,7 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
 
         let withSelection = MacOSGarageToolbarState(state: loadingState, selectedVehicle: vehicle)
         XCTAssertTrue(withSelection.isVisible)
-        XCTAssertEqual(withSelection.selectionItems.map(\.isEnabled), [true, true])
+        XCTAssertEqual(withSelection.selectionItems.map(\.isEnabled), [true])
         XCTAssertEqual(withSelection.catalogItems.map(\.isEnabled), [false, true])
 
         let withoutSelection = MacOSGarageToolbarState(state: loadingState, selectedVehicle: nil)
@@ -94,7 +84,7 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
 
     /// 編集中または識別確認中の状態ではツールバー全体が非表示になり、操作項目が空になることを検証します。
     ///
-    /// 責務: `editingVehicle != nil` および `phase == .confirmingIdentification` での非表示ガードを確認します。
+    /// 責務: `editingVehicle != nil` および `phase == .confirmingIdentification` の各境界条件で非表示ガードが働くことを確認します。
     func testToolbarStateIsHiddenWhileEditingOrConfirmingIdentification() {
         let vehicle = VehicleProfile(vin: "JF1ZD8", name: "BRZ")
 
@@ -110,16 +100,54 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
         XCTAssertTrue(registeringToolbar.selectionItems.isEmpty)
         XCTAssertTrue(registeringToolbar.catalogItems.isEmpty)
 
-        let confirmingState = VehicleManagementState(phase: .confirmingIdentification)
-        let confirmingToolbar = MacOSGarageToolbarState(state: confirmingState, selectedVehicle: vehicle)
-        XCTAssertFalse(confirmingToolbar.isVisible)
-        XCTAssertTrue(confirmingToolbar.selectionItems.isEmpty)
-        XCTAssertTrue(confirmingToolbar.catalogItems.isEmpty)
+        let idleWithDraftState = VehicleManagementState(phase: .idle, editingVehicle: vehicle)
+        let idleWithDraftToolbar = MacOSGarageToolbarState(state: idleWithDraftState, selectedVehicle: vehicle)
+        XCTAssertFalse(idleWithDraftToolbar.isVisible)
+        XCTAssertTrue(idleWithDraftToolbar.selectionItems.isEmpty)
+        XCTAssertTrue(idleWithDraftToolbar.catalogItems.isEmpty)
+
+        let confirmingWithSelection = MacOSGarageToolbarState(
+            state: VehicleManagementState(phase: .confirmingIdentification),
+            selectedVehicle: vehicle
+        )
+        XCTAssertFalse(confirmingWithSelection.isVisible)
+        XCTAssertTrue(confirmingWithSelection.selectionItems.isEmpty)
+        XCTAssertTrue(confirmingWithSelection.catalogItems.isEmpty)
+
+        let confirmingWithoutSelection = MacOSGarageToolbarState(
+            state: VehicleManagementState(phase: .confirmingIdentification),
+            selectedVehicle: nil
+        )
+        XCTAssertFalse(confirmingWithoutSelection.isVisible)
+        XCTAssertTrue(confirmingWithoutSelection.selectionItems.isEmpty)
+        XCTAssertTrue(confirmingWithoutSelection.catalogItems.isEmpty)
+    }
+
+    /// エラー状態やその他非編集フェーズ（`editingVehicle == nil`）ではツールバーが表示され全操作が有効であることを検証します。
+    ///
+    /// 責務: `.failed`・`.identifying`・`.readyToConnect` 状態および `editingVehicle == nil` 境界で再同期・編集が妨げられないことを確認します。
+    func testToolbarStateRemainsVisibleAndEnabledInFailedAndOtherNonEditingPhases() {
+        let vehicle = VehicleProfile(vin: "JF1ZD8", name: "BRZ")
+        let phases: [VehicleManagementState.Phase] = [.failed, .identifying, .readyToConnect, .editing]
+
+        for phase in phases {
+            let state = VehicleManagementState(
+                phase: phase,
+                vehicles: [vehicle],
+                editingVehicle: nil,
+                failureKey: phase == .failed ? "garage.error" : nil
+            )
+            let subject = MacOSGarageToolbarState(state: state, selectedVehicle: vehicle)
+            XCTAssertTrue(subject.isVisible, "phase=\(phase) で非表示になりました")
+            XCTAssertEqual(subject.selectionItems.map(\.accessibilityIdentifier), ["macos-garage-toolbar-edit"])
+            XCTAssertTrue(subject.selectionItems.allSatisfy(\.isEnabled))
+            XCTAssertEqual(subject.catalogItems.map(\.isEnabled), [true, true])
+        }
     }
 
     /// `Action.managementAction` が各ツールバー操作を対応する `VehicleManagementAction` へ変換することを検証します。
     ///
-    /// 責務: 全 4 操作ケースのアクション変換結果を確認します。
+    /// 責務: 全 3 操作ケース（`.edit` / `.refresh` / `.manualRegistration`）のアクション変換結果を確認します。
     func testActionMapsToVehicleManagementAction() {
         let vehicleID = VehicleID()
 
@@ -127,12 +155,6 @@ final class MacOSGarageToolbarStateTests: XCTestCase {
             XCTAssertEqual(resolvedID, vehicleID)
         } else {
             XCTFail("edit が .editRequested へ変換されませんでした")
-        }
-
-        if case let .pidSettingsRequested(resolvedID) = MacOSGarageToolbarState.Action.pidSettings(vehicleID).managementAction {
-            XCTAssertEqual(resolvedID, vehicleID)
-        } else {
-            XCTFail("pidSettings が .pidSettingsRequested へ変換されませんでした")
         }
 
         if case .refreshRequested = MacOSGarageToolbarState.Action.refresh.managementAction {

@@ -8,8 +8,6 @@ struct MacOSGarageToolbarState: Equatable {
     enum Action: Equatable {
         /// 選択中車両のプロフィール編集を開始します。
         case edit(VehicleID)
-        /// 選択中車両の PID 収集設定を開きます。
-        case pidSettings(VehicleID)
         /// 車両一覧を同期します。
         case refresh
         /// 新規車両の手動登録を開始します。
@@ -22,8 +20,6 @@ struct MacOSGarageToolbarState: Equatable {
             switch self {
             case let .edit(vehicleID):
                 return .editRequested(vehicleID)
-            case let .pidSettings(vehicleID):
-                return .pidSettingsRequested(vehicleID)
             case .refresh:
                 return .refreshRequested
             case .manualRegistration:
@@ -54,7 +50,7 @@ struct MacOSGarageToolbarState: Equatable {
 
     /// ツールバー自体を表示するかどうかです。
     let isVisible: Bool
-    /// 選択車両に紐づく操作群（「車両を編集」「PID設定」）です。
+    /// 選択車両に紐づく操作群（「車両を編集」）です。
     let selectionItems: [ToolbarItemContent]
     /// 一覧全体の操作群（「同期」「車両を追加」）です。
     let catalogItems: [ToolbarItemContent]
@@ -83,15 +79,6 @@ struct MacOSGarageToolbarState: Equatable {
                     isEnabled: true,
                     accessibilityIdentifier: "macos-garage-toolbar-edit",
                     action: .edit(selectedVehicle.id)
-                ),
-                ToolbarItemContent(
-                    titleKey: "garage.toolbar.pid_settings",
-                    helpKey: "garage.toolbar.pid_settings",
-                    symbolName: "waveform.path.ecg",
-                    isProminent: false,
-                    isEnabled: true,
-                    accessibilityIdentifier: "macos-garage-toolbar-pid",
-                    action: .pidSettings(selectedVehicle.id)
                 )
             ]
         } else {

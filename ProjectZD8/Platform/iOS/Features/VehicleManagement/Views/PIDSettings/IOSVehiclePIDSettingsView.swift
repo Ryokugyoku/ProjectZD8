@@ -120,8 +120,11 @@ struct IOSVehiclePIDSettingsView: View {
             .navigationTitle("garage.pid_settings.title")
             .searchable(text: $query, prompt: "garage.pid_settings.search")
             .toolbar {
-                Button("common.close") {
-                    send(.pidSettingsClosed)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.close") {
+                        send(.pidSettingsClosed)
+                    }
+                    .accessibilityIdentifier("ios-pid-settings-close")
                 }
             }
             .onDisappear {

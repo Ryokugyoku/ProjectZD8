@@ -193,8 +193,12 @@ struct IOSSettingsView: View {
         ) else { return }
         handledAdapterAttentionSequence = sequence
         send(.adapterAttentionConsumed(sequence))
-        withAnimation(.snappy(duration: IOSSettingsMetrics.attentionScrollDuration)) {
+        if accessibilityReduceMotion {
             scrollProxy.scrollTo(IOSSettingsOBDSection.adapterScrollID, anchor: .center)
+        } else {
+            withAnimation(.snappy(duration: IOSSettingsMetrics.attentionScrollDuration)) {
+                scrollProxy.scrollTo(IOSSettingsOBDSection.adapterScrollID, anchor: .center)
+            }
         }
         adapterAttentionProgress = 0
         guard !accessibilityReduceMotion else { return }

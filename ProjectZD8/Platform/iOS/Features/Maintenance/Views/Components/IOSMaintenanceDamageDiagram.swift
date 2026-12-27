@@ -13,10 +13,14 @@ struct IOSMaintenanceDamageDiagram: View {
     /// 未修理の印を押した時の処理です。入力では nil です。
     let onMarkerTap: ((MaintenanceRecordID) -> Void)?
 
+    /// 選択された損傷場所のハイライトやマーカー表示の文言を解決するための環境ロケールです。
+    @Environment(\.locale) private var locale
+
     /// 前の向きの案内と、領域・印を重ねた図を縦に並べます。
     ///
-    /// 責務: 図の領域の描画と、タップ位置の割合を `MaintenanceDamageDiagramLayout` へ渡す接続だけを行います。
+    /// 責務: 図の領域・場所別マーカーグループの描画と、タップ入力の配送を行います。
     var body: some View {
+        let groups = MaintenanceDamageMarkerGroup.grouped(from: markers)
         VStack(spacing: DesignSpacingTokens.xs) {
             Label("maintenance.damage.diagram.front", systemImage: "arrow.up")
                 .font(.caption2)
@@ -27,19 +31,12 @@ struct IOSMaintenanceDamageDiagram: View {
                     ForEach(MaintenanceDamageDiagramLayout.regions, id: \.location) { region in
                         regionShape(region, in: proxy.size)
                     }
-                    ForEach(markers) { marker in
-                        markerButton(marker, in: proxy.size)
+                    locationTapLayer(in: proxy.size)
+                    ForEach(groups) { group in
+                        markerView(for: group, in: proxy.size)
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                .contentShape(Rectangle())
-                .onTapGesture(coordinateSpace: .local) { point in
-                    guard let location = MaintenanceDamageDiagramLayout.location(
-                        at: point.x / proxy.size.width,
-                        y: point.y / proxy.size.height
-                    ) else { return }
-                    onLocationTap?(location)
-                }
             }
             .aspectRatio(IOSMaintenanceMetrics.diagramAspectRatio, contentMode: .fit)
             .frame(maxWidth: IOSMaintenanceMetrics.diagramMaxWidth)
@@ -48,6 +45,25 @@ struct IOSMaintenanceDamageDiagram: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("maintenance.damage.diagram.accessibility"))
         .accessibilityIdentifier("ios-maintenance-damage-diagram")
+    }
+
+    /// 部位選択用タップが設定されている場合のみ、図全体へタップ判定レイヤーを配置します。
+    ///
+    /// 責務: 一覧モード（`onLocationTap == nil`）でのジェスチャ競合を防ぎつつ、編集時の部位タップを処理します。
+    @ViewBuilder
+    private func locationTapLayer(in size: CGSize) -> some View {
+        if let onLocationTap {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(coordinateSpace: .local) { point in
+                    guard size.width > 0, size.height > 0 else { return }
+                    guard let location = MaintenanceDamageDiagramLayout.location(
+                        at: point.x / size.width,
+                        y: point.y / size.height
+                    ) else { return }
+                    onLocationTap(location)
+                }
+        }
     }
 
     /// 車体の輪郭です。
@@ -72,33 +88,98 @@ struct IOSMaintenanceDamageDiagram: View {
             .allowsHitTesting(false)
     }
 
-    /// 未修理の印の点です。押すとその記録を開きます。
-    private func markerButton(_ marker: MaintenanceDamageMarker, in size: CGSize) -> some View {
-        let center = center(of: marker, in: size)
-        return Button { onMarkerTap?(marker.recordID) } label: {
-            Circle()
-                .fill(MaintenanceDamageStatus.unrepaired.iosColor)
-                .overlay { Circle().stroke(Color.white, lineWidth: 1.5) }
-                .frame(width: IOSMaintenanceMetrics.diagramMarkerSize, height: IOSMaintenanceMetrics.diagramMarkerSize)
-                .frame(width: IOSMaintenanceMetrics.diagramMarkerTapSize, height: IOSMaintenanceMetrics.diagramMarkerTapSize)
-                .contentShape(Circle())
+    /// グループ内の件数に応じて単一ボタンまたは重複選択メニューを描画します。
+    ///
+    /// 責務: 1 件時は直接選択ボタンを、複数件時は件数バッジ付きメニューを領域中心へ配置します。
+    @ViewBuilder
+    private func markerView(for group: MaintenanceDamageMarkerGroup, in size: CGSize) -> some View {
+        let center = center(of: group.location, in: size)
+        if group.isMultiple {
+            multipleMarkerMenu(for: group, at: center)
+        } else if let marker = group.markers.first {
+            singleMarkerButton(marker, group: group, at: center)
+        }
+    }
+
+    /// 単一の未修理マーカーボタンを描画します。
+    ///
+    /// 責務: 44×44pt のヒット領域と既存互換の識別子を保ったマーカーボタンを返します。
+    private func singleMarkerButton(
+        _ marker: MaintenanceDamageMarker,
+        group: MaintenanceDamageMarkerGroup,
+        at center: CGPoint
+    ) -> some View {
+        Button {
+            onMarkerTap?(marker.recordID)
+        } label: {
+            markerDot(count: nil)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(onMarkerTap != nil)
         .position(center)
-        .accessibilityLabel(Text(LocalizedStringKey(marker.location.localizationKey)))
+        .accessibilityLabel(Text(MaintenanceDamageMarkerGroup.accessibilityLabel(for: group, locale: locale)))
         .accessibilityIdentifier("ios-maintenance-damage-marker-\(marker.id)")
     }
 
-    /// 印の中心です。同じ場所の印は横にずらします。
-    private func center(of marker: MaintenanceDamageMarker, in size: CGSize) -> CGPoint {
-        let region = MaintenanceDamageDiagramLayout.regions.first { $0.location == marker.location }
-        let rect = region?.rect
-        let sameLocation = markers.filter { $0.location == marker.location }
-        let index = sameLocation.firstIndex { $0.id == marker.id } ?? 0
-        let shift = CGFloat(index) * IOSMaintenanceMetrics.diagramMarkerStep
+    /// 同一部位に複数の未修理マーカーがある場合の選択メニューを描画します。
+    ///
+    /// 責務: 部位セクション見出し付きの `Menu` から新着順の各記録を選択できるようにします。
+    private func multipleMarkerMenu(for group: MaintenanceDamageMarkerGroup, at center: CGPoint) -> some View {
+        Menu {
+            Section(LocalizedStringKey(group.location.localizationKey)) {
+                ForEach(group.markers) { marker in
+                    Button(MaintenanceDamageMarkerGroup.menuItemTitle(for: marker, locale: locale)) {
+                        onMarkerTap?(marker.recordID)
+                    }
+                }
+            }
+        } label: {
+            markerDot(count: group.markers.count)
+        }
+        .allowsHitTesting(onMarkerTap != nil)
+        .position(center)
+        .accessibilityLabel(Text(MaintenanceDamageMarkerGroup.accessibilityLabel(for: group, locale: locale)))
+        .accessibilityIdentifier("ios-maintenance-damage-marker-group-\(group.location.rawValue)")
+    }
+
+    /// 未修理の印の点と、複数件時の件数バッジを描画します。
+    ///
+    /// 責務: クリップを防ぎつつ 44×44pt のタップ領域を確保したマーカー外観を構築します。
+    private func markerDot(count: Int?) -> some View {
+        ZStack {
+            Circle()
+                .fill(MaintenanceDamageStatus.unrepaired.iosColor)
+                .overlay { Circle().stroke(Color.white, lineWidth: 1.5) }
+                .frame(width: IOSMaintenanceMetrics.diagramMarkerSize, height: IOSMaintenanceMetrics.diagramMarkerSize)
+            if let count {
+                Text("\(count)")
+                    .designNumericFont(DesignTypographyTokens.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, DesignSpacingTokens.xs)
+                    .frame(
+                        minWidth: IOSMaintenanceMetrics.diagramMarkerBadgeSize,
+                        minHeight: IOSMaintenanceMetrics.diagramMarkerBadgeSize
+                    )
+                    .background(MaintenanceDamageStatus.unrepaired.iosColor, in: Capsule(style: DesignRadiusTokens.cornerStyle))
+                    .overlay { Capsule(style: DesignRadiusTokens.cornerStyle).stroke(Color.white, lineWidth: 1) }
+                    .offset(
+                        x: IOSMaintenanceMetrics.diagramMarkerBadgeOffset,
+                        y: -IOSMaintenanceMetrics.diagramMarkerBadgeOffset
+                    )
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: IOSMaintenanceMetrics.diagramMarkerTapSize, height: IOSMaintenanceMetrics.diagramMarkerTapSize)
+        .contentShape(Rectangle())
+    }
+
+    /// 指定された場所の領域中心座標を返します。
+    ///
+    /// 責務: 領域矩形の中央座標を現在の描画サイズへスケーリングして算出します。
+    private func center(of location: MaintenanceDamageLocation, in size: CGSize) -> CGPoint {
+        let rect = MaintenanceDamageDiagramLayout.regions.first { $0.location == location }?.rect
         return CGPoint(
-            x: ((rect?.x ?? 0) + (rect?.width ?? 0) / 2) * size.width + shift,
+            x: ((rect?.x ?? 0) + (rect?.width ?? 0) / 2) * size.width,
             y: ((rect?.y ?? 0) + (rect?.height ?? 0) / 2) * size.height
         )
     }

@@ -5,21 +5,33 @@ struct RevTorqueBrandMark: View {
     /// タイルの一辺の長さです。
     let size: CGFloat
 
+    /// ブランドタイル下部にシアン発光シャドウを付与するかどうかです。
+    let showsShadow: Bool
+
     /// 指定サイズでブランドタイルを生成します。
     ///
-    /// 責務: 1件のブランドタイルへ表示寸法を固定します。
-    /// - Parameter size: タイルの一辺の長さ。
-    init(size: CGFloat) {
+    /// 責務: 1件のブランドタイルへ表示寸法とシャドウ有無を固定します。
+    /// - Parameters:
+    ///   - size: タイルの一辺の長さ。
+    ///   - showsShadow: シャドウを描画する場合は `true`。既定値は `true` です。
+    init(size: CGFloat, showsShadow: Bool = true) {
         self.size = size
+        self.showsShadow = showsShadow
     }
 
     /// 深いネイビーのタイルへ計器シンボルとピーク強調点を描画します。
     ///
     /// 責務: 製品名の隣に置く装飾ブランドタイルを描画します。
     var body: some View {
-        let cornerRadius = size * 0.27
-        ZStack {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        applyShadowIfNeeded(to: tileContent)
+            .accessibilityHidden(true)
+    }
+
+    /// タイルの背景・シンボル・ピーク強調点・枠線を構成します。
+    private var tileContent: some View {
+        let tileShape = DesignRadiusTokens.shape(size * 0.27)
+        return ZStack {
+            tileShape
                 .fill(
                     LinearGradient(
                         colors: [
@@ -32,18 +44,34 @@ struct RevTorqueBrandMark: View {
                 )
             Image(systemName: "gauge.with.dots.needle.50percent")
                 .font(.system(size: size * 0.47, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(DesignColorTokens.accentCyan)
             Circle()
-                .fill(.orange)
+                .fill(DesignColorTokens.warningPeakOrange)
                 .frame(width: size * 0.1, height: size * 0.1)
                 .offset(x: size * 0.25, y: -size * 0.23)
         }
         .frame(width: size, height: size)
         .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.accentColor.opacity(0.32), lineWidth: 1)
+            tileShape
+                .stroke(DesignColorTokens.accentCyan.opacity(0.32), lineWidth: 1)
         }
-        .shadow(color: Color.accentColor.opacity(0.3), radius: size * 0.28, y: size * 0.12)
-        .accessibilityHidden(true)
+    }
+
+    /// `showsShadow` に応じてデザインシステム準拠のシアン発光シャドウを付与します。
+    ///
+    /// 責務: 呼び出し側の要件に合わせてブランドタイルの影描画を切り替えます。
+    /// - Parameter content: 装飾対象のブランドタイル View。
+    /// - Returns: シャドウ適用有無を反映した View。
+    @ViewBuilder
+    private func applyShadowIfNeeded<Content: View>(to content: Content) -> some View {
+        if showsShadow {
+            content.shadow(
+                color: DesignColorTokens.accentCyan.opacity(0.3),
+                radius: size * 0.28,
+                y: size * 0.12
+            )
+        } else {
+            content
+        }
     }
 }

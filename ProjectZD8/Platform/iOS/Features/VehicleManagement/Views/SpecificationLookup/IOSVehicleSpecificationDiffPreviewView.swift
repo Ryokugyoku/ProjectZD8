@@ -213,7 +213,7 @@ struct IOSVehicleSpecificationDiffPreviewView: View {
         )
     }
 
-    /// 選択候補反映および戻るアクションセクションです。
+    /// 選択候補反映アクションセクションです。
     private func actionSection(adoptedCount: Int) -> some View {
         Section {
             Button {
@@ -232,12 +232,6 @@ struct IOSVehicleSpecificationDiffPreviewView: View {
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("ios-spec-lookup-diff-apply")
-
-            Button("garage.spec_lookup.diff.back") {
-                send(.specificationDiffReturned)
-            }
-            .foregroundStyle(DesignColorTokens.textSecondary)
-            .accessibilityIdentifier("ios-spec-lookup-diff-back")
         }
     }
 
@@ -248,11 +242,7 @@ struct IOSVehicleSpecificationDiffPreviewView: View {
             Button("garage.spec_lookup.diff.back") {
                 send(.specificationDiffReturned)
             }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("garage.cancel", role: .cancel) {
-                send(.specificationLookupSheetDismissed)
-            }
+            .accessibilityIdentifier("ios-spec-lookup-diff-back")
         }
     }
 }

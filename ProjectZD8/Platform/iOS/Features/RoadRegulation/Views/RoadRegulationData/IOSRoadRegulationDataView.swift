@@ -45,9 +45,8 @@ struct IOSRoadRegulationDataView: View {
             .navigationTitle("road_regulation.data.title")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button("common.close") { dismiss() }
-                        .tint(DesignColorTokens.accentCyan)
                         .accessibilityIdentifier("ios-road-regulation-close")
                 }
             }

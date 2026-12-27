@@ -64,36 +64,16 @@ struct MacOSSidebarView: View {
         .accessibilityIdentifier("macos-sidebar")
     }
 
+    /// サイドバー固有のブランド表示寸法定数です。
+    private enum Layout {
+        /// ブランドマークタイルの表示寸法です。
+        static let brandMarkSize: CGFloat = 40
+    }
+
     /// 製品名とアプリアイコンをまとめたブランド表示です。
     private var brandHeader: some View {
         HStack(spacing: DesignSpacingTokens.md) {
-            ZStack {
-                DesignRadiusTokens.shape(DesignRadiusTokens.md)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.015, green: 0.075, blue: 0.14),
-                                Color(red: 0.025, green: 0.15, blue: 0.23)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-
-                Image(systemName: "gauge.with.dots.needle.50percent")
-                    .font(DesignTypographyTokens.sectionTitle)
-                    .foregroundStyle(DesignColorTokens.accentCyan)
-
-                Circle()
-                    .fill(DesignColorTokens.warningPeakOrange)
-                    .frame(width: 5, height: 5)
-                    .offset(x: 10, y: -9)
-            }
-            .frame(width: 40, height: 40)
-            .overlay {
-                DesignRadiusTokens.shape(DesignRadiusTokens.md)
-                    .stroke(DesignColorTokens.accentCyan.opacity(0.32), lineWidth: 1)
-            }
+            RevTorqueBrandMark(size: Layout.brandMarkSize, showsShadow: false)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("RevTorque Insight")

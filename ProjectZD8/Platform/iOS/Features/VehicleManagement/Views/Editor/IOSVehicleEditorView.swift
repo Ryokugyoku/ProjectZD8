@@ -144,7 +144,6 @@ struct IOSVehicleEditorView: View {
                 onOpenDocumentOCR: { openSpecificationLookup(tab: .documentOCR, isVINEditable: isVINEditable) }
             )
             editorFieldsSections(isVINEditable: isVINEditable)
-            saveActionSection(canSave: canSave, isVINEditable: isVINEditable)
         }
         .formStyle(.grouped)
         .scrollDismissesKeyboard(.interactively)
@@ -195,40 +194,6 @@ struct IOSVehicleEditorView: View {
         }
     }
 
-    /// フォーム下部に配置する主要保存ボタンセクションです。
-    ///
-    /// 責務: 長いフォームの末尾からも即座に保存できるよう明示的な確定操作を提供します。
-    /// - Parameters:
-    ///   - canSave: 保存可能かどうか。
-    ///   - isVINEditable: VIN 手動入力を反映するかどうか。
-    /// - Returns: 保存ボタン用セクション。
-    private func saveActionSection(canSave: Bool, isVINEditable: Bool) -> some View {
-        Section {
-            Button {
-                submitSave(isVINEditable: isVINEditable)
-            } label: {
-                HStack(spacing: DesignSpacingTokens.sm) {
-                    Spacer(minLength: 0)
-                    if isSaving {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("garage.saving")
-                    } else {
-                        Text("garage.save")
-                    }
-                    Spacer(minLength: 0)
-                }
-                .font(DesignTypographyTokens.cardTitle)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(DesignColorTokens.accentCyan)
-            .disabled(!canSave)
-            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-            .listRowBackground(Color.clear)
-            .accessibilityIdentifier("ios-garage-save")
-        }
-    }
-
     /// ナビゲーションバーのキャンセル・保存ボタンを構築します。
     ///
     /// 責務: 画面上部から未保存ガード付きの編集キャンセルおよび保存を実行できるようにします。
@@ -261,6 +226,7 @@ struct IOSVehicleEditorView: View {
             }
             .tint(DesignColorTokens.accentCyan)
             .disabled(!canSave)
+            .accessibilityIdentifier("ios-garage-save")
         }
     }
 

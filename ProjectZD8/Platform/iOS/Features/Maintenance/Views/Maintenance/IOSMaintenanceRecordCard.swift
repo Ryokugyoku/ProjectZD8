@@ -1,6 +1,5 @@
 #if os(iOS)
 import SwiftUI
-import UIKit
 import ZD8Domain
 
 /// 整備記録 1 件の要約カードです。押すと編集を開始します。
@@ -167,7 +166,7 @@ struct IOSMaintenanceRecordCard: View {
         if !record.photos.isEmpty {
             HStack(spacing: DesignSpacingTokens.sm) {
                 ForEach(record.photos.prefix(3)) { photo in
-                    thumbnailBox(for: photo)
+                    IOSMaintenanceListPhotoThumbnail(photo: photo)
                 }
                 if record.photos.count > 3 {
                     Text("+\(record.photos.count - 3)")
@@ -176,26 +175,6 @@ struct IOSMaintenanceRecordCard: View {
                 }
             }
             .padding(.top, DesignSpacingTokens.xs)
-        }
-    }
-
-    /// 1 枚の小さな一覧サムネイルです。
-    @ViewBuilder
-    private func thumbnailBox(for photo: MaintenancePhoto) -> some View {
-        let size = IOSMaintenanceMetrics.listPhotoThumbnailSize
-        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.standard)
-        if let image = UIImage(data: photo.data), !photo.data.isEmpty {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(shape)
-        } else {
-            Image(systemName: "photo")
-                .font(DesignTypographyTokens.caption)
-                .foregroundStyle(DesignColorTokens.textTertiary)
-                .frame(width: size, height: size)
-                .background(DesignColorTokens.backgroundSecondary, in: shape)
         }
     }
 }

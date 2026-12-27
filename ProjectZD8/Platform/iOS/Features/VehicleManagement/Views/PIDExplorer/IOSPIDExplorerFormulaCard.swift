@@ -4,6 +4,8 @@ import ZD8Domain
 
 /// Screen #28 案A の折りたたみ式数式ラボカード（バイトチップ・即時プレビュー・インラインエラー・保存／投稿）です。
 struct IOSPIDExplorerFormulaCard: View {
+    /// アクセシビリティ設定で動きを抑える必要があるかどうかです。
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
     /// 現在の独自 PID 探索画面全体状態です。
     let state: PIDExplorerState
     /// カードの展開状態です。
@@ -38,8 +40,12 @@ struct IOSPIDExplorerFormulaCard: View {
         _ disclosure: IOSPIDExplorerPresentation.FormulaLabDisclosure
     ) -> some View {
         Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            if accessibilityReduceMotion {
                 isExpanded.toggle()
+            } else {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isExpanded.toggle()
+                }
             }
         } label: {
             HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {

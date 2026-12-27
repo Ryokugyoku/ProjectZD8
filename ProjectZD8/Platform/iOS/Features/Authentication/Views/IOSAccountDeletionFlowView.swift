@@ -121,18 +121,21 @@ struct IOSAccountDeletionFlowView: View {
                     .tint(DesignColorTokens.destructiveRed)
                     .disabled(phase == .deleting)
                     .accessibilityIdentifier("ios-account-delete-confirm")
-
-                    Button("account.delete.cancel") {
-                        send(.accountDeletionCancelled)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .disabled(phase == .deleting)
                 }
                 .padding(DesignSpacingTokens.xl)
             }
             .background(DesignColorTokens.backgroundGrouped)
             .navigationTitle("account.delete.navigation_title")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("account.delete.cancel", role: .cancel) {
+                        send(.accountDeletionCancelled)
+                    }
+                    .disabled(phase == .deleting)
+                    .accessibilityIdentifier("ios-account-delete-cancel")
+                }
+            }
             .interactiveDismissDisabled(phase == .deleting)
         }
         .presentationDetents([.large])

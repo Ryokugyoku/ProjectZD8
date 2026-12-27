@@ -21,7 +21,7 @@ struct MacOSGarageDetailPane: View {
 
     /// ステータスバナーと選択車両の詳細セクション群を中央寄せ最大幅レイアウトで描画します。
     ///
-    /// 責務: `.grouped` Form スタイルの 3 セクション詳細と編集・PID 設定・削除導線を提供します。
+    /// 責務: `.grouped` Form スタイルの詳細セクション群と PID 設定・全体解析ハブ・削除導線を提供します。
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
@@ -239,9 +239,9 @@ struct MacOSGarageDetailPane: View {
         }
     }
 
-    /// 車両の全体解析ハブ・編集・削除操作セクションを構築します。
+    /// 車両の全体解析ハブ・削除操作セクションを構築します。
     ///
-    /// 責務: 詳細ペイン末尾に全体解析ハブボタン、編集ボタン、破壊的削除ボタンを配置します。
+    /// 責務: 詳細ペイン末尾に全体解析ハブボタンと破壊的削除ボタンを配置します。
     /// - Parameter vehicle: 対象の車両プロフィール。
     /// - Returns: 操作セクション。
     private func actionsSection(for vehicle: VehicleProfile) -> some View {
@@ -255,13 +255,6 @@ struct MacOSGarageDetailPane: View {
                 .buttonStyle(.borderedProminent)
                 .tint(DesignColorTokens.accentCyan)
                 .accessibilityIdentifier("macos-garage-analysis-hub-\(vehicle.id.rawValue.uuidString)")
-
-                Button {
-                    send(.editRequested(vehicle.id))
-                } label: {
-                    Label("garage.edit", systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(.bordered)
 
                 Spacer()
 

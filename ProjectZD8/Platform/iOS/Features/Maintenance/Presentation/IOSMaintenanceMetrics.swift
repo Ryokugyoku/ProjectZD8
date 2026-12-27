@@ -35,10 +35,12 @@ enum IOSMaintenanceMetrics {
     static let diagramBodyWidth: CGFloat = 0.7
     /// 未修理の印の点の直径です。
     static let diagramMarkerSize: CGFloat = 14
-    /// 未修理の印を押せる範囲の一辺です。
-    static let diagramMarkerTapSize: CGFloat = 36
-    /// 同じ場所に複数の印がある時の、印どうしのずらし幅です。
-    static let diagramMarkerStep: CGFloat = 10
+    /// 未修理の印を押せる範囲の一辺です（Apple HIG 推奨 44pt）。
+    static let diagramMarkerTapSize: CGFloat = 44
+    /// 重複マーカー件数バッジの最小サイズです。
+    static let diagramMarkerBadgeSize: CGFloat = 16
+    /// 重複マーカー件数バッジの中心からのオフセットです。
+    static let diagramMarkerBadgeOffset: CGFloat = 8
     /// 傷の種類チップの最小の幅です。
     static let damageChipMinWidth: CGFloat = 104
     /// 傷の記録でカメラを開く大きなボタンの高さです。
