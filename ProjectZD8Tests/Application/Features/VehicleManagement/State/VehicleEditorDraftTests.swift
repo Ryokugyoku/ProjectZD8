@@ -170,4 +170,261 @@ final class VehicleEditorDraftTests: XCTestCase {
         XCTAssertEqual(draft.vinInput, "CUSTOM-VIN")
         XCTAssertEqual(draft.modelCodeInput, "CUSTOM-CODE")
     }
+
+    /// 編集開始直後や空エネルギー源の自動補完だけでは `hasUnsavedChanges` が `false` であることを検証します。
+    ///
+    /// 責務: `.onAppear` の既定エネルギー源補完や正規化後の空白トリミングにより未編集時の誤検知が起きないことを確認します。
+    func testHasUnsavedChangesIsFalseInitiallyAndAfterNormalizationEquivalents() throws {
+        var laCalendar = Calendar(identifier: .gregorian)
+        laCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles"))
+        var utcCalendar = Calendar(identifier: .gregorian)
+        utcCalendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let storedDueDate = try XCTUnwrap(utcCalendar.date(from: DateComponents(year: 2027, month: 8, day: 15)))
+        let referenceDate = try XCTUnwrap(laCalendar.date(from: DateComponents(year: 2026, month: 6, day: 10)))
+
+        var emptySourcesDraft = VehicleEditorDraft(
+            vehicle: VehicleProfile(
+                vin: "JF1ZD8A0000000010",
+                name: "BRZ",
+                powertrain: .hybrid,
+                energySources: [],
+                modelCode: "ZD8",
+                inspectionDueDate: storedDueDate
+            ),
+            calendar: laCalendar,
+            referenceDate: referenceDate
+        )
+        XCTAssertFalse(emptySourcesDraft.hasUnsavedChanges(isVINEditable: true, calendar: laCalendar))
+        XCTAssertFalse(emptySourcesDraft.hasUnsavedChanges(isVINEditable: false, calendar: laCalendar))
+
+        emptySourcesDraft.profile.energySources = VehicleEnergySourcePolicy.sourcesForEditing(
+            emptySourcesDraft.profile.energySources,
+            powertrain: emptySourcesDraft.profile.powertrain
+        )
+        XCTAssertFalse(emptySourcesDraft.hasUnsavedChanges(isVINEditable: false, calendar: laCalendar))
+
+        emptySourcesDraft.modelCodeInput = "  ZD8 \n"
+        XCTAssertFalse(emptySourcesDraft.hasUnsavedChanges(isVINEditable: false, calendar: laCalendar))
+
+        var noDueDateDraft = VehicleEditorDraft(
+            vehicle: VehicleProfile(vin: "", name: "Blank", modelCode: nil, inspectionDueDate: nil),
+            calendar: laCalendar,
+            referenceDate: referenceDate
+        )
+        XCTAssertFalse(noDueDateDraft.hasUnsavedChanges(isVINEditable: true, calendar: laCalendar))
+        noDueDateDraft.modelCodeInput = "   "
+        noDueDateDraft.inspectionPickerDate = referenceDate.addingTimeInterval(86_400 * 5)
+        XCTAssertFalse(noDueDateDraft.hasUnsavedChanges(isVINEditable: true, calendar: laCalendar))
+        XCTAssertFalse(noDueDateDraft.hasUnsavedChanges(isVINEditable: false))
+    }
+
+    /// 車両プロフィール各属性の変更が `hasUnsavedChanges` で検知され、元の値へ戻すと `false` に戻ることを検証します。
+    ///
+    /// 責務: 基本情報・動力・諸元・実験設定の変更検知と手動復元時の一致判定を確認します。
+    func testHasUnsavedChangesDetectsAndRevertsProfileFieldMutations() {
+        let base = VehicleProfile(
+            vin: "JF1ZD8A0000000001",
+            name: "BRZ",
+            manufacturer: "SUBARU",
+            engineModel: "FA24",
+            powertrain: .combustion,
+            energySources: [.gasolinePremium],
+            tankCapacityLiters: 50,
+            modelYear: 2024,
+            note: "Track",
+            modelCode: "ZD8",
+            collectsExperimentalPIDs: false
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.name = "GR86" }, revert: { $0.profile.name = "BRZ" }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.manufacturer = "TOYOTA" }, revert: { $0.profile.manufacturer = "SUBARU" }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.engineModel = "FA20" }, revert: { $0.profile.engineModel = "FA24" }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.powertrain = .hybrid }, revert: { $0.profile.powertrain = .combustion }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            mutate: { $0.profile.energySources = [.gasolineRegular] },
+            revert: { $0.profile.energySources = [.gasolinePremium] }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.tankCapacityLiters = 55 }, revert: { $0.profile.tankCapacityLiters = 50 }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.modelYear = 2025 }, revert: { $0.profile.modelYear = 2024 }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.profile.note = "Street" }, revert: { $0.profile.note = "Track" }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            mutate: { $0.profile.collectsExperimentalPIDs = true },
+            revert: { $0.profile.collectsExperimentalPIDs = false }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base, mutate: { $0.modelCodeInput = "ZN8" }, revert: { $0.modelCodeInput = "  ZD8  " }
+        )
+    }
+
+    /// VIN 編集可否・検査期限・写真変更・諸元補完パッチが `hasUnsavedChanges` に正しく反映されることを検証します。
+    ///
+    /// 責務: 手動入力時のみの VIN 差分検知・復元、写真追加/差し替え/削除と復元、検査期限変更、諸元パッチ反映を保証します。
+    func testHasUnsavedChangesDetectsVINInspectionPhotoAndSpecificationPatch() throws {
+        var tokyoCalendar = Calendar(identifier: .gregorian)
+        tokyoCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let dueDate = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2027, month: 4, day: 1)))
+
+        let base = VehicleProfile(
+            vin: "JF1ZD8A0000000001",
+            name: "BRZ",
+            manufacturer: "",
+            engineModel: "",
+            photoData: Data([0x01, 0x02]),
+            inspectionDueDate: dueDate
+        )
+
+        var vinDraft = VehicleEditorDraft(vehicle: base, calendar: tokyoCalendar)
+        vinDraft.vinInput = "JF1ZD8A0000009999"
+        XCTAssertFalse(vinDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+        XCTAssertTrue(vinDraft.hasUnsavedChanges(isVINEditable: true, calendar: tokyoCalendar))
+        vinDraft.vinInput = "JF1ZD8A0000000001"
+        XCTAssertFalse(vinDraft.hasUnsavedChanges(isVINEditable: true, calendar: tokyoCalendar))
+
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            calendar: tokyoCalendar,
+            mutate: { $0.hasInspectionDueDate = false },
+            revert: { $0.hasInspectionDueDate = true }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            calendar: tokyoCalendar,
+            mutate: { $0.inspectionPickerDate = $0.inspectionPickerDate.addingTimeInterval(86_400) },
+            revert: { $0.inspectionPickerDate = $0.inspectionPickerDate.addingTimeInterval(-86_400) }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            calendar: tokyoCalendar,
+            mutate: { $0.profile.photoData = Data([0x03, 0x04]) },
+            revert: { $0.profile.photoData = Data([0x01, 0x02]) }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: base,
+            calendar: tokyoCalendar,
+            mutate: { $0.profile.photoData = nil },
+            revert: { $0.profile.photoData = Data([0x01, 0x02]) }
+        )
+
+        let noPhotoBase = VehicleProfile(vin: "V1", name: "NoPhoto", photoData: nil)
+        assertSingleChangeDetectedAndReverted(
+            base: noPhotoBase,
+            calendar: tokyoCalendar,
+            mutate: { $0.profile.photoData = Data([0xAA]) },
+            revert: { $0.profile.photoData = nil }
+        )
+
+        var patchDraft = VehicleEditorDraft(vehicle: base, calendar: tokyoCalendar)
+        var lastRevision = 0
+        let emptyPatch = VehicleSpecificationDraftPatch(
+            adoptedFields: [], manufacturer: nil, name: nil, modelCode: nil, engineModel: nil,
+            powertrain: nil, energySources: nil, tankCapacityLiters: nil, modelYear: nil
+        )
+        XCTAssertFalse(patchDraft.applySpecificationPatchIfNeeded(emptyPatch, latestRevision: 1, lastAppliedRevision: &lastRevision))
+        XCTAssertFalse(patchDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+
+        let appliedPatch = VehicleSpecificationDraftPatch(
+            adoptedFields: [.manufacturer], manufacturer: "SUBARU", name: nil, modelCode: nil, engineModel: nil,
+            powertrain: nil, energySources: nil, tankCapacityLiters: nil, modelYear: nil
+        )
+        XCTAssertTrue(patchDraft.applySpecificationPatchIfNeeded(appliedPatch, latestRevision: 2, lastAppliedRevision: &lastRevision))
+        XCTAssertTrue(patchDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+    }
+
+    /// `nil` 境界遷移・手動 VIN 復元・同日内時刻差・観測 VIN 登録初期状態での未保存判定を検証します。
+    ///
+    /// 責務: `tankCapacityLiters`/`modelYear` の `nil` 往復、空文字 VIN 編集復元、検査期限同日時刻差の無視、
+    /// 観測 VIN 登録時の自動補完・入力・削除フローを一貫検証します。
+    func testHasUnsavedChangesCoversNilTransitionsSameDayTimeAndObservedVINFlow() throws {
+        var tokyoCalendar = Calendar(identifier: .gregorian)
+        tokyoCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let dueDate = try XCTUnwrap(tokyoCalendar.date(from: DateComponents(year: 2027, month: 4, day: 1)))
+
+        let nilFieldsBase = VehicleProfile(
+            vin: "", name: "", tankCapacityLiters: nil, modelYear: nil, inspectionDueDate: dueDate
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: nilFieldsBase,
+            calendar: tokyoCalendar,
+            mutate: { $0.profile.tankCapacityLiters = 50 },
+            revert: { $0.profile.tankCapacityLiters = nil }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: nilFieldsBase,
+            calendar: tokyoCalendar,
+            mutate: { $0.profile.modelYear = 2024 },
+            revert: { $0.profile.modelYear = nil }
+        )
+        assertSingleChangeDetectedAndReverted(
+            base: nilFieldsBase,
+            calendar: tokyoCalendar,
+            isVINEditable: true,
+            mutate: { $0.vinInput = "JF1ZD8A0000001234" },
+            revert: { $0.vinInput = "" }
+        )
+
+        var sameDayDraft = VehicleEditorDraft(vehicle: nilFieldsBase, calendar: tokyoCalendar)
+        sameDayDraft.vinInput = "  "
+        XCTAssertTrue(sameDayDraft.hasUnsavedChanges(isVINEditable: true, calendar: tokyoCalendar))
+        sameDayDraft.vinInput = ""
+        sameDayDraft.inspectionPickerDate = sameDayDraft.inspectionPickerDate.addingTimeInterval(15 * 3_600 + 30 * 60)
+        XCTAssertFalse(sameDayDraft.hasUnsavedChanges(isVINEditable: true, calendar: tokyoCalendar))
+
+        var observedDraft = VehicleEditorDraft(
+            vehicle: VehicleProfile(
+                vin: "JF1ZD8A0000000077", name: "", powertrain: .combustion, energySources: [], inspectionDueDate: nil
+            ),
+            calendar: tokyoCalendar
+        )
+        observedDraft.profile.energySources = VehicleEnergySourcePolicy.sourcesForEditing(
+            observedDraft.profile.energySources,
+            powertrain: observedDraft.profile.powertrain
+        )
+        observedDraft.vinInput = "IGNORED-BY-LOCKED-VIN"
+        XCTAssertFalse(observedDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+
+        observedDraft.profile.name = "My ZD8"
+        XCTAssertTrue(observedDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+        observedDraft.profile.name = ""
+        XCTAssertFalse(observedDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+
+        observedDraft.profile.photoData = Data([0x10, 0x20])
+        XCTAssertTrue(observedDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+        observedDraft.profile.photoData = nil
+        XCTAssertFalse(observedDraft.hasUnsavedChanges(isVINEditable: false, calendar: tokyoCalendar))
+    }
+
+    /// 1 箇所だけ変更したドラフトで `hasUnsavedChanges == true` となり、手動復元で `false` へ戻ることを検証する補助です。
+    ///
+    /// 責務: 初期再代入ではなく対象フィールド値の実復元（`revert` クロージャ）によって一致復帰を検証します。
+    private func assertSingleChangeDetectedAndReverted(
+        base: VehicleProfile,
+        calendar: Calendar = .autoupdatingCurrent,
+        isVINEditable: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        mutate: (inout VehicleEditorDraft) -> Void,
+        revert: (inout VehicleEditorDraft) -> Void
+    ) {
+        var draft = VehicleEditorDraft(vehicle: base, calendar: calendar)
+        XCTAssertFalse(draft.hasUnsavedChanges(isVINEditable: isVINEditable, calendar: calendar), file: file, line: line)
+        mutate(&draft)
+        XCTAssertTrue(draft.hasUnsavedChanges(isVINEditable: isVINEditable, calendar: calendar), file: file, line: line)
+        revert(&draft)
+        XCTAssertFalse(draft.hasUnsavedChanges(isVINEditable: isVINEditable, calendar: calendar), file: file, line: line)
+    }
 }

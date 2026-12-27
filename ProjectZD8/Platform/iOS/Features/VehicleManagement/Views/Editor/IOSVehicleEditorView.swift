@@ -9,6 +9,8 @@ struct IOSVehicleEditorView: View {
     @State private var draft: VehicleEditorDraft
     /// 写真選択シートの表示状態です。
     @State private var isPhotoImporterPresented = false
+    /// 未保存変更破棄確認アラートの表示状態です。
+    @State private var isDiscardAlertPresented = false
     /// 諸元補完シートを開く際に初期表示するタブです。
     @State private var preferredLookupTab: VehicleSpecificationLookupPresentation.LookupTab = .catalog
     /// 既に `@State draft` へ反映済みの諸元パッチ世代番号です。
@@ -63,13 +65,71 @@ struct IOSVehicleEditorView: View {
 
     /// `.insetGrouped` フォームで写真・基本情報・動力・諸元・エラーバナー・保存操作を表示します。
     ///
-    /// 責務: 写真選択や保存失敗で入力中ドラフトを失わず、編集確定・取消を行えるフォームを提供します。
+    /// 責務: 写真選択や保存失敗で入力中ドラフトを失わず、未保存破棄確認を伴う編集確定・取消を行えるフォームを提供します。
     var body: some View {
         let isVINEditable = GaragePresentationContent.isVINEditable(
             isRegistration: isRegistration,
             registrationOrigin: registrationOrigin
         )
         let canSave = GaragePresentationContent.canSaveProfile(name: draft.profile.name, isSaving: isSaving)
+        let hasUnsavedChanges = draft.hasUnsavedChanges(isVINEditable: isVINEditable, calendar: calendar)
+        editorForm(canSave: canSave, isVINEditable: isVINEditable, hasUnsavedChanges: hasUnsavedChanges)
+            .interactiveDismissDisabled(
+                IOSVehicleEditorPresentation.isInteractiveDismissDisabled(
+                    hasUnsavedChanges: hasUnsavedChanges,
+                    isSaving: isSaving
+                )
+            )
+            .fileImporter(isPresented: $isPhotoImporterPresented, allowedContentTypes: [.image]) { result in
+                if case let .success(url) = result {
+                    send(.photoSelected(url))
+                }
+            }
+            .sheet(isPresented: specificationLookupSheetBinding(isVINEditable: isVINEditable)) {
+                IOSVehicleSpecificationLookupSheet(
+                    currentProfile: specificationLookup.targetDraftProfile
+                        ?? draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar),
+                    initialTab: preferredLookupTab,
+                    lookupState: specificationLookup,
+                    send: send
+                )
+            }
+            .alert(
+                Text(LocalizedStringKey(VehicleEditorDiscardConfirmation.alertContent.titleKey)),
+                isPresented: $isDiscardAlertPresented
+            ) {
+                discardAlertActions
+            } message: {
+                Text(LocalizedStringKey(VehicleEditorDiscardConfirmation.alertContent.messageKey))
+            }
+            .onAppear { prepareEnergySourcesForEditing() }
+            .onChange(of: editingSessionID) { _, _ in
+                draft = VehicleEditorDraft(vehicle: vehicle, calendar: calendar)
+                appliedSpecificationRevision = specificationLookup.specificationRevision
+                isDiscardAlertPresented = false
+                prepareEnergySourcesForEditing()
+            }
+            .onChange(of: photoRevision) { _, _ in
+                draft.profile.photoData = vehicle.photoData
+            }
+            .onChange(of: specificationLookup.specificationRevision) { _, newRevision in
+                _ = draft.applySpecificationPatchIfNeeded(
+                    specificationLookup.lastAppliedSpecificationPatch,
+                    latestRevision: newRevision,
+                    lastAppliedRevision: &appliedSpecificationRevision
+                )
+            }
+            .accessibilityIdentifier("ios-vehicle-editor")
+    }
+
+    /// フォーム本体とナビゲーションタイトル・ツールバーを構築します。
+    ///
+    /// 責務: 入力セクション群の配置とツールバー確定・キャンセル操作をまとめ、`body` の見通しを保ちます。
+    private func editorForm(
+        canSave: Bool,
+        isVINEditable: Bool,
+        hasUnsavedChanges: Bool
+    ) -> some View {
         Form {
             if let editorFailureKey {
                 failureBannerSection(key: editorFailureKey)
@@ -97,39 +157,27 @@ struct IOSVehicleEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbar {
-            editorToolbar(canSave: canSave, isVINEditable: isVINEditable)
-        }
-        .fileImporter(isPresented: $isPhotoImporterPresented, allowedContentTypes: [.image]) { result in
-            if case let .success(url) = result {
-                send(.photoSelected(url))
-            }
-        }
-        .sheet(isPresented: specificationLookupSheetBinding(isVINEditable: isVINEditable)) {
-            IOSVehicleSpecificationLookupSheet(
-                currentProfile: specificationLookup.targetDraftProfile
-                    ?? draft.makeProfile(isVINEditable: isVINEditable, calendar: calendar),
-                initialTab: preferredLookupTab,
-                lookupState: specificationLookup,
-                send: send
+            editorToolbar(
+                canSave: canSave,
+                isVINEditable: isVINEditable,
+                hasUnsavedChanges: hasUnsavedChanges
             )
         }
-        .onAppear { prepareEnergySourcesForEditing() }
-        .onChange(of: editingSessionID) { _, _ in
-            draft = VehicleEditorDraft(vehicle: vehicle, calendar: calendar)
-            appliedSpecificationRevision = specificationLookup.specificationRevision
-            prepareEnergySourcesForEditing()
+    }
+
+    /// 未保存変更の破棄確認アラートに表示する操作ボタン群です。
+    @ViewBuilder
+    private var discardAlertActions: some View {
+        Button(
+            LocalizedStringKey(VehicleEditorDiscardConfirmation.alertContent.discardActionKey),
+            role: .destructive
+        ) {
+            send(VehicleEditorDiscardConfirmation.cancelAction(isRegistration: isRegistration))
         }
-        .onChange(of: photoRevision) { _, _ in
-            draft.profile.photoData = vehicle.photoData
-        }
-        .onChange(of: specificationLookup.specificationRevision) { _, newRevision in
-            _ = draft.applySpecificationPatchIfNeeded(
-                specificationLookup.lastAppliedSpecificationPatch,
-                latestRevision: newRevision,
-                lastAppliedRevision: &appliedSpecificationRevision
-            )
-        }
-        .accessibilityIdentifier("ios-vehicle-editor")
+        Button(
+            LocalizedStringKey(VehicleEditorDiscardConfirmation.alertContent.keepEditingKey),
+            role: .cancel
+        ) {}
     }
 
     /// 保存失敗や写真読込失敗をシステムレッドで表示するインラインバナーセクションです。
@@ -187,16 +235,21 @@ struct IOSVehicleEditorView: View {
 
     /// ナビゲーションバーのキャンセル・保存ボタンを構築します。
     ///
-    /// 責務: 画面上部から即座に編集キャンセルおよび保存を実行できるようにします。
+    /// 責務: 画面上部から未保存ガード付きの編集キャンセルおよび保存を実行できるようにします。
     /// - Parameters:
     ///   - canSave: 保存可能かどうか。
     ///   - isVINEditable: VIN 手動入力を反映するかどうか。
+    ///   - hasUnsavedChanges: 編集ドラフトに未保存変更があるかどうか。
     /// - Returns: ツールバー項目群。
     @ToolbarContentBuilder
-    private func editorToolbar(canSave: Bool, isVINEditable: Bool) -> some ToolbarContent {
+    private func editorToolbar(
+        canSave: Bool,
+        isVINEditable: Bool,
+        hasUnsavedChanges: Bool
+    ) -> some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button("garage.cancel", role: .cancel) {
-                send(.editCancelled)
+                handleCancelTapped(hasUnsavedChanges: hasUnsavedChanges)
             }
             .disabled(isSaving)
         }
@@ -212,6 +265,23 @@ struct IOSVehicleEditorView: View {
             }
             .tint(DesignColorTokens.accentCyan)
             .disabled(!canSave)
+        }
+    }
+
+    /// ツールバーのキャンセル操作を未保存変更の有無に応じて分岐します。
+    ///
+    /// 責務: 未保存変更がある場合は破棄確認アラートを開き、未変更時は確認なしで編集または登録の終了を通知します。
+    /// - Parameter hasUnsavedChanges: 編集ドラフトに未保存変更があるかどうか。
+    private func handleCancelTapped(hasUnsavedChanges: Bool) {
+        let decision = IOSVehicleEditorPresentation.decideCancelAction(
+            hasUnsavedChanges: hasUnsavedChanges,
+            isSaving: isSaving,
+            isRegistration: isRegistration
+        )
+        if decision == .showDiscardAlert {
+            isDiscardAlertPresented = true
+        } else if let action = decision.immediateAction {
+            send(action)
         }
     }
 

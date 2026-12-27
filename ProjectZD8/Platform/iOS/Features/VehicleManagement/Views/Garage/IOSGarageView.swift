@@ -50,18 +50,11 @@ struct IOSGarageView: View {
         self.availableSessions = availableSessions
     }
 
-    /// 登録車両一覧または登録・編集エディタを表示します。
+    /// 登録車両一覧を表示します。
     ///
-    /// 責務: `editingVehicle` 状態に応じた画面切替、ツールバー導線、PID 設定シート、削除確認を統括します。
+    /// 責務: 一覧表示、ツールバー導線、PID 設定シート、削除確認を統括します。
     var body: some View {
-        Group {
-            if let vehicle = state.editingVehicle,
-               state.phase == .registering || state.phase == .editing {
-                editorView(for: vehicle)
-            } else {
-                garageContent
-            }
-        }
+        garageContent
     }
 
     /// 車両一覧のメインスクロール画面です。
@@ -262,25 +255,6 @@ struct IOSGarageView: View {
         Binding(
             get: { deletionCandidate != nil },
             set: { if !$0 { deletionCandidate = nil } }
-        )
-    }
-
-    /// 編集画面を現在状態の関連属性と接続して生成します。
-    ///
-    /// 責務: ドラフト保護用セッション ID・写真世代・保存中状態・エラーキー・手動追加フラグをエディタへ引き渡します。
-    /// - Parameter vehicle: 編集対象プロフィール。
-    /// - Returns: 編集画面ビュー。
-    private func editorView(for vehicle: VehicleProfile) -> some View {
-        IOSVehicleEditorView(
-            vehicle: vehicle,
-            editingSessionID: state.editingSessionID,
-            photoRevision: state.photoRevision,
-            specificationLookup: state.specificationLookup,
-            isSaving: state.isSaving,
-            isRegistration: state.phase == .registering,
-            registrationOrigin: state.registrationOrigin,
-            editorFailureKey: state.editorFailureKey,
-            send: send
         )
     }
 }

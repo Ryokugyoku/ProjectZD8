@@ -14,6 +14,9 @@ struct VehicleEditorDraft: Equatable, Sendable {
     /// ピッカー表示用の法定検査満了日（選択カレンダー上の年月日 00:00）です。
     var inspectionPickerDate: Date
 
+    /// 編集開始時点の正規化済み基準プロフィール（未保存変更判定の比較基準）です。
+    private let initialComparableProfile: VehicleProfile
+
     /// 車両プロフィールからエディタ用の初期ドラフトを生成します。
     ///
     /// 責務: `modelCode` の入力文字列化と、保存済み `inspectionDueDate`（UTC 00:00）の対象カレンダー日付への復元を行います。
@@ -29,13 +32,25 @@ struct VehicleEditorDraft: Equatable, Sendable {
         self.profile = vehicle
         self.vinInput = vehicle.vin
         self.modelCodeInput = vehicle.modelCode ?? ""
+        let resolvedPickerDate: Date
         if let dueDate = vehicle.inspectionDueDate {
             self.hasInspectionDueDate = true
-            self.inspectionPickerDate = VehicleInspectionDeadlineStatus.pickerDate(from: dueDate, in: calendar)
+            resolvedPickerDate = VehicleInspectionDeadlineStatus.pickerDate(from: dueDate, in: calendar)
         } else {
             self.hasInspectionDueDate = false
-            self.inspectionPickerDate = calendar.startOfDay(for: referenceDate)
+            resolvedPickerDate = calendar.startOfDay(for: referenceDate)
         }
+        self.inspectionPickerDate = resolvedPickerDate
+        self.initialComparableProfile = Self.comparableProfile(
+            from: Self.buildProfile(
+                base: vehicle,
+                resolvedVIN: vehicle.vin,
+                modelCodeInput: vehicle.modelCode ?? "",
+                hasInspectionDueDate: vehicle.inspectionDueDate != nil,
+                inspectionPickerDate: resolvedPickerDate,
+                calendar: calendar
+            )
+        )
     }
 
     /// 現在の編集入力を統合し、保存用の `VehicleProfile` を生成します。
@@ -49,7 +64,45 @@ struct VehicleEditorDraft: Equatable, Sendable {
         isVINEditable: Bool,
         calendar: Calendar = .autoupdatingCurrent
     ) -> VehicleProfile {
-        let resolvedVIN = isVINEditable ? vinInput : profile.vin
+        Self.buildProfile(
+            base: profile,
+            resolvedVIN: isVINEditable ? vinInput : profile.vin,
+            modelCodeInput: modelCodeInput,
+            hasInspectionDueDate: hasInspectionDueDate,
+            inspectionPickerDate: inspectionPickerDate,
+            calendar: calendar
+        )
+    }
+
+    /// 初期化時点の基準プロフィールと比較し、未保存の編集変更があるかどうかを返します。
+    ///
+    /// 責務: エネルギー源の編集開始時既定補完や前後空白正規化による誤検知を排除しつつ、
+    /// 入力項目・写真・諸元補完パッチの差分を判定します。
+    /// - Parameters:
+    ///   - isVINEditable: 手動入力 VIN を保存対象に含めるかどうか。
+    ///   - calendar: ピッカー日付の年月日解釈に用いるカレンダー。既定は `.autoupdatingCurrent` です。
+    /// - Returns: 基準プロフィールと実質的な差分がある場合は `true`。
+    func hasUnsavedChanges(
+        isVINEditable: Bool,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> Bool {
+        let current = Self.comparableProfile(
+            from: makeProfile(isVINEditable: isVINEditable, calendar: calendar)
+        )
+        return current != initialComparableProfile
+    }
+
+    /// 編集値と正規化ルールを適用した `VehicleProfile` を組み立てます。
+    ///
+    /// 責務: `makeProfile` と基準プロフィール構築で同一の正規化・全項目引き継ぎを保証します。
+    private static func buildProfile(
+        base: VehicleProfile,
+        resolvedVIN: String,
+        modelCodeInput: String,
+        hasInspectionDueDate: Bool,
+        inspectionPickerDate: Date,
+        calendar: Calendar
+    ) -> VehicleProfile {
         let trimmedModelCode = modelCodeInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedModelCode = trimmedModelCode.isEmpty ? nil : trimmedModelCode
         let resolvedInspectionDueDate = hasInspectionDueDate
@@ -57,25 +110,38 @@ struct VehicleEditorDraft: Equatable, Sendable {
             : nil
 
         return VehicleProfile(
-            id: profile.id,
+            id: base.id,
             vin: resolvedVIN,
-            obdIdentifier: profile.obdIdentifier,
-            name: profile.name,
-            manufacturer: profile.manufacturer,
-            engineModel: profile.engineModel,
-            powertrain: profile.powertrain,
-            energySources: profile.energySources,
-            tankCapacityLiters: profile.tankCapacityLiters,
-            modelYear: profile.modelYear,
-            note: profile.note,
-            photoData: profile.photoData,
-            isDefault: profile.isDefault,
-            updatedAt: profile.updatedAt,
-            deletedAt: profile.deletedAt,
-            analysisPreferences: profile.analysisPreferences,
+            obdIdentifier: base.obdIdentifier,
+            name: base.name,
+            manufacturer: base.manufacturer,
+            engineModel: base.engineModel,
+            powertrain: base.powertrain,
+            energySources: base.energySources,
+            tankCapacityLiters: base.tankCapacityLiters,
+            modelYear: base.modelYear,
+            note: base.note,
+            photoData: base.photoData,
+            isDefault: base.isDefault,
+            updatedAt: base.updatedAt,
+            deletedAt: base.deletedAt,
+            analysisPreferences: base.analysisPreferences,
             modelCode: resolvedModelCode,
-            inspectionDueDate: resolvedInspectionDueDate
+            inspectionDueDate: resolvedInspectionDueDate,
+            collectsExperimentalPIDs: base.collectsExperimentalPIDs
         )
+    }
+
+    /// 比較前にエネルギー源の編集開始時既定補完を適用し、初回描画時の誤検知を防ぎます。
+    ///
+    /// 責務: 未入力のエネルギー源だけを動力区分の既定値で補完し、未編集状態の比較基準を揃えます。
+    private static func comparableProfile(from profile: VehicleProfile) -> VehicleProfile {
+        var normalized = profile
+        normalized.energySources = VehicleEnergySourcePolicy.sourcesForEditing(
+            profile.energySources,
+            powertrain: profile.powertrain
+        )
+        return normalized
     }
 
     /// 諸元差分適用世代が進んだ場合のみ、採用項目パッチを編集中ドラフトへ安全に反映します。

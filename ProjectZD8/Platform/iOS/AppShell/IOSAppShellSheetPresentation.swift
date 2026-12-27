@@ -1,29 +1,35 @@
 #if os(iOS)
 import SwiftUI
 
-/// iOSシェルの上に出すシート(車両を特定できなかったログの紐付けと、記録開始方法の選択)を接続する修飾子です。
+/// iOSシェルの上に出すシートおよびフルスクリーンモーダル(車両登録・編集、車両を特定できなかったログの紐付け、記録開始方法の選択)を接続する修飾子です。
 ///
-/// 表示の要否はそれぞれのモデルの状態だけで決まり、この型は表示状態の Binding とシートの内容の接続だけを行います。
+/// 表示の要否はそれぞれのモデルの状態だけで決まり、この型は表示状態の Binding とモーダル内容の接続だけを行います。
 struct IOSAppShellSheetPresentation: ViewModifier {
     /// 車両を特定できなかったログの警告と紐付けを提供するモデルです。
     let vehicleUnknownSessionModel: VehicleUnknownSessionModel
 
-    /// 紐付け先の候補にする登録車両を提供するモデルです。
+    /// 紐付け先の候補および登録・編集対象を提供する車両管理モデルです。
     let vehicleManagementModel: VehicleManagementModel
 
     /// 自動記録設定と記録開始方法の選択画面の状態を提供するモデルです。
     let automaticRecordingModel: AutomaticRecordingPreferenceModel
 
-    /// シートの内容へ適用する言語のロケール識別子です。
+    /// モーダル内容へ適用する言語のロケール識別子です。
     let localeIdentifier: String
 
-    /// シートを接続した表示を返します。
+    /// モーダル内容へ適用する外観設定です。
+    var appearance: SettingsAppearance = .system
+
+    /// シートとフルスクリーンモーダルを接続した表示を返します。
     ///
-    /// 責務: 紐付け画面と選択画面を、それぞれの表示状態とロケールに結び付けます。
-    /// - Parameter content: シートを重ねる表示。
-    /// - Returns: シートを接続した表示。
+    /// 責務: 車両登録・編集モーダル、紐付け画面、選択画面を、それぞれの表示状態と外観・ロケールに結び付けます。
+    /// - Parameter content: モーダルを重ねる表示。
+    /// - Returns: モーダルを接続した表示。
     func body(content: Content) -> some View {
         content
+            .fullScreenCover(isPresented: vehicleEditorBinding) {
+                vehicleEditorCoverContent
+            }
             .sheet(isPresented: vehicleUnknownSessionAssignmentBinding) {
                 IOSVehicleUnknownSessionAssignmentView(
                     state: vehicleUnknownSessionModel.assignment,
@@ -36,6 +42,46 @@ struct IOSAppShellSheetPresentation: ViewModifier {
                 IOSAutomaticRecordingChoiceView { automaticRecordingModel.send(.promptChoiceSelected($0)) }
                     .environment(\.locale, Locale(identifier: localeIdentifier))
             }
+    }
+
+    /// 車両登録・編集フルスクリーンモーダルの表示状態です。
+    ///
+    /// 閉じる操作は `IOSVehicleEditorView` 内のキャンセル確定または保存成功の状態遷移に委ねるため、書き込みは無視します。
+    private var vehicleEditorBinding: Binding<Bool> {
+        Binding(
+            get: { IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state) },
+            set: { _ in }
+        )
+    }
+
+    /// 外観およびロケール設定を適用した車両登録・編集フルスクリーンモーダル本体です。
+    @ViewBuilder
+    private var vehicleEditorCoverContent: some View {
+        let baseCover = NavigationStack {
+            if let vehicle = vehicleManagementModel.state.editingVehicle {
+                IOSVehicleEditorView(
+                    vehicle: vehicle,
+                    editingSessionID: vehicleManagementModel.state.editingSessionID,
+                    photoRevision: vehicleManagementModel.state.photoRevision,
+                    specificationLookup: vehicleManagementModel.state.specificationLookup,
+                    isSaving: vehicleManagementModel.state.isSaving,
+                    isRegistration: vehicleManagementModel.state.phase == .registering,
+                    registrationOrigin: vehicleManagementModel.state.registrationOrigin,
+                    editorFailureKey: vehicleManagementModel.state.editorFailureKey,
+                    send: vehicleManagementModel.send
+                )
+            }
+        }
+        .environment(\.locale, Locale(identifier: localeIdentifier))
+
+        switch appearance {
+        case .system:
+            baseCover
+        case .light:
+            baseCover.preferredColorScheme(.light)
+        case .dark:
+            baseCover.preferredColorScheme(.dark)
+        }
     }
 
     /// 車両を特定できなかったログの紐付け画面の表示状態です。
