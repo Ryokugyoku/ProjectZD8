@@ -193,28 +193,12 @@ struct MacOSSessionLogAnalysisView: View {
     private var pidExplorerSheet: some View {
         if let activeExplorer = pidExplorer ?? environmentPIDExplorer {
             let sessions = availableSessionsForPIDExplorer.isEmpty ? [session] : availableSessionsForPIDExplorer
-            VStack(spacing: 0) {
-                HStack {
-                    Text("pid_explorer.title")
-                        .font(DesignTypographyTokens.sectionTitle)
-                        .foregroundStyle(DesignColorTokens.textPrimary)
-                    Spacer(minLength: 0)
-                    Button("common.close") { isPIDExplorerPresented = false }
-                        .keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier("macos-pid-explorer-sheet-close")
-                }
-                .padding(.horizontal, DesignSpacingTokens.lg)
-                .padding(.vertical, DesignSpacingTokens.md)
-                .background(DesignColorTokens.backgroundElevated)
-                Rectangle()
-                    .fill(DesignColorTokens.separator)
-                    .frame(height: 1)
-                MacOSPIDExplorerView(
-                    state: activeExplorer.state,
-                    availableSessions: sessions,
-                    send: activeExplorer.send
-                )
-            }
+            MacOSPIDExplorerView(
+                state: activeExplorer.state,
+                availableSessions: sessions,
+                onClose: { isPIDExplorerPresented = false },
+                send: activeExplorer.send
+            )
             .frame(minWidth: 960, minHeight: 640)
             .environment(\.locale, locale)
         }

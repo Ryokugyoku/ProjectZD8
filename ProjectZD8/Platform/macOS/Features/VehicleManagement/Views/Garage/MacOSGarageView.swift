@@ -287,28 +287,12 @@ struct MacOSGarageView: View {
     @ViewBuilder
     private var pidExplorerSheet: some View {
         if let pidExplorer {
-            VStack(spacing: 0) {
-                HStack {
-                    Text("pid_explorer.title")
-                        .font(DesignTypographyTokens.sectionTitle)
-                        .foregroundStyle(DesignColorTokens.textPrimary)
-                    Spacer(minLength: 0)
-                    Button("common.close") { isPIDExplorerPresented = false }
-                        .keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier("macos-pid-explorer-sheet-close")
-                }
-                .padding(.horizontal, DesignSpacingTokens.lg)
-                .padding(.vertical, DesignSpacingTokens.md)
-                .background(DesignColorTokens.backgroundElevated)
-                Rectangle()
-                    .fill(DesignColorTokens.separator)
-                    .frame(height: 1)
-                MacOSPIDExplorerView(
-                    state: pidExplorer.state,
-                    availableSessions: availableSessionsForPIDExplorer,
-                    send: pidExplorer.send
-                )
-            }
+            MacOSPIDExplorerView(
+                state: pidExplorer.state,
+                availableSessions: availableSessionsForPIDExplorer,
+                onClose: { isPIDExplorerPresented = false },
+                send: pidExplorer.send
+            )
             .frame(minWidth: 960, minHeight: 640)
             .environment(\.locale, locale)
         }
