@@ -292,6 +292,68 @@ final class IOSAppShellSheetRouteTests: XCTestCase {
         }
     }
 
+    /// 削除進行中に設定シートが表示中の場合は他シートや `.fullScreenCover` が要求されても `.settings` を優先維持します。
+    ///
+    /// 責務: `accountDeletionPhase != .idle` かつ `isSettingsPresented == true` 時にプリエンプトしないことを保証します。
+    func testResolvePrioritizesSettingsOverAllPreemptingRoutesDuringAccountDeletion() {
+        let vehicle = makeVehicle()
+        let preemptingFlags: [(Bool, Bool, Bool, String)] = [
+            (true, false, false, "vehicleEditor"),
+            (false, true, false, "automaticRecordingChoice"),
+            (false, false, true, "vehicleUnknownAssignment"),
+            (true, true, true, "allPreemptingRoutes")
+        ]
+
+        for phase in nonIdleDeletionPhases {
+            for (editor, autoChoice, unknown, label) in preemptingFlags {
+                let resolved = IOSAppShellSheetRoute.resolve(
+                    isVehicleEditorPresented: editor,
+                    isAutomaticRecordingChoicePresented: autoChoice,
+                    isVehicleUnknownAssignmentPresented: unknown,
+                    isSettingsPresented: true,
+                    pidSettingsVehicleID: vehicle.id,
+                    vehicles: [vehicle],
+                    accountDeletionPhase: phase
+                )
+                XCTAssertEqual(resolved, .settings, "\(phase) で \(label) が .settings を奪ってはいけません")
+            }
+        }
+    }
+
+    /// `isSettingsPresented == false` でも直前が `.settings` かつ削除進行中なら `.settings` を維持し、`.idle` や非設定中は通常通り解決します。
+    ///
+    /// 責務: `IOSSettingsActionTransition` 等の一時的な `false` 遷移による進行表示消滅（Critical-2）の防止と、解除時・未設定時の非残留を保証します。
+    func testResolveMaintainsSettingsWhenWasSettingsPresentedDuringAccountDeletionAndClearsOnIdle() {
+        let vehicle = makeVehicle()
+        for phase in nonIdleDeletionPhases {
+            XCTAssertEqual(IOSAppShellSheetRoute.resolve(
+                isVehicleEditorPresented: true, isAutomaticRecordingChoicePresented: true,
+                isVehicleUnknownAssignmentPresented: true, isSettingsPresented: false,
+                pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: phase, wasSettingsPresented: true
+            ), .settings, "\(phase) では wasSettingsPresented == true により .settings を維持すべきです")
+            XCTAssertNil(IOSAppShellSheetRoute.resolve(
+                isVehicleEditorPresented: true, isAutomaticRecordingChoicePresented: true,
+                isVehicleUnknownAssignmentPresented: true, isSettingsPresented: false,
+                pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: phase, wasSettingsPresented: false
+            ), "\(phase) でも未設定かつ車両編集中は .settings を開かず nil にすべきです")
+        }
+        XCTAssertNil(IOSAppShellSheetRoute.resolve(
+            isVehicleEditorPresented: false, isAutomaticRecordingChoicePresented: false,
+            isVehicleUnknownAssignmentPresented: false, isSettingsPresented: false,
+            pidSettingsVehicleID: nil, vehicles: [vehicle], accountDeletionPhase: .idle, wasSettingsPresented: true
+        ))
+        XCTAssertEqual(IOSAppShellSheetRoute.resolve(
+            isVehicleEditorPresented: false, isAutomaticRecordingChoicePresented: true,
+            isVehicleUnknownAssignmentPresented: false, isSettingsPresented: false,
+            pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: .idle, wasSettingsPresented: true
+        ), .automaticRecordingChoice)
+        XCTAssertNil(IOSAppShellSheetRoute.resolve(
+            isVehicleEditorPresented: true, isAutomaticRecordingChoicePresented: true,
+            isVehicleUnknownAssignmentPresented: true, isSettingsPresented: false,
+            pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: .idle, wasSettingsPresented: true
+        ))
+    }
+
     // MARK: - interactiveDismissTarget
 
     /// 対話的閉鎖判定が必須選択シートと車両登録退避中の紐付けシートを遮断し、他ルートのみ許可することを確認します。
@@ -342,6 +404,34 @@ final class IOSAppShellSheetRouteTests: XCTestCase {
                 registrationFlowPhase: .awaitingRegistrationCompletion
             )
         )
+    }
+
+    /// `.settings` の対話的閉鎖はアカウント削除が `.idle` のときのみ許可され、他ルートは削除中も既存規則どおりです。
+    ///
+    /// 責務: スワイプ閉じ抑止が `.settings` のみに適用され、`.vehicleUnknownAssignment`・`.pidSettings` 等を誤って遮断しないことを保証します。
+    func testInteractiveDismissTargetBlocksSettingsOnlyDuringAccountDeletion() {
+        let vehicleID = VehicleID()
+        XCTAssertEqual(
+            IOSAppShellSheetRoute.interactiveDismissTarget(
+                for: .settings, registrationFlowPhase: .idle, accountDeletionPhase: .idle
+            ),
+            .settings
+        )
+
+        for phase in nonIdleDeletionPhases {
+            XCTAssertNil(IOSAppShellSheetRoute.interactiveDismissTarget(
+                for: .settings, registrationFlowPhase: .idle, accountDeletionPhase: phase
+            ), "\(phase) 中は .settings の対話的閉鎖を拒否する必要があります")
+            XCTAssertNil(IOSAppShellSheetRoute.interactiveDismissTarget(
+                for: .automaticRecordingChoice, registrationFlowPhase: .idle, accountDeletionPhase: phase
+            ))
+            XCTAssertEqual(IOSAppShellSheetRoute.interactiveDismissTarget(
+                for: .vehicleUnknownAssignment, registrationFlowPhase: .idle, accountDeletionPhase: phase
+            ), .vehicleUnknownAssignment)
+            XCTAssertEqual(IOSAppShellSheetRoute.interactiveDismissTarget(
+                for: .pidSettings(vehicleID), registrationFlowPhase: .idle, accountDeletionPhase: phase
+            ), .pidSettings)
+        }
     }
 
     // MARK: - shouldHandleAssignmentSheetDismiss

@@ -4,7 +4,7 @@ import SwiftUI
 /// macOS専用の設定画面レイアウトを `.grouped` フォームとして描画します。
 ///
 /// 設定項目を追加する際は、アカウント同期対象に含めるか、Connection固有の同期除外対象にするかを併せて検討する必要があります。
-/// 画面ルートはセクション配置・シート・オーバーレイ・Action 送出だけを持ち、各区画は `MacOSSettings` 接頭辞の部品 View に分けています。
+/// 画面ルートはセクション配置・シート・Action 送出だけを持ち、各区画は `MacOSSettings` 接頭辞の部品 View に分けています。
 struct MacOSSettingsView: View {
     /// グループ化フォームの最大コンテンツ幅（pt）です。
     private static let formMaxWidth: CGFloat = 700
@@ -50,12 +50,6 @@ struct MacOSSettingsView: View {
     /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
     let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
-    /// Authenticationが管理するアカウント削除の現在段階です。
-    let accountDeletionPhase: AccountDeletionPhase
-
-    /// Authenticationが保持する直近のアカウント削除失敗です。
-    let accountDeletionFailure: AccountDeletionFailure?
-
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -72,7 +66,7 @@ struct MacOSSettingsView: View {
 
     /// グループ化フォームと統合ツールバー見出しを備えたmacOS設定画面を提供します。
     ///
-    /// 責務: 4セクションの設定フォーム、アダプター注目誘導、シート・削除フローの接続とロケール伝播を行います。
+    /// 責務: 4セクションの設定フォーム、アダプター注目誘導、シートの接続とロケール伝播を行います。
     var body: some View {
         ScrollViewReader { scrollProxy in
             settingsForm
@@ -114,14 +108,6 @@ struct MacOSSettingsView: View {
                 state: roadRegulationState,
                 send: sendRoadRegulationAction,
                 metrics: Self.sheetCompatibilityMetrics
-            )
-            .environment(\.locale, currentLocale)
-        }
-        .overlay {
-            MacOSAccountDeletionFlowView(
-                phase: accountDeletionPhase,
-                failure: accountDeletionFailure,
-                send: sendAuthenticationAction
             )
             .environment(\.locale, currentLocale)
         }

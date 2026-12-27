@@ -172,14 +172,26 @@ struct MacOSAppShellView: View {
 
     /// 言語と外観を適用する前のmacOSシェル本体です。
     private var content: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+        let isNavigationLocked = !AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase)
+        let guardedSelection = Binding(
+            get: { selectedDestination },
+            set: { newValue in
+                guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
+                selectedDestination = newValue
+            }
+        )
+        return NavigationSplitView(columnVisibility: $columnVisibility) {
             MacOSSidebarView(
-                selection: $selectedDestination,
+                selection: guardedSelection,
                 interruptedHistoryCount: connectionHistoryModel.state.interruptedCount,
                 vehicleSelectorState: vehicleSelectorState,
                 onSelectVehicle: selectVehicleFromWorkspace,
-                onOpenGarage: { selectedDestination = .garage },
-                onRetryVehicleLoad: { vehicleManagementModel.send(.refreshRequested) }
+                onOpenGarage: {
+                    guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
+                    selectedDestination = .garage
+                },
+                onRetryVehicleLoad: { vehicleManagementModel.send(.refreshRequested) },
+                isNavigationLocked: isNavigationLocked
             )
             .navigationSplitViewColumnWidth(
                 min: MacOSAppShellMetrics.appSidebarMinWidth,
@@ -191,23 +203,17 @@ struct MacOSAppShellView: View {
                 detailContent(metrics: MacOSAppShellMetrics.resolve(for: proxy.size))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .disabled(isNavigationLocked)
         }
         .background {
-            keyboardShortcutTriggers
+            MacOSAppShellShortcutTriggers(isNavigationLocked: isNavigationLocked, onSelect: { selectedDestination = $0 })
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-app-shell")
-        .frame(
-            minWidth: MacOSAppShellMetrics.minimumWindowWidth,
-            minHeight: MacOSAppShellMetrics.minimumWindowHeight
-        )
+        .frame(minWidth: MacOSAppShellMetrics.minimumWindowWidth, minHeight: MacOSAppShellMetrics.minimumWindowHeight)
         .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
-        .onChange(of: vehicleManagementModel.state.phase) { _, phase in
-            handleVehicleManagementPhase(phase)
-        }
-        .onChange(of: selectedVehicleID) { _, newValue in
-            analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
-        }
+        .onChange(of: vehicleManagementModel.state.phase) { _, phase in handleVehicleManagementPhase(phase) }
+        .onChange(of: selectedVehicleID) { _, newValue in analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false) }
         .onChange(of: selectedDestination) { _, destination in
             if destination == .analysis { analysisWorkspaceModel.syncVehicleSelection(selectedVehicleID, refreshIfLoaded: true) }
         }
@@ -235,6 +241,8 @@ struct MacOSAppShellView: View {
                 pidExplorerModel: pidExplorerModel,
                 selectedVehicleID: selectedVehicleID,
                 accountDeletionPhase: accountDeletionPhase,
+                accountDeletionFailure: accountDeletionFailure,
+                sendAuthenticationAction: sendAuthenticationAction,
                 localeIdentifier: accountSettingsModel.settings.language.localeIdentifier,
                 appearance: accountSettingsModel.settings.appearance
             )
@@ -298,8 +306,6 @@ struct MacOSAppShellView: View {
             sendRoadRegulationSettingsAction: roadRegulationSettingsModel.send,
             sendSessionRoadRegulationReviewAction: sessionRoadRegulationReviewModel.send,
             sendAnalysisWorkspaceAction: { analysisWorkspaceModel.send($0) },
-            accountDeletionPhase: accountDeletionPhase,
-            accountDeletionFailure: accountDeletionFailure,
             vehicleOffSection: vehicleOffDelayModel.section,
             sendVehicleOffAction: vehicleOffDelayModel.send,
             selectedVehicleID: selectedVehicleID,
@@ -315,25 +321,6 @@ struct MacOSAppShellView: View {
         )
     }
 
-    /// ⌘1〜⌘6の遷移ショートカットをウインドウレベルで受け付ける隠しボタン群です。
-    private var keyboardShortcutTriggers: some View {
-        HStack(spacing: 0) {
-            ForEach(MacOSSidebarDestination.allCases) { destination in
-                Button {
-                    selectedDestination = destination
-                } label: {
-                    EmptyView()
-                }
-                .keyboardShortcut(destination.shortcut, modifiers: .command)
-            }
-        }
-        .frame(width: 0, height: 0)
-        .clipped()
-        .opacity(0)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
     /// HOMEから受け取った1件の操作をmacOSナビゲーションへ反映します。
     ///
     /// 責務: HOMEの1件の型付き操作を対応するAppShell状態更新またはApplication通知へ振り分けます。
@@ -341,9 +328,11 @@ struct MacOSAppShellView: View {
     private func handleHomeAction(_ action: MacOSHomeAction) {
         switch action {
         case .adapterSetupRequested:
+            guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
             selectedDestination = .settings
             settingsModel.send(.adapterAttentionRequested)
         case let .vehicleConnectionRequested(endpoint):
+            guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
             awaitsVehicleConnectionOutcome = true
             startVehicleConnection.execute(endpoint: endpoint)
         case .vehicleDisconnectionRequested:
@@ -353,32 +342,45 @@ struct MacOSAppShellView: View {
 
     /// 車両識別後のユーザー操作が必要な段階をmacOSナビゲーションへ反映します。
     ///
-    /// 責務: 車両管理段階がGarage表示を必要とする場合だけ遷移先を更新します。
+    /// 責務: 車両管理段階がGarage表示を必要とする場合だけ遷移先を更新し、削除フロー進行中は保留フラグを解除します。
     /// - Parameter phase: 車両識別を含む車両管理ワークフローの現在段階。
     private func handleVehicleManagementPhase(_ phase: VehicleManagementState.Phase) {
         guard awaitsVehicleConnectionOutcome else { return }
+        guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else {
+            awaitsVehicleConnectionOutcome = false
+            return
+        }
         if phase == .readyToConnect {
             awaitsVehicleConnectionOutcome = false
             return
         }
-        guard let destination = Self.destination(forVehicleManagementPhase: phase) else { return }
+        guard let destination = Self.destination(
+            forVehicleManagementPhase: phase,
+            accountDeletionPhase: accountDeletionPhase
+        ) else { return }
         awaitsVehicleConnectionOutcome = false
         selectedDestination = destination
     }
 
     /// 車両管理段階から自動表示が必要なmacOS遷移先を解決します。
     ///
-    /// 責務: ユーザー操作を要する車両管理段階だけをGarage遷移へ変換します。
-    /// - Parameter phase: 車両識別を含む車両管理ワークフローの現在段階。
-    /// - Returns: 自動表示する遷移先。登録済み車両の接続を含め、遷移不要の場合は `nil`。
+    /// 責務: ユーザー操作を要する車両管理段階だけをGarage遷移へ変換し、アカウント削除フロー進行中は自動遷移を抑止します。
+    /// - Parameters:
+    ///   - phase: 車両識別を含む車両管理ワークフローの現在段階。
+    ///   - accountDeletionPhase: アカウント削除の現在段階。既定値は `.idle`。
+    /// - Returns: 自動表示する遷移先。登録済み車両の接続や削除フロー進行中を含め、遷移不要の場合は `nil`。
     static func destination(
-        forVehicleManagementPhase phase: VehicleManagementState.Phase
+        forVehicleManagementPhase phase: VehicleManagementState.Phase,
+        accountDeletionPhase: AccountDeletionPhase = .idle
     ) -> MacOSSidebarDestination? {
+        guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else {
+            return nil
+        }
         switch phase {
         case .confirmingIdentification, .registering, .failed:
-            .garage
+            return .garage
         case .idle, .loading, .identifying, .editing, .readyToConnect:
-            nil
+            return nil
         }
     }
 
@@ -399,6 +401,7 @@ struct MacOSAppShellView: View {
     /// 責務: 選択中車両 ID を対象車両へ更新した上で、サイドバー遷移先を `.analysis` へ切り替えます。
     /// - Parameter vehicleID: 解析対象として開く登録車両の ID。
     private func openAnalysisHub(for vehicleID: VehicleID) {
+        guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
         selectVehicleFromWorkspace(vehicleID)
         analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: true)
         selectedDestination = .analysis

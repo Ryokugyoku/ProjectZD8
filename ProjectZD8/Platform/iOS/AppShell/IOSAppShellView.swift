@@ -205,7 +205,17 @@ struct IOSAppShellView: View {
 
     /// 言語と外観を適用する前のiOSシェル本体です。
     private var content: some View {
-        IOSAppShellTabBar(selection: $selectedDestination) { destination in
+        IOSAppShellTabBar(
+            selection: Binding(
+                get: { selectedDestination },
+                set: { newValue in
+                    guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else {
+                        return
+                    }
+                    selectedDestination = newValue
+                }
+            )
+        ) { destination in
             destinationContent(for: destination)
         }
         .background {
@@ -312,7 +322,12 @@ struct IOSAppShellView: View {
             sendVehicleUnknownSessionWarningAction: { vehicleUnknownSessionModel.send(.warningActionSelected($0)) },
             historyNavigationState: $historyNavigationState,
             selectedVehicleID: $selectedVehicleID,
-            openSettings: { settingsModel.send(.settingsOpened(.manual)) },
+            openSettings: {
+                guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else {
+                    return
+                }
+                settingsModel.send(.settingsOpened(.manual))
+            },
             openAnalysisHub: openAnalysisHub(for:),
             drivingKPIState: connectionSessionDrivingKPIModel?.state ?? ConnectionSessionDrivingKPIState(),
             sendDrivingKPIAction: { connectionSessionDrivingKPIModel?.send($0) },
@@ -407,7 +422,7 @@ struct IOSAppShellView: View {
     /// 責務: 選択中車両 ID を対象車両へ更新し、下部タブを `.analysis` へ遷移させます。
     /// - Parameter vehicleID: 解析対象として開く登録車両の ID。
     private func openAnalysisHub(for vehicleID: VehicleID) {
-        guard accountDeletionPhase == .idle else { return }
+        guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
         guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
         selectedVehicleID = vehicleID
         analysisWorkspaceModel.syncVehicleSelection(vehicleID, refreshIfLoaded: true)
@@ -438,6 +453,7 @@ struct IOSAppShellView: View {
     /// 責務: 1件の主要操作を、観測VINを引き継いだ車両登録の開始または警告の再照会要求へ変換します。
     /// - Parameter action: 警告カードから通知された主要操作。
     private func handleUnassignedVINWarningAction(_ action: UnassignedObservedVINWarningPrimaryAction) {
+        guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
         switch action {
         case let .registerVehicle(vin):
             vehicleManagementModel.send(.observedVINRegistrationRequested(vin))
@@ -453,10 +469,13 @@ struct IOSAppShellView: View {
     private func handleHomeAction(_ action: IOSHomeAction) {
         switch action {
         case .adapterSetupRequested:
+            guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
             settingsModel.send(.settingsOpened(.homeAdapterSetup))
         case let .vehicleConnectionRequested(endpoint):
+            guard AccountDeletionNavigationPolicy.allowsDestinationChange(for: accountDeletionPhase) else { return }
             startVehicleConnection.execute(endpoint: endpoint)
         case .vehicleDisconnectionRequested:
+            // 接続切断は安全停止操作のため削除フロー中でも許容します。
             liveTelemetryModel.send(.stopRequested)
         }
     }

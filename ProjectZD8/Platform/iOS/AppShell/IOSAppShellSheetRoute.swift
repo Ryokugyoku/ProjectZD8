@@ -41,7 +41,8 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
 
     /// 各モデル状態から現在表示すべき単一のルートシートを解決します。
     ///
-    /// 責務: 車両登録・編集 `.fullScreenCover` 表示中は常に `nil` を返して競合を遮断し、
+    /// 責務: 削除フロー中に設定シートが表示されていた場合は他シートやフラグ変化より最優先で `.settings` を維持し、
+    /// 車両登録・編集 `.fullScreenCover` 表示中は `nil` を返して競合を遮断し、
     /// それ以外は優先順位（自動記録選択 ＞ 車両不明紐付け ＞ 設定 ＞ PID 設定）で 1 件を選択します。
     /// - Parameters:
     ///   - isVehicleEditorPresented: 車両登録・編集フルスクリーンモーダルが表示中かどうか。
@@ -51,6 +52,7 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
     ///   - pidSettingsVehicleID: 車両管理状態が保持する PID 設定対象車両 ID。
     ///   - vehicles: 現在の登録済み車両一覧。
     ///   - accountDeletionPhase: 現在のアカウント削除進行段階。
+    ///   - wasSettingsPresented: 直前に表示していたルートシートが `.settings` であったかどうか。
     /// - Returns: 表示すべきルートシート。表示対象がないか競合抑止時は `nil`。
     static func resolve(
         isVehicleEditorPresented: Bool,
@@ -59,8 +61,13 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
         isSettingsPresented: Bool,
         pidSettingsVehicleID: VehicleID?,
         vehicles: [VehicleProfile],
-        accountDeletionPhase: AccountDeletionPhase
+        accountDeletionPhase: AccountDeletionPhase,
+        wasSettingsPresented: Bool = false
     ) -> IOSAppShellSheetRoute? {
+        if !AccountDeletionNavigationPolicy.allowsSettingsDismiss(for: accountDeletionPhase),
+           isSettingsPresented || wasSettingsPresented {
+            return .settings
+        }
         guard !isVehicleEditorPresented else { return nil }
         if isAutomaticRecordingChoicePresented {
             return .automaticRecordingChoice
@@ -86,14 +93,16 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
 
     /// `.sheet(item:)` の `Binding.set` でルートが閉じられた際に発行すべき閉鎖対象を返します。
     ///
-    /// 責務: 選択必須シートや車両登録退避中の紐付けシートの選択状態を上書きしないよう閉鎖通知をフィルタします。
+    /// 責務: 選択必須シート、車両登録退避中の紐付けシート、およびアカウント削除進行中の設定シートに対する閉鎖通知をフィルタします。
     /// - Parameters:
     ///   - route: 閉じ操作時点で表示されていたルート。
     ///   - registrationFlowPhase: 車両不明ログ紐付け画面の車両登録遷移フェーズ。
+    ///   - accountDeletionPhase: 現在のアカウント削除進行段階。
     /// - Returns: 閉鎖アクションを送出すべき対象。書き込みを無視する場合は `nil`。
     static func interactiveDismissTarget(
         for route: IOSAppShellSheetRoute,
-        registrationFlowPhase: VehicleUnknownSessionAssignmentState.VehicleRegistrationFlowPhase
+        registrationFlowPhase: VehicleUnknownSessionAssignmentState.VehicleRegistrationFlowPhase,
+        accountDeletionPhase: AccountDeletionPhase = .idle
     ) -> InteractiveDismissTarget? {
         switch route {
         case .automaticRecordingChoice:
@@ -107,6 +116,9 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
             }
             return .vehicleUnknownAssignment
         case .settings:
+            guard AccountDeletionNavigationPolicy.allowsSettingsDismiss(for: accountDeletionPhase) else {
+                return nil
+            }
             return .settings
         case .pidSettings:
             return .pidSettings

@@ -100,12 +100,6 @@ struct MacOSDestinationView: View {
     /// 全体解析ワークスペースの操作を通知します。
     let sendAnalysisWorkspaceAction: (AnalysisWorkspaceAction) -> Void
 
-    /// Authenticationが管理するアカウント削除の現在段階です。
-    let accountDeletionPhase: AccountDeletionPhase
-
-    /// Authenticationが保持する直近のアカウント削除失敗です。
-    let accountDeletionFailure: AccountDeletionFailure?
-
     /// 設定画面の「エンジン停止とみなす時間」区画に表示する内容です。
     let vehicleOffSection: VehicleOffDetectionSettingsSection
 
@@ -215,8 +209,6 @@ struct MacOSDestinationView: View {
             sendAccountSettingsAction: sendAccountSettingsAction,
             vehicleOffSection: vehicleOffSection,
             sendVehicleOffAction: sendVehicleOffAction,
-            accountDeletionPhase: accountDeletionPhase,
-            accountDeletionFailure: accountDeletionFailure,
             sendAuthenticationAction: sendAuthenticationAction,
             roadRegulationState: roadRegulationSettingsState,
             sendRoadRegulationAction: sendRoadRegulationSettingsAction

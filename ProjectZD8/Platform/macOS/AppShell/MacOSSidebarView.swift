@@ -22,6 +22,9 @@ struct MacOSSidebarView: View {
     /// 車両一覧の読込失敗時に再読込を要求するコールバックです。
     let onRetryVehicleLoad: () -> Void
 
+    /// アカウント削除進行中などによりサイドバー遷移操作がロックされているかを示します。
+    var isNavigationLocked: Bool = false
+
     /// ポインターが重なっている遷移先を一時的に保持します。
     @State private var hoveredDestination: MacOSSidebarDestination?
 
@@ -29,35 +32,50 @@ struct MacOSSidebarView: View {
     ///
     /// 責務: macOS標準のサイドバーリストと下部車両セレクターを描画し、選択操作を反映します。
     var body: some View {
+        let guardedSelection = Binding(
+            get: { selection },
+            set: { newValue in
+                guard !isNavigationLocked else { return }
+                selection = newValue
+            }
+        )
         VStack(alignment: .leading, spacing: 0) {
             brandHeader
                 .padding(.horizontal, DesignSpacingTokens.lg)
                 .padding(.top, DesignSpacingTokens.md)
                 .padding(.bottom, DesignSpacingTokens.sm)
 
-            List(selection: $selection) {
+            List(selection: guardedSelection) {
                 ForEach(MacOSSidebarDestination.allCases) { destination in
                     MacOSSidebarDestinationRow(
                         destination: destination,
                         isSelected: selection == destination,
-                        isHovered: hoveredDestination == destination,
+                        isHovered: !isNavigationLocked && hoveredDestination == destination,
                         interruptedHistoryCount: interruptedHistoryCount,
-                        onSelect: { selection = destination }
+                        onSelect: {
+                            guard !isNavigationLocked else { return }
+                            selection = destination
+                        }
                     )
                     .tag(destination)
                     .onHover { isInside in
-                        hoveredDestination = isInside ? destination : nil
+                        hoveredDestination = isInside && !isNavigationLocked ? destination : nil
                     }
                 }
             }
             .listStyle(.sidebar)
+            .disabled(isNavigationLocked)
 
             MacOSSidebarVehicleSelector(
                 state: vehicleSelectorState,
                 onSelectVehicle: onSelectVehicle,
-                onOpenGarage: onOpenGarage,
+                onOpenGarage: {
+                    guard !isNavigationLocked else { return }
+                    onOpenGarage()
+                },
                 onRetryLoad: onRetryVehicleLoad
             )
+            .disabled(isNavigationLocked)
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement(children: .contain)

@@ -34,6 +34,12 @@ struct MacOSAppShellSheetPresentation: ViewModifier {
     /// Authentication が管理するアカウント削除の現在段階です。
     let accountDeletionPhase: AccountDeletionPhase
 
+    /// Authentication が保持する直近のアカウント削除失敗です。
+    let accountDeletionFailure: AccountDeletionFailure?
+
+    /// アカウント削除の型付き操作を Authentication へ通知します。
+    let sendAuthenticationAction: (AuthenticationAction) -> Void
+
     /// モーダル内容へ適用する言語のロケール識別子です。
     let localeIdentifier: String
 
@@ -57,6 +63,15 @@ struct MacOSAppShellSheetPresentation: ViewModifier {
                     .sheet(isPresented: $isPIDExplorerPresented, onDismiss: handlePIDExplorerDismiss) {
                         pidExplorerSheetContent
                     }
+            }
+            .overlay {
+                applyLocaleAndAppearance(
+                    MacOSAccountDeletionFlowView(
+                        phase: accountDeletionPhase,
+                        failure: accountDeletionFailure,
+                        send: sendAuthenticationAction
+                    )
+                )
             }
             .onChange(of: accountDeletionPhase) { _, newPhase in
                 if newPhase != .idle {

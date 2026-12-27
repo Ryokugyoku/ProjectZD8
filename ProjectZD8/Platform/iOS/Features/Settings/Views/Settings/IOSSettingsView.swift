@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// 設定項目を追加する際は、アカウント同期対象に含めるか、
 /// Connection固有の同期除外対象にするかを併せて検討する必要があります。
-/// 画面ルートはセクション配置・シート・オーバーレイ・Action 送出だけを持ち、各区画は `IOSSettings` 接頭辞の部品 View に分けています。
+/// 画面ルートはセクション配置・シート・Action 送出だけを持ち、各区画は `IOSSettings` 接頭辞の部品 View に分けています。
 struct IOSSettingsView: View {
     /// アクセシビリティ設定で動きを抑える必要があるかどうかです。
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
@@ -52,12 +52,6 @@ struct IOSSettingsView: View {
     /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
     let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
-    /// Authenticationが管理するアカウント削除の現在段階です。
-    let accountDeletionPhase: AccountDeletionPhase
-
-    /// Authenticationが保持する直近のアカウント削除失敗です。
-    let accountDeletionFailure: AccountDeletionFailure?
-
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -80,7 +74,7 @@ struct IOSSettingsView: View {
 
     /// 統一 `NavigationStack` 内で `.insetGrouped` 形式のiOS設定画面を提供します。
     ///
-    /// 責務: 4セクションの設定リスト、アダプター注目誘導、シート・削除フローの接続とロケール伝播を行います。
+    /// 責務: 4セクションの設定リスト、アダプター注目誘導、シートの接続とロケール伝播を行います。
     var body: some View {
         ScrollViewReader { scrollProxy in
             settingsList
@@ -116,14 +110,6 @@ struct IOSSettingsView: View {
         .sheet(isPresented: $isRoadRegulationDataPresented) {
             IOSRoadRegulationDataView(state: roadRegulationState, send: sendRoadRegulationAction)
                 .environment(\.locale, currentLocale)
-        }
-        .overlay {
-            IOSAccountDeletionFlowView(
-                phase: accountDeletionPhase,
-                failure: accountDeletionFailure,
-                send: sendAuthenticationAction
-            )
-            .environment(\.locale, currentLocale)
         }
     }
 

@@ -102,7 +102,8 @@ struct IOSAppShellSheetPresentation: ViewModifier {
             isSettingsPresented: settingsModel.state.isSettingsPresented,
             pidSettingsVehicleID: vehicleManagementModel.state.pidSettingsVehicleID,
             vehicles: vehicleManagementModel.state.vehicles,
-            accountDeletionPhase: accountDeletionPhase
+            accountDeletionPhase: accountDeletionPhase,
+            wasSettingsPresented: lastPresentedSheetRoute == .settings
         )
     }
 
@@ -149,7 +150,10 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// 閉じる操作は `IOSVehicleEditorView` 内のキャンセル確定または保存成功の状態遷移に委ねるため、書き込みは無視します。
     private var vehicleEditorBinding: Binding<Bool> {
         Binding(
-            get: { IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state) },
+            get: {
+                AccountDeletionNavigationPolicy.allowsSettingsDismiss(for: accountDeletionPhase)
+                    && IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state)
+            },
             set: { _ in }
         )
     }
@@ -178,7 +182,8 @@ struct IOSAppShellSheetPresentation: ViewModifier {
 
     /// 歯車ボタンおよびアダプター設定誘導から開く設定シートです。
     private var settingsSheetContent: some View {
-        applyLocaleAndAppearance(
+        let allowsDismiss = AccountDeletionNavigationPolicy.allowsSettingsDismiss(for: accountDeletionPhase)
+        return applyLocaleAndAppearance(
             NavigationStack {
                 IOSSettingsView(
                     state: settingsModel.state,
@@ -191,22 +196,32 @@ struct IOSAppShellSheetPresentation: ViewModifier {
                     sendRouteRecordingAction: routeRecordingSettingsModel.send,
                     vehicleOffSection: vehicleOffDelayModel.section,
                     sendVehicleOffAction: vehicleOffDelayModel.send,
-                    accountDeletionPhase: accountDeletionPhase,
-                    accountDeletionFailure: accountDeletionFailure,
                     sendAuthenticationAction: sendAuthenticationAction,
                     roadRegulationState: roadRegulationSettingsModel.state,
                     sendRoadRegulationAction: roadRegulationSettingsModel.send,
                     supervisionState: supervisionState,
                     linkState: linkState
                 )
+                .disabled(!allowsDismiss)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("common.close") {
+                            guard allowsDismiss else { return }
                             settingsModel.send(.settingsDismissed)
                         }
+                        .disabled(!allowsDismiss)
                         .accessibilityIdentifier("ios-settings-close")
                     }
                 }
+            }
+            .interactiveDismissDisabled(!allowsDismiss)
+            .overlay {
+                IOSAccountDeletionFlowView(
+                    phase: accountDeletionPhase,
+                    failure: accountDeletionFailure,
+                    send: sendAuthenticationAction
+                )
+                .environment(\.locale, Locale(identifier: localeIdentifier))
             }
         )
     }
@@ -345,7 +360,8 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     private func handleInteractiveDismiss(of route: IOSAppShellSheetRoute) {
         guard let target = IOSAppShellSheetRoute.interactiveDismissTarget(
             for: route,
-            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
+            registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase,
+            accountDeletionPhase: accountDeletionPhase
         ) else {
             return
         }

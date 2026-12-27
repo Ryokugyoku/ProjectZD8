@@ -21,7 +21,7 @@ struct MacOSAccountDeletionFlowView: View {
     var body: some View {
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(phase != .idle)
+            .allowsHitTesting(AccountDeletionNavigationPolicy.isFlowActive(for: phase))
             .alert(
                 "account.delete.warning.title",
                 isPresented: warningBinding
@@ -54,7 +54,7 @@ struct MacOSAccountDeletionFlowView: View {
         Binding(
             get: { phase == .reviewing || phase == .deleting || phase == .failed },
             set: { isPresented in
-                if !isPresented, phase != .deleting {
+                if !isPresented, AccountDeletionNavigationPolicy.allowsReviewSheetDismiss(for: phase) {
                     send(.accountDeletionCancelled)
                 }
             }
@@ -65,14 +65,24 @@ struct MacOSAccountDeletionFlowView: View {
     private var reviewSheet: some View {
         VStack(alignment: .leading, spacing: 0) {
             reviewHeader
+                .layoutPriority(1)
             Divider()
-            reviewItemsSection
+            ScrollView {
+                reviewItemsSection
+            }
+            if let failure {
+                failureBanner(failure)
+                    .padding(.horizontal, DesignSpacingTokens.xl)
+                    .padding(.vertical, DesignSpacingTokens.md)
+                    .layoutPriority(1)
+            }
             Divider()
             reviewFooter
+                .layoutPriority(1)
         }
         .background(DesignColorTokens.backgroundPrimary)
-        .frame(minWidth: 520, idealWidth: 600)
-        .interactiveDismissDisabled(phase == .deleting)
+        .frame(minWidth: 520, idealWidth: 600, minHeight: 420, idealHeight: 600)
+        .interactiveDismissDisabled(!AccountDeletionNavigationPolicy.allowsReviewSheetDismiss(for: phase))
     }
 
     /// 確認シート上部の警告アイコンと見出し領域です。
@@ -101,7 +111,7 @@ struct MacOSAccountDeletionFlowView: View {
         .padding(DesignSpacingTokens.xl)
     }
 
-    /// 削除対象項目と失敗メッセージの一覧領域です。
+    /// 削除対象項目の一覧領域です。
     private var reviewItemsSection: some View {
         VStack(spacing: DesignSpacingTokens.md) {
             deletionItem(symbol: "car.fill", key: "account.delete.item.driving_data")
@@ -109,33 +119,39 @@ struct MacOSAccountDeletionFlowView: View {
             deletionItem(symbol: "icloud.slash", key: "account.delete.item.shared_settings")
             deletionItem(symbol: "cable.connector.slash", key: "account.delete.item.adapter")
             deletionItem(symbol: "key.slash", key: "account.delete.item.credential")
-
-            if let failure {
-                Label(
-                    LocalizedStringKey(AccountDeletionFailureMessage.key(for: failure)),
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .font(DesignTypographyTokens.footnote.weight(.semibold))
-                .foregroundStyle(DesignColorTokens.destructiveRed)
-                .padding(DesignSpacingTokens.md)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    DesignColorTokens.destructiveRed.opacity(0.09),
-                    in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
-                )
-            }
         }
         .padding(DesignSpacingTokens.xl)
     }
 
+    /// 削除失敗時にフッター直上へ固定表示するエラーバナーです。
+    ///
+    /// 責務: 小さいウインドウ高さでも失敗理由が見切れないよう、スクロール領域の外側へエラーメッセージを描画します。
+    /// - Parameter failure: 表示対象の削除失敗情報。
+    /// - Returns: エラーアイコンとローカライズ済み文言を備えた警告バナー。
+    private func failureBanner(_ failure: AccountDeletionFailure) -> some View {
+        Label(
+            LocalizedStringKey(AccountDeletionFailureMessage.key(for: failure)),
+            systemImage: "exclamationmark.triangle.fill"
+        )
+        .font(DesignTypographyTokens.footnote.weight(.semibold))
+        .foregroundStyle(DesignColorTokens.destructiveRed)
+        .padding(DesignSpacingTokens.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            DesignColorTokens.destructiveRed.opacity(0.09),
+            in: DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        )
+    }
+
     /// キャンセルと最終削除ボタンを配置する下部フッターです。
     private var reviewFooter: some View {
-        HStack(spacing: DesignSpacingTokens.md) {
+        let allowsDismiss = AccountDeletionNavigationPolicy.allowsReviewSheetDismiss(for: phase)
+        return HStack(spacing: DesignSpacingTokens.md) {
             Button("account.delete.cancel") {
                 send(.accountDeletionCancelled)
             }
             .keyboardShortcut(.cancelAction)
-            .disabled(phase == .deleting)
+            .disabled(!allowsDismiss)
             Spacer()
             Button(role: .destructive) {
                 send(.accountDeletionConfirmed)
@@ -151,7 +167,7 @@ struct MacOSAccountDeletionFlowView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(DesignColorTokens.destructiveRed)
-            .disabled(phase == .deleting)
+            .disabled(!allowsDismiss)
             .accessibilityIdentifier("macos-account-delete-confirm")
         }
         .padding(DesignSpacingTokens.lg)
