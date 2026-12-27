@@ -195,50 +195,95 @@ struct IOSPIDExplorerView: View {
     }
 
     /// 独自定義の編集・確定・投稿・削除および信頼性報告ボタン群です。
+    ///
+    /// 責務: 狭い iOS リスト行幅でも文字が縦潰れしないよう、主要操作と補助操作を役割ごとに段分けして配置します。
     private func catalogEntryActions(_ entry: PIDExplorerState.CatalogEntryItem) -> some View {
-        HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
+        VStack(alignment: .leading, spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
             if let custom = entry.customDefinition {
-                customDefinitionActions(custom)
-            }
-            if entry.customDefinition?.isDraft != true {
-                Button(LocalizedStringKey("pid_explorer.report.submit")) {
-                    model.send(.presentReliabilityReportSheet(entry.definition))
-                }
-                .buttonStyle(.bordered)
-                .tint(DesignColorTokens.textSecondary)
+                customPrimaryActions(custom)
+                customSecondaryActions(custom, definition: entry.definition)
+            } else {
+                reliabilityReportButton(for: entry.definition)
             }
         }
         .font(DesignTypographyTokens.caption.weight(.semibold))
     }
 
-    /// 端末独自 PID に対する編集・確定・コミュニティ投稿・削除ボタン群です。
+    /// 端末独自 PID に対する主要操作（編集および保存／コミュニティ投稿）ボタン行です。
     ///
-    /// 責務: 一覧行から編集を開かずに削除や投稿・確定操作へ直接アクセスできるようにします。
+    /// 責務: 主要操作を 1 段目にまとめて配置し、幅不足時は縦並びへ自動切替します。
+    private func customPrimaryActions(_ custom: CustomOBDPIDDefinition) -> some View {
+        adaptiveActionRow {
+            Button(LocalizedStringKey("garage.edit")) {
+                model.send(.editCustomDefinition(custom))
+                isFormulaLabExpanded = true
+            }
+            .buttonStyle(.bordered)
+            .tint(DesignColorTokens.accentCyan)
+
+            if custom.isDraft {
+                Button(LocalizedStringKey("analysis.common.save")) {
+                    model.send(.finalizeDraft(custom.id))
+                }
+                .buttonStyle(.bordered)
+                .tint(DesignColorTokens.accentCyan)
+            } else {
+                Button(LocalizedStringKey("pid_explorer.toolbar.submit_community")) {
+                    model.send(.presentSubmissionSheet(customPIDID: custom.id))
+                }
+                .buttonStyle(.bordered)
+                .tint(DesignColorTokens.accentCyan)
+            }
+        }
+    }
+
+    /// 端末独自 PID に対する補助・管理操作（信頼性報告および削除）ボタン行です。
+    ///
+    /// 責務: 信頼性報告（確定済み時のみ）と削除を 2 段目へ分離し、4 ボタン横並びによる文字潰れを防止します。
+    private func customSecondaryActions(
+        _ custom: CustomOBDPIDDefinition,
+        definition: OBDPIDDefinition
+    ) -> some View {
+        adaptiveActionRow {
+            if !custom.isDraft {
+                reliabilityReportButton(for: definition)
+            }
+            Button(LocalizedStringKey("pid_explorer.action.delete_custom"), role: .destructive) {
+                model.send(.deleteCustomPID(custom.id))
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    /// カタログ定義に対する信頼性報告ボタンです。
+    ///
+    /// 責務: 該当定義の信頼性報告シートを開く操作を提供します。
+    private func reliabilityReportButton(for definition: OBDPIDDefinition) -> some View {
+        Button(LocalizedStringKey("pid_explorer.report.submit")) {
+            model.send(.presentReliabilityReportSheet(definition))
+        }
+        .buttonStyle(.bordered)
+        .tint(DesignColorTokens.textSecondary)
+    }
+
+    /// 横幅に収まる場合は横並び、収まらない場合は縦並びにフォールバックするアクション行コンテナです。
+    ///
+    /// 責務: 狭い画面幅や文字拡大時でもボタンラベルが 1 文字単位で縦潰れしないようレイアウトを適応させます。
     @ViewBuilder
-    private func customDefinitionActions(_ custom: CustomOBDPIDDefinition) -> some View {
-        Button(LocalizedStringKey("garage.edit")) {
-            model.send(.editCustomDefinition(custom))
-            isFormulaLabExpanded = true
-        }
-        .buttonStyle(.bordered)
-        .tint(DesignColorTokens.accentCyan)
-        if custom.isDraft {
-            Button(LocalizedStringKey("analysis.common.save")) {
-                model.send(.finalizeDraft(custom.id))
+    private func adaptiveActionRow<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
+                content()
             }
-            .buttonStyle(.bordered)
-            .tint(DesignColorTokens.accentCyan)
-        } else {
-            Button(LocalizedStringKey("pid_explorer.toolbar.submit_community")) {
-                model.send(.presentSubmissionSheet(customPIDID: custom.id))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: IOSPIDExplorerPresentation.Layout.compactSpacing) {
+                content()
             }
-            .buttonStyle(.bordered)
-            .tint(DesignColorTokens.accentCyan)
         }
-        Button(LocalizedStringKey("pid_explorer.action.delete_custom"), role: .destructive) {
-            model.send(.deleteCustomPID(custom.id))
-        }
-        .buttonStyle(.bordered)
     }
 
     /// ナビゲーションバーの同期・新規ドラフト・閉じるボタン群です。
