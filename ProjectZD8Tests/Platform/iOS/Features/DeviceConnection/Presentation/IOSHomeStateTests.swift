@@ -183,10 +183,10 @@ final class IOSHomeStateTests: XCTestCase {
         XCTAssertFalse(recordingSupervision.connectionStatus.isVerifiedConnected)
     }
 
-    /// ナビゲーションバー右端ツールバー項目の表示内容と操作が全接続状態で一意かつ正確であることを検証します。
+    /// ナビゲーションバー右端ツールバー項目が接続中のみ停止操作を返し、未接続時は `nil` になることを検証します。
     ///
-    /// 責務: 接続中・切断中・未接続検出済み・未設定それぞれの `toolbarItem`（タイトル・記号・破壊色・有効可否・識別子・操作）を確認します。
-    func testToolbarItemReflectsConnectionAndAdapterAvailability() {
+    /// 責務: 接続中・切断中のみ `toolbarItem` に切断ボタン（識別子・記号・破壊色・有効可否・操作）を返し、未接続検出済み・未設定時はカード側操作と重複させないため `nil` を返すことを確認します。
+    func testToolbarItemReflectsConnectionAndAdapterAvailability() throws {
         for phase in [LiveTelemetryState.Phase.reading, .loaded, .paused] {
             let active = IOSHomeState(
                 settingsState: IOSSettingsState(),
@@ -210,39 +210,19 @@ final class IOSHomeStateTests: XCTestCase {
             settingsState: IOSSettingsState(),
             liveTelemetryState: Fixture.telemetry(phase: .stopping)
         )
-        XCTAssertEqual(stopping.toolbarItem.accessibilityIdentifier, "ios-home-disconnect")
-        XCTAssertFalse(stopping.toolbarItem.isEnabled)
-        XCTAssertNil(stopping.toolbarItem.action)
+        let stoppingItem = try XCTUnwrap(stopping.toolbarItem)
+        XCTAssertEqual(stoppingItem.accessibilityIdentifier, "ios-home-disconnect")
+        XCTAssertFalse(stoppingItem.isEnabled)
+        XCTAssertNil(stoppingItem.action)
 
         let adapter = DemoOBDAdapter.bluetoothCandidate
-        let endpoint = OBDConnectionEndpoint(adapter: adapter)
         let ready = IOSHomeState(settingsState: settings(saved: adapter, detected: adapter))
-        XCTAssertEqual(
-            ready.toolbarItem,
-            IOSHomeState.ToolbarItemContent(
-                titleKey: "home.toolbar.connect",
-                symbolName: "antenna.radiowaves.left.and.right",
-                isDestructive: false,
-                isEnabled: true,
-                accessibilityIdentifier: "ios-home-toolbar-action",
-                action: .vehicleConnectionRequested(endpoint)
-            )
-        )
+        XCTAssertNil(ready.toolbarItem)
 
         let notDetected = IOSHomeState(settingsState: settings(saved: adapter, detected: nil))
         let notConfigured = IOSHomeState(settingsState: IOSSettingsState())
         for setupState in [notDetected, notConfigured] {
-            XCTAssertEqual(
-                setupState.toolbarItem,
-                IOSHomeState.ToolbarItemContent(
-                    titleKey: "home.toolbar.setup_adapter",
-                    symbolName: "slider.horizontal.3",
-                    isDestructive: false,
-                    isEnabled: true,
-                    accessibilityIdentifier: "ios-home-toolbar-action",
-                    action: .adapterSetupRequested
-                )
-            )
+            XCTAssertNil(setupState.toolbarItem)
         }
     }
 

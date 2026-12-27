@@ -194,12 +194,17 @@ struct IOSDestinationView: View {
         case .history:
             historyContent
         case .maintenance:
-            IOSMaintenanceView(state: maintenanceState, send: sendMaintenanceAction)
+            IOSMaintenanceView(
+                state: maintenanceState,
+                send: sendMaintenanceAction,
+                openSettings: openSettings
+            )
         case .garage:
             IOSGarageView(
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
                 onOpenAnalysisHub: openAnalysisHub,
+                openSettings: openSettings,
                 warningHeader: {
                     warningHeaderContent
                 }
@@ -229,7 +234,8 @@ struct IOSDestinationView: View {
             acquisitionLoadState: acquisitionLoadState,
             sendAcquisitionLoad: sendAcquisitionLoadAction,
             openVehiclePIDSettings: openVehiclePIDSettings,
-            showsExperimentalPIDs: accountSettings.showsExperimentalPIDs
+            showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
+            openSettings: openSettings
         )
         .environment(pidExplorer)
     }

@@ -12,26 +12,31 @@ struct IOSGarageView<WarningHeader: View>: View {
     let send: (VehicleManagementAction) -> Void
     /// 指定車両の全体解析ハブを開くコールバックです。
     let onOpenAnalysisHub: (VehicleID) -> Void
+    /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
+    let openSettings: () -> Void
     /// スクロール領域先頭に差し込む警告ヘッダーです。
     private let warningHeader: WarningHeader
 
     /// 車両管理状態と警告ヘッダーを指定して iOS Garage 画面を生成します。
     ///
-    /// 責務: AppShell から渡される車両管理状態・操作クロージャ・警告ヘッダースロットを受け取ります。
+    /// 責務: AppShell から渡される車両管理状態・操作クロージャ・設定導線・警告ヘッダースロットを受け取ります。
     /// - Parameters:
     ///   - state: 車両管理状態。
     ///   - send: 車両管理操作の通知先。
     ///   - onOpenAnalysisHub: 指定車両の全体解析ハブを開くコールバック。
+    ///   - openSettings: 上部設定歯車ボタン押下時に設定シートを開くクロージャ。
     ///   - warningHeader: スクロール先頭に差し込む警告カード群。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
         onOpenAnalysisHub: @escaping (VehicleID) -> Void,
+        openSettings: @escaping () -> Void = {},
         @ViewBuilder warningHeader: () -> WarningHeader
     ) {
         self.state = state
         self.send = send
         self.onOpenAnalysisHub = onOpenAnalysisHub
+        self.openSettings = openSettings
         self.warningHeader = warningHeader()
     }
 
@@ -119,9 +124,19 @@ struct IOSGarageView<WarningHeader: View>: View {
         }
     }
 
-    /// ナビゲーションバー右上の同期・車両追加アクション群です。
+    /// ナビゲーションバー左上の設定導線と右上の同期・車両追加アクション群です。
     @ToolbarContentBuilder
     private var garageToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: openSettings) {
+                Image(systemName: "gearshape")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .tint(DesignColorTokens.accentCyan)
+            .accessibilityLabel(Text("ios.navigation.settings"))
+            .accessibilityIdentifier("ios-garage-settings-button")
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
                 send(.refreshRequested)
@@ -157,15 +172,18 @@ extension IOSGarageView where WarningHeader == EmptyView {
     ///   - state: 車両管理状態。
     ///   - send: 車両管理操作の通知先。
     ///   - onOpenAnalysisHub: 指定車両の全体解析ハブを開くコールバック。
+    ///   - openSettings: 上部設定歯車ボタン押下時に設定シートを開くクロージャ。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
-        onOpenAnalysisHub: @escaping (VehicleID) -> Void
+        onOpenAnalysisHub: @escaping (VehicleID) -> Void,
+        openSettings: @escaping () -> Void = {}
     ) {
         self.init(
             state: state,
             send: send,
             onOpenAnalysisHub: onOpenAnalysisHub,
+            openSettings: openSettings,
             warningHeader: { EmptyView() }
         )
     }

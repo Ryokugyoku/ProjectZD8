@@ -8,6 +8,8 @@ struct IOSMaintenanceView: View {
     let state: MaintenanceState
     /// 画面操作を Maintenance へ通知する処理です。
     let send: (MaintenanceAction) -> Void
+    /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
+    var openSettings: () -> Void = {}
     /// 記録の始め方のシートを表示するかを示します。
     @State private var showsEntry = false
     /// シートを閉じた後に送る、選ばれた記録の始め方です。
@@ -98,9 +100,19 @@ struct IOSMaintenanceView: View {
         }
     }
 
-    /// ナビゲーションバー右上の同期・新規作成アクション群です。
+    /// ナビゲーションバー左上の設定導線と右上の同期・新規作成アクション群です。
     @ToolbarContentBuilder
     private var maintenanceToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: openSettings) {
+                Image(systemName: "gearshape")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .tint(DesignColorTokens.accentCyan)
+            .accessibilityLabel(Text("ios.navigation.settings"))
+            .accessibilityIdentifier("ios-maintenance-settings-button")
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
                 send(.refreshRequested)

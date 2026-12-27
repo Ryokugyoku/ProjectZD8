@@ -55,7 +55,7 @@ struct IOSAnalysisHubView: View {
         .navigationTitle("analysis.hub.title")
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) {
                 settingsToolbarButton
             }
         }
@@ -147,11 +147,11 @@ struct IOSAnalysisHubView: View {
         }
     }
 
-    /// 右上ツールバーの設定シート起動ボタンです。
+    /// 左上ツールバーの設定シート起動ボタンです。
     private var settingsToolbarButton: some View {
         Button(action: openSettings) {
             Image(systemName: "gearshape")
-                .frame(minWidth: IOSAnalysisMetrics.inspectorButtonSize, minHeight: IOSAnalysisMetrics.inspectorButtonSize)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .tint(DesignColorTokens.accentCyan)

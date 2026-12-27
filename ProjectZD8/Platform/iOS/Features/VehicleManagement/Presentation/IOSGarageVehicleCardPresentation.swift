@@ -93,7 +93,7 @@ enum IOSGarageVehicleCardPresentation {
             MenuItem(
                 id: .edit,
                 titleKey: "garage.edit",
-                systemImage: "slider.horizontal.3",
+                systemImage: "pencil",
                 isDestructive: false,
                 accessibilityIdentifier: "ios-garage-edit-\(uuid)"
             ),

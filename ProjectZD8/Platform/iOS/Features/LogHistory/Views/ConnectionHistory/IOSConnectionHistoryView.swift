@@ -45,6 +45,8 @@ struct IOSConnectionHistoryView: View {
     var openVehiclePIDSettings: ((VehicleID) -> Void)? = nil
     /// 実験的 PID（検証用）を表示するかどうかです。
     var showsExperimentalPIDs: Bool = false
+    /// 上部設定歯車ボタン押下時に設定シートを開くクロージャです。
+    var openSettings: () -> Void = {}
 
     /// 検索バーに入力中の絞り込み語句です。
     @State private var searchQuery = ""
@@ -72,6 +74,18 @@ struct IOSConnectionHistoryView: View {
         .background(DesignColorTokens.backgroundGrouped.ignoresSafeArea())
         .navigationTitle("history.title")
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .tint(DesignColorTokens.accentCyan)
+                .accessibilityLabel(Text("ios.navigation.settings"))
+                .accessibilityIdentifier("ios-history-settings-button")
+            }
+        }
         .searchable(text: $searchQuery, prompt: Text("history.search.prompt"))
         .refreshable {
             send(.refreshRequested)

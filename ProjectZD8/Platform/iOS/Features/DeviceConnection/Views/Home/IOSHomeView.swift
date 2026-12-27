@@ -75,18 +75,23 @@ struct IOSHomeView<LiveTelemetryPanel: View, WarningHeader: View>: View {
                 .accessibilityLabel(Text("ios.navigation.settings"))
                 .accessibilityIdentifier("ios-home-settings-button")
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                toolbarActionButton
+            if let item = state.toolbarItem {
+                ToolbarItem(placement: .topBarTrailing) {
+                    toolbarActionButton(item)
+                }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-home-screen")
     }
 
-    /// ナビゲーションバー右端に配置する単一の主要アクションボタンです。
-    private var toolbarActionButton: some View {
-        let item = state.toolbarItem
-        return Button(role: item.isDestructive ? .destructive : nil) {
+    /// ナビゲーションバー右端に配置する接続中の停止操作ボタンです。
+    ///
+    /// 責務: 渡されたツールバー表示仕様をボタンとアクセシビリティ属性へ変換します。
+    /// - Parameter item: ツールバーボタンの表示内容。
+    /// - Returns: 描画する停止操作ボタン。
+    private func toolbarActionButton(_ item: IOSHomeState.ToolbarItemContent) -> some View {
+        Button(role: item.isDestructive ? .destructive : nil) {
             if let action = item.action {
                 send(action)
             }

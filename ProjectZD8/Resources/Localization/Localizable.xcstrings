@@ -361,19 +361,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visibility is independent of background collection. Existing collection settings remain unchanged when turned off."
+            "value" : "Account-wide setting applied to all vehicles and screens. Visibility is independent of background collection; existing collection settings remain unchanged when turned off."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La visibilidad es independiente de la recopilación en segundo plano. La configuración de recopilación actual se mantiene al desactivarla."
+            "value" : "Ajuste de cuenta aplicado a todos los vehículos y pantallas. La visibilidad es independiente de la recopilación en segundo plano; la configuración de recopilación actual se mantiene al desactivarla."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "表示設定は裏収集の動作とは独立しています。OFF でも既存の収集設定は維持されます。"
+            "value" : "全車両・全画面に適用されるアカウント共通設定です。表示設定は裏収集の動作とは独立しており、OFF でも既存の収集設定は維持されます。"
           }
         }
       }

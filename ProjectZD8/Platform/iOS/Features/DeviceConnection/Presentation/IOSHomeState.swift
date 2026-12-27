@@ -32,10 +32,10 @@ struct IOSHomeState: Equatable {
         screen.connectionStatus
     }
 
-    /// ナビゲーションバー右端に配置する主要アクションの表示内容です。
+    /// ナビゲーションバー右端に配置する操作の表示内容です。未接続時はカード側の主要操作と重複するため `nil` です。
     ///
-    /// 責務: 統一接続ステータスのツールバー操作種別を iOS ツールバーボタンの表示仕様と操作へ変換します。
-    var toolbarItem: ToolbarItemContent {
+    /// 責務: 統一接続ステータスのツールバー操作種別から、接続中の安全停止操作のみを iOS ツールバーボタン仕様へ変換します。
+    var toolbarItem: ToolbarItemContent? {
         switch screen.connectionStatus.toolbarAction {
         case let .disconnect(isEnabled):
             return ToolbarItemContent(
@@ -46,24 +46,8 @@ struct IOSHomeState: Equatable {
                 accessibilityIdentifier: "ios-home-disconnect",
                 action: isEnabled ? .vehicleDisconnectionRequested : nil
             )
-        case let .connect(endpoint):
-            return ToolbarItemContent(
-                titleKey: "home.toolbar.connect",
-                symbolName: "antenna.radiowaves.left.and.right",
-                isDestructive: false,
-                isEnabled: endpoint != nil,
-                accessibilityIdentifier: "ios-home-toolbar-action",
-                action: endpoint.map { .vehicleConnectionRequested($0) }
-            )
-        case .setupAdapter:
-            return ToolbarItemContent(
-                titleKey: "home.toolbar.setup_adapter",
-                symbolName: "slider.horizontal.3",
-                isDestructive: false,
-                isEnabled: true,
-                accessibilityIdentifier: "ios-home-toolbar-action",
-                action: .adapterSetupRequested
-            )
+        case .connect, .setupAdapter:
+            return nil
         }
     }
 
