@@ -13,9 +13,6 @@ struct MacOSAdapterConnectionDetailView: View {
     /// 設定確定または設定中止をプレゼンテーションモデルへ通知します。
     let send: (MacOSSettingsAction) -> Void
 
-    /// 現在のウインドウサイズに対応する表示寸法です。
-    let metrics: MacOSAppShellMetrics
-
     /// 現在適用中のロケールです。
     @Environment(\.locale) private var locale
 
@@ -23,109 +20,200 @@ struct MacOSAdapterConnectionDetailView: View {
     ///
     /// 責務: 1件のアダプター候補について省略されていない接続情報と設定判断を描画します。
     var body: some View {
-        VStack(alignment: .leading, spacing: 20 * metrics.scale) {
-            HStack(spacing: 14 * metrics.scale) {
-                Image(systemName: "info.circle.fill")
-                    .font(.system(size: 25 * metrics.scale, weight: .semibold))
-                    .foregroundStyle(.tint)
-
-                VStack(alignment: .leading, spacing: 3 * metrics.scale) {
-                    Text("settings.adapter.details.title")
-                        .font(.system(size: 20 * metrics.scale, weight: .bold, design: .rounded))
-                    Text(adapter.displayName)
-                        .font(.system(size: 12 * metrics.scale, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
+        VStack(spacing: 0) {
+            header
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
+                    detailsCard
+                    noticeSection
+                    if hasAssignmentConflict {
+                        conflictBanner
+                    }
                 }
+                .padding(DesignSpacingTokens.lg)
+            }
+            .scrollIndicators(.automatic)
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
+            footer
+        }
+        .background(DesignColorTokens.backgroundGrouped)
+        .frame(
+            minWidth: MacOSAdapterModalMetrics.detailMinWidth,
+            idealWidth: MacOSAdapterModalMetrics.detailIdealWidth,
+            maxWidth: MacOSAdapterModalMetrics.detailMaxWidth,
+            minHeight: MacOSAdapterModalMetrics.detailMinHeight,
+            idealHeight: MacOSAdapterModalMetrics.detailIdealHeight,
+            maxHeight: MacOSAdapterModalMetrics.detailMaxHeight
+        )
+        .accessibilityIdentifier("macos-adapter-connection-details")
+    }
+
+    /// 詳細画面の見出し領域です。
+    private var header: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Image(systemName: "info.circle.fill")
+                .font(DesignTypographyTokens.sectionTitle)
+                .foregroundStyle(DesignColorTokens.accentCyan)
+                .frame(width: MacOSAdapterModalMetrics.headerIconSize, height: MacOSAdapterModalMetrics.headerIconSize)
+                .background(DesignColorTokens.accentCyan.opacity(0.14), in: DesignRadiusTokens.shape(DesignRadiusTokens.md))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                Text("settings.adapter.details.title")
+                    .font(DesignTypographyTokens.sectionTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Text(adapter.displayName)
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
             }
 
-            VStack(spacing: 0) {
-                detailRow("settings.adapter.details.transport", value: Self.transportTitle(for: adapter.transportMode, locale: locale))
-                detailRow("settings.adapter.details.manufacturer", value: adapter.manufacturerName ?? Self.unknownText(locale: locale))
-                detailRow("settings.adapter.details.product", value: adapter.productName ?? Self.unknownText(locale: locale))
-                detailRow("settings.adapter.details.identifier", value: adapter.systemIdentifier, monospaced: true)
+            Spacer(minLength: 0)
+        }
+        .padding(DesignSpacingTokens.lg)
+        .background(DesignColorTokens.backgroundElevated)
+    }
 
-                if let serialNumber = adapter.serialNumber {
-                    detailRow("settings.adapter.details.serial", value: serialNumber, monospaced: true)
+    /// 接続情報一式をグループ化カードとして描画します。
+    private var detailsCard: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(Self.detailRows(for: adapter, locale: locale).enumerated()), id: \.element.id) { index, row in
+                if index > 0 {
+                    Rectangle().fill(DesignColorTokens.separatorSubtle).frame(height: 1)
                 }
-                if let vendorIdentifier = adapter.vendorIdentifier {
-                    detailRow("settings.adapter.details.vendor_id", value: vendorIdentifier, monospaced: true)
-                }
-                if let productIdentifier = adapter.productIdentifier {
-                    detailRow("settings.adapter.details.product_id", value: productIdentifier, monospaced: true)
-                }
-            }
-            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 16 * metrics.scale, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16 * metrics.scale, style: .continuous)
-                    .stroke(Color.primary.opacity(0.07), lineWidth: 1)
-            }
-
-            Text("settings.adapter.details.notice")
-                .font(.system(size: 10.5 * metrics.scale))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if hasAssignmentConflict {
-                Label("settings.adapter.details.assignment_conflict", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 10.5 * metrics.scale, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("macos-adapter-assignment-conflict")
-            }
-
-            HStack(spacing: 12 * metrics.scale) {
-                Button("settings.adapter.details.decline") {
-                    send(.inspectedAdapterDeclined)
-                }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("macos-adapter-details-decline")
-
-                Spacer(minLength: 0)
-
-                Button("settings.adapter.details.confirm") {
-                    send(.inspectedAdapterConfirmed)
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-                .accessibilityIdentifier("macos-adapter-details-confirm")
+                detailRow(row)
             }
         }
-        .padding(26 * metrics.scale)
-        .frame(width: 520 * metrics.scale)
-        .accessibilityIdentifier("macos-adapter-connection-details")
+        .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+    }
+
+    /// 設定操作に関する補足説明です。
+    private var noticeSection: some View {
+        Text("settings.adapter.details.notice")
+            .font(DesignTypographyTokens.footnote)
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// 別役割への重複割り当て警告バナーです。
+    private var conflictBanner: some View {
+        let shape = DesignRadiusTokens.shape(DesignRadiusTokens.md)
+        return Label {
+            Text("settings.adapter.details.assignment_conflict")
+                .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(DesignColorTokens.warningPeakOrange)
+        }
+        .font(DesignTypographyTokens.footnote.weight(.semibold))
+        .padding(DesignSpacingTokens.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(DesignColorTokens.warningPeakOrange.opacity(0.10), in: shape)
+        .overlay {
+            shape.strokeBorder(DesignColorTokens.warningPeakOrange.opacity(0.35), lineWidth: 1)
+        }
+        .accessibilityIdentifier("macos-adapter-assignment-conflict")
+    }
+
+    /// 設定しない・設定するボタンを並べたフッターです。
+    private var footer: some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            Button("settings.adapter.details.decline") {
+                send(.inspectedAdapterDeclined)
+            }
+            .buttonStyle(.bordered)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("macos-adapter-details-decline")
+
+            Spacer(minLength: 0)
+
+            Button("settings.adapter.details.confirm") {
+                send(.inspectedAdapterConfirmed)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(DesignColorTokens.accentCyan)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("macos-adapter-details-confirm")
+        }
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+        .background(DesignColorTokens.backgroundElevated)
     }
 
     /// 1件の接続情報をラベルと省略しない値の行として生成します。
     ///
     /// 責務: 1項目の接続情報を判別可能なラベル付き詳細行として描画します。
-    /// - Parameters:
-    ///   - title: 項目名を表すローカライズキー。
-    ///   - value: システムから取得した完全な値。
-    ///   - monospaced: 値を等幅フォントで表示するかどうか。
+    /// - Parameter item: 表示対象の接続情報項目。
     /// - Returns: 長い識別子を選択して確認できる詳細行。
-    private func detailRow(
-        _ title: LocalizedStringKey,
-        value: String,
-        monospaced: Bool = false
-    ) -> some View {
-        HStack(alignment: .top, spacing: 16 * metrics.scale) {
-            Text(title)
-                .font(.system(size: 10.5 * metrics.scale, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 104 * metrics.scale, alignment: .leading)
+    private func detailRow(_ item: DetailRowItem) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacingTokens.lg) {
+            Text(LocalizedStringKey(item.titleKey))
+                .font(DesignTypographyTokens.footnote.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .frame(width: MacOSAdapterModalMetrics.detailLabelWidth, alignment: .leading)
 
-            Text(value)
-                .font(.system(size: 11 * metrics.scale, design: monospaced ? .monospaced : .default))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if item.monospaced {
+                    Text(item.value)
+                        .designNumericFont(DesignTypographyTokens.footnote.monospaced())
+                } else {
+                    Text(item.value)
+                        .font(DesignTypographyTokens.footnote)
+                }
+            }
+            .foregroundStyle(DesignColorTokens.textPrimary)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 14 * metrics.scale)
-        .padding(.vertical, 11 * metrics.scale)
-        .overlay(alignment: .bottom) {
-            Divider().opacity(0.5)
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+    }
+
+    /// 詳細情報行1件分の表示データです。
+    nonisolated struct DetailRowItem: Identifiable, Equatable, Sendable {
+        /// 行の一意識別子です。
+        let id: String
+        /// 項目名のローカライズキーです。
+        let titleKey: String
+        /// 表示するシステム取得値です。
+        let value: String
+        /// 値を等幅フォントで表示するかどうかです。
+        let monospaced: Bool
+    }
+
+    /// アダプター候補とロケールから表示対象の接続情報行一覧を構築します。
+    ///
+    /// 責務: 必須項目（メーカー/製品名の不明時フォールバック含む）と取得済みの任意項目を順序付き行配列へ変換します。
+    /// - Parameters:
+    ///   - adapter: 詳細表示対象のアダプター候補。
+    ///   - locale: 不明文言および接続方式名の解決に用いるロケール。
+    /// - Returns: 画面および単体テストで参照する詳細情報行の配列。
+    nonisolated static func detailRows(for adapter: DiscoveredAdapter, locale: Locale) -> [DetailRowItem] {
+        let unknown = unknownText(locale: locale)
+        let transport = transportTitle(for: adapter.transportMode, locale: locale)
+        var rows: [DetailRowItem] = [
+            DetailRowItem(id: "transport", titleKey: "settings.adapter.details.transport", value: transport, monospaced: false),
+            DetailRowItem(id: "manufacturer", titleKey: "settings.adapter.details.manufacturer", value: adapter.manufacturerName ?? unknown, monospaced: false),
+            DetailRowItem(id: "product", titleKey: "settings.adapter.details.product", value: adapter.productName ?? unknown, monospaced: false),
+            DetailRowItem(id: "identifier", titleKey: "settings.adapter.details.identifier", value: adapter.systemIdentifier, monospaced: true)
+        ]
+        if let serialNumber = adapter.serialNumber {
+            rows.append(DetailRowItem(id: "serial", titleKey: "settings.adapter.details.serial", value: serialNumber, monospaced: true))
         }
+        if let vendorIdentifier = adapter.vendorIdentifier {
+            rows.append(DetailRowItem(id: "vendor_id", titleKey: "settings.adapter.details.vendor_id", value: vendorIdentifier, monospaced: true))
+        }
+        if let productIdentifier = adapter.productIdentifier {
+            rows.append(DetailRowItem(id: "product_id", titleKey: "settings.adapter.details.product_id", value: productIdentifier, monospaced: true))
+        }
+        return rows
     }
 
     /// アダプター情報が不明な場合の表示文言を指定ロケールで返します。

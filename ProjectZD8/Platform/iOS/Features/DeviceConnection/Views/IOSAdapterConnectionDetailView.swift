@@ -27,38 +27,36 @@ struct IOSAdapterConnectionDetailView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.lg) {
                     VStack(spacing: 0) {
                         ForEach(content.rows) { row in
-                            detailRow(row)
+                            detailRow(row, showsDivider: row.id != content.rows.last?.id)
                         }
                     }
-                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-                    }
+                    .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
 
                     Text(LocalizedStringKey(content.noticeKey))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     if hasAssignmentConflict {
                         Label("settings.adapter.details.assignment_conflict", systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.orange)
+                            .font(DesignTypographyTokens.footnote.weight(.semibold))
+                            .foregroundStyle(DesignColorTokens.warningPeakOrange)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("ios-adapter-assignment-conflict")
                     }
 
                     actionButtons
                 }
-                .padding(18)
+                .padding(DesignSpacingTokens.lg)
             }
+            .background(DesignColorTokens.backgroundGrouped)
             .navigationTitle(LocalizedStringKey(content.titleKey))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .tint(DesignColorTokens.accentCyan)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("ios-adapter-connection-details")
@@ -66,11 +64,12 @@ struct IOSAdapterConnectionDetailView: View {
 
     /// 確定およびキャンセル操作ボタン群です。
     private var actionButtons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: DesignSpacingTokens.sm) {
             Button("settings.adapter.details.confirm") {
                 send(.inspectedAdapterConfirmed)
             }
             .buttonStyle(.borderedProminent)
+            .tint(DesignColorTokens.accentCyan)
             .controlSize(.large)
             .frame(maxWidth: .infinity)
             .accessibilityHint(Text(LocalizedStringKey(content.confirmHintKey)))
@@ -89,25 +88,33 @@ struct IOSAdapterConnectionDetailView: View {
     /// 1件の接続情報を省略しない値の行として生成します。
     ///
     /// 責務: 1項目のBluetooth接続情報を選択可能な値とロケール追従ラベルを持つ詳細行として描画します。
-    /// - Parameter row: 表示する詳細行モデル。
+    /// - Parameters:
+    ///   - row: 表示する詳細行モデル。
+    ///   - showsDivider: 行の下端に1pt区切り線を描画するかどうか。
     /// - Returns: 長い識別子を折り返して選択できる詳細行。
-    private func detailRow(_ row: AdapterConnectionDetailContent.DetailRow) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func detailRow(_ row: AdapterConnectionDetailContent.DetailRow, showsDivider: Bool) -> some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
             Text(LocalizedStringKey(row.titleKey))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.caption.weight(.semibold))
+                .foregroundStyle(DesignColorTokens.textSecondary)
 
             rowValueText(row.value)
-                .font(row.isMonospaced ? .footnote.monospaced() : .body)
+                .font(row.isMonospaced ? DesignTypographyTokens.footnote.monospaced() : DesignTypographyTokens.body)
+                .monospacedDigit()
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+        .frame(maxWidth: .infinity, minHeight: Metrics.rowMinHeight, alignment: .leading)
         .overlay(alignment: .bottom) {
-            Divider().opacity(0.55)
+            if showsDivider {
+                Rectangle()
+                    .fill(DesignColorTokens.separatorSubtle)
+                    .frame(height: Metrics.separatorHeight)
+            }
         }
     }
 
@@ -124,5 +131,13 @@ struct IOSAdapterConnectionDetailView: View {
             Text(LocalizedStringKey(key))
         }
     }
+}
+
+/// `IOSAdapterConnectionDetailView` 固有のレイアウト基準寸法です。
+private enum Metrics {
+    /// 詳細行の最小高さ（pt）です。
+    static let rowMinHeight: CGFloat = 52
+    /// 詳細行間の区切り線の高さ（pt）です。
+    static let separatorHeight: CGFloat = 1
 }
 #endif

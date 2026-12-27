@@ -4,8 +4,6 @@ import ZD8Domain
 
 /// macOS で登録車両の 2 ペイン一覧詳細、OBD 識別確認、編集導線を描画します。
 struct MacOSGarageView: View {
-    /// 親 View から引き継ぐ現在のロケールです。
-    @Environment(\.locale) private var locale
     /// 検索フィールドの入力文字列です。
     @State private var searchQuery = ""
     /// 右詳細ペインで選択表示している車両 ID です。
@@ -24,51 +22,27 @@ struct MacOSGarageView: View {
     let externalSelectedVehicleID: VehicleID?
     /// Garage 内でユーザーが明示的に車両を選択したときに AppShell へ通知するクロージャです。
     let onSelectVehicle: (VehicleID?) -> Void
-    /// 実験的／検証 PID を PID 設定一覧へ表示するかどうかです。
-    let showsExperimentalPIDs: Bool
-    /// 現在接続または走行記録が進行中かどうかです。
-    let isConnectionActive: Bool
-    /// 実験的／検証 PID 表示設定の変更を通知するクロージャです。
-    let changeShowsExperimentalPIDs: (Bool) -> Void
-    /// 独自 PID 探索・数式ラボ・コミュニティ共有のモデルです。未配線時は `nil`。
-    let pidExplorer: PIDExplorerModel?
-    /// セッション Hex ラボで選択できる記録済みセッション一覧です。
-    let availableSessionsForPIDExplorer: [ConnectionSession]
-    /// PID 設定シートを閉じた直後に独自 PID 探索シートを開く保留フラグです。
-    @State private var pendingPIDExplorerOpen = false
-    /// 独自 PID 探索・数式ラボシートの表示状態です。
-    @State private var isPIDExplorerPresented = false
 
-    /// 車両管理状態と外部車両選択同期・PID 設定連携を受け取って macOS Garage 画面を生成します。
+    /// 車両管理状態と外部車両選択同期を受け取って macOS Garage 画面を生成します。
     ///
-    /// 責務: 必須依存、全体解析ハブ遷移、AppShell との双方向選択同期および PID 設定・独自 PID 探索用補助引数を初期化します。
+    /// 責務: 必須依存、全体解析ハブ遷移および AppShell との双方向選択同期を初期化します。
     init(
         state: VehicleManagementState,
         send: @escaping (VehicleManagementAction) -> Void,
         onOpenAnalysisHub: @escaping (VehicleID) -> Void,
         externalSelectedVehicleID: VehicleID? = nil,
-        onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in },
-        showsExperimentalPIDs: Bool = false,
-        isConnectionActive: Bool = false,
-        changeShowsExperimentalPIDs: @escaping (Bool) -> Void = { _ in },
-        pidExplorer: PIDExplorerModel? = nil,
-        availableSessionsForPIDExplorer: [ConnectionSession] = []
+        onSelectVehicle: @escaping (VehicleID?) -> Void = { _ in }
     ) {
         self.state = state
         self.send = send
         self.onOpenAnalysisHub = onOpenAnalysisHub
         self.externalSelectedVehicleID = externalSelectedVehicleID
         self.onSelectVehicle = onSelectVehicle
-        self.showsExperimentalPIDs = showsExperimentalPIDs
-        self.isConnectionActive = isConnectionActive
-        self.changeShowsExperimentalPIDs = changeShowsExperimentalPIDs
-        self.pidExplorer = pidExplorer
-        self.availableSessionsForPIDExplorer = availableSessionsForPIDExplorer
     }
 
     /// 車両管理状態に応じて識別確認・編集・2 ペイン一覧詳細を切り替えます。
     ///
-    /// 責務: 2 ペイン選択状態同期、階層ナビゲーション、統合ツールバーアクション、PID 設定シート、削除確認を統括します。
+    /// 責務: 2 ペイン選択状態同期、階層ナビゲーション、統合ツールバーアクション、削除確認を統括します。
     var body: some View {
         let filtered = MacOSGarageSelectionState.filteredVehicles(in: state.vehicles, query: searchQuery)
         let selected = MacOSGarageSelectionState.resolvedSelectedVehicle(in: filtered, selectedID: selectedVehicleID)
@@ -111,12 +85,6 @@ struct MacOSGarageView: View {
         }
         .onChange(of: externalSelectedVehicleID) { _, newID in
             adoptExternalSelection(newID)
-        }
-        .sheet(isPresented: pidSettingsBinding, onDismiss: presentPendingPIDExplorerIfNeeded) {
-            pidSettingsSheet
-        }
-        .sheet(isPresented: $isPIDExplorerPresented) {
-            pidExplorerSheet
         }
         .alert(
             "garage.delete.title",
@@ -244,117 +212,6 @@ struct MacOSGarageView: View {
             editorFailureKey: state.editorFailureKey,
             send: send
         )
-    }
-
-    /// PID 設定シートの表示バインディングです。
-    private var pidSettingsBinding: Binding<Bool> {
-        Binding(
-            get: { state.pidSettingsVehicleID != nil },
-            set: { if !$0 { send(.pidSettingsClosed) } }
-        )
-    }
-
-    /// 現在 PID 設定シートを開いている対象車両の実験的 PID 収集フラグです。
-    private var collectsExperimentalPIDsForActiveSheet: Bool {
-        state.vehicles
-            .first(where: { $0.id == state.pidSettingsVehicleID })?
-            .collectsExperimentalPIDs ?? false
-    }
-
-    /// 現在表示中の PID 設定シート本体を構築します。
-    private var pidSettingsSheet: some View {
-        MacOSVehiclePIDSettingsView(
-            items: state.pidSelectionItems,
-            send: send,
-            vehicleID: state.pidSettingsVehicleID,
-            metricPreferences: state.metricPreferenceMap,
-            isReprobingPIDs: state.isReprobingPIDs,
-            pidReprobeErrorKey: state.pidReprobeErrorKey,
-            pidReprobeNoticeKey: state.pidReprobeNoticeKey,
-            showsExperimentalPIDs: showsExperimentalPIDs,
-            collectsExperimentalPIDs: collectsExperimentalPIDsForActiveSheet,
-            isConnectionActive: isConnectionActive,
-            changeShowsExperimentalPIDs: changeShowsExperimentalPIDs,
-            onExperimentalCollectionChanged: handleExperimentalCollectionChange,
-            onOpenPIDExplorer: pidExplorer.map { explorer in
-                { openPIDExplorer(using: explorer) }
-            }
-        )
-        .environment(\.locale, locale)
-    }
-
-    /// 独自 PID 探索・数式ラボ（Screen #28）シート本体を構築します。
-    @ViewBuilder
-    private var pidExplorerSheet: some View {
-        if let pidExplorer {
-            MacOSPIDExplorerView(
-                state: pidExplorer.state,
-                availableSessions: availableSessionsForPIDExplorer,
-                onClose: { isPIDExplorerPresented = false },
-                send: pidExplorer.send
-            )
-            .frame(
-                minWidth: MacOSVehicleManagementMetrics.pidExplorerSheetMinWidth,
-                idealWidth: MacOSVehicleManagementMetrics.pidExplorerSheetIdealWidth,
-                maxWidth: MacOSVehicleManagementMetrics.pidExplorerSheetMaxWidth,
-                minHeight: MacOSVehicleManagementMetrics.pidExplorerSheetMinHeight,
-                idealHeight: MacOSVehicleManagementMetrics.pidExplorerSheetIdealHeight,
-                maxHeight: MacOSVehicleManagementMetrics.pidExplorerSheetMaxHeight
-            )
-            .environment(\.locale, locale)
-        }
-    }
-
-    /// 対象車両のコンテキストを同期した上で独自 PID 探索・数式ラボシートを開きます。
-    ///
-    /// 責務: 表示対象車両の車両 ID・型式を `PIDExplorerModel` へ通知し、PID 設定シート閉鎖後に探索シートを表示します。
-    private func openPIDExplorer(using explorer: PIDExplorerModel) {
-        let targetVehicleID = state.pidSettingsVehicleID ?? selectedVehicleID
-        let targetVehicle = targetVehicleID.flatMap { id in
-            state.vehicles.first(where: { $0.id == id })
-        }
-        let modelCode = targetVehicle.flatMap(GaragePresentationContent.displayModelCode(for:))
-            ?? targetVehicleID.flatMap { state.specialPIDModelCodeByVehicleID[$0] }
-        explorer.send(.vehicleContextChanged(
-            vehicleID: targetVehicleID,
-            modelCode: modelCode
-        ))
-        if state.pidSettingsVehicleID != nil {
-            pendingPIDExplorerOpen = true
-            send(.pidSettingsClosed)
-        } else {
-            isPIDExplorerPresented = true
-        }
-    }
-
-    /// PID 設定シートの閉鎖完了後に保留中の独自 PID 探索シートを表示します。
-    ///
-    /// 責務: macOS で連続シート表示の競合を避けるため、閉鎖完了時に遅延表示を実行します。
-    private func presentPendingPIDExplorerIfNeeded() {
-        guard pendingPIDExplorerOpen else { return }
-        pendingPIDExplorerOpen = false
-        isPIDExplorerPresented = true
-    }
-
-    /// PID 設定シートから実験的 PID 収集モードの切替を Application へ送出します。
-    ///
-    /// 責務: 対象車両が特定できている場合のみ `experimentalCollectionUpdated` を送出し、未特定時は `VehicleAnalysisPreferencesUpdateError.vehicleNotFound` を返します。
-    /// - Parameters:
-    ///   - isEnabled: 探索・収集モードを有効にする場合は `true`。
-    ///   - completion: 永続化結果を受け取る完了コールバック。
-    private func handleExperimentalCollectionChange(
-        isEnabled: Bool,
-        completion: @escaping @MainActor (Result<VehicleProfile, any Error>) -> Void
-    ) {
-        guard let vehicleID = state.pidSettingsVehicleID else {
-            completion(.failure(VehicleAnalysisPreferencesUpdateError.vehicleNotFound))
-            return
-        }
-        send(.experimentalCollectionUpdated(
-            vehicleID: vehicleID,
-            isEnabled: isEnabled,
-            completion: completion
-        ))
     }
 
     /// 削除確認アラートの表示バインディングです。

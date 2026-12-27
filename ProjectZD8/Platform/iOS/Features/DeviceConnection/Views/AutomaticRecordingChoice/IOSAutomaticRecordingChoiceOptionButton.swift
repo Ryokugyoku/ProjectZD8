@@ -16,40 +16,37 @@ struct IOSAutomaticRecordingChoiceOptionButton: View {
             HStack(alignment: .center, spacing: IOSAutomaticRecordingChoiceMetrics.optionContentSpacing) {
                 Image(systemName: choice.systemImageName)
                     .font(.system(size: IOSAutomaticRecordingChoiceMetrics.optionIconFontSize, weight: .semibold))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(DesignColorTokens.accentCyan)
                     .frame(
                         width: IOSAutomaticRecordingChoiceMetrics.optionIconSize,
                         height: IOSAutomaticRecordingChoiceMetrics.optionIconSize
                     )
-                    .background(Color.accentColor.opacity(IOSAutomaticRecordingChoiceMetrics.optionIconFillOpacity), in: Circle())
+                    .background(
+                        DesignColorTokens.accentCyan.opacity(IOSAutomaticRecordingChoiceMetrics.optionIconFillOpacity),
+                        in: Circle()
+                    )
                     .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: IOSAutomaticRecordingChoiceMetrics.optionTextSpacing) {
                     Text(LocalizedStringKey(choice.titleKey))
-                        .font(.system(.headline, design: .rounded, weight: .bold))
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text(LocalizedStringKey(choice.descriptionKey))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.footnote)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: IOSAutomaticRecordingChoiceMetrics.optionSpacerMinLength)
 
                 Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(.tertiary)
+                    .font(DesignTypographyTokens.caption.weight(.bold))
+                    .foregroundStyle(DesignColorTokens.textTertiary)
                     .accessibilityHidden(true)
             }
             .padding(IOSAutomaticRecordingChoiceMetrics.optionPadding)
             .frame(maxWidth: .infinity, minHeight: IOSAutomaticRecordingChoiceMetrics.optionMinHeight, alignment: .leading)
-            .background(
-                .regularMaterial,
-                in: RoundedRectangle(cornerRadius: IOSAutomaticRecordingChoiceMetrics.optionCornerRadius, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: IOSAutomaticRecordingChoiceMetrics.optionCornerRadius, style: .continuous)
-                    .stroke(Color.accentColor.opacity(IOSAutomaticRecordingChoiceMetrics.optionStrokeOpacity), lineWidth: 1)
-            }
+            .designSurface(.contentCard(cornerRadius: IOSAutomaticRecordingChoiceMetrics.optionCornerRadius))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

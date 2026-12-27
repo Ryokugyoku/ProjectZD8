@@ -67,26 +67,29 @@ struct IOSVehiclePIDSettingsLoadSection: View {
         }
     }
 
-    /// 総有効件数・高頻度（`.high`）件数・裏収集中の実験 PID 件数を実数のみで表示します。
+    /// 総有効件数・高頻度（`.high`）件数・裏収集中の実験 PID 件数を自動折り返しで表示します。
     private var loadMetricsGrid: some View {
-        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
-            HStack(spacing: DesignSpacingTokens.sm) {
-                metricPill(
-                    key: "garage.pid_settings.load.total \(loadIndicator.totalEnabledCount)",
-                    tint: DesignColorTokens.accentCyan
-                )
-                metricPill(
-                    key: "garage.pid_settings.load.high_frequency \(loadIndicator.highFrequencyEnabledCount)",
-                    tint: loadIndicator.isElevatedLoad
-                        ? DesignColorTokens.warningPeakOrange
-                        : DesignColorTokens.textSecondary
-                )
-            }
+        DesignFlowLayout(
+            horizontalSpacing: DesignSpacingTokens.sm,
+            verticalSpacing: DesignSpacingTokens.xs,
+            alignment: .center
+        ) {
+            metricPill(
+                key: "garage.pid_settings.load.total \(loadIndicator.totalEnabledCount)",
+                tint: DesignColorTokens.accentCyan
+            )
+            metricPill(
+                key: "garage.pid_settings.load.high_frequency \(loadIndicator.highFrequencyEnabledCount)",
+                tint: loadIndicator.isElevatedLoad
+                    ? DesignColorTokens.warningPeakOrange
+                    : DesignColorTokens.textSecondary
+            )
             metricPill(
                 key: "garage.pid_settings.load.background_experimental \(loadIndicator.backgroundExperimentalEnabledCount)",
                 tint: DesignColorTokens.textSecondary
             )
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, DesignSpacingTokens.xs)
         .accessibilityIdentifier("ios-pid-load-indicator")
     }
@@ -98,6 +101,8 @@ struct IOSVehiclePIDSettingsLoadSection: View {
         Text(key)
             .designNumericFont(DesignTypographyTokens.caption.weight(.semibold))
             .foregroundStyle(tint)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, DesignSpacingTokens.sm)
             .padding(.vertical, DesignSpacingTokens.xs)
             .background(tint.opacity(0.12), in: Capsule(style: DesignRadiusTokens.cornerStyle))
@@ -118,14 +123,15 @@ struct IOSVehiclePIDSettingsLoadSection: View {
         .accessibilityIdentifier("ios-pid-load-elevated-warning")
     }
 
-    /// 収集状態によるセグメント絞り込みピッカーです。
+    /// 収集状態による絞り込みピッカーです。狭幅・多言語・大文字環境でも省略されないメニュー表示で提供します。
     private var filterPicker: some View {
         Picker("garage.pid_settings.filter", selection: $filter) {
             ForEach(VehiclePIDSelectionContent.FilterOption.allCases) { option in
                 Text(LocalizedStringKey(option.titleKey)).tag(option)
             }
         }
-        .pickerStyle(.segmented)
+        .pickerStyle(.menu)
+        .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("ios-pid-filter-picker")
     }
 
@@ -141,6 +147,7 @@ struct IOSVehiclePIDSettingsLoadSection: View {
                 Text("garage.pid_settings.experimental_toggle.title")
                     .font(DesignTypographyTokens.subheadline.weight(.medium))
                     .foregroundStyle(DesignColorTokens.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("garage.pid_settings.experimental_toggle.note")
                     .font(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
@@ -174,6 +181,7 @@ struct IOSVehiclePIDSettingsLoadSection: View {
             Text("garage.pid_settings.collection_mode.title")
                 .font(DesignTypographyTokens.subheadline.weight(.medium))
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if isSavingCollectionMode {
                 ProgressView()
@@ -184,7 +192,7 @@ struct IOSVehiclePIDSettingsLoadSection: View {
         }
     }
 
-    /// 通常走行モード（`false`）と探索・収集モード（`true`）を切り替えるセグメントピッカーです。
+    /// 通常走行モード（`false`）と探索・収集モード（`true`）を切り替えるメニューピッカーです。
     private var collectionModePicker: some View {
         Picker(
             "garage.pid_settings.collection_mode.title",
@@ -197,7 +205,7 @@ struct IOSVehiclePIDSettingsLoadSection: View {
             Text("garage.pid_settings.collection_mode.explore").tag(true)
         }
         .labelsHidden()
-        .pickerStyle(.segmented)
+        .pickerStyle(.menu)
         .tint(DesignColorTokens.accentCyan)
         .disabled(isSavingCollectionMode)
         .accessibilityIdentifier("ios-pid-collection-mode-picker")

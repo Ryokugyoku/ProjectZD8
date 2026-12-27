@@ -180,12 +180,7 @@ struct MacOSDestinationView: View {
                 send: sendVehicleManagementAction,
                 onOpenAnalysisHub: openAnalysisHub,
                 externalSelectedVehicleID: selectedVehicleID,
-                onSelectVehicle: onSelectVehicle,
-                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
-                isConnectionActive: liveTelemetryState.isConnectionActive,
-                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) },
-                pidExplorer: pidExplorer,
-                availableSessionsForPIDExplorer: connectionHistoryState.sessions
+                onSelectVehicle: onSelectVehicle
             )
         case .settings:
             settingsContent

@@ -21,17 +21,24 @@ struct IOSVehiclePIDSettingsSingleRow: View {
                 titleLine
                 metadataLine
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .tint(DesignColorTokens.accentCyan)
         .accessibilityIdentifier("ios-pid-\(item.id.service)-\(item.id.pid)")
     }
 
-    /// 項目名と実験的／高頻度バッジの行です。
+    /// 項目名と実験的バッジの折り返し可能な行です。
     private var titleLine: some View {
-        HStack(spacing: DesignSpacingTokens.xs) {
+        DesignFlowLayout(
+            horizontalSpacing: DesignSpacingTokens.xs,
+            verticalSpacing: DesignSpacingTokens.xs,
+            alignment: .center
+        ) {
             Text(item.nameKey.map { LocalizedStringKey($0) } ?? "garage.pid_settings.unconfirmed")
                 .font(DesignTypographyTokens.body.weight(.medium))
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             if item.verificationStatus == .experimental {
                 DesignStatusCapsuleBadge(
                     titleKey: "garage.pid_settings.badge.experimental",
@@ -42,12 +49,17 @@ struct IOSVehiclePIDSettingsSingleRow: View {
         }
     }
 
-    /// 16 進識別子・収集状態・高頻度タグ・車種専用バッジの補助行です。
+    /// 16 進識別子・収集状態・高頻度タグ・車種専用バッジの折り返し可能な補助行です。
     private var metadataLine: some View {
-        HStack(spacing: DesignSpacingTokens.sm) {
+        DesignFlowLayout(
+            horizontalSpacing: DesignSpacingTokens.sm,
+            verticalSpacing: DesignSpacingTokens.xs,
+            alignment: .center
+        ) {
             Text(VehiclePIDSelectionContent.servicePIDText(item.id))
                 .designNumericFont(DesignTypographyTokens.caption.monospaced().weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(item.isEnabled ? "garage.pid_settings.collecting" : "garage.pid_settings.paused")
                 .font(DesignTypographyTokens.caption.weight(.semibold))
                 .foregroundStyle(
@@ -55,6 +67,7 @@ struct IOSVehiclePIDSettingsSingleRow: View {
                         ? DesignColorTokens.connectedGreen
                         : DesignColorTokens.textSecondary
                 )
+                .fixedSize(horizontal: false, vertical: true)
             if item.pollingTier == .high {
                 DesignStatusCapsuleBadge(
                     titleKey: "garage.pid_settings.badge.high_frequency",
@@ -63,9 +76,7 @@ struct IOSVehiclePIDSettingsSingleRow: View {
                 )
             }
             if let modelCode = item.vehicleModelCode {
-                VehicleModelBadge(modelCode: modelCode)
-                    .scaleEffect(0.72)
-                    .frame(width: 28, height: 28)
+                VehicleModelBadge(modelCode: modelCode, size: 28)
             }
         }
     }

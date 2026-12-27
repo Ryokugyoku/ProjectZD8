@@ -226,6 +226,19 @@ struct MacOSAppShellView: View {
                 onMaintenanceSyncOpportunity: syncMaintenanceSelectionIfAllowed
             )
         )
+        .modifier(
+            MacOSAppShellSheetPresentation(
+                vehicleManagementModel: vehicleManagementModel,
+                accountSettingsModel: accountSettingsModel,
+                liveTelemetryModel: liveTelemetryModel,
+                connectionHistoryModel: connectionHistoryModel,
+                pidExplorerModel: pidExplorerModel,
+                selectedVehicleID: selectedVehicleID,
+                accountDeletionPhase: accountDeletionPhase,
+                localeIdentifier: accountSettingsModel.settings.language.localeIdentifier,
+                appearance: accountSettingsModel.settings.appearance
+            )
+        )
     }
 
     /// 接続中セッションから確定している車両 ID です（`connectionVehicle` ではなく進行中セッションのみを参照します）。
@@ -391,15 +404,18 @@ struct MacOSAppShellView: View {
         selectedDestination = .analysis
     }
 
-    /// 履歴詳細からの導線経由で対象車両を選択し、Garage 画面へ遷移して PID 設定シートを開きます。
+    /// 履歴詳細からの導線経由で現在の画面を維持したまま対象車両の PID 設定シートを開きます。
     ///
-    /// 責務: 対象車両を選択・Garage 画面へ遷移した上で、PID 設定要求アクションを送出します。
+    /// 責務: アカウント削除中でないこと、および対象車両が実在することを検証した上で PID 設定要求アクションを送出します。
     /// - Parameter vehicleID: PID 設定を見直す登録車両の ID。
     private func openVehiclePIDSettings(for vehicleID: VehicleID) {
-        guard accountDeletionPhase == .idle else { return }
-        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
-        selectVehicleFromWorkspace(vehicleID)
-        selectedDestination = .garage
+        guard MacOSPIDSettingsExplorerSheetTransition.canOpenPIDSettings(
+            vehicleID: vehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            accountDeletionPhase: accountDeletionPhase
+        ) else {
+            return
+        }
         vehicleManagementModel.send(.pidSettingsRequested(vehicleID))
     }
 

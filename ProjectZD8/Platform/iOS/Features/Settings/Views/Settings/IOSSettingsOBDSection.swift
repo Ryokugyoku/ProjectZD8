@@ -75,7 +75,7 @@ struct IOSSettingsOBDSection: View {
     /// 車両検知時の記録開始行です。
     private var automaticRecordingRow: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
-            HStack(spacing: DesignSpacingTokens.md) {
+            HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
                 IOSSettingsIconBadge(
                     systemImage: "dot.radiowaves.left.and.right",
                     backgroundColor: DesignColorTokens.destructiveRed
@@ -85,9 +85,11 @@ struct IOSSettingsOBDSection: View {
                     Text(LocalizedStringKey(AutomaticRecordingSettingsSection.titleKey))
                         .font(DesignTypographyTokens.body)
                         .foregroundStyle(DesignColorTokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(LocalizedStringKey(AutomaticRecordingSettingsSection.descriptionKey))
                         .font(DesignTypographyTokens.caption)
                         .foregroundStyle(DesignColorTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -116,16 +118,18 @@ struct IOSSettingsOBDSection: View {
                     set: { toggleRouteRecording($0) }
                 )
             ) {
-                HStack(spacing: DesignSpacingTokens.md) {
+                HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
                     IOSSettingsIconBadge(systemImage: "location.fill", backgroundColor: DesignColorTokens.accentCyan)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(LocalizedStringKey(RouteRecordingSettingsSection.toggleKey))
                             .font(DesignTypographyTokens.body)
                             .foregroundStyle(DesignColorTokens.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(LocalizedStringKey(RouteRecordingSettingsSection.descriptionKey))
                             .font(DesignTypographyTokens.caption)
                             .foregroundStyle(DesignColorTokens.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -142,7 +146,7 @@ struct IOSSettingsOBDSection: View {
     /// エンジン停止判定行です。
     private var vehicleOffRow: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
-            HStack(spacing: DesignSpacingTokens.md) {
+            HStack(alignment: .top, spacing: DesignSpacingTokens.md) {
                 IOSSettingsIconBadge(
                     systemImage: "engine.combustion",
                     backgroundColor: DesignColorTokens.warningPeakOrange
@@ -152,30 +156,45 @@ struct IOSSettingsOBDSection: View {
                     Text(LocalizedStringKey(VehicleOffDetectionSettingsSection.titleKey))
                         .font(DesignTypographyTokens.body)
                         .foregroundStyle(DesignColorTokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(LocalizedStringKey(VehicleOffDetectionSettingsSection.descriptionKey))
                         .font(DesignTypographyTokens.caption)
                         .foregroundStyle(DesignColorTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            Picker(
-                LocalizedStringKey(VehicleOffDetectionSettingsSection.titleKey),
-                selection: Binding(
-                    get: { vehicleOffSection.selectedDelay },
-                    set: { selectVehicleOffDelay($0) }
-                )
-            ) {
-                ForEach(vehicleOffSection.choices) { delay in
-                    Text(LocalizedStringKey(VehicleOffDetectionSettingsSection.titleKey(for: delay))).tag(delay)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("ios-settings-vehicle-off-delay")
+            vehicleOffDelayPicker
         }
         .padding(.vertical, DesignSpacingTokens.xs)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-settings-vehicle-off")
+    }
+
+    /// エンジン停止判定の待機時間をメニューで選択するピッカーです。
+    private var vehicleOffDelayPicker: some View {
+        Picker(
+            LocalizedStringKey(VehicleOffDetectionSettingsSection.titleKey),
+            selection: Binding(
+                get: { vehicleOffSection.selectedDelay },
+                set: { selectVehicleOffDelay($0) }
+            )
+        ) {
+            ForEach(vehicleOffSection.choices) { delay in
+                Text(LocalizedStringKey(VehicleOffDetectionSettingsSection.titleKey(for: delay))).tag(delay)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .tint(DesignColorTokens.accentCyan)
+        .padding(.horizontal, DesignSpacingTokens.sm)
+        .padding(.vertical, DesignSpacingTokens.xs)
+        .background(DesignColorTokens.backgroundSecondary, in: DesignRadiusTokens.shape(DesignRadiusTokens.md))
+        .overlay {
+            DesignRadiusTokens.shape(DesignRadiusTokens.md)
+                .stroke(DesignColorTokens.separatorSubtle, lineWidth: 1)
+        }
+        .accessibilityIdentifier("ios-settings-vehicle-off-delay")
     }
 
     /// アプリスイッチャー終了時の案内表示です。

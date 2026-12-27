@@ -4,44 +4,42 @@ import CoreGraphics
 /// iOSの記録開始方法の選択画面に使う表示寸法です。
 enum IOSAutomaticRecordingChoiceMetrics {
     /// 画面要素の縦方向の間隔です。
-    static let sectionSpacing: CGFloat = 24
+    static let sectionSpacing: CGFloat = DesignSpacingTokens.xl
     /// 選択肢どうしの間隔です。
-    static let optionSpacing: CGFloat = 12
+    static let optionSpacing: CGFloat = DesignSpacingTokens.md
     /// 画面左右の余白です。
-    static let horizontalPadding: CGFloat = 20
+    static let horizontalPadding: CGFloat = DesignSpacingTokens.lg
     /// 画面上端の余白です。
-    static let topPadding: CGFloat = 32
+    static let topPadding: CGFloat = DesignSpacingTokens.xl
     /// 画面下端の余白です。
-    static let bottomPadding: CGFloat = 28
+    static let bottomPadding: CGFloat = DesignSpacingTokens.xl
+    /// 見出しのアイコン・タイトル・説明の間隔です。
+    static let headingSpacing: CGFloat = DesignSpacingTokens.md
     /// 見出しアイコン枠の一辺です。
-    static let heroIconSize: CGFloat = 72
+    static let heroIconSize: CGFloat = 68
     /// 見出しアイコン枠の角丸半径です。
-    static let heroIconCornerRadius: CGFloat = 22
+    static let heroIconCornerRadius: CGFloat = DesignRadiusTokens.lg
+    /// 見出しアイコンの大きさです。
+    static let heroIconFontSize: CGFloat = 28
+    /// 見出しアイコン枠の背景の不透明度です。
+    static let heroIconFillOpacity: Double = 0.12
     /// 選択肢ボタンの内側の余白です。
-    static let optionPadding: CGFloat = 16
+    static let optionPadding: CGFloat = DesignSpacingTokens.lg
     /// 選択肢ボタンの角丸半径です。
-    static let optionCornerRadius: CGFloat = 20
+    static let optionCornerRadius: CGFloat = DesignRadiusTokens.lg
     /// 選択肢ボタン内のアイコン枠の一辺です。
     static let optionIconSize: CGFloat = 44
     /// 選択肢ボタンの最小の高さです。
-    static let optionMinHeight: CGFloat = 76
-    /// 見出しのアイコン・タイトル・説明の間隔です。
-    static let headingSpacing: CGFloat = 14
-    /// 見出しアイコンの大きさです。
-    static let heroIconFontSize: CGFloat = 30
-    /// 見出しアイコン枠の背景の不透明度です。
-    static let heroIconFillOpacity: Double = 0.13
+    static let optionMinHeight: CGFloat = 72
     /// 選択肢ボタン内のアイコンと文言の間隔です。
-    static let optionContentSpacing: CGFloat = 14
+    static let optionContentSpacing: CGFloat = DesignSpacingTokens.md
     /// 選択肢ボタンのアイコンの大きさです。
-    static let optionIconFontSize: CGFloat = 19
+    static let optionIconFontSize: CGFloat = 18
     /// 選択肢ボタンのアイコン枠の背景の不透明度です。
     static let optionIconFillOpacity: Double = 0.12
     /// 選択肢ボタンの名称と説明の間隔です。
-    static let optionTextSpacing: CGFloat = 4
+    static let optionTextSpacing: CGFloat = DesignSpacingTokens.xs
     /// 選択肢ボタンの矢印の前に空ける最小の幅です。
-    static let optionSpacerMinLength: CGFloat = 4
-    /// 選択肢ボタンの枠線の不透明度です。
-    static let optionStrokeOpacity: Double = 0.18
+    static let optionSpacerMinLength: CGFloat = DesignSpacingTokens.xs
 }
 #endif

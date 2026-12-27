@@ -52,29 +52,34 @@ struct IOSGarageVehicleCard: View {
                         .font(DesignTypographyTokens.footnote)
                         .foregroundStyle(DesignColorTokens.textSecondary)
                         .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let modelCode {
                     modelCodeBadge(modelCode)
                 }
-                metadataRow
+                identifierRow
+                activityRow
                 extraActivityRow
                 if let inspectionPresentation {
                     IOSVehicleInspectionBadge(presentation: inspectionPresentation)
                         .padding(.top, 2)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     /// 車両型式コードを等幅テキストで控えめに表示するバッジです。
     private func modelCodeBadge(_ modelCode: String) -> some View {
-        HStack(spacing: DesignSpacingTokens.xs) {
+        DesignFlowLayout(horizontalSpacing: DesignSpacingTokens.xs, verticalSpacing: 2) {
             Text("garage.field.model_code")
                 .font(DesignTypographyTokens.caption)
                 .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: modelCode)
                 .designNumericFont(DesignTypographyTokens.caption.monospaced().weight(.semibold))
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, DesignSpacingTokens.sm)
         .padding(.vertical, 2)
@@ -83,19 +88,43 @@ struct IOSGarageVehicleCard: View {
     }
 
     /// 車両名、接続状態バッジ、車種専用型式バッジを配置する見出し行です。
+    @ViewBuilder
     private var titleRow: some View {
-        HStack(alignment: .top, spacing: DesignSpacingTokens.sm) {
+        if activity.isConnected || specialModelCode != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: DesignSpacingTokens.sm) {
+                    titleText
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    titleBadges
+                }
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
+                    titleText
+                        .font(DesignTypographyTokens.cardTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    titleBadges
+                }
+            }
+        } else {
             titleText
                 .font(DesignTypographyTokens.cardTitle)
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// 見出し行に添える接続中バッジと車種専用型式バッジ群です。
+    private var titleBadges: some View {
+        DesignFlowLayout(horizontalSpacing: DesignSpacingTokens.sm, verticalSpacing: DesignSpacingTokens.xs) {
             if activity.isConnected {
                 connectedBadge
             }
             if let specialModelCode {
-                VehicleModelBadge(modelCode: specialModelCode)
-                    .scaleEffect(0.74)
-                    .frame(width: 28, height: 28)
+                VehicleModelBadge(modelCode: specialModelCode, size: 28)
             }
         }
     }
@@ -118,31 +147,34 @@ struct IOSGarageVehicleCard: View {
                 .frame(width: 6, height: 6)
             Text("garage.connection.active")
                 .font(DesignTypographyTokens.caption.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(.white)
         .padding(.horizontal, DesignSpacingTokens.sm)
         .padding(.vertical, DesignSpacingTokens.xs)
         .background(DesignColorTokens.connectedGreen, in: Capsule(style: DesignRadiusTokens.cornerStyle))
-        .fixedSize()
     }
 
-    /// 識別子とログ件数・累積時間のメタ情報行です。
-    private var metadataRow: some View {
-        HStack(spacing: DesignSpacingTokens.sm) {
-            Text(GaragePresentationContent.displayIdentifierText(for: vehicle))
-                .designNumericFont(DesignTypographyTokens.caption.monospaced())
-                .foregroundStyle(DesignColorTokens.textSecondary)
-                .lineLimit(1)
-            Text("•")
-                .font(DesignTypographyTokens.caption)
-                .foregroundStyle(DesignColorTokens.textTertiary)
+    /// VIN等の識別子を単独行で折り返し可能に表示する行です。
+    private var identifierRow: some View {
+        Text(GaragePresentationContent.displayIdentifierText(for: vehicle))
+            .designNumericFont(DesignTypographyTokens.caption.monospaced())
+            .foregroundStyle(DesignColorTokens.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// ログ件数・累積時間のメタ情報行です。
+    private var activityRow: some View {
+        DesignFlowLayout(horizontalSpacing: DesignSpacingTokens.md, verticalSpacing: DesignSpacingTokens.xs) {
             Text("garage.activity.session_count_unit \(activity.sessionCount)")
                 .designNumericFont(DesignTypographyTokens.caption.weight(.medium))
                 .foregroundStyle(DesignColorTokens.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
             if activity.totalRecordedDuration > 0 {
                 Text(GaragePresentationContent.durationText(activity.totalRecordedDuration, locale: locale))
                     .designNumericFont(DesignTypographyTokens.caption)
                     .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -151,13 +183,14 @@ struct IOSGarageVehicleCard: View {
     @ViewBuilder
     private var extraActivityRow: some View {
         if activity.latestOdometerKilometers != nil || activity.lastLoggedAt != nil {
-            HStack(spacing: DesignSpacingTokens.md) {
+            DesignFlowLayout(horizontalSpacing: DesignSpacingTokens.md, verticalSpacing: DesignSpacingTokens.xs) {
                 if let odometer = activity.latestOdometerKilometers {
                     HStack(spacing: DesignSpacingTokens.xs) {
                         Image(systemName: "gauge.with.dots.needle.67percent")
                             .foregroundStyle(DesignColorTokens.accentCyan)
                         Text(odometer, format: .number.precision(.fractionLength(0...1)).locale(locale))
                             .designNumericFont(DesignTypographyTokens.caption.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
                         Text("km")
                             .font(DesignTypographyTokens.caption)
                             .foregroundStyle(DesignColorTokens.textSecondary)
@@ -170,6 +203,7 @@ struct IOSGarageVehicleCard: View {
                         Text(lastLoggedAt, format: .dateTime.month().day().hour().minute().locale(locale))
                             .designNumericFont(DesignTypographyTokens.caption)
                             .foregroundStyle(DesignColorTokens.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }

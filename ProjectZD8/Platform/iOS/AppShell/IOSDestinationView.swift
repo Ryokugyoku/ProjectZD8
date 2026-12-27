@@ -200,11 +200,6 @@ struct IOSDestinationView: View {
                 state: vehicleManagementState,
                 send: sendVehicleManagementAction,
                 onOpenAnalysisHub: openAnalysisHub,
-                showsExperimentalPIDs: accountSettings.showsExperimentalPIDs,
-                isConnectionActive: liveTelemetryState.isConnectionActive,
-                changeShowsExperimentalPIDs: { sendAccountSettingsAction(.showsExperimentalPIDsChanged($0)) },
-                pidExplorer: pidExplorer,
-                availableSessions: connectionHistoryState.sessions,
                 warningHeader: {
                     warningHeaderContent
                 }

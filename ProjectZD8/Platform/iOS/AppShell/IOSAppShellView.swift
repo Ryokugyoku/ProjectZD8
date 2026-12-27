@@ -236,17 +236,24 @@ struct IOSAppShellView: View {
             syncMaintenanceSelectionIfAllowed()
             analysisWorkspaceModel.syncVehicleSelection(newValue, refreshIfLoaded: false)
         }
-        .sheet(isPresented: Binding(
-            get: { settingsModel.state.isSettingsPresented },
-            set: { if !$0 { settingsModel.send(.settingsDismissed) } }
-        )) {
-            settingsSheetContent
-        }
         .modifier(
             IOSAppShellSheetPresentation(
                 vehicleUnknownSessionModel: vehicleUnknownSessionModel,
                 vehicleManagementModel: vehicleManagementModel,
                 automaticRecordingModel: automaticRecordingModel,
+                accountSettingsModel: accountSettingsModel,
+                settingsModel: settingsModel,
+                liveTelemetryModel: liveTelemetryModel,
+                supervisionState: supervisionState,
+                linkState: linkState,
+                connectionHistoryModel: connectionHistoryModel,
+                routeRecordingSettingsModel: routeRecordingSettingsModel,
+                vehicleOffDelayModel: vehicleOffDelayModel,
+                roadRegulationSettingsModel: roadRegulationSettingsModel,
+                accountDeletionPhase: accountDeletionPhase,
+                accountDeletionFailure: accountDeletionFailure,
+                sendAuthenticationAction: sendAuthenticationAction,
+                pidExplorerModel: pidExplorerModel,
                 localeIdentifier: accountSettingsModel.settings.language.localeIdentifier,
                 appearance: accountSettingsModel.settings.appearance
             )
@@ -256,53 +263,6 @@ struct IOSAppShellView: View {
     /// 接続中セッションから確定している車両 ID です。
     private var activeConnectionVehicleID: VehicleID? {
         connectionSessionLifecycleModel.activeSession?.vehicle?.id
-    }
-
-    /// 歯車ボタンおよびアダプター設定誘導から開く設定シートです。
-    @ViewBuilder
-    private var settingsSheetContent: some View {
-        let baseSheet = NavigationStack {
-            IOSSettingsView(
-                state: settingsModel.state,
-                accountSettings: accountSettingsModel.settings,
-                send: settingsModel.send,
-                sendAccountSettingsAction: accountSettingsModel.send,
-                automaticRecordingSection: automaticRecordingModel.state.settingsSection,
-                sendAutomaticRecordingAction: automaticRecordingModel.send,
-                routeRecordingSection: routeRecordingSettingsModel.section,
-                sendRouteRecordingAction: routeRecordingSettingsModel.send,
-                vehicleOffSection: vehicleOffDelayModel.section,
-                sendVehicleOffAction: vehicleOffDelayModel.send,
-                accountDeletionPhase: accountDeletionPhase,
-                accountDeletionFailure: accountDeletionFailure,
-                sendAuthenticationAction: sendAuthenticationAction,
-                roadRegulationState: roadRegulationSettingsModel.state,
-                sendRoadRegulationAction: roadRegulationSettingsModel.send,
-                supervisionState: supervisionState,
-                linkState: linkState
-            )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        settingsModel.send(.settingsDismissed)
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel(Text("common.close"))
-                    .accessibilityIdentifier("ios-settings-close")
-                }
-            }
-        }
-        .environment(\.locale, Locale(identifier: accountSettingsModel.settings.language.localeIdentifier))
-
-        switch accountSettingsModel.settings.appearance {
-        case .system:
-            baseSheet
-        case .light:
-            baseSheet.preferredColorScheme(.light)
-        case .dark:
-            baseSheet.preferredColorScheme(.dark)
-        }
     }
 
     /// 未登録車両の警告と車両不明ログの警告を読み込み直させます。
@@ -454,15 +414,22 @@ struct IOSAppShellView: View {
         selectedDestination = .analysis
     }
 
-    /// 履歴詳細からの導線経由で対象車両を選択し、Garage タブへ遷移して PID 設定シートを開きます。
+    /// 履歴詳細からの導線経由で現在の画面を維持したまま対象車両の PID 設定シートを開きます。
     ///
-    /// 責務: 対象車両を選択・Garage タブへ遷移した上で、PID 設定要求アクションを送出します。
+    /// 責務: アカウント削除中や他モーダル表示中でないこと、および対象車両の実在を検証した上で PID 設定要求アクションを送出します。
     /// - Parameter vehicleID: PID 設定を見直す登録車両の ID。
     private func openVehiclePIDSettings(for vehicleID: VehicleID) {
-        guard accountDeletionPhase == .idle else { return }
-        guard vehicleManagementModel.state.vehicles.contains(where: { $0.id == vehicleID }) else { return }
-        selectedVehicleID = vehicleID
-        selectedDestination = .garage
+        guard IOSPIDSettingsSheetPresentationPolicy.shouldOpenFromSessionDetail(
+            vehicleID: vehicleID,
+            vehicles: vehicleManagementModel.state.vehicles,
+            accountDeletionPhase: accountDeletionPhase,
+            isSettingsPresented: settingsModel.state.isSettingsPresented,
+            isVehicleEditorPresented: IOSVehicleEditorPresentation.isPresented(state: vehicleManagementModel.state),
+            isVehicleUnknownAssignmentPresented: vehicleUnknownSessionModel.assignment.isPresented,
+            isAutomaticRecordingChoicePresented: automaticRecordingModel.state.isChoicePromptPresented
+        ) else {
+            return
+        }
         vehicleManagementModel.send(.pidSettingsRequested(vehicleID))
     }
 

@@ -42,6 +42,7 @@ struct IOSAdapterSelectionView: View {
                     }
                 }
         }
+        .tint(DesignColorTokens.accentCyan)
         .sheet(
             isPresented: Binding(
                 get: { state.inspectedAdapter != nil },
@@ -68,16 +69,18 @@ struct IOSAdapterSelectionView: View {
     private var discoveryContent: some View {
         switch state.bluetoothDiscoveryStatus {
         case .idle, .searching:
-            VStack(spacing: 16) {
+            VStack(spacing: DesignSpacingTokens.lg) {
                 ProgressView()
                     .controlSize(.large)
+                    .tint(DesignColorTokens.accentCyan)
                 Text("ios.settings.adapter.selector.searching")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.body.weight(.medium))
+                    .foregroundStyle(DesignColorTokens.textSecondary)
                     .multilineTextAlignment(.center)
             }
-            .padding(24)
+            .padding(DesignSpacingTokens.xl)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DesignColorTokens.backgroundGrouped)
             .accessibilityIdentifier("ios-adapter-searching")
         case .loaded where state.discoveredAdapters.isEmpty:
             ContentUnavailableView(
@@ -85,17 +88,23 @@ struct IOSAdapterSelectionView: View {
                 systemImage: "antenna.radiowaves.left.and.right.slash",
                 description: Text("ios.settings.adapter.selector.empty.description")
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DesignColorTokens.backgroundGrouped)
             .accessibilityIdentifier("ios-adapter-empty")
         case .loaded:
-            ScrollView {
-                LazyVStack(spacing: 10) {
+            List {
+                Section {
                     ForEach(state.discoveredAdapters) { adapter in
-                        candidateButton(for: adapter)
+                        IOSAdapterSelectionCandidateButton(adapter: adapter) {
+                            send(.adapterCandidateSelected(adapter))
+                        }
+                        .listRowBackground(DesignColorTokens.backgroundElevated)
                     }
                 }
-                .padding(16)
             }
-            .scrollIndicators(.automatic)
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(DesignColorTokens.backgroundGrouped)
         case let .unavailable(reason):
             unavailableView(for: reason)
         case .failed:
@@ -104,85 +113,10 @@ struct IOSAdapterSelectionView: View {
                 systemImage: "exclamationmark.triangle.fill",
                 description: Text("ios.settings.adapter.selector.failed.description")
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(DesignColorTokens.backgroundGrouped)
             .accessibilityIdentifier("ios-adapter-discovery-failed")
         }
-    }
-
-    /// 1件のBluetooth候補を詳細確認へ進める行として生成します。
-    ///
-    /// 責務: 1件のBluetooth候補を名称・接続方式バッジ・システム識別子を持つ44pt以上の選択操作として描画します。
-    /// - Parameter adapter: 表示対象のBluetooth候補。
-    /// - Returns: VoiceOverで名称、方式、選択操作を判別できる候補ボタン。
-    private func candidateButton(for adapter: DiscoveredAdapter) -> some View {
-        Button {
-            send(.adapterCandidateSelected(adapter))
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 42, height: 42)
-                    .background(
-                        Color.accentColor.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    )
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: DesignSpacingTokens.sm) {
-                        Text(adapter.displayName)
-                            .font(.system(.body, design: .rounded, weight: .semibold))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-
-                        transportBadge(for: adapter.connectionTransport)
-                    }
-
-                    Text(adapter.systemIdentifier)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-
-                Spacer(minLength: 4)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(adapter.displayName))
-        .accessibilityValue(
-            Text(LocalizedStringKey(HomeConnectionStatus.transportBadgeKey(for: adapter.connectionTransport)))
-        )
-        .accessibilityHint(Text("ios.settings.adapter.selector.inspect_hint"))
-        .accessibilityIdentifier("ios-adapter-candidate-\(adapter.id)")
-    }
-
-    /// 候補行に表示する物理通信方式バッジを生成します。
-    ///
-    /// 責務: `IOSSettingsAdapterRow` と統一されたカプセルデザインで通信方式を描画します。
-    /// - Parameter transport: 候補の物理通信方式。
-    /// - Returns: `.environment(\.locale)` に追従するカプセルバッジ。
-    private func transportBadge(for transport: OBDConnectionEndpoint.Transport) -> some View {
-        Text(LocalizedStringKey(HomeConnectionStatus.transportBadgeKey(for: transport)))
-            .font(.system(size: IOSSettingsMetrics.adapterBadgeFontSize, weight: .semibold))
-            .foregroundStyle(DesignColorTokens.textSecondary)
-            .padding(.horizontal, DesignSpacingTokens.sm)
-            .padding(.vertical, 2)
-            .background(DesignColorTokens.backgroundSecondary, in: Capsule())
-            .fixedSize()
     }
 
     /// Bluetooth利用不可理由に対応する説明表示を生成します。
@@ -196,6 +130,8 @@ struct IOSAdapterSelectionView: View {
             systemImage: reason.systemImage,
             description: Text(reason.description)
         )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DesignColorTokens.backgroundGrouped)
         .accessibilityIdentifier("ios-adapter-unavailable-\(reason.identifier)")
     }
 }

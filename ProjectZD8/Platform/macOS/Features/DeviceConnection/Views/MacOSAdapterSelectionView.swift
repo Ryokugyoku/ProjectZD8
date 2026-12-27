@@ -16,7 +16,7 @@ struct MacOSAdapterSelectionView: View {
     /// 候補探索と選択操作をプレゼンテーションモデルへ通知します。
     let send: (MacOSSettingsAction) -> Void
 
-    /// 現在のウインドウサイズに対応する表示寸法です。
+    /// 呼び出し元との互換用ウインドウ寸法です。
     let metrics: MacOSAppShellMetrics
 
     /// 接続方式、候補一覧、再探索操作を持つ選択画面を提供します。
@@ -25,28 +25,35 @@ struct MacOSAdapterSelectionView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider()
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
             discoveryContent
-            Divider()
+            Rectangle()
+                .fill(DesignColorTokens.separator)
+                .frame(height: 1)
             footer
         }
-        .frame(minWidth: 560 * metrics.scale, idealWidth: 640 * metrics.scale)
-        .frame(minHeight: 500 * metrics.scale, idealHeight: 580 * metrics.scale)
-        .background(selectionBackground)
+        .background(DesignColorTokens.backgroundGrouped)
+        .frame(
+            minWidth: MacOSAdapterModalMetrics.selectionMinWidth,
+            idealWidth: MacOSAdapterModalMetrics.selectionIdealWidth,
+            maxWidth: MacOSAdapterModalMetrics.selectionMaxWidth,
+            minHeight: MacOSAdapterModalMetrics.selectionMinHeight,
+            idealHeight: MacOSAdapterModalMetrics.selectionIdealHeight,
+            maxHeight: MacOSAdapterModalMetrics.selectionMaxHeight
+        )
         .sheet(
             isPresented: Binding(
                 get: { state.inspectedAdapter != nil },
-                set: { isPresented in
-                    if !isPresented { send(.adapterDetailsDismissed) }
-                }
+                set: { if !$0 { send(.adapterDetailsDismissed) } }
             )
         ) {
             if let adapter = state.inspectedAdapter {
                 MacOSAdapterConnectionDetailView(
                     adapter: adapter,
                     hasAssignmentConflict: state.hasAdapterAssignmentConflict,
-                    send: send,
-                    metrics: metrics
+                    send: send
                 )
                 .environment(\.locale, locale)
             }
@@ -56,25 +63,23 @@ struct MacOSAdapterSelectionView: View {
 
     /// 選択画面の目的と接続方式切り替えを表示します。
     private var header: some View {
-        VStack(alignment: .leading, spacing: 18 * metrics.scale) {
-            HStack(spacing: 14 * metrics.scale) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14 * metrics.scale, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.14))
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            HStack(spacing: DesignSpacingTokens.md) {
+                Image(systemName: "cable.connector.horizontal")
+                    .font(DesignTypographyTokens.sectionTitle)
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .frame(width: MacOSAdapterModalMetrics.headerIconSize, height: MacOSAdapterModalMetrics.headerIconSize)
+                    .background(DesignColorTokens.accentCyan.opacity(0.14), in: DesignRadiusTokens.shape(DesignRadiusTokens.md))
+                    .accessibilityHidden(true)
 
-                    Image(systemName: "cable.connector.horizontal")
-                        .font(.system(size: 21 * metrics.scale, weight: .semibold))
-                        .foregroundStyle(.tint)
-                }
-                .frame(width: 46 * metrics.scale, height: 46 * metrics.scale)
-
-                VStack(alignment: .leading, spacing: 3 * metrics.scale) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                     Text(slot.selectionTitle)
-                        .font(.system(size: 20 * metrics.scale, weight: .bold, design: .rounded))
-
+                        .font(DesignTypographyTokens.sectionTitle)
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                     Text("settings.adapter.selector.description")
-                        .font(.system(size: 11.5 * metrics.scale))
-                        .foregroundStyle(.secondary)
+                        .font(DesignTypographyTokens.subheadline)
+                        .foregroundStyle(DesignColorTokens.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 0)
@@ -82,10 +87,7 @@ struct MacOSAdapterSelectionView: View {
 
             Picker(
                 "settings.adapter.selector.mode",
-                selection: Binding(
-                    get: { state.adapterTransportMode },
-                    set: { send(.adapterTransportModeSelected($0)) }
-                )
+                selection: Binding(get: { state.adapterTransportMode }, set: { send(.adapterTransportModeSelected($0)) })
             ) {
                 ForEach(AdapterTransportMode.allCases) { mode in
                     Label(mode.title, systemImage: mode.systemImage).tag(mode)
@@ -93,9 +95,11 @@ struct MacOSAdapterSelectionView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .tint(DesignColorTokens.accentCyan)
             .accessibilityIdentifier("macos-adapter-transport-mode")
         }
-        .padding(24 * metrics.scale)
+        .padding(DesignSpacingTokens.lg)
+        .background(DesignColorTokens.backgroundElevated)
     }
 
     /// 現在の探索状態に対応する候補領域です。
@@ -103,12 +107,12 @@ struct MacOSAdapterSelectionView: View {
     private var discoveryContent: some View {
         switch state.adapterDiscoveryStatus {
         case .idle, .searching:
-            VStack(spacing: 14 * metrics.scale) {
+            VStack(spacing: DesignSpacingTokens.md) {
                 ProgressView()
                     .controlSize(.large)
                 Text("settings.adapter.selector.searching")
-                    .font(.system(size: 12 * metrics.scale, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.subheadline)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("macos-adapter-searching")
@@ -118,15 +122,20 @@ struct MacOSAdapterSelectionView: View {
                 systemImage: state.adapterTransportMode.systemImage,
                 description: Text("settings.adapter.selector.empty.description")
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("macos-adapter-empty")
         case .loaded:
             ScrollView {
-                LazyVStack(spacing: 10 * metrics.scale) {
-                    ForEach(state.discoveredAdapters) { adapter in
+                VStack(spacing: 0) {
+                    ForEach(Array(state.discoveredAdapters.enumerated()), id: \.element.id) { index, adapter in
+                        if index > 0 {
+                            Rectangle().fill(DesignColorTokens.separatorSubtle).frame(height: 1)
+                        }
                         candidateButton(for: adapter)
                     }
                 }
-                .padding(20 * metrics.scale)
+                .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+                .padding(DesignSpacingTokens.lg)
             }
             .scrollIndicators(.automatic)
         case .failed:
@@ -135,18 +144,21 @@ struct MacOSAdapterSelectionView: View {
                 systemImage: "exclamationmark.triangle.fill",
                 description: Text("settings.adapter.selector.failed.description")
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("macos-adapter-discovery-failed")
         }
     }
 
     /// 選択画面下部の再探索と終了操作です。
     private var footer: some View {
-        HStack(spacing: 12 * metrics.scale) {
+        HStack(spacing: DesignSpacingTokens.md) {
             Button {
                 send(.adapterRefreshRequested)
             } label: {
                 Label("settings.adapter.selector.refresh", systemImage: "arrow.clockwise")
             }
+            .buttonStyle(.bordered)
+            .tint(DesignColorTokens.accentCyan)
             .disabled(state.adapterDiscoveryStatus == .searching)
             .accessibilityIdentifier("macos-adapter-refresh")
 
@@ -155,24 +167,12 @@ struct MacOSAdapterSelectionView: View {
             Button("settings.adapter.selector.cancel") {
                 send(.adapterSelectionCancelled)
             }
+            .buttonStyle(.bordered)
             .keyboardShortcut(.cancelAction)
         }
-        .padding(.horizontal, 24 * metrics.scale)
-        .padding(.vertical, 16 * metrics.scale)
-    }
-
-    /// 選択モーダルへ抑制された奥行きを与える背景です。
-    private var selectionBackground: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            RadialGradient(
-                colors: [Color.accentColor.opacity(0.075), Color.clear],
-                center: .topTrailing,
-                startRadius: 0,
-                endRadius: 460 * metrics.scale
-            )
-        }
-        .ignoresSafeArea()
+        .padding(.horizontal, DesignSpacingTokens.lg)
+        .padding(.vertical, DesignSpacingTokens.md)
+        .background(DesignColorTokens.backgroundElevated)
     }
 
     /// 1件の候補を名称と短縮識別情報を持つ選択行として生成します。
@@ -184,39 +184,38 @@ struct MacOSAdapterSelectionView: View {
         Button {
             send(.adapterCandidateSelected(adapter))
         } label: {
-            HStack(spacing: 14 * metrics.scale) {
+            HStack(spacing: DesignSpacingTokens.md) {
                 Image(systemName: adapter.transportMode.systemImage)
-                    .font(.system(size: 17 * metrics.scale, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 38 * metrics.scale, height: 38 * metrics.scale)
-                    .background(Color.accentColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 11 * metrics.scale, style: .continuous))
+                    .font(DesignTypographyTokens.callout.weight(.semibold))
+                    .foregroundStyle(DesignColorTokens.accentCyan)
+                    .frame(width: MacOSAdapterModalMetrics.candidateIconSize, height: MacOSAdapterModalMetrics.candidateIconSize)
+                    .background(DesignColorTokens.accentCyan.opacity(0.12), in: DesignRadiusTokens.shape(DesignRadiusTokens.standard))
+                    .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 4 * metrics.scale) {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
                     Text(adapter.displayName)
-                        .font(.system(size: 13 * metrics.scale, weight: .semibold, design: .rounded))
+                        .font(DesignTypographyTokens.body.weight(.semibold))
+                        .foregroundStyle(DesignColorTokens.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
                     Text(adapter.systemIdentifier)
-                        .font(.system(size: 10.5 * metrics.scale, design: .monospaced))
-                        .foregroundStyle(.secondary)
+                        .designNumericFont(DesignTypographyTokens.caption.monospaced())
+                        .foregroundStyle(DesignColorTokens.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
 
-                Spacer(minLength: 6 * metrics.scale)
+                Spacer(minLength: DesignSpacingTokens.xs)
 
                 Image(systemName: "info.circle")
-                    .font(.system(size: 15 * metrics.scale, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(DesignTypographyTokens.callout)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .accessibilityHidden(true)
             }
+            .padding(.horizontal, DesignSpacingTokens.lg)
+            .padding(.vertical, DesignSpacingTokens.md)
             .contentShape(Rectangle())
-            .padding(13 * metrics.scale)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15 * metrics.scale, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 15 * metrics.scale, style: .continuous)
-                    .stroke(Color.primary.opacity(0.07), lineWidth: 1)
-            }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("macos-adapter-candidate-\(adapter.id)")

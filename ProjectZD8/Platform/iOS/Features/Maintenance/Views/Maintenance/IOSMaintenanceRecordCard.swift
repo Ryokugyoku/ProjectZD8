@@ -59,19 +59,25 @@ struct IOSMaintenanceRecordCard: View {
                 .font(DesignTypographyTokens.cardTitle)
                 .foregroundStyle(DesignColorTokens.textPrimary)
                 .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
 
             metadataRow
             badgeRow
             photoPreviewStrip
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// 日付・走行距離・費用を等幅数字で並べる行です。
+    /// 日付・走行距離・費用を等幅数字で並べる折り返し可能な行です。
     private var metadataRow: some View {
-        HStack(spacing: DesignSpacingTokens.sm) {
+        DesignFlowLayout(
+            horizontalSpacing: DesignSpacingTokens.md,
+            verticalSpacing: DesignSpacingTokens.xs,
+            alignment: .top
+        ) {
             Text(record.performedAt, format: .dateTime.year().month().day().locale(locale))
+                .fixedSize(horizontal: false, vertical: true)
             if let kilometers = record.odometerKilometers {
-                Text("•")
                 Text(
                     Measurement(value: kilometers, unit: UnitLength.kilometers),
                     format: .measurement(
@@ -80,15 +86,15 @@ struct IOSMaintenanceRecordCard: View {
                         numberFormatStyle: .number.precision(.fractionLength(0)).locale(locale)
                     ).locale(locale)
                 )
+                .fixedSize(horizontal: false, vertical: true)
             }
             if let cost = record.totalCost {
-                Text("•")
                 Text(cost, format: .currency(code: Self.currencyCode(for: locale)).locale(locale))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .designNumericFont(DesignTypographyTokens.footnote)
         .foregroundStyle(DesignColorTokens.textSecondary)
-        .lineLimit(1)
     }
 
     /// ロケールに対応する通貨コードを返します。
@@ -100,11 +106,15 @@ struct IOSMaintenanceRecordCard: View {
         locale.currency?.identifier ?? "JPY"
     }
 
-    /// 領域・損傷状態・作業中・トルク完了のバッジ行です。
+    /// 領域・損傷状態・作業中・トルク完了の折り返し可能なバッジ行です。
     private var badgeRow: some View {
         let areaKey = MaintenancePresentationContent.primaryAreaLocalizationKey(for: record, catalog: catalog)
         let torque = MaintenancePresentationContent.torqueSummary(for: record)
-        return HStack(spacing: DesignSpacingTokens.xs) {
+        return DesignFlowLayout(
+            horizontalSpacing: DesignSpacingTokens.xs,
+            verticalSpacing: DesignSpacingTokens.xs,
+            alignment: .center
+        ) {
             if let areaKey {
                 badgePill(
                     key: areaKey,
@@ -138,10 +148,14 @@ struct IOSMaintenanceRecordCard: View {
     }
 
     /// バッジピルを描画します。
+    ///
+    /// 責務: ローカライズ済みバッジ文言を折り返し可能なカプセル形状で描画します。
     private func badgePill(key: String, foreground: Color, background: Color) -> some View {
         Text(LocalizedStringKey(key))
             .font(DesignTypographyTokens.caption.weight(.semibold))
             .foregroundStyle(foreground)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, DesignSpacingTokens.sm)
             .padding(.vertical, 2)
             .background(background, in: Capsule(style: DesignRadiusTokens.cornerStyle))

@@ -26,6 +26,7 @@ struct IOSAutomaticRecordingChoiceView: View {
             .padding(.bottom, IOSAutomaticRecordingChoiceMetrics.bottomPadding)
         }
         .scrollIndicators(.hidden)
+        .background(DesignColorTokens.backgroundGrouped)
         .interactiveDismissDisabled(true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ios-automatic-recording-choice-screen")
@@ -36,24 +37,25 @@ struct IOSAutomaticRecordingChoiceView: View {
         VStack(alignment: .leading, spacing: IOSAutomaticRecordingChoiceMetrics.headingSpacing) {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .font(.system(size: IOSAutomaticRecordingChoiceMetrics.heroIconFontSize, weight: .semibold))
-                .foregroundStyle(.tint)
+                .foregroundStyle(DesignColorTokens.accentCyan)
                 .frame(
                     width: IOSAutomaticRecordingChoiceMetrics.heroIconSize,
                     height: IOSAutomaticRecordingChoiceMetrics.heroIconSize
                 )
                 .background(
-                    Color.accentColor.opacity(IOSAutomaticRecordingChoiceMetrics.heroIconFillOpacity),
-                    in: RoundedRectangle(cornerRadius: IOSAutomaticRecordingChoiceMetrics.heroIconCornerRadius, style: .continuous)
+                    DesignColorTokens.accentCyan.opacity(IOSAutomaticRecordingChoiceMetrics.heroIconFillOpacity),
+                    in: DesignRadiusTokens.shape(IOSAutomaticRecordingChoiceMetrics.heroIconCornerRadius)
                 )
                 .accessibilityHidden(true)
 
             Text(LocalizedStringKey(AutomaticRecordingChoicePromptContent.titleKey))
-                .font(.system(.title, design: .rounded, weight: .bold))
+                .font(DesignTypographyTokens.screenTitle)
+                .foregroundStyle(DesignColorTokens.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(LocalizedStringKey(AutomaticRecordingChoicePromptContent.messageKey))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(DesignTypographyTokens.subheadline.weight(.medium))
+                .foregroundStyle(DesignColorTokens.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
