@@ -24,32 +24,33 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
         }
     }
 
+    /// 現行Migrationの登録順期待値です。
+    private static let expectedMigrations: [String] = [
+        "release_v1_create_schema",
+        "release_v1_add_connection_session_acquisition_evidence",
+        "release_v1_add_connection_session_acquisition_batch_evidence",
+        "release_v1_add_connection_session_segments_gaps_can_frames",
+        "release_v1_add_connection_session_observed_vin",
+        "release_v1_add_connection_session_acquisition_adapter_probe",
+        "release_v1_add_connection_session_location_samples_and_events",
+        "release_v1_add_connection_session_location_track_sync_states",
+        "release_v1_add_road_regulation_datasets",
+        "release_v1_add_vehicles",
+        "release_v1_cascade_acquisition_pid_requests_raw_fk",
+        "release_v1_add_connection_session_vehicle_sync_columns",
+        "release_v1_add_driving_environment_snapshots",
+        "release_v1_add_connection_session_driving_kpi",
+        "release_v2_extended_pid_and_public_master",
+        "release_v3_extended_pid_phase3",
+        "release_v4_acquisition_load_source",
+        "release_v5_extended_pid_phase2_5"
+    ]
+
     /// 製品版baselineと取得証拠のforward-only Migration識別子を登録します。
     ///
     /// 責務: 既存baselineを変更せず取得証拠・セグメントmigrationが後続登録されることを確認します。
     func testMigratorPreservesBaselineAndAddsAcquisitionEvidenceMigration() {
-        XCTAssertEqual(
-            ProjectZD8DatabaseMigrator.migrator.migrations,
-            [
-                "release_v1_create_schema",
-                "release_v1_add_connection_session_acquisition_evidence",
-                "release_v1_add_connection_session_acquisition_batch_evidence",
-                "release_v1_add_connection_session_segments_gaps_can_frames",
-                "release_v1_add_connection_session_observed_vin",
-                "release_v1_add_connection_session_acquisition_adapter_probe",
-                "release_v1_add_connection_session_location_samples_and_events",
-                "release_v1_add_connection_session_location_track_sync_states",
-                "release_v1_add_road_regulation_datasets",
-                "release_v1_add_vehicles",
-                "release_v1_cascade_acquisition_pid_requests_raw_fk",
-                "release_v1_add_connection_session_vehicle_sync_columns",
-                "release_v1_add_driving_environment_snapshots",
-                "release_v1_add_connection_session_driving_kpi",
-                "release_v2_extended_pid_and_public_master",
-                "release_v3_extended_pid_phase3",
-                "release_v4_acquisition_load_source"
-            ]
-        )
+        XCTAssertEqual(ProjectZD8DatabaseMigrator.migrator.migrations, Self.expectedMigrations)
     }
 
     /// 旧開発Migrationで作成済みの運転データを保持して現行スキーマへ移行します。
@@ -92,26 +93,7 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
             XCTAssertTrue(try database.tableExists(MaintenanceRecordRecord.databaseTableName))
             XCTAssertEqual(
                 try String.fetchAll(database, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier"),
-                [
-                    "release_v1_add_connection_session_acquisition_adapter_probe",
-                    "release_v1_add_connection_session_acquisition_batch_evidence",
-                    "release_v1_add_connection_session_acquisition_evidence",
-                    "release_v1_add_connection_session_driving_kpi",
-                    "release_v1_add_connection_session_location_samples_and_events",
-                    "release_v1_add_connection_session_location_track_sync_states",
-                    "release_v1_add_connection_session_observed_vin",
-                    "release_v1_add_connection_session_segments_gaps_can_frames",
-                    "release_v1_add_connection_session_vehicle_sync_columns",
-                    "release_v1_add_driving_environment_snapshots",
-                    "release_v1_add_road_regulation_datasets",
-                    "release_v1_add_vehicles",
-                    "release_v1_cascade_acquisition_pid_requests_raw_fk",
-                    "release_v1_create_schema",
-                    "release_v2_extended_pid_and_public_master",
-                    "release_v3_extended_pid_phase3",
-                    "release_v4_acquisition_load_source",
-                    "v8_add_connection_session_raw_last_accessed_at"
-                ]
+                (Self.expectedMigrations + ["v8_add_connection_session_raw_last_accessed_at"]).sorted()
             )
         }
     }
