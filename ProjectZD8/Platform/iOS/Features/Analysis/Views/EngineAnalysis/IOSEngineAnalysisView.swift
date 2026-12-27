@@ -56,10 +56,11 @@ struct IOSEngineAnalysisView: View {
 
     /// スナップショット構築済みの詳細セクション群です。
     ///
-    /// 責務: ヘッダー・Capability 駆動 5 カード・エンジン整備セクションを順次配置します。
+    /// 責務: ヘッダー・Capability 駆動 5 カード・Tier 1 拡張・Tier 2 動的指標・エンジン整備セクションを順次配置します。
     @ViewBuilder
     private func loadedContent(snapshot: AnalysisWorkspaceSnapshot) -> some View {
         let presentation = EngineAnalysisPresentation.build(from: snapshot, vehicleProfile: state.vehicleProfile)
+        let extendedPresentation = EngineExtendedAnalysisPresentation.build(from: snapshot)
         headerCard(presentation: presentation)
 
         if presentation.ltftSection.isVisible {
@@ -95,7 +96,15 @@ struct IOSEngineAnalysisView: View {
                 onInspect: presentInspector(id: "engine.o2_fluctuation")
             )
         }
-        if !presentation.hasAnyVisibleTelemetrySection {
+        IOSEngineAnalysisExtendedCard(
+            presentation: extendedPresentation,
+            onInspect: presentInspector(id: "engine.extended")
+        )
+        IOSAnalysisDynamicMetricsCard(
+            section: extendedPresentation.dynamicMetricsSection,
+            onInspect: presentInspector(id: "engine.dynamic")
+        )
+        if !presentation.hasAnyVisibleTelemetrySection && !extendedPresentation.hasAnyVisibleSection {
             emptyTelemetryCard
         }
 

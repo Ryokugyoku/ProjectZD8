@@ -223,4 +223,245 @@ final class AnalysisHubSummaryPolicyTests: XCTestCase {
             "analysis.hub.stability_trend.attentionRecommended"
         )
     }
+
+    /// 標準 PID のみ入力時のスコア・重み配分が拡張対応後も 100% 不変であり、拡張のみ系統が母数を歪めないことを検証します。
+    ///
+    /// 責務: 標準系統のみの加重平均と拡張のみ系統混在時の標準系統スコア・重み完全一致、および標準＋拡張併用時のサンプル合算を確認します。
+    func testStandardPIDOnlyScoreAndWeightsInvariantWithExtendedCoexistence() {
+        let standardOnlyInputs = AnalysisHubDomainInputs(
+            totalSessionCount: 8,
+            analyzedSessionCount: 8,
+            pendingDownloadSessionCount: 0,
+            totalDistanceKilometers: 120.0,
+            systemInputs: [
+                makeSystemInput(.engine, score: 88.0, samples: 40, weight: 0.25),
+                makeSystemInput(.drivetrain, score: 72.0, samples: 30, weight: 0.20)
+            ]
+        )
+        let standardResult = policy.summarize(standardOnlyInputs)
+        // (88*0.25 + 72*0.20) / (0.25 + 0.20) = (22 + 14.4) / 0.45 = 80.888...
+        let expectedScore = (88.0 * 0.25 + 72.0 * 0.20) / 0.45
+        XCTAssertEqual(standardResult.overallObservationStabilityScore ?? -1, expectedScore, accuracy: 1e-9)
+        XCTAssertEqual(standardResult.stabilityTrend, .stable)
+        XCTAssertEqual(standardResult.systemCards[0].weightUsed, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(standardResult.systemCards[2].weightUsed, 0.20, accuracy: 1e-9)
+        XCTAssertFalse(standardResult.evidence.limitations.contains { $0.contains("拡張観察データのみ保持する系統") })
+
+        // 拡張のみ系統を追加しても標準系統のスコア・重み・全体加重平均は不変
+        let mixedInputs = AnalysisHubDomainInputs(
+            totalSessionCount: 8,
+            analyzedSessionCount: 8,
+            pendingDownloadSessionCount: 0,
+            totalDistanceKilometers: 120.0,
+            systemInputs: standardOnlyInputs.systemInputs + [
+                AnalysisHubDomainInputs.SystemInput(
+                    kind: .electrical,
+                    hasData: false,
+                    observationStabilityScore: 99.0,
+                    sampleCount: 0,
+                    weight: 0.5,
+                    hasExtendedDataOnly: true,
+                    extendedSampleCount: 25
+                )
+            ]
+        )
+        let mixedResult = policy.summarize(mixedInputs)
+        XCTAssertEqual(mixedResult.overallObservationStabilityScore ?? -1, expectedScore, accuracy: 1e-9)
+        XCTAssertEqual(mixedResult.systemCards[0].weightUsed, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(mixedResult.systemCards[2].weightUsed, 0.20, accuracy: 1e-9)
+        XCTAssertEqual(mixedResult.systemCards[4].weightUsed, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(mixedResult.activeSystemCount, 3)
+        XCTAssertEqual(mixedResult.totalSampleCount, 95)
+
+        // 標準 PID + 拡張サンプル併用時は標準スコア・重みを維持し、サンプル数のみ合算され、拡張のみ注記は出ない
+        let combinedStandardAndExtended = policy.summarize(
+            AnalysisHubDomainInputs(
+                totalSessionCount: 4,
+                analyzedSessionCount: 4,
+                pendingDownloadSessionCount: 0,
+                totalDistanceKilometers: 50.0,
+                systemInputs: [
+                    AnalysisHubDomainInputs.SystemInput(
+                        kind: .engine,
+                        hasData: true,
+                        observationStabilityScore: 84.0,
+                        sampleCount: 30,
+                        hasExtendedDataOnly: false,
+                        extendedSampleCount: 15
+                    )
+                ]
+            )
+        )
+        XCTAssertEqual(combinedStandardAndExtended.overallObservationStabilityScore ?? -1, 84.0, accuracy: 1e-9)
+        XCTAssertEqual(combinedStandardAndExtended.systemCards[0].sampleCount, 45)
+        XCTAssertEqual(combinedStandardAndExtended.systemCards[0].weightUsed, AnalysisHubSystemKind.engine.defaultWeight, accuracy: 1e-9)
+        XCTAssertFalse(combinedStandardAndExtended.evidence.limitations.contains { $0.contains("拡張観察データのみ保持する系統") })
+    }
+
+    /// 拡張 `verified` のみ系統のカード生成・算出根拠注記・フォールバック集計を検証します。
+    ///
+    /// 責務: `hasData: true`・`score: nil`・`weightUsed: 0`・`sampleCount: N`・専用注記出力および `extendedSampleCount == 0` 時のフォールバックを確認します。
+    func testExtendedVerifiedOnlySystemCardAndEvidence() {
+        let extendedOnlyInput = AnalysisHubDomainInputs.SystemInput(
+            kind: .electrical,
+            hasData: false,
+            observationStabilityScore: 95.0,
+            sampleCount: 0,
+            highlightSummaryKey: "elec.extended.key",
+            attentionTopicCount: 2,
+            weight: 0.4,
+            hasExtendedDataOnly: true,
+            extendedSampleCount: 42
+        )
+        let result = policy.summarize(
+            AnalysisHubDomainInputs(
+                totalSessionCount: 3,
+                analyzedSessionCount: 3,
+                pendingDownloadSessionCount: 0,
+                totalDistanceKilometers: 45.0,
+                systemInputs: [extendedOnlyInput]
+            )
+        )
+        XCTAssertNil(result.overallObservationStabilityScore)
+        XCTAssertEqual(result.stabilityTrend, .insufficientData)
+        XCTAssertEqual(result.activeSystemCount, 1)
+        XCTAssertEqual(result.totalSampleCount, 42)
+        XCTAssertEqual(result.totalAttentionTopicCount, 2)
+        XCTAssertTrue(result.evidence.limitations.contains { $0.contains("拡張観察データのみ保持する系統") })
+
+        let electricalCard = result.systemCards[4]
+        XCTAssertTrue(electricalCard.hasData)
+        XCTAssertNil(electricalCard.observationStabilityScore)
+        XCTAssertEqual(electricalCard.stabilityTrend, .insufficientData)
+        XCTAssertEqual(electricalCard.weightUsed, 0.0, accuracy: 1e-9)
+        XCTAssertEqual(electricalCard.sampleCount, 42)
+        XCTAssertEqual(electricalCard.highlightSummaryKey, "elec.extended.key")
+        XCTAssertTrue(AnalysisHubSummaryPolicy.isExtendedObservationOnly(electricalCard))
+        XCTAssertFalse(AnalysisHubSummaryPolicy.isExtendedObservationOnly(result.systemCards[0]))
+
+        // hasExtendedDataOnly == false でも hasData == false && extendedSampleCount > 0 なら拡張のみ扱い
+        let implicitExtended = policy.summarize(
+            AnalysisHubDomainInputs(
+                totalSessionCount: 1,
+                analyzedSessionCount: 1,
+                pendingDownloadSessionCount: 0,
+                totalDistanceKilometers: 10.0,
+                systemInputs: [
+                    AnalysisHubDomainInputs.SystemInput(
+                        kind: .drivetrain,
+                        hasData: false,
+                        sampleCount: 0,
+                        hasExtendedDataOnly: false,
+                        extendedSampleCount: 18
+                    ),
+                    AnalysisHubDomainInputs.SystemInput(
+                        kind: .thermalManagement,
+                        hasData: true,
+                        sampleCount: 12,
+                        hasExtendedDataOnly: true,
+                        extendedSampleCount: 0
+                    )
+                ]
+            )
+        )
+        XCTAssertTrue(implicitExtended.systemCards[2].hasData)
+        XCTAssertEqual(implicitExtended.systemCards[2].sampleCount, 18)
+        XCTAssertTrue(implicitExtended.systemCards[1].hasData)
+        XCTAssertEqual(implicitExtended.systemCards[1].sampleCount, 12)
+        XCTAssertTrue(implicitExtended.evidence.limitations.contains { $0.contains("拡張観察データのみ保持する系統") })
+    }
+
+    /// 同一系統の重複入力における優先順位（標準有効 ＞ 拡張のみ有効 ＞ 不在）を検証します。
+    ///
+    /// 責務: 入力順にかかわらず標準有効データが拡張のみデータを上書きし、不在データより拡張のみデータが優先されることを確認します。
+    func testDuplicateSystemInputsPriorityOrder() {
+        let extendedElectrical = AnalysisHubDomainInputs.SystemInput(
+            kind: .electrical,
+            hasData: false,
+            hasExtendedDataOnly: true,
+            extendedSampleCount: 42
+        )
+        let extendedEngine = AnalysisHubDomainInputs.SystemInput(
+            kind: .engine,
+            hasData: false,
+            hasExtendedDataOnly: true,
+            extendedSampleCount: 9
+        )
+        let result = policy.summarize(
+            AnalysisHubDomainInputs(
+                totalSessionCount: 2,
+                analyzedSessionCount: 2,
+                pendingDownloadSessionCount: 0,
+                totalDistanceKilometers: 20.0,
+                systemInputs: [
+                    extendedElectrical,
+                    makeSystemInput(.electrical, hasData: true, score: 77.0, samples: 10),
+                    makeSystemInput(.engine, hasData: false, score: 50.0, samples: 0),
+                    extendedEngine
+                ]
+            )
+        )
+        XCTAssertEqual(result.systemCards[4].observationStabilityScore ?? -1, 77.0, accuracy: 1e-9)
+        XCTAssertEqual(result.systemCards[4].sampleCount, 10)
+        XCTAssertTrue(result.systemCards[0].hasData)
+        XCTAssertEqual(result.systemCards[0].sampleCount, 9)
+        XCTAssertNil(result.systemCards[0].observationStabilityScore)
+    }
+
+    /// 標準 PID でスコア `nil` または NaN 時に拡張専用注記が誤出力されないこと（M-1 回帰）および負値入力クランプを検証します。
+    ///
+    /// 責務: `hasExtendedDataOnly == false` のままスコア不在となった標準系統で拡張注記が混入しないことと 0 サンプル拡張指定の安全処理を確認します。
+    func testStandardPIDNilOrNaNScoreDoesNotEmitExtendedEvidenceNote() {
+        let inputs = AnalysisHubDomainInputs(
+            totalSessionCount: -1,
+            analyzedSessionCount: -2,
+            pendingDownloadSessionCount: -3,
+            pendingDownloadEstimatedBytes: -4,
+            totalDistanceKilometers: 15.0,
+            systemInputs: [
+                AnalysisHubDomainInputs.SystemInput(
+                    kind: .engine,
+                    hasData: true,
+                    observationStabilityScore: nil,
+                    sampleCount: -10,
+                    attentionTopicCount: -1,
+                    hasExtendedDataOnly: false,
+                    extendedSampleCount: -5
+                ),
+                makeSystemInput(.thermalManagement, hasData: true, score: .nan, samples: 14),
+                makeSystemInput(.drivetrain, hasData: true, score: .infinity, samples: 7),
+                AnalysisHubDomainInputs.SystemInput(
+                    kind: .electrical,
+                    hasData: true,
+                    observationStabilityScore: 80.0,
+                    sampleCount: 0,
+                    hasExtendedDataOnly: true,
+                    extendedSampleCount: 0
+                )
+            ],
+            maintenanceCareItemCount: -5,
+            maintenanceAttentionCount: -6
+        )
+
+        let result = policy.summarize(inputs)
+        XCTAssertNil(result.overallObservationStabilityScore)
+        XCTAssertEqual(result.stabilityTrend, .insufficientData)
+        XCTAssertEqual(result.totalSessionCount, 0)
+        XCTAssertEqual(result.analyzedSessionCount, 0)
+        XCTAssertEqual(result.pendingDownloadSessionCount, 0)
+        XCTAssertEqual(result.pendingDownloadEstimatedBytes, 0)
+        XCTAssertEqual(result.maintenanceCareItemCount, 0)
+        XCTAssertEqual(result.maintenanceAttentionCount, 0)
+
+        XCTAssertTrue(result.systemCards[0].hasData)
+        XCTAssertEqual(result.systemCards[0].sampleCount, 0)
+        XCTAssertEqual(result.systemCards[0].weightUsed, 0.0, accuracy: 1e-9)
+        XCTAssertNil(result.systemCards[0].observationStabilityScore)
+        XCTAssertNil(result.systemCards[1].observationStabilityScore)
+        XCTAssertNil(result.systemCards[2].observationStabilityScore)
+        // サンプル 0 件の hasExtendedDataOnly は空カード扱い
+        XCTAssertFalse(result.systemCards[4].hasData)
+        // M-1 回帰: 拡張専用注記が出力されないこと
+        XCTAssertFalse(result.evidence.limitations.contains { $0.contains("拡張観察データのみ保持する系統") })
+    }
 }

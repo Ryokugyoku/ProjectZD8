@@ -221,7 +221,13 @@ struct LoadAnalysisWorkspaceDataUseCase {
         let referenceDate = now()
         let cal = calendar
         let supportedKeys = Set(capabilities.compactMap { capability -> String? in
-            guard let raw = resolvedDefinitions[capability.id.request]?.canonicalMetricKey else { return nil }
+            guard let definition = resolvedDefinitions[capability.id.request],
+                  !definition.isDeprecated,
+                  definition.verificationStatus == .verified,
+                  definition.originKind != .localCustom,
+                  let raw = definition.canonicalMetricKey else {
+                return nil
+            }
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : trimmed
         })

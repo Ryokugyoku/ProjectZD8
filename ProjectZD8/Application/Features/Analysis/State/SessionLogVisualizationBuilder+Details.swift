@@ -2,7 +2,63 @@ import Foundation
 import ZD8Domain
 
 /// `SessionLogVisualizationBuilder` の走行サマリー・部品観察・相関散布図構築を分離した拡張です。
-extension SessionLogVisualizationBuilder {
+nonisolated extension SessionLogVisualizationBuilder {
+    /// 共通指標キーから部品・系統分類への対応表です。
+    private static let canonicalComponentMap: [CanonicalMetricKey: SessionComponentInsight.Component] = [
+        .batteryVoltage: .electrical,
+        .batteryCurrent: .electrical,
+        .batteryTemperature: .electrical,
+        .batterySOC: .electrical,
+        .alternatorDuty: .electrical,
+        .engineCoolantTemperature: .thermal,
+        .engineOilTemperature: .thermal,
+        .atFluidTemperature: .thermal,
+        .mtDifferentialOilTemperature: .thermal,
+        .intercoolerOutletTemperature: .thermal,
+        .intakeAirTemperature: .thermal,
+        .coolingFanDuty: .thermal,
+        .shortTermFuelTrimBank1: .fuelAndIntake,
+        .longTermFuelTrimBank1: .fuelAndIntake,
+        .shortTermFuelTrimBank2: .fuelAndIntake,
+        .longTermFuelTrimBank2: .fuelAndIntake,
+        .massAirFlowRate: .fuelAndIntake,
+        .intakeManifoldPressure: .fuelAndIntake,
+        .fuelRailPressureRelative: .fuelAndIntake,
+        .fuelRailGaugePressure: .fuelAndIntake,
+        .fuelRailAbsolutePressure: .fuelAndIntake,
+        .commandedEGR: .fuelAndIntake,
+        .engineFuelRate: .fuelAndIntake,
+        .catalystTemperatureB1S1: .exhaust,
+        .dieselParticulateFilterTemperature: .exhaust,
+        .odometer: .diagnostics,
+        .distanceWithMILOn: .diagnostics,
+        .distanceSinceCodesCleared: .diagnostics,
+        .runTimeSinceEngineStart: .diagnostics,
+        .tripDistance: .diagnostics,
+        .tripCount: .diagnostics
+    ]
+
+    /// 旧標準・ZD8 PID の `(service, pid)` から部品・系統分類へのフォールバック対応表です。
+    private static let legacyRequestComponentMap: [OBDPIDRequest: SessionComponentInsight.Component] = [
+        .init(service: 0x01, pid: 0x42): .electrical,
+        .init(service: 0x01, pid: 0x05): .thermal,
+        .init(service: 0x01, pid: 0x5C): .thermal,
+        .init(service: 0x21, pid: 0x17): .thermal,
+        .init(service: 0x01, pid: 0x06): .fuelAndIntake,
+        .init(service: 0x01, pid: 0x07): .fuelAndIntake,
+        .init(service: 0x01, pid: 0x08): .fuelAndIntake,
+        .init(service: 0x01, pid: 0x09): .fuelAndIntake,
+        .init(service: 0x01, pid: 0x10): .fuelAndIntake,
+        .init(service: 0x01, pid: 0x3C): .exhaust,
+        .init(service: 0x01, pid: 0x3D): .exhaust,
+        .init(service: 0x01, pid: 0x3E): .exhaust,
+        .init(service: 0x01, pid: 0x3F): .exhaust,
+        .init(service: 0x01, pid: 0x7C): .exhaust,
+        .init(service: 0x01, pid: 0x21): .diagnostics,
+        .init(service: 0x01, pid: 0x31): .diagnostics,
+        .init(service: 0x21, pid: 0x02): .diagnostics
+    ]
+
     /// 速度帯、回転域、車速積算距離をタイムラインから集計します。
     ///
     /// 責務: 1件の解析済みタイムラインを走行サマリー表示状態へ変換します。
@@ -25,7 +81,8 @@ extension SessionLogVisualizationBuilder {
         from timeline: [SessionLogAnalysisState.TimelineSample]
     ) -> [SessionPIDSeries.Point] {
         timeline.compactMap { sample in
-            guard sample.request == request,
+            let sampleRequest = OBDPIDRequest(service: sample.service, pid: sample.pid, header: sample.header)
+            guard sampleRequest == request,
                   let value = sample.value, value.isFinite else { return nil }
             return SessionPIDSeries.Point(id: sample.sequence, observedAt: sample.observedAt, value: value)
         }
@@ -60,19 +117,17 @@ extension SessionLogVisualizationBuilder {
         return Array(bands.prefix(5))
     }
 
-    /// 代表的な観測周期から外れる長い空白を除いた隣接間隔を返します。
+    /// `AdaptiveTelemetryGapPolicy` に基づき通信途絶を除いた隣接信頼間隔を返します。
     ///
-    /// 責務: 1件の時系列を継続観測とみなせる点と秒数の組へ変換します。
+    /// 責務: 1件の時系列を適応途絶上限以内の点と滞在秒数の組へ変換します。
     static func reliableIntervals(_ points: [SessionPIDSeries.Point]) -> [(SessionPIDSeries.Point, TimeInterval)] {
         guard points.count >= 2 else { return [] }
-        let gaps = zip(points, points.dropFirst()).map { $1.observedAt.timeIntervalSince($0.observedAt) }.filter { $0 > 0 }
-        guard !gaps.isEmpty else { return [] }
-        let sortedGaps = gaps.sorted()
-        let median = sortedGaps[sortedGaps.count / 2]
-        let maximumGap = min(max(median * 3, 1), 10)
-        return zip(points, points.dropFirst()).compactMap { current, next in
-            let gap = next.observedAt.timeIntervalSince(current.observedAt)
-            return gap > 0 && gap <= maximumGap ? (current, gap) : nil
+        let (durations, _) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: points.map(\.observedAt),
+            profile: .highFrequencyControl
+        )
+        return zip(points, durations).compactMap { point, duration in
+            duration > 0 ? (point, duration) : nil
         }
     }
 
@@ -107,23 +162,15 @@ extension SessionLogVisualizationBuilder {
 
     /// 取得済み系列から部品・系統単位で説明できるPIDを抽出します。
     ///
-    /// 責務: 1件のPID系列一覧を根拠PID付きの部品・系統観察候補へ変換します。
+    /// 責務: 1件のPID系列一覧を標準・拡張双方に対応した部品・系統観察候補へ変換します。
     static func componentInsights(from series: [SessionPIDSeries]) -> [SessionComponentInsight] {
         series.compactMap { item in
             let component: SessionComponentInsight.Component?
-            if item.canonicalMetricKey == CanonicalMetricKey.atFluidTemperature.rawValue {
-                component = .thermal
-            } else if item.canonicalMetricKey == CanonicalMetricKey.odometer.rawValue {
-                component = .diagnostics
+            if let key = item.canonicalMetricKey {
+                component = CanonicalMetricKey(rawValue: key).flatMap { canonicalComponentMap[$0] }
             } else {
-                switch (item.id.service, item.id.pid) {
-                case (0x01, 0x42): component = .electrical
-                case (0x01, 0x05), (0x01, 0x5C), (0x21, 0x17): component = .thermal
-                case (0x01, 0x06...0x09), (0x01, 0x10): component = .fuelAndIntake
-                case (0x01, 0x3C...0x3F), (0x01, 0x7C): component = .exhaust
-                case (0x01, 0x21), (0x01, 0x31), (0x21, 0x02): component = .diagnostics
-                default: component = nil
-                }
+                let requestKey = OBDPIDRequest(service: item.id.service, pid: item.id.pid)
+                component = legacyRequestComponentMap[requestKey]
             }
             return component.map { SessionComponentInsight(component: $0, series: item) }
         }
@@ -134,20 +181,9 @@ extension SessionLogVisualizationBuilder {
         }
     }
 
-    /// 先頭と末尾を含む等間隔の代表点へ表示用系列を縮約します。
-    ///
-    /// 責務: 1件の数値時系列をRaw件数を変えずグラフ描画上限内の代表点へ変換します。
-    static func sampledPoints(_ points: [SessionPIDSeries.Point], maxCount: Int) -> [SessionPIDSeries.Point] {
-        guard points.count > maxCount else { return points }
-        let stride = Double(points.count - 1) / Double(maxCount - 1)
-        return (0..<maxCount).map { index in
-            points[Int((Double(index) * stride).rounded())]
-        }
-    }
-
     /// 代表的なPID組を近接観測時刻で対応付けます。
     ///
-    /// 責務: 1件のPID系列一覧を3秒以内の近接点を持つ代表散布図の一覧へ変換します。
+    /// 責務: 標準組は 3 秒以内、車速と AT 油温は疎側起点の適応許容窓で代表散布図一覧を構築します。
     static func relationships(
         from series: [SessionPIDSeries],
         standardPairs: [(OBDPIDRequest, OBDPIDRequest)]
@@ -166,7 +202,7 @@ extension SessionLogVisualizationBuilder {
         }
         if let speedSeries = indexed[OBDPIDRequest(service: 0x01, pid: 0x0D)],
            let atfSeries = resolveATFSeries(from: series) {
-            let points = nearestPoints(xSeries: speedSeries, ySeries: atfSeries)
+            let points = sparseAnchoredJoinPoints(xSeries: speedSeries, ySeries: atfSeries)
             if points.count >= 2 {
                 pairs.append(
                     SessionPIDRelationship(
@@ -189,23 +225,77 @@ extension SessionLogVisualizationBuilder {
             ?? series.first(where: { $0.id == OBDPIDRequest(service: 0x21, pid: 0x17) })
     }
 
-    /// 横軸の各点へ3秒以内で最も近い縦軸点を対応付けます。
+    /// 疎側系列を起点に密側系列から適応許容窓内の最近傍点を二分探索で結合します。
     ///
-    /// 責務: 2件の時系列を順序を保った近接時刻の散布点へ変換します。
-    static func nearestPoints(
+    /// 責務: 異密度結合で密側起点の重複・欠落を防ぎ、密側 p95 に応じた窓（既定 2.5s・最大 4.5s）で対応付けます。
+    static func sparseAnchoredJoinPoints(
         xSeries: SessionPIDSeries,
         ySeries: SessionPIDSeries
     ) -> [SessionPIDRelationship.Point] {
-        var yIndex = 0
-        return xSeries.points.compactMap { xPoint in
-            while yIndex + 1 < ySeries.points.count,
-                  abs(ySeries.points[yIndex + 1].observedAt.timeIntervalSince(xPoint.observedAt))
-                    <= abs(ySeries.points[yIndex].observedAt.timeIntervalSince(xPoint.observedAt)) {
-                yIndex += 1
+        guard !xSeries.points.isEmpty, !ySeries.points.isEmpty else { return [] }
+        let sparseIsY = ySeries.points.count <= xSeries.points.count
+        let sparsePoints = sparseIsY ? ySeries.points : xSeries.points
+        let densePoints = sparseIsY ? xSeries.points : ySeries.points
+        let denseEval = AdaptiveTelemetryGapPolicy.evaluate(
+            timestamps: densePoints.map(\.observedAt),
+            profile: .highFrequencyControl
+        )
+        let tolerance = AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds(
+            denseP95GapSeconds: denseEval.p95GapSeconds,
+            defaultWindowSeconds: 2.5
+        )
+        return sparsePoints.compactMap { sparsePoint in
+            guard let densePoint = nearestPoint(to: sparsePoint.observedAt, in: densePoints),
+                  abs(densePoint.observedAt.timeIntervalSince(sparsePoint.observedAt)) <= tolerance else {
+                return nil
             }
-            let yPoint = ySeries.points[yIndex]
-            guard abs(yPoint.observedAt.timeIntervalSince(xPoint.observedAt)) <= 3 else { return nil }
+            let xValue = sparseIsY ? densePoint.value : sparsePoint.value
+            let yValue = sparseIsY ? sparsePoint.value : densePoint.value
+            return SessionPIDRelationship.Point(id: sparsePoint.id, x: xValue, y: yValue)
+        }
+    }
+
+    /// 横軸の各点へ許容窓以内で最も近い縦軸点を二分探索で対応付けます。
+    ///
+    /// 責務: 空配列を安全に除外し、2件の時系列を順序を保った近接時刻の散布点へ変換します。
+    static func nearestPoints(
+        xSeries: SessionPIDSeries,
+        ySeries: SessionPIDSeries,
+        maxGap: TimeInterval = 3.0
+    ) -> [SessionPIDRelationship.Point] {
+        guard !xSeries.points.isEmpty, !ySeries.points.isEmpty else { return [] }
+        return xSeries.points.compactMap { xPoint in
+            guard let yPoint = nearestPoint(to: xPoint.observedAt, in: ySeries.points),
+                  abs(yPoint.observedAt.timeIntervalSince(xPoint.observedAt)) <= maxGap else {
+                return nil
+            }
             return SessionPIDRelationship.Point(id: xPoint.id, x: xPoint.value, y: yPoint.value)
         }
+    }
+
+    /// 観測時刻昇順配列から指定時刻に最も近い観測点を二分探索で返します。
+    ///
+    /// 責務: 空配列時は `nil` とし、対数時間で最近傍観測点を返します。
+    private static func nearestPoint(
+        to targetDate: Date,
+        in sortedPoints: [SessionPIDSeries.Point]
+    ) -> SessionPIDSeries.Point? {
+        guard !sortedPoints.isEmpty else { return nil }
+        var low = 0
+        var high = sortedPoints.count - 1
+        while low < high {
+            let mid = (low + high) / 2
+            if sortedPoints[mid].observedAt < targetDate {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        guard low > 0 else { return sortedPoints[0] }
+        let prev = sortedPoints[low - 1]
+        let curr = sortedPoints[low]
+        let prevGap = abs(prev.observedAt.timeIntervalSince(targetDate))
+        let currGap = abs(curr.observedAt.timeIntervalSince(targetDate))
+        return prevGap <= currGap ? prev : curr
     }
 }

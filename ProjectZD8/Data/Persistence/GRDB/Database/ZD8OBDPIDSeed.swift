@@ -17,10 +17,11 @@ enum ZD8OBDPIDSeed {
         let tier: OBDPIDPollingTier
         let transmission: OBDPIDTransmissionFilter
         let category: OBDPIDCategory
+        let revision: Int
 
         /// 未校正候補の仕様項目を生成します。
         ///
-        /// 責務: 送信/受信ヘッダー、応答バイト数、更新頻度階層、表示分類を1件の仕様値へ固定します。
+        /// 責務: 送信/受信ヘッダー、応答バイト数、更新頻度階層、表示分類、改訂番号を1件の仕様値へ固定します。
         init(
             _ pid: UInt16,
             header: UInt16 = 0x7A2,
@@ -28,7 +29,8 @@ enum ZD8OBDPIDSeed {
             bytes: Int,
             tier: OBDPIDPollingTier,
             transmission: OBDPIDTransmissionFilter = .any,
-            category: OBDPIDCategory
+            category: OBDPIDCategory,
+            revision: Int = 3
         ) {
             self.pid = pid
             self.header = header
@@ -37,6 +39,7 @@ enum ZD8OBDPIDSeed {
             self.tier = tier
             self.transmission = transmission
             self.category = category
+            self.revision = revision
         }
     }
 
@@ -168,11 +171,11 @@ enum ZD8OBDPIDSeed {
         // AT / トランスミッション系
         ExperimentalSpec(0x10CB, header: 0x7A3, responseHeader: 0x7AB, bytes: 1, tier: .normal, transmission: .at, category: .drivetrain),
         ExperimentalSpec(0x1299, bytes: 1, tier: .normal, transmission: .at, category: .drivetrain),
-        // シャシー / 4輪車輪速
-        ExperimentalSpec(0x1024, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
-        ExperimentalSpec(0x1025, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
-        ExperimentalSpec(0x1026, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
-        ExperimentalSpec(0x1027, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivetrain),
+        // シャシー / 4輪車輪速（案A: .drivingBehavior 統一 / revision: 4）
+        ExperimentalSpec(0x1024, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivingBehavior, revision: 4),
+        ExperimentalSpec(0x1025, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivingBehavior, revision: 4),
+        ExperimentalSpec(0x1026, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivingBehavior, revision: 4),
+        ExperimentalSpec(0x1027, header: 0x7B0, responseHeader: 0x7B8, bytes: 2, tier: .high, category: .drivingBehavior, revision: 4),
         // VVT / AVCS 系
         ExperimentalSpec(0x10B4, bytes: 1, tier: .normal, category: .engine),
         ExperimentalSpec(0x10B5, bytes: 1, tier: .normal, category: .engine),
@@ -306,7 +309,7 @@ enum ZD8OBDPIDSeed {
             pollingTier: spec.tier,
             verificationStatus: .experimental,
             sourceURI: verificationSourceURI,
-            revision: 3
+            revision: spec.revision
         )
     }
 

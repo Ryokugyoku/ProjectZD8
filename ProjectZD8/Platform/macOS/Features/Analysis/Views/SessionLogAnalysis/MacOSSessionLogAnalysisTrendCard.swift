@@ -1,5 +1,4 @@
 #if os(macOS)
-import Charts
 import SwiftUI
 import ZD8Domain
 
@@ -27,7 +26,11 @@ struct MacOSSessionLogAnalysisTrendCard: View {
                 header(series: series, cursor: cursor, formatter: formatter)
                 pidPicker(formatter: formatter)
                 trendGuide(series, formatter: formatter)
-                trendChart(series, cursor: cursor)
+                MacOSSessionLogAnalysisTrendChartPlot(
+                    series: series,
+                    cursor: cursor,
+                    selectedDate: $selectedDate
+                )
             }
             .padding(DesignSpacingTokens.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,50 +152,6 @@ struct MacOSSessionLogAnalysisTrendCard: View {
         .padding(DesignSpacingTokens.md)
         .frame(maxWidth: .infinity, alignment: .leading)
         .designSurface(.contentGrouped(cornerRadius: DesignRadiusTokens.md))
-    }
-
-    /// カーソル連動対応の折れ線グラフを描画します。
-    ///
-    /// 責務: 折れ線と選択カーソルの垂直線・強調点を描画し、X 軸なぞり操作を選択時刻へ接続します。
-    private func trendChart(_ series: SessionPIDSeries, cursor: SessionPIDTrendCursorResolver.Cursor?) -> some View {
-        let timeLabel = String(localized: "analysis.chart.time", locale: locale)
-        let valueLabel = String(localized: "analysis.chart.value", locale: locale)
-        return Chart {
-            ForEach(series.points) { point in
-                LineMark(
-                    x: .value(timeLabel, point.observedAt),
-                    y: .value(valueLabel, point.value)
-                )
-                .foregroundStyle(DesignColorTokens.accentCyan)
-                .lineStyle(StrokeStyle(lineWidth: MacOSRouteAnalysisMetrics.chartLineWidth))
-                .interpolationMethod(.linear)
-            }
-            if let cursor {
-                RuleMark(x: .value(timeLabel, cursor.observedAt))
-                    .foregroundStyle(DesignColorTokens.textSecondary)
-                    .lineStyle(StrokeStyle(lineWidth: MacOSRouteAnalysisMetrics.selectionRuleWidth, dash: [4, 3]))
-                PointMark(
-                    x: .value(timeLabel, cursor.observedAt),
-                    y: .value(valueLabel, cursor.value)
-                )
-                .foregroundStyle(DesignColorTokens.accentCyan)
-            }
-        }
-        .chartXSelection(value: $selectedDate)
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine()
-                AxisTick()
-                AxisValueLabel {
-                    if let date = value.as(Date.self) {
-                        Text(date, format: Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-                            .monospacedDigit()
-                    }
-                }
-            }
-        }
-        .chartYAxisLabel(series.unit)
-        .frame(minHeight: MacOSRouteAnalysisMetrics.singleChartMinHeight)
     }
 
     /// 統計名と等幅数値を縦に並べて表示します。

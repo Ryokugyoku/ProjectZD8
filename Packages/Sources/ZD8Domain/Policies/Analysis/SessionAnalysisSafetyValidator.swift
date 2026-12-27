@@ -49,11 +49,31 @@ nonisolated public struct SessionAnalysisSafetyValidator: Sendable {
         }
     }
 
+    /// 事前コンパイル済み正規表現エントリです。
+    private struct CompiledRegexEntry {
+        let pattern: String
+        let regex: NSRegularExpression
+    }
+
     /// ルール1件の定義です。
     private struct RuleEntry {
         let category: ViolationCategory
         let phrases: [String]
-        let regexPatterns: [String]
+        let regexEntries: [CompiledRegexEntry]
+
+        /// 禁止語句と正規表現文字列からルール定義を初期化します。
+        ///
+        /// 責務: 正規表現を事前コンパイルし、検査時の都度コンパイルを排除します。
+        init(category: ViolationCategory, phrases: [String], regexPatterns: [String]) {
+            self.category = category
+            self.phrases = phrases
+            self.regexEntries = regexPatterns.compactMap { pattern in
+                guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                    return nil
+                }
+                return CompiledRegexEntry(pattern: pattern, regex: regex)
+            }
+        }
     }
 
     /// バリデータを初期化します。
@@ -149,14 +169,9 @@ nonisolated public struct SessionAnalysisSafetyValidator: Sendable {
         rule: RuleEntry,
         into violations: inout [Violation]
     ) {
-        for pattern in rule.regexPatterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-                continue
-            }
-            let range = NSRange(normalizedText.startIndex..<normalizedText.endIndex, in: normalizedText)
-            if regex.firstMatch(in: normalizedText, options: [], range: range) != nil {
-                violations.append(Violation(category: rule.category, matchedTerm: pattern))
-            }
+        let range = NSRange(normalizedText.startIndex..<normalizedText.endIndex, in: normalizedText)
+        for entry in rule.regexEntries where entry.regex.firstMatch(in: normalizedText, options: [], range: range) != nil {
+            violations.append(Violation(category: rule.category, matchedTerm: entry.pattern))
         }
     }
 
@@ -166,45 +181,61 @@ nonisolated public struct SessionAnalysisSafetyValidator: Sendable {
             category: .healthPercentage,
             phrases: [
                 "ヘルススコア", "ヘルス割合", "ヘルス率", "健康度", "健全度", "健康スコア", "残存健全度",
-                "health score", "health percentage", "health rating", "state of health", "% health"
+                "バッテリー劣化率", "電池劣化率", "劣化率", "劣化度", "損耗率", "摩耗率",
+                "health score", "health percentage", "health rating", "state of health", "% health",
+                "battery health", "battery degradation", "degradation rate", "wear rate"
             ],
             regexPatterns: [
-                #"\d+\s*%\s*(?:健康|健全|ヘルス|health)"#,
-                #"(?:健康|健全|ヘルス|health)\s*[:：]?\s*\d+\s*%"#
+                #"\d+(?:\.\d+)?\s*%\s*(?:健康|健全|ヘルス|劣化|health|degradation)"#,
+                #"(?:健康|健全|ヘルス|劣化率|劣化度|健康度|健全度|health)\s*[:：]?\s*\d+(?:\.\d+)?\s*%"#,
+                #"\bsoh\b"#
             ]
         ),
         RuleEntry(
             category: .remainingLife,
             phrases: [
-                "残存寿命", "残り寿命", "余命", "耐用寿命", "あと何km", "あとどれだけ走れる",
-                "remaining life", "remaining useful life", "lifespan remaining", "life expectancy"
+                "残存寿命", "残り寿命", "余命", "耐用寿命", "寿命予測", "推定寿命",
+                "あと何km", "あとどれだけ走れる", "残り走行可能距離", "使用限界まで",
+                "remaining life", "remaining useful life", "remaining lifespan", "remaining service life",
+                "lifespan remaining", "life expectancy", "time to failure", "end of life"
             ],
             regexPatterns: []
         ),
         RuleEntry(
             category: .faultDiagnosis,
             phrases: [
-                "故障している", "故障しています", "故障と診断", "故障確定", "故障原因は",
-                "破損している", "破損しています", "異常なし", "異常はありません", "異常あり", "異常と診断",
-                "confirmed fault", "component failure", "is faulty", "is defective", "is broken",
-                "no fault", "no anomaly", "fault diagnosis", "vehicle is healthy"
+                "故障している", "故障しています", "故障と診断", "故障と判断", "故障と判定", "故障確定", "故障原因は", "故障の疑い",
+                "不具合確定", "不具合と診断", "破損している", "破損しています",
+                "異常なし", "異常はありません", "異常あり", "異常と診断", "異常確定",
+                "正常と診断", "正常と判断", "問題なし", "問題ありません",
+                "confirmed fault", "fault confirmed", "failure confirmed", "fault detected",
+                "component failure", "confirmed defect", "defect detected", "is faulty", "is defective", "is broken", "is malfunctioning",
+                "no fault", "no anomaly", "no defect", "no defects", "no issues found",
+                "fault diagnosis", "vehicle is healthy", "system is healthy"
             ],
             regexPatterns: []
         ),
         RuleEntry(
             category: .repairPrescription,
             phrases: [
-                "交換が必要", "交換してください", "交換すべき", "修理が必要", "修理してください",
-                "修理すべき", "整備を推奨", "部品交換を推奨",
-                "must be replaced", "needs replacement", "should be replaced", "repair required", "prescribe repair"
+                "交換が必要", "交換してください", "交換すべき", "交換必須", "交換推奨", "交換を推奨",
+                "部品交換が必要", "部品の交換が必要", "部品交換を推奨", "交換時期です", "交換時期に達しました",
+                "修理が必要", "修理してください", "修理すべき", "修理必須", "修理推奨", "修理を推奨",
+                "整備を推奨", "整備が必要", "整備必須",
+                "must be replaced", "needs replacement", "should be replaced",
+                "replacement needed", "replacement required", "exchange needed", "exchange required",
+                "repair required", "repair needed", "needs repair", "must be repaired", "should be repaired",
+                "prescribe repair", "recommend replacement", "recommend repair"
             ],
             regexPatterns: []
         ),
         RuleEntry(
             category: .healthyBaselineClaim,
             phrases: [
-                "健全なベースライン", "正常なベースライン", "正常ベースライン", "健康な基準",
-                "healthy baseline", "confirmed healthy", "normal baseline"
+                "健全なベースライン", "健全ベースライン", "正常なベースライン", "正常ベースライン",
+                "健康な基準", "正常な基準", "健全な基準", "正常基準値", "健全基準",
+                "healthy baseline", "confirmed healthy", "verified healthy", "normal baseline",
+                "healthy reference", "normal reference baseline"
             ],
             regexPatterns: []
         )

@@ -83,4 +83,29 @@ final class CanonicalMetricCatalogTests: XCTestCase {
         XCTAssertTrue(catalogDescriptor.acceptsUnit(CanonicalMetricUnit.celsius))
         XCTAssertFalse(catalogDescriptor.acceptsUnit("°F"))
     }
+
+    /// 案 A 回帰: 4 輪車輪速（`wheel_speed_fl/fr/rl/rr`）およびシャシー指標が `.drivingBehavior` 系統であることを検証します。
+    ///
+    /// 責務: 4 輪車輪速 4 キーのカテゴリが `.drivingBehavior`、期待単位が `km/h` であることを確認します。
+    func testWheelSpeedKeysBelongToDrivingBehaviorCategory() {
+        let drivingKeys: [(CanonicalMetricKey, String)] = [
+            (.steeringAngle, CanonicalMetricUnit.degrees),
+            (.brakeSwitch, CanonicalMetricUnit.state),
+            (.brakePressure, CanonicalMetricUnit.kilopascals),
+            (.lateralAcceleration, CanonicalMetricUnit.metersPerSecondSquared),
+            (.longitudinalAcceleration, CanonicalMetricUnit.metersPerSecondSquared),
+            (.yawRate, CanonicalMetricUnit.degreesPerSecond),
+            (.wheelSpeedFL, CanonicalMetricUnit.kilometersPerHour),
+            (.wheelSpeedFR, CanonicalMetricUnit.kilometersPerHour),
+            (.wheelSpeedRL, CanonicalMetricUnit.kilometersPerHour),
+            (.wheelSpeedRR, CanonicalMetricUnit.kilometersPerHour)
+        ]
+
+        for (key, expectedUnit) in drivingKeys {
+            let descriptor = CanonicalMetricCatalog.descriptor(for: key)
+            XCTAssertEqual(descriptor.category, .drivingBehavior, "カテゴリ不一致: \(key.rawValue)")
+            XCTAssertEqual(descriptor.expectedUnit, expectedUnit, "期待単位不一致: \(key.rawValue)")
+            XCTAssertEqual(CanonicalMetricCatalog.descriptor(for: key.rawValue)?.category, .drivingBehavior)
+        }
+    }
 }

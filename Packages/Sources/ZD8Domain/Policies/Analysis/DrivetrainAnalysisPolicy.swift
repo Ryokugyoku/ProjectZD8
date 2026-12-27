@@ -323,16 +323,18 @@ nonisolated public struct DrivetrainAnalysisPolicy: Sendable {
         )
     }
 
-    /// 入力セッション群から `.experimental` 定義由来のサンプルを除外します。
+    /// 入力セッション群から `.experimental` および `.localCustom` 定義由来のサンプルを除外します。
     ///
-    /// 責務: 未校正サンプルが駆動・ミッション解析（回転数・車速・電スロ・AT油温）へ混入しないようにします。
+    /// 責務: 未校正または端末独自定義のサンプルが駆動・ミッション解析（回転数・車速・電スロ・AT油温）へ混入しないようにします。
     private func filterVerifiedSessions(_ sessions: [DrivetrainAnalysisSessionInput]) -> [DrivetrainAnalysisSessionInput] {
         sessions.map { session in
             DrivetrainAnalysisSessionInput(
                 sessionID: session.sessionID,
                 startedAt: session.startedAt,
                 endedAt: session.endedAt,
-                samples: session.samples.filter { $0.verificationStatus == .verified }
+                samples: session.samples.filter {
+                    $0.verificationStatus == .verified && $0.originKind != .localCustom
+                }
             )
         }
     }

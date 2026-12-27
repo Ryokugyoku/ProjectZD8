@@ -32,6 +32,9 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
     public let shortTripDurationThresholdSeconds: TimeInterval
     /// 滞在時間積算時の隣接サンプル間最大許容ギャップ（秒）です。
     public let maxSampleGapSeconds: TimeInterval
+    /// 適応ギャップ上限を有効化する場合の任意プロファイルです（明示 `maxSampleGapSeconds` 未指定時のみ適用）。
+    public let adaptiveGapProfile: AdaptiveTelemetryGapPolicy.Profile?
+    private let usesExplicitMaxSampleGapSeconds: Bool
 
     /// 電装・ヘルス解析ポリシーを初期化します。
     ///
@@ -51,7 +54,8 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
         chargingSpreadInstabilityThresholdVolts: Double = 1.5,
         shortTripDistanceThresholdKilometers: Double = 5.0,
         shortTripDurationThresholdSeconds: TimeInterval = 600.0,
-        maxSampleGapSeconds: TimeInterval = 10.0
+        maxSampleGapSeconds: TimeInterval? = nil,
+        adaptiveGapProfile: AdaptiveTelemetryGapPolicy.Profile? = nil
     ) {
         self.startupWindowSeconds = max(1.0, startupWindowSeconds)
         self.crankingWindowSeconds = max(1.0, crankingWindowSeconds)
@@ -67,7 +71,10 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
         self.chargingSpreadInstabilityThresholdVolts = max(0.2, chargingSpreadInstabilityThresholdVolts)
         self.shortTripDistanceThresholdKilometers = max(0.5, shortTripDistanceThresholdKilometers)
         self.shortTripDurationThresholdSeconds = max(60.0, shortTripDurationThresholdSeconds)
-        self.maxSampleGapSeconds = max(1.0, maxSampleGapSeconds)
+        let resolvedExplicitGap = maxSampleGapSeconds.map { max(1.0, $0) }
+        self.maxSampleGapSeconds = resolvedExplicitGap ?? 10.0
+        self.usesExplicitMaxSampleGapSeconds = resolvedExplicitGap != nil
+        self.adaptiveGapProfile = adaptiveGapProfile
     }
 
     /// 複数セッションの電装観測入力から統合電装・ヘルス解析結果を算出します。
@@ -91,7 +98,8 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
         let totalVoltageCount = trends.reduce(0) { $0 + $1.validVoltageSampleCount }
         let bandSummaries = buildTemperatureBandSummaries(from: trends)
         let sourceTendency = assessSourceTendency(trends: trends, allDrivingVoltages: allDrivingVoltages)
-        let chargingParams = chargingParameters
+        let resolvedMaxGapSeconds = resolveMaxSampleGapSeconds(perSession: perSession)
+        let chargingParams = chargingParameters(maxGapSeconds: resolvedMaxGapSeconds)
         let chargingBalance = ElectricalHealthChargingEvaluator.computeChargingBalance(
             sessions: sortedSessions,
             perSession: perSession,
@@ -107,7 +115,7 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
             chargingParameters: chargingParams
         )
         let evidences = ElectricalHealthEvidenceBuilder.build(
-            parameters: evidenceParameters,
+            parameters: evidenceParameters(maxGapSeconds: resolvedMaxGapSeconds),
             totalValidVoltageSampleCount: totalVoltageCount,
             drivingSampleCount: allDrivingVoltages.count,
             evaluatedTripCount: chargingBalance.evaluatedTripCount,
@@ -146,20 +154,52 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
         )
     }
 
+    /// 充電収支および算出根拠に適用する最大許容ギャップ（秒）を解決します。
+    ///
+    /// 責務: 明示指定された固定値を最優先し、未指定かつ適応プロファイル指定時のみ実測サンプリング間隔から上限を決定します。
+    private func resolveMaxSampleGapSeconds(
+        perSession: [ElectricalHealthSessionExtractor.SessionExtraction]
+    ) -> TimeInterval {
+        guard !usesExplicitMaxSampleGapSeconds, let adaptiveGapProfile else {
+            return maxSampleGapSeconds
+        }
+        let sessionEvaluations = perSession.compactMap { extraction -> AdaptiveTelemetryGapPolicy.Evaluation? in
+            let timestamps = extraction.validVoltages.map(\.observedAt)
+            let evaluation = AdaptiveTelemetryGapPolicy.evaluate(
+                timestamps: timestamps,
+                profile: adaptiveGapProfile
+            )
+            return evaluation.medianGapSeconds != nil ? evaluation : nil
+        }
+        if let coarsest = sessionEvaluations.max(by: {
+            ($0.medianGapSeconds ?? 0) < ($1.medianGapSeconds ?? 0)
+        }) {
+            return coarsest.maxGapSeconds
+        }
+        return AdaptiveTelemetryGapPolicy.evaluate(
+            timestamps: [],
+            profile: adaptiveGapProfile
+        ).maxGapSeconds
+    }
+
     /// 充電収支評価ヘルパー向けのパラメータ変換です。
-    private var chargingParameters: ElectricalHealthChargingEvaluator.Parameters {
+    ///
+    /// 責務: 解決済み最大許容ギャップを含む充電収支計算パラメータを生成します。
+    private func chargingParameters(maxGapSeconds: TimeInterval) -> ElectricalHealthChargingEvaluator.Parameters {
         ElectricalHealthChargingEvaluator.Parameters(
             lowStartingVoltageThresholdVolts: lowStartingVoltageThresholdVolts,
             adequateChargingMinVolts: adequateChargingMinVolts,
             adequateChargingMaxVolts: adequateChargingMaxVolts,
             shortTripDistanceThresholdKilometers: shortTripDistanceThresholdKilometers,
             shortTripDurationThresholdSeconds: shortTripDurationThresholdSeconds,
-            maxSampleGapSeconds: maxSampleGapSeconds
+            maxSampleGapSeconds: maxGapSeconds
         )
     }
 
     /// 算出根拠ビルダー向けの設定パラメータスナップショットです。
-    private var evidenceParameters: ElectricalHealthEvidenceBuilder.Parameters {
+    ///
+    /// 責務: 解決済み最大許容ギャップを含む算出根拠パラメータを生成します。
+    private func evidenceParameters(maxGapSeconds: TimeInterval) -> ElectricalHealthEvidenceBuilder.Parameters {
         ElectricalHealthEvidenceBuilder.Parameters(
             crankingMaxRPM: crankingMaxRPM,
             startupWindowSeconds: startupWindowSeconds,
@@ -171,7 +211,7 @@ nonisolated public struct ElectricalHealthAnalysisPolicy: Sendable {
             adequateChargingMaxVolts: adequateChargingMaxVolts,
             shortTripDistanceThresholdKilometers: shortTripDistanceThresholdKilometers,
             shortTripDurationThresholdSeconds: shortTripDurationThresholdSeconds,
-            maxSampleGapSeconds: maxSampleGapSeconds
+            maxSampleGapSeconds: maxGapSeconds
         )
     }
 

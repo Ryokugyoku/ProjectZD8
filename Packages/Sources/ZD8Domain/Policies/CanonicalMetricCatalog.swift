@@ -115,11 +115,7 @@ nonisolated public enum CanonicalMetricCatalog: Sendable {
         entry(.shiftPosition, .drivetrain, CanonicalMetricUnit.state),
         entry(.clutchSwitch, .drivetrain, CanonicalMetricUnit.state),
         entry(.lockupClutchState, .drivetrain, CanonicalMetricUnit.state),
-        entry(.linePressure, .drivetrain, CanonicalMetricUnit.kilopascals),
-        entry(.wheelSpeedFL, .drivetrain, CanonicalMetricUnit.kilometersPerHour),
-        entry(.wheelSpeedFR, .drivetrain, CanonicalMetricUnit.kilometersPerHour),
-        entry(.wheelSpeedRL, .drivetrain, CanonicalMetricUnit.kilometersPerHour),
-        entry(.wheelSpeedRR, .drivetrain, CanonicalMetricUnit.kilometersPerHour)
+        entry(.linePressure, .drivetrain, CanonicalMetricUnit.kilopascals)
     ]
 
     /// ④ 走行・ドライビング系統の指標記述子一覧です。
@@ -129,7 +125,11 @@ nonisolated public enum CanonicalMetricCatalog: Sendable {
         entry(.brakePressure, .drivingBehavior, CanonicalMetricUnit.kilopascals),
         entry(.lateralAcceleration, .drivingBehavior, CanonicalMetricUnit.metersPerSecondSquared),
         entry(.longitudinalAcceleration, .drivingBehavior, CanonicalMetricUnit.metersPerSecondSquared),
-        entry(.yawRate, .drivingBehavior, CanonicalMetricUnit.degreesPerSecond)
+        entry(.yawRate, .drivingBehavior, CanonicalMetricUnit.degreesPerSecond),
+        entry(.wheelSpeedFL, .drivingBehavior, CanonicalMetricUnit.kilometersPerHour),
+        entry(.wheelSpeedFR, .drivingBehavior, CanonicalMetricUnit.kilometersPerHour),
+        entry(.wheelSpeedRL, .drivingBehavior, CanonicalMetricUnit.kilometersPerHour),
+        entry(.wheelSpeedRR, .drivingBehavior, CanonicalMetricUnit.kilometersPerHour)
     ]
 
     /// ⑤ 電装・ヘルス系統の指標記述子一覧です。

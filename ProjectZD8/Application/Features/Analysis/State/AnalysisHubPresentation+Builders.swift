@@ -165,6 +165,9 @@ extension AnalysisHubPresentation {
         )
     }
 
+    /// 拡張観察データのみ保持する系統向けの専用ステータスローカライズキーです。
+    static let extendedObservationOnlyKey = "analysis.hub.status.extended_observation_only"
+
     /// 全体観察安定指標カードを構築します。
     ///
     /// 責務: 診断・寿命表現を排除した客観的観察表現のヘッダーと `ⓘ` インスペクターを生成します。
@@ -187,13 +190,19 @@ extension AnalysisHubPresentation {
                 inspector: nil
             )
         }
+        let isExtendedOnly = summary.activeSystemCount > 0
+            && summary.overallObservationStabilityScore == nil
+            && summary.stabilityTrend == .insufficientData
+        let trendLabelKey = isExtendedOnly
+            ? extendedObservationOnlyKey
+            : summary.stabilityTrend.localizationKey
         return OverallStabilitySummary(
             titleKey: "analysis.hub.overall_stability.title",
             score: summary.overallObservationStabilityScore,
             formattedScore: AnalysisMetricFormatter.scoreText(summary.overallObservationStabilityScore),
             scoreScaleText: "/ 100",
             trend: summary.stabilityTrend,
-            trendLabelKey: summary.stabilityTrend.localizationKey,
+            trendLabelKey: trendLabelKey,
             totalDistanceText: AnalysisMetricFormatter.unitTextOrDash(summary.totalDistanceKilometers, unit: "km"),
             activeSystemCount: summary.activeSystemCount,
             totalSampleCount: summary.totalSampleCount,
@@ -207,7 +216,7 @@ extension AnalysisHubPresentation {
 
     /// 5 系統 Bento サマリーカード配列を構築します。
     ///
-    /// 責務: スナップショット不在時も固定順 5 系統の空カード一覧を返します。
+    /// 責務: スナップショット不在時も固定順 5 系統の空カード一覧を返し、`hasData && insufficientData` は拡張観察専用ラベルへ振り替えます。
     static func buildSystemCards(from summary: AnalysisHubSummaryResult?) -> [SystemCard] {
         guard let summary else {
             return AnalysisHubSystemKind.allCases
@@ -230,7 +239,15 @@ extension AnalysisHubPresentation {
                 }
         }
         return summary.systemCards.map { card in
-            SystemCard(
+            let isExtendedOnly = card.hasData && card.stabilityTrend == .insufficientData
+            let trendLabelKey = isExtendedOnly
+                ? extendedObservationOnlyKey
+                : card.stabilityTrend.localizationKey
+            let highlightKey = resolveCardHighlightSummaryKey(
+                rawKey: card.highlightSummaryKey,
+                isExtendedOnly: isExtendedOnly
+            )
+            return SystemCard(
                 kind: card.kind,
                 titleKey: card.kind.titleKey,
                 symbolName: symbolName(for: card.kind),
@@ -238,13 +255,29 @@ extension AnalysisHubPresentation {
                 score: card.observationStabilityScore,
                 formattedScore: AnalysisMetricFormatter.scoreText(card.observationStabilityScore),
                 trend: card.stabilityTrend,
-                trendLabelKey: card.stabilityTrend.localizationKey,
+                trendLabelKey: trendLabelKey,
                 sampleCount: card.sampleCount,
-                highlightSummaryKey: card.highlightSummaryKey ?? "analysis.hub.system.insufficient_data",
+                highlightSummaryKey: highlightKey,
                 attentionTopicCount: card.attentionTopicCount,
                 weightPercentText: AnalysisMetricFormatter.percentText(card.weightUsed)
             )
         }
+    }
+
+    /// 系統カードの注目要約キーを決定します。
+    ///
+    /// 責務: 拡張観察のみ系統で「観測データ不足」が誤表示されるのを防ぎ、カスタムキー指定時は尊重します。
+    private static func resolveCardHighlightSummaryKey(
+        rawKey: String?,
+        isExtendedOnly: Bool
+    ) -> String {
+        if isExtendedOnly {
+            if let rawKey, !rawKey.isEmpty, rawKey != "analysis.hub.system.insufficient_data" {
+                return rawKey
+            }
+            return extendedObservationOnlyKey
+        }
+        return rawKey ?? "analysis.hub.system.insufficient_data"
     }
 
     /// 代表 4 整備ケア目安サマリーを構築します。

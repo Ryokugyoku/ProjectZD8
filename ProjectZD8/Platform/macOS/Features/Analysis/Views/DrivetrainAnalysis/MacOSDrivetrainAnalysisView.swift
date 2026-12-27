@@ -55,8 +55,13 @@ struct MacOSDrivetrainAnalysisView: View {
     /// 状態に応じた本文を切り替えます。
     @ViewBuilder
     private var mainContent: some View {
-        if let presentation = DrivetrainAnalysisPresentation.build(from: state) {
-            loadedContent(presentation)
+        if let snapshot = state.snapshot,
+           let presentation = DrivetrainAnalysisPresentation.build(from: state) {
+            loadedContent(
+                presentation,
+                extendedPresentation: DrivetrainExtendedAnalysisPresentation.build(from: snapshot),
+                dynamicPresentation: DrivetrainExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from: snapshot)
+            )
         } else if state.phase == .loading {
             loadingCard
         } else {
@@ -66,8 +71,12 @@ struct MacOSDrivetrainAnalysisView: View {
 
     /// 読込完了時の駆動・ミッション解析カード群を構築します。
     ///
-    /// 責務: 判定モード・有段/CVT・電スロ・AT 油温（Capability 駆動）・整備記録カードを整列配置します。
-    private func loadedContent(_ presentation: DrivetrainAnalysisPresentation) -> some View {
+    /// 責務: 判定モード・有段/CVT・電スロ・AT 油温・Tier 1 拡張診断・Tier 2 動的指標・整備記録を整列配置します。
+    private func loadedContent(
+        _ presentation: DrivetrainAnalysisPresentation,
+        extendedPresentation: DrivetrainExtendedAnalysisPresentation,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation
+    ) -> some View {
         VStack(alignment: .leading, spacing: MacOSAnalysisMetrics.sectionSpacing) {
             MacOSDrivetrainAnalysisModeCard(
                 section: presentation.transmissionModeSection,
@@ -90,6 +99,19 @@ struct MacOSDrivetrainAnalysisView: View {
 
             if presentation.atfTemperatureSection.isVisible {
                 MacOSDrivetrainAnalysisATFCard(section: presentation.atfTemperatureSection)
+            }
+
+            if extendedPresentation.torqueConverterSection.isVisible
+                || !extendedPresentation.visibleDiscreteMetrics.isEmpty
+                || extendedPresentation.linePressureSection.isVisible {
+                MacOSDrivetrainAnalysisExtendedCard(presentation: extendedPresentation)
+            }
+
+            if dynamicPresentation.isVisible {
+                MacOSAnalysisDynamicMetricsCard(
+                    presentation: dynamicPresentation,
+                    accessibilityIdentifier: "macos-drivetrain-dynamic-metrics-card"
+                )
             }
 
             MacOSDrivetrainAnalysisMaintenanceCard(section: presentation.maintenanceSection)

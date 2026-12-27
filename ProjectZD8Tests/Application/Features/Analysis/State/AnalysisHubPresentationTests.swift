@@ -228,6 +228,116 @@ final class AnalysisHubPresentationTests: XCTestCase {
         XCTAssertTrue(fallbackBanner.shouldShowDownloadButton)
     }
 
+    /// `hasData == true && stabilityTrend == .insufficientData` が「拡張観察中（客観データあり）」キーへ振り替わることを検証します。
+    ///
+    /// 責務: 全体カード・5系統カードで拡張観察のみ系統と純粋データ不足系統が混同されず、カスタム要約キーが保持されることを確認します。
+    func testExtendedObservationOnlyTrendUsesDedicatedStatusKey() {
+        let vehicle = AnalysisPresentationTestFixtures.makeVehicle()
+        let snapshot = makeExtendedOnlyHubSnapshot(vehicle: vehicle)
+        let state = AnalysisWorkspaceState(
+            phase: .loaded,
+            selectedVehicleID: vehicle.id,
+            vehicleProfile: vehicle,
+            snapshot: snapshot
+        )
+
+        let presentation = AnalysisHubPresentation.build(from: state)
+        let extendedKey = "analysis.hub.status.extended_observation_only"
+
+        XCTAssertEqual(AnalysisHubPresentation.extendedObservationOnlyKey, extendedKey)
+        XCTAssertEqual(AnalysisPresentationTextCatalog.text(for: extendedKey, language: .ja), "拡張観察中（客観データあり）")
+        XCTAssertEqual(presentation.overallStability.formattedScore, "--")
+        XCTAssertEqual(presentation.overallStability.trend, .insufficientData)
+        XCTAssertEqual(presentation.overallStability.trendLabelKey, extendedKey)
+
+        let byKind = Dictionary(uniqueKeysWithValues: presentation.systemCards.map { ($0.kind, $0) })
+        XCTAssertEqual(byKind[.engine]?.trendLabelKey, extendedKey)
+        XCTAssertEqual(byKind[.engine]?.highlightSummaryKey, extendedKey)
+        XCTAssertEqual(byKind[.thermalManagement]?.trendLabelKey, extendedKey)
+        XCTAssertEqual(byKind[.thermalManagement]?.highlightSummaryKey, extendedKey)
+        XCTAssertEqual(byKind[.drivetrain]?.trendLabelKey, extendedKey)
+        XCTAssertEqual(byKind[.drivetrain]?.highlightSummaryKey, "analysis.hub.system.drivetrain.highlight.stable")
+        XCTAssertEqual(byKind[.electrical]?.trendLabelKey, extendedKey)
+        XCTAssertEqual(byKind[.electrical]?.highlightSummaryKey, extendedKey)
+        XCTAssertEqual(byKind[.drivingBehavior]?.trendLabelKey, "analysis.hub.stability_trend.insufficientData")
+        XCTAssertEqual(byKind[.drivingBehavior]?.highlightSummaryKey, "analysis.hub.system.insufficient_data")
+
+        verifyCatalogAndSafety(presentation)
+    }
+
+    private func makeExtendedOnlyHubSnapshot(vehicle: VehicleProfile) -> AnalysisWorkspaceSnapshot {
+        let cards: [AnalysisHubSummaryResult.SystemCardSummary] = [
+            .init(
+                kind: .engine, hasData: true, observationStabilityScore: nil,
+                stabilityTrend: .insufficientData, sampleCount: 25, weightUsed: 0,
+                highlightSummaryKey: nil, attentionTopicCount: 0
+            ),
+            .init(
+                kind: .thermalManagement, hasData: true, observationStabilityScore: nil,
+                stabilityTrend: .insufficientData, sampleCount: 12, weightUsed: 0,
+                highlightSummaryKey: "analysis.hub.system.insufficient_data", attentionTopicCount: 0
+            ),
+            .init(
+                kind: .drivetrain, hasData: true, observationStabilityScore: nil,
+                stabilityTrend: .insufficientData, sampleCount: 10, weightUsed: 0,
+                highlightSummaryKey: "analysis.hub.system.drivetrain.highlight.stable", attentionTopicCount: 0
+            ),
+            .init(
+                kind: .drivingBehavior, hasData: false, observationStabilityScore: nil,
+                stabilityTrend: .insufficientData, sampleCount: 0, weightUsed: 0,
+                highlightSummaryKey: nil, attentionTopicCount: 0
+            ),
+            .init(
+                kind: .electrical, hasData: true, observationStabilityScore: nil,
+                stabilityTrend: .insufficientData, sampleCount: 8, weightUsed: 0,
+                highlightSummaryKey: "", attentionTopicCount: 0
+            )
+        ]
+        let summary = AnalysisHubSummaryResult(
+            overallObservationStabilityScore: nil,
+            stabilityTrend: .insufficientData,
+            syncCoverageRate: 1.0,
+            totalSessionCount: 2,
+            analyzedSessionCount: 2,
+            pendingDownloadSessionCount: 0,
+            pendingDownloadEstimatedBytes: 0,
+            totalDistanceKilometers: 42.0,
+            appliedWeatherFilter: .all,
+            activeSystemCount: 4,
+            totalSampleCount: 55,
+            maintenanceCareItemCount: 0,
+            maintenanceAttentionCount: 0,
+            totalAttentionTopicCount: 0,
+            systemCards: cards,
+            evidence: CalculationEvidenceDescriptor(
+                title: "analysis.hub.overall_stability.title",
+                formulaExpression: "extended_only",
+                sampleCount: 55
+            )
+        )
+        let base = AnalysisPresentationTestFixtures.makeSnapshot(vehicle: vehicle)
+        return AnalysisWorkspaceSnapshot(
+            vehicleID: base.vehicleID,
+            totalVehicleSessionCount: base.totalVehicleSessionCount,
+            filteredSessionCount: base.filteredSessionCount,
+            analyzedSessionCount: base.analyzedSessionCount,
+            pendingDownloadEstimate: .empty,
+            appliedFilter: base.appliedFilter,
+            oilThermalResolution: base.oilThermalResolution,
+            hubSummary: summary,
+            engineCombustion: base.engineCombustion,
+            thermalManagement: base.thermalManagement,
+            drivetrain: base.drivetrain,
+            drivingBehavior: base.drivingBehavior,
+            electricalHealth: base.electricalHealth,
+            environmentAggregate: base.environmentAggregate,
+            roadRegulationSummary: base.roadRegulationSummary,
+            maintenanceSummary: base.maintenanceSummary,
+            vehicleCapabilities: base.vehicleCapabilities,
+            computedAt: base.computedAt
+        )
+    }
+
     private func verifyCatalogAndSafety(_ presentation: AnalysisHubPresentation) {
         var keys = [
             presentation.overallStability.titleKey,

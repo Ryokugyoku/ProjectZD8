@@ -33,6 +33,16 @@ struct IOSDrivetrainAnalysisView: View {
         DrivetrainAnalysisPresentation.build(from: state)
     }
 
+    /// 現在のスナップショットから構築した駆動・ミッション拡張表示モデルです。
+    private var extendedPresentation: DrivetrainExtendedAnalysisPresentation? {
+        state.snapshot.map(DrivetrainExtendedAnalysisPresentation.build(from:))
+    }
+
+    /// Tier 1 消費済みキー・要求を除外した駆動・ミッション Tier 2 動的表示モデルです。
+    private var dynamicPresentation: AnalysisDynamicCategoryPresentation? {
+        state.snapshot.map(DrivetrainExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from:))
+    }
+
     /// 駆動・ミッション解析の各種別カード・電スロ・AT 油温・駆動系整備記録を描画します。
     ///
     /// 責務: Capability 駆動表示・算出根拠インスペクター・手動設定シートの接続を担います。
@@ -120,6 +130,24 @@ struct IOSDrivetrainAnalysisView: View {
                     if let inspector = presentation.atfTemperatureSection.inspector {
                         openInspector(inspector, id: "drivetrain-atf")
                     }
+                }
+            )
+        }
+
+        if let extendedPresentation {
+            IOSDrivetrainAnalysisExtendedCard(
+                presentation: extendedPresentation,
+                onInspect: { inspector, id in
+                    openInspector(inspector, id: id)
+                }
+            )
+        }
+
+        if let dynamicPresentation {
+            IOSAnalysisDynamicMetricsCard(
+                presentation: dynamicPresentation,
+                onInspect: { inspector in
+                    openInspector(inspector, id: "drivetrain-dynamic")
                 }
             )
         }

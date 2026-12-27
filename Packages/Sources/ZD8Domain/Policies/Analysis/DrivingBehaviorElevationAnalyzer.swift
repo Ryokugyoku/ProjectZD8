@@ -17,7 +17,6 @@ nonisolated enum DrivingBehaviorElevationAnalyzer {
     private static let maxVerticalAccuracyMeters: Double = 25.0
     private static let minimumElevationSegmentMeters: Double = 20.0
     private static let elevationDeadbandMeters: Double = 1.5
-    private static let maxSampleGapSeconds: Double = 5.0
 
     /// 単一セッションの `SessionElevationSpeedSample` 列から標高・勾配・距離要約を算出します。
     ///
@@ -155,19 +154,24 @@ nonisolated enum DrivingBehaviorElevationAnalyzer {
 
     /// GPS 速度サンプルから総計測時間と低速滞在時間を積分します。
     ///
-    /// 責務: OBD 車速不在時のフォールバック用に GPS 対地速度の時間重みを集計します。
+    /// 責務: OBD 車速不在時のフォールバック用に `AdaptiveTelemetryGapPolicy` に基づき GPS 対地速度の時間重みを集計します。
     private static func accumulateGPSSpeed(
         samples: [SessionElevationSpeedSample],
         lowSpeedThresholdKmh: Double
     ) -> (totalSeconds: Double, lowSpeedSeconds: Double) {
         guard samples.count >= 2 else { return (0, 0) }
+        let (durations, _) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: samples.map(\.observedAt),
+            profile: .highFrequencyControl
+        )
         var total = 0.0
         var low = 0.0
         for idx in 1..<samples.count {
+            let dt = durations[idx - 1]
+            guard dt > 0 else { continue }
             let prev = samples[idx - 1]
             let curr = samples[idx]
             guard let speedMps = curr.speedMetersPerSecond ?? prev.speedMetersPerSecond else { continue }
-            let dt = min(max(0, curr.observedAt.timeIntervalSince(prev.observedAt)), maxSampleGapSeconds)
             total += dt
             if speedMps * 3.6 < lowSpeedThresholdKmh {
                 low += dt

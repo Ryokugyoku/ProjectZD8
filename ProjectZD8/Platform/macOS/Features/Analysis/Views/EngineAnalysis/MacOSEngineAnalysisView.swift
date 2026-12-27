@@ -26,6 +26,12 @@ struct MacOSEngineAnalysisView: View {
         return EngineAnalysisPresentation.build(from: snapshot, vehicleProfile: state.vehicleProfile)
     }
 
+    /// スナップショット存在時に構築したエンジン Tier 1 拡張・Tier 2 動的表示データです。
+    private var extendedPresentation: EngineExtendedAnalysisPresentation? {
+        guard let snapshot = state.snapshot else { return nil }
+        return EngineExtendedAnalysisPresentation.build(from: snapshot)
+    }
+
     /// Capability 駆動でエンジン 5 指標とエンジン系整備記録を描画します。
     ///
     /// 責務: 未対応 PID や未入力エンジン型式を隠し、取得済み領域のみをカード配置します。
@@ -75,7 +81,13 @@ struct MacOSEngineAnalysisView: View {
         if model.oxygenSensorSection.isVisible {
             MacOSEngineAnalysisOxygenCard(section: model.oxygenSensorSection)
         }
-        if !model.hasAnyVisibleTelemetrySection {
+        if let extendedPresentation {
+            MacOSEngineAnalysisExtendedCard(presentation: extendedPresentation)
+            if extendedPresentation.dynamicMetricsSection.isVisible {
+                MacOSAnalysisDynamicMetricsCard(engineSection: extendedPresentation.dynamicMetricsSection)
+            }
+        }
+        if !model.hasAnyVisibleTelemetrySection && !(extendedPresentation?.hasAnyVisibleSection ?? false) {
             noTelemetryCard
         }
 

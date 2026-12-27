@@ -75,9 +75,9 @@ final class StandardOBDPIDSeedTests: XCTestCase {
         try LocalizableCatalogChecker().assertAll(keys)
     }
 
-    /// `ZD8OBDPIDSeed` の非廃止54件（`revision == 3`・5系統内訳）と廃止2件（`revision == 2`）を検証します。
+    /// `ZD8OBDPIDSeed` の非廃止54件（4輪車輪速4件 `revision == 4`・他50件 `revision == 3`・5系統内訳）と廃止2件（`revision == 2`）を検証します。
     ///
-    /// 責務: 非廃止54件が `resolveOptional(for:)` で非 `nil` の5系統に正しく分類され、廃止2件が `revision == 2` を維持することを確認します。
+    /// 責務: 非廃止54件が `resolveOptional(for:)` で非 `nil` の5系統（案Aにより4輪車輪速は `.drivingBehavior`）に分類され、廃止2件が `revision == 2` を維持することを確認します。
     func testZD8SeedCanonicalMetricKeysAndDeprecatedExclusion() throws {
         let policy = PIDDefinitionValidationPolicy()
         let definitions = ZD8OBDPIDSeed.definitions
@@ -100,10 +100,16 @@ final class StandardOBDPIDSeedTests: XCTestCase {
         XCTAssertEqual(active.filter { $0.verificationStatus == .verified }.count, 5)
         XCTAssertEqual(active.filter { $0.verificationStatus == .experimental }.count, 49)
 
+        let wheelSpeedPIDs: Set<UInt16> = [0x1024, 0x1025, 0x1026, 0x1027]
         var countsByCategory: [OBDPIDCategory: Int] = [:]
         for item in active {
-            XCTAssertEqual(item.revision, 3)
+            let expectedRevision = wheelSpeedPIDs.contains(item.pid) ? 4 : 3
+            XCTAssertEqual(item.revision, expectedRevision, "PID \(item.pid)")
             let resolved = try XCTUnwrap(OBDPIDCategoryResolver.resolveOptional(for: item))
+            if wheelSpeedPIDs.contains(item.pid) {
+                XCTAssertEqual(item.category, .drivingBehavior)
+                XCTAssertEqual(resolved, .drivingBehavior)
+            }
             countsByCategory[resolved, default: 0] += 1
         }
         XCTAssertEqual(
@@ -111,8 +117,8 @@ final class StandardOBDPIDSeedTests: XCTestCase {
             [
                 .engine: 31,
                 .thermalManagement: 2,
-                .drivetrain: 7,
-                .drivingBehavior: 7,
+                .drivetrain: 3,
+                .drivingBehavior: 11,
                 .electrical: 7
             ]
         )
@@ -120,15 +126,17 @@ final class StandardOBDPIDSeedTests: XCTestCase {
         assertZD8VerifiedKeysAndUniqueCount(active)
     }
 
-    /// 旧 revision（標準 `4`、ZD8 `2`）で別カテゴリ登録済みの DB へ新シードを `install` し上書き更新されることを検証します。
+    /// 旧 revision（標準 `4`、ZD8 `2` および 4輪車輪速 `3`）で別カテゴリ登録済みの DB へ新シードを `install` し上書き更新されることを検証します。
     ///
-    /// 責務: 新 revision（標準 `5`、ZD8 `3`）の適用で標準・ZD8の全カテゴリと未確認ヘルプキーが期待通りに更新されることを確認します。
+    /// 責務: 新 revision（標準 `5`、ZD8 `3` / 4輪車輪速 `4`）の適用で標準・ZD8の全カテゴリと未確認ヘルプキーが期待通りに更新されることを確認します。
     func testInstallUpdatesCategoryAndRevisionFromLegacyRevisions() throws {
         let repository = try GRDBOBDPIDDefinitionRepository(databaseQueue: DatabaseQueue())
+        let wheelSpeedPIDs: Set<UInt16> = [0x1024, 0x1025, 0x1026, 0x1027]
         let legacyStandard = StandardOBDPIDSeed.definitions.map { makeLegacyDefinition($0, revision: 4, category: .drivingBehavior) }
         let legacyZD8 = ZD8OBDPIDSeed.definitions.map { def in
             let wrongCategory: OBDPIDCategory = def.category == .electrical ? .drivingBehavior : .electrical
-            return def.isDeprecated ? def : makeLegacyDefinition(def, revision: 2, category: wrongCategory)
+            let legacyRevision = wheelSpeedPIDs.contains(def.pid) ? 3 : 2
+            return def.isDeprecated ? def : makeLegacyDefinition(def, revision: legacyRevision, category: wrongCategory)
         }
 
         try repository.upsertAll(legacyStandard)
@@ -149,7 +157,8 @@ final class StandardOBDPIDSeedTests: XCTestCase {
 
         for expected in ZD8OBDPIDSeed.definitions {
             let stored = try XCTUnwrap(repository.definition(service: expected.service, pid: expected.pid, header: expected.header))
-            XCTAssertEqual(stored.revision, expected.isDeprecated ? 2 : 3)
+            let expectedRevision = expected.isDeprecated ? 2 : (wheelSpeedPIDs.contains(expected.pid) ? 4 : 3)
+            XCTAssertEqual(stored.revision, expectedRevision)
             XCTAssertEqual(stored.category, expected.category)
             XCTAssertEqual(stored.isDeprecated, expected.isDeprecated)
         }

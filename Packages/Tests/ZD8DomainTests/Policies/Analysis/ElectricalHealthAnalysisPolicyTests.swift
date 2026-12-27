@@ -395,6 +395,53 @@ final class ElectricalHealthAnalysisPolicyTests: XCTestCase {
         XCTAssertTrue(result.evidences.chargingBalance.referenceThresholds.contains { $0.valueText == "13.5 - 14.8 V" })
     }
 
+    /// `adaptiveGapProfile` 明示指定時の適応ギャップ解決と明示 `maxSampleGapSeconds` 最優先を検証します。
+    ///
+    /// 責務: 固定値併記時は明示上限が優先され、`nil` 時は最粗セッション実測間隔またはプロファイル既定上限が適用されることを確認します。
+    func testAdaptiveGapProfileResolutionAndExplicitMaxGapPrecedence() {
+        // 1. 明示 maxSampleGapSeconds (8.0) + adaptiveGapProfile 併記 -> 8.0s が最優先 (各区間が上限 8s でキャップされ 8*4 = 32s)
+        let explicitBeatsAdaptive = ElectricalHealthAnalysisPolicy(
+            maxSampleGapSeconds: 8.0,
+            adaptiveGapProfile: .slowThermalOrState
+        )
+        let coarseSession = ElectricalHealthSessionInput(
+            sessionID: makeSessionID(20),
+            startedAt: baseDate,
+            distanceKilometers: 10.0,
+            samples: [0, 20, 40, 60, 120].map { makeSample(offsetSeconds: $0, voltage: 14.0, rpm: 2000, speed: 50) }
+        )
+        let explicitRes = explicitBeatsAdaptive.analyze(sessions: [coarseSession])
+        XCTAssertEqual(explicitRes.chargingBalance.totalObservedDurationSeconds, 32.0, accuracy: 1e-9)
+        XCTAssertTrue(explicitRes.evidences.chargingBalance.extractionConditions.contains { $0.contains("8秒") })
+
+        // 2. maxSampleGapSeconds == nil + .slowThermalOrState -> median=20s => maxGap=50s (60s 区間は 50s でキャップ)
+        let adaptivePolicy = ElectricalHealthAnalysisPolicy(adaptiveGapProfile: .slowThermalOrState)
+        let denseSession = ElectricalHealthSessionInput(
+            sessionID: makeSessionID(21),
+            startedAt: baseDate.addingTimeInterval(500),
+            distanceKilometers: 10.0,
+            samples: [0, 5, 10].map { makeSample(offsetSeconds: $0, voltage: 14.0, rpm: 2000, speed: 50) }
+        )
+        let adaptiveRes = adaptivePolicy.analyze(sessions: [denseSession, coarseSession])
+        // dense: 5+5=10s, coarse: 20+20+20+50=110s => 合計 120s
+        XCTAssertEqual(adaptiveRes.chargingBalance.totalObservedDurationSeconds, 120.0, accuracy: 1e-9)
+        XCTAssertTrue(adaptiveRes.evidences.chargingBalance.extractionConditions.contains { $0.contains("50秒") })
+
+        // 3. 1点のみ（ギャップ計測不能）時はプロファイル既定上限 (.slowThermalOrState: 5s / .highFrequencyControl: 8s)
+        let singleSample = [ElectricalHealthSessionInput(
+            sessionID: makeSessionID(22),
+            startedAt: baseDate,
+            samples: [makeSample(offsetSeconds: 0, voltage: 14.0, rpm: 2000, speed: 50)]
+        )]
+        let slowFallback = adaptivePolicy.analyze(sessions: singleSample)
+        let highFreqFallback = ElectricalHealthAnalysisPolicy(adaptiveGapProfile: .highFrequencyControl)
+            .analyze(sessions: singleSample)
+        let defaultFallback = ElectricalHealthAnalysisPolicy().analyze(sessions: singleSample)
+        XCTAssertTrue(slowFallback.evidences.chargingBalance.extractionConditions.contains { $0.contains("5秒") })
+        XCTAssertTrue(highFreqFallback.evidences.chargingBalance.extractionConditions.contains { $0.contains("8秒") })
+        XCTAssertTrue(defaultFallback.evidences.chargingBalance.extractionConditions.contains { $0.contains("10秒") })
+    }
+
     /// 始動・走行サンプルのみを含む簡易セッションを生成します。
     ///
     /// 責務: 温度帯や傾向切り分けテスト用の定型セッション入力を構築します。

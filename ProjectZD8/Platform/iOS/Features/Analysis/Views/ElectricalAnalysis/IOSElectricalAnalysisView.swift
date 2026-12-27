@@ -30,14 +30,28 @@ struct IOSElectricalAnalysisView: View {
         state.snapshot.map(ElectricalAnalysisPresentation.build(from:))
     }
 
-    /// ECU 電圧 3 ライン・始動/充電切り分け・充電収支・MIL 記録・電装系整備記録を描画します。
+    /// 現在のスナップショットから構築した電装・ヘルス Tier 1 拡張表示モデルです。
+    private var extendedPresentation: ElectricalExtendedAnalysisPresentation? {
+        state.snapshot.map(ElectricalExtendedAnalysisPresentation.build(from:))
+    }
+
+    /// 現在のスナップショットから構築した電装・ヘルス Tier 2 動的指標表示モデルです。
+    private var dynamicPresentation: AnalysisDynamicCategoryPresentation? {
+        state.snapshot.map(ElectricalExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from:))
+    }
+
+    /// ECU 電圧 3 ライン・始動/充電切り分け・充電収支・MIL 記録・拡張電装指標・電装系整備記録を描画します。
     ///
     /// 責務: Capability 駆動表示制御および算出根拠 `ⓘ` シートの接続を担います。
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: IOSAnalysisMetrics.sectionSpacing) {
                 if let presentation {
-                    contentCards(for: presentation)
+                    contentCards(
+                        for: presentation,
+                        extendedPresentation: extendedPresentation,
+                        dynamicPresentation: dynamicPresentation
+                    )
                 } else {
                     emptyStateCard
                 }
@@ -59,10 +73,18 @@ struct IOSElectricalAnalysisView: View {
 
     /// プレゼンテーションモデルに基づく各解析カード群を構築します。
     ///
-    /// 責務: PID 対応有無に応じたセクション表示と整備ドメイン分離表示を配置します。
+    /// 責務: PID 対応有無に応じたセクション表示、Tier 1 拡張診断・Tier 2 動的指標、整備ドメイン分離表示を配置します。
     @ViewBuilder
-    private func contentCards(for presentation: ElectricalAnalysisPresentation) -> some View {
-        if !presentation.hasAnyVisibleTelemetrySection {
+    private func contentCards(
+        for presentation: ElectricalAnalysisPresentation,
+        extendedPresentation: ElectricalExtendedAnalysisPresentation?,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation?
+    ) -> some View {
+        if !hasAnyVisibleSection(
+            presentation: presentation,
+            extendedPresentation: extendedPresentation,
+            dynamicPresentation: dynamicPresentation
+        ) {
             telemetryUnsupportedCard
         }
         if presentation.voltageTrendSection.isVisible {
@@ -97,7 +119,50 @@ struct IOSElectricalAnalysisView: View {
                 }
             )
         }
+        extendedSectionCards(
+            extendedPresentation: extendedPresentation,
+            dynamicPresentation: dynamicPresentation
+        )
         IOSElectricalAnalysisMaintenanceCard(section: presentation.maintenanceSection)
+    }
+
+    /// Tier 1 拡張診断カードおよび Tier 2 汎用動的指標カードを構築します。
+    ///
+    /// 責務: 0 件時は非表示とし、観測時のみ拡張カードと動的指標カードを接続します。
+    @ViewBuilder
+    private func extendedSectionCards(
+        extendedPresentation: ElectricalExtendedAnalysisPresentation?,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation?
+    ) -> some View {
+        if let extendedPresentation, extendedPresentation.isVisible {
+            IOSElectricalAnalysisExtendedCard(
+                presentation: extendedPresentation,
+                onOpenInspector: { inspector, id in
+                    openInspector(inspector, id: id)
+                }
+            )
+        }
+        if let dynamicPresentation, dynamicPresentation.isVisible {
+            IOSAnalysisDynamicMetricsCard(
+                presentation: dynamicPresentation,
+                onInspect: { inspector in
+                    openInspector(inspector, id: "electrical-dynamic")
+                }
+            )
+        }
+    }
+
+    /// 従来テレメトリ・Tier 1 拡張・Tier 2 動的指標のいずれかが表示対象か判定します。
+    ///
+    /// 責務: 未対応案内カードの誤表示を防ぐため全テレメトリ系統の可視性を統合判定します。
+    private func hasAnyVisibleSection(
+        presentation: ElectricalAnalysisPresentation,
+        extendedPresentation: ElectricalExtendedAnalysisPresentation?,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation?
+    ) -> Bool {
+        presentation.hasAnyVisibleTelemetrySection
+            || (extendedPresentation?.isVisible == true)
+            || (dynamicPresentation?.isVisible == true)
     }
 
     /// 対象電装系 PID が未対応・未取得時の案内カードです。

@@ -8,10 +8,11 @@ nonisolated enum SessionLogObservationBuilder {
 
     /// デコード済み時系列サンプル配列を `SessionTelemetrySampleInput` 配列へ変換します。
     ///
-    /// 責務: PID 定義の許容値域（`minimumValue` / `maximumValue`）と `isDecodable` を引き継ぎ、範囲外や非有限値を 0 埋めせず除外計上へ渡します。
+    /// 責務: `.experimental`・`.localCustom` を除外し、`originKind`・値域・`isDecodable` を引き継いで観察入力を構築します。
     /// - Parameters:
     ///   - timeline: デコード済み時系列サンプル配列。
     ///   - definitions: Service/PID で索引化した PID 定義マップ。
+    ///   - metricPreferences: 車両ごとの同義指標手動採用設定マップ。
     /// - Returns: `SessionTelemetryObservationPolicy` へ投入する入力サンプル配列。
     static func makeSampleInputs(
         from timeline: [SessionLogAnalysisState.TimelineSample],
@@ -19,8 +20,7 @@ nonisolated enum SessionLogObservationBuilder {
         metricPreferences: [String: OBDPIDRequest] = [:]
     ) -> [SessionTelemetrySampleInput] {
         let verifiedTimeline = timeline.filter { sample in
-            let status = sample.verificationStatus ?? definitions[sample.request]?.verificationStatus ?? .verified
-            return status != .experimental
+            isVerifiedOfficialOrCommunity(sample: sample, definition: definitions[sample.request])
         }
         let adoptedRequests = AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(
             for: Set(verifiedTimeline.map(\.request)),
@@ -32,6 +32,8 @@ nonisolated enum SessionLogObservationBuilder {
             guard adoptedRequests.contains(request) else { return nil }
             let definition = definitions[request]
             let isDecodable = resolveIsDecodable(sample: sample, definition: definition)
+            let verificationStatus = sample.verificationStatus ?? definition?.verificationStatus ?? .verified
+            let originKind = sample.originKind ?? definition?.originKind ?? .officialAdmin
             return SessionTelemetrySampleInput(
                 sequence: sample.sequence,
                 observedAt: sample.observedAt,
@@ -43,8 +45,9 @@ nonisolated enum SessionLogObservationBuilder {
                 minimumValue: definition?.minimumValue,
                 maximumValue: definition?.maximumValue,
                 canonicalMetricKey: sample.canonicalMetricKey ?? definition?.canonicalMetricKey,
-                verificationStatus: sample.verificationStatus ?? definition?.verificationStatus ?? .verified,
-                isDecodable: isDecodable
+                verificationStatus: verificationStatus,
+                isDecodable: isDecodable,
+                originKind: originKind
             )
         }
     }
@@ -160,9 +163,28 @@ nonisolated enum SessionLogObservationBuilder {
         }
     }
 
+    /// サンプルおよび PID 定義が検証済み・非廃止かつ端末独自定義（`.localCustom`）以外であるかを判定します。
+    ///
+    /// 責務: `.experimental`・`.localCustom`・廃止定義が観察統計・注目イベント・AI サマリー入力へ混入しないよう遮断します。
+    private static func isVerifiedOfficialOrCommunity(
+        sample: SessionLogAnalysisState.TimelineSample,
+        definition: OBDPIDDefinition?
+    ) -> Bool {
+        let sampleStatus = sample.verificationStatus ?? definition?.verificationStatus ?? .verified
+        let definitionStatus = definition?.verificationStatus ?? .verified
+        let sampleOrigin = sample.originKind ?? definition?.originKind ?? .officialAdmin
+        let definitionOrigin = definition?.originKind ?? .officialAdmin
+        let isNotDeprecated = !(definition?.isDeprecated ?? false)
+        return sampleStatus == .verified
+            && definitionStatus == .verified
+            && sampleOrigin != .localCustom
+            && definitionOrigin != .localCustom
+            && isNotDeprecated
+    }
+
     /// タイムラインサンプルの `canonicalMetricKey` を補完した重複解決用定義辞書を構築します。
     ///
-    /// 責務: `definitions` 未指定のテストや単体呼出でもサンプル保持の `canonicalMetricKey` で重複排除できるようにします。
+    /// 責務: `definitions` 未指定のテストや単体呼出でも `originKind` を引き継いで同義指標の重複排除ができるようにします。
     private static func definitionsForResolution(
         from timeline: [SessionLogAnalysisState.TimelineSample],
         base: [OBDPIDRequest: OBDPIDDefinition]
@@ -185,7 +207,8 @@ nonisolated enum SessionLogObservationBuilder {
                 verificationStatus: sample.verificationStatus ?? .verified,
                 masterSource: sample.masterSource ?? .bundled,
                 sourceURI: "local://timeline",
-                revision: sample.appliedDefinitionRevision ?? 1
+                revision: sample.appliedDefinitionRevision ?? 1,
+                originKind: sample.originKind ?? .officialAdmin
             )
         }
         return resolved

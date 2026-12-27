@@ -18,10 +18,24 @@ nonisolated public struct AnalysisHubDomainInputs: Equatable, Sendable {
         public let attentionTopicCount: Int
         /// 明示指定する加重値です。`nil` の場合は `kind.defaultWeight` を使用します。
         public let weight: Double?
+        /// 標準 PID が不在で拡張 `verified`（Tier 1 拡張 / Tier 2 動的指標）データのみを保持するかを示します。
+        public let hasExtendedDataOnly: Bool
+        /// 当該系統で観測された拡張データ（Tier 1 拡張 / Tier 2 動的指標）の有効サンプル数です。
+        public let extendedSampleCount: Int
 
         /// 1 系統分のハブ入力を生成します。
         ///
-        /// 責務: 詳細解析の具象型に依存せず、スコア・データ有無・注目要約・サンプル数・重みを値型として渡します。
+        /// 責務: 詳細解析の具象型に依存せず、スコア・データ有無・注目要約・サンプル数・重みおよび拡張観察件数を値型として渡します。
+        /// - Parameters:
+        ///   - kind: 対象の解析系統。
+        ///   - hasData: 標準指標側の有効データが存在するか。
+        ///   - observationStabilityScore: 標準指標から算出した観察安定スコア（`0...100`）。
+        ///   - sampleCount: 標準指標側の実測サンプル数。
+        ///   - highlightSummaryKey: 注目トピックの要約ローカライズキーまたは表示文字列。
+        ///   - attentionTopicCount: 注目・確認目安トピック件数。
+        ///   - weight: 明示指定の重み（`nil` で既定重み）。
+        ///   - hasExtendedDataOnly: 標準 PID 不在かつ拡張 `verified` データのみを保持する場合に `true`（標準安定指標の算出対象外）。
+        ///   - extendedSampleCount: `sampleCount` とは独立して計上する拡張データの有効サンプル数。
         public init(
             kind: AnalysisHubSystemKind,
             hasData: Bool,
@@ -29,7 +43,9 @@ nonisolated public struct AnalysisHubDomainInputs: Equatable, Sendable {
             sampleCount: Int = 0,
             highlightSummaryKey: String? = nil,
             attentionTopicCount: Int = 0,
-            weight: Double? = nil
+            weight: Double? = nil,
+            hasExtendedDataOnly: Bool = false,
+            extendedSampleCount: Int = 0
         ) {
             self.kind = kind
             self.hasData = hasData
@@ -38,6 +54,8 @@ nonisolated public struct AnalysisHubDomainInputs: Equatable, Sendable {
             self.highlightSummaryKey = highlightSummaryKey
             self.attentionTopicCount = max(0, attentionTopicCount)
             self.weight = weight
+            self.hasExtendedDataOnly = hasExtendedDataOnly
+            self.extendedSampleCount = max(0, extendedSampleCount)
         }
     }
 

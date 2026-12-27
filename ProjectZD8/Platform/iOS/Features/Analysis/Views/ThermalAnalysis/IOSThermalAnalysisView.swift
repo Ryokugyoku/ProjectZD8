@@ -29,10 +29,11 @@ struct IOSThermalAnalysisView: View {
     /// 責務: プリセット設定表示・油温熱負荷・未暖気・冷却リカバリー・巡航水温・熱系整備を整列配置します。
     var body: some View {
         let presentation = ThermalAnalysisPresentation.build(from: state)
+        let extendedPresentation = state.snapshot.map { ThermalExtendedAnalysisPresentation.build(from: $0) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: IOSAnalysisMetrics.sectionSpacing) {
                 if let presentation {
-                    loadedContent(presentation: presentation)
+                    loadedContent(presentation: presentation, extendedPresentation: extendedPresentation)
                 } else if state.phase == .loading {
                     loadingCard
                 } else {
@@ -66,9 +67,12 @@ struct IOSThermalAnalysisView: View {
 
     /// 構築済み `ThermalAnalysisPresentation` の詳細カード群です。
     ///
-    /// 責務: しきい値カード・Capability 駆動 4 カード・熱系整備分離カードを配置します。
+    /// 責務: しきい値カード・Capability 駆動 4 カード・Tier 1 拡張・Tier 2 動的指標・熱系整備分離カードを配置します。
     @ViewBuilder
-    private func loadedContent(presentation: ThermalAnalysisPresentation) -> some View {
+    private func loadedContent(
+        presentation: ThermalAnalysisPresentation,
+        extendedPresentation: ThermalExtendedAnalysisPresentation?
+    ) -> some View {
         IOSThermalAnalysisThresholdCard(
             configuration: presentation.oilThresholdConfiguration,
             analyzedSessionCount: presentation.analyzedSessionCount,
@@ -100,7 +104,17 @@ struct IOSThermalAnalysisView: View {
                 onInspect: presentInspector(id: "thermal.cruise_coolant")
             )
         }
-        if !presentation.hasAnyVisibleTelemetrySection {
+        if let extendedPresentation {
+            IOSThermalAnalysisExtendedCard(
+                presentation: extendedPresentation,
+                onInspect: presentInspector(id: "thermal.extended")
+            )
+            IOSAnalysisDynamicMetricsCard(
+                section: extendedPresentation.dynamicMetricsSection,
+                onInspect: presentInspector(id: "thermal.dynamic")
+            )
+        }
+        if !presentation.hasAnyVisibleTelemetrySection && !(extendedPresentation?.hasAnyVisibleSection ?? false) {
             emptyTelemetryCard
         }
 

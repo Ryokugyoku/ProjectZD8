@@ -1,46 +1,136 @@
 import Foundation
 import ZD8Domain
 
+/// 単一セッション推移チャートの表現モードです。
+nonisolated public enum TrendChartRenderMode: String, Sendable, Equatable {
+    /// 状態フラグ（`state` 単位）を離散状態帯として描画するモードです。
+    case discreteBinaryBand
+    /// 低頻度・疎サンプリングの観測をステップ線または点列として描画するモードです。
+    case sparseStepOrPoints
+    /// 連続計測波形を適応ギャップ切断付きで描画するモードです。
+    case continuousWaveformWithGapBreaks
+}
+
+/// 通信途絶や長大空白を跨がずに連続計測された推移チャートの 1 セグメントです。
+nonisolated public struct SessionPIDSeriesSegment: Sendable, Equatable, Identifiable {
+    /// セッション内でのセグメント連番（0 始まり）です。
+    public let id: Int
+    /// この連続区間に含まれる観測点列です。
+    public let points: [SessionPIDSeries.Point]
+
+    /// チャート描画セグメントを生成します。
+    ///
+    /// 責務: 単一連続計測区間に属する識別子と観測点列を保持します。
+    public init(id: Int, points: [SessionPIDSeries.Point]) {
+        self.id = id
+        self.points = points
+    }
+}
+
 /// PID時系列の1系列を用途別表示と折れ線グラフへ渡す状態です。
-struct SessionPIDSeries: Identifiable, Equatable, Sendable {
+nonisolated public struct SessionPIDSeries: Identifiable, Equatable, Sendable {
     /// 折れ線上の1観測点です。
-    struct Point: Identifiable, Equatable, Sendable {
+    nonisolated public struct Point: Identifiable, Equatable, Sendable {
         /// Rawログ順序に由来する安定識別子です。
-        let id: Int64
+        public let id: Int64
         /// 応答を観測した日時です。
-        let observedAt: Date
+        public let observedAt: Date
         /// 数式変換後の値です。
-        let value: Double
+        public let value: Double
+
+        /// 観測点を生成します。
+        ///
+        /// 責務: 順序識別子・観測日時・数式変換後値を不変の観測点として保持します。
+        public init(id: Int64, observedAt: Date, value: Double) {
+            self.id = id
+            self.observedAt = observedAt
+            self.value = value
+        }
     }
 
     /// ServiceとPIDからなる系列識別子です。
-    let id: OBDPIDRequest
+    public let id: OBDPIDRequest
     /// PID定義が提供する表示名キーです。
-    let nameKey: String?
+    public let nameKey: String?
     /// 数値の単位です。
-    let unit: String
+    public let unit: String
     /// 車種専用PIDの場合に表示する型式です。
-    let vehicleModelCode: String?
+    public let vehicleModelCode: String?
     /// 元タイムラインに存在するこのPIDの数値化済み総件数です。
-    let totalPointCount: Int
+    public let totalPointCount: Int
     /// 全数値化済み観測の最小値です。
-    let minimumValue: Double
+    public let minimumValue: Double
     /// 全数値化済み観測の算術平均です。
-    let averageValue: Double
+    public let averageValue: Double
     /// 全数値化済み観測の最大値です。
-    let maximumValue: Double
+    public let maximumValue: Double
     /// セッション内で最後に観測した数値です。
-    let latestValue: Double
+    public let latestValue: Double
     /// PIDの意味とグラフから観察できる内容を説明するローカライズキーです。
-    let interpretationKey: String
+    public let interpretationKey: String
     /// 同義指標統合用の共通指標キーです（未設定時は `nil`）。
-    var canonicalMetricKey: String? = nil
+    public var canonicalMetricKey: String? = nil
     /// セッション内の観測順に並ぶ表示用代表点です。
-    let points: [Point]
+    public let points: [Point]
+    /// 推移チャートの推奨表現モードです。
+    public let renderMode: TrendChartRenderMode
+    /// 適応ギャップ切断で分割された連続観測セグメント列です。
+    public let segments: [SessionPIDSeriesSegment]
+    /// 観測点列全体から算出した実効サンプリング周波数（Hz）です。算出不能時は `nil` です。
+    public let effectiveSampleRateHz: Double?
+    /// 有効間隔（`dt > 0`）の実測中央値（秒）です。算出不能時は `nil` です。
+    public let medianGapSeconds: TimeInterval?
+    /// 描画セグメントを切断する適応ギャップしきい値（秒）です。算出不能時は `nil` です。
+    public let breakGapSeconds: TimeInterval?
+    /// `breakGapSeconds` を超えた未計測区間（開始〜終了時刻）の配列です。
+    public let gapIntervals: [ClosedRange<Date>]
+
+    /// PID時系列のグラフ表示状態を初期化します。
+    ///
+    /// 責務: 統計値・代表点列・3 表現モード・適応ギャップ切断セグメント情報を保持します。
+    public init(
+        id: OBDPIDRequest,
+        nameKey: String?,
+        unit: String,
+        vehicleModelCode: String?,
+        totalPointCount: Int,
+        minimumValue: Double,
+        averageValue: Double,
+        maximumValue: Double,
+        latestValue: Double,
+        interpretationKey: String,
+        canonicalMetricKey: String? = nil,
+        points: [Point],
+        renderMode: TrendChartRenderMode = .continuousWaveformWithGapBreaks,
+        segments: [SessionPIDSeriesSegment] = [],
+        effectiveSampleRateHz: Double? = nil,
+        medianGapSeconds: TimeInterval? = nil,
+        breakGapSeconds: TimeInterval? = nil,
+        gapIntervals: [ClosedRange<Date>] = []
+    ) {
+        self.id = id
+        self.nameKey = nameKey
+        self.unit = unit
+        self.vehicleModelCode = vehicleModelCode
+        self.totalPointCount = totalPointCount
+        self.minimumValue = minimumValue
+        self.averageValue = averageValue
+        self.maximumValue = maximumValue
+        self.latestValue = latestValue
+        self.interpretationKey = interpretationKey
+        self.canonicalMetricKey = canonicalMetricKey
+        self.points = points
+        self.renderMode = renderMode
+        self.segments = segments
+        self.effectiveSampleRateHz = effectiveSampleRateHz
+        self.medianGapSeconds = medianGapSeconds
+        self.breakGapSeconds = breakGapSeconds
+        self.gapIntervals = gapIntervals
+    }
 }
 
 /// 観測値が属した数値帯と推定滞在時間です。
-struct SessionDurationBand: Identifiable, Equatable, Sendable {
+nonisolated struct SessionDurationBand: Identifiable, Equatable, Sendable {
     /// 数値帯の下限を安定識別子として使用します。
     var id: Double { lowerBound }
     /// 数値帯に含める下限値です。
@@ -54,7 +144,7 @@ struct SessionDurationBand: Identifiable, Equatable, Sendable {
 }
 
 /// 1セッションの走行傾向を表す集計状態です。
-struct SessionPerformanceSummary: Equatable, Sendable {
+nonisolated struct SessionPerformanceSummary: Equatable, Sendable {
     /// データがない初期状態です。
     static let empty = SessionPerformanceSummary(
         speedBands: [],
@@ -73,9 +163,9 @@ struct SessionPerformanceSummary: Equatable, Sendable {
 }
 
 /// 車両部品・系統に結び付く1件の観測要約です。
-struct SessionComponentInsight: Identifiable, Equatable, Sendable {
+nonisolated struct SessionComponentInsight: Identifiable, Equatable, Sendable {
     /// 部品・系統の表示分類です。
-    enum Component: String, Equatable, Sendable {
+    nonisolated enum Component: String, Equatable, Sendable {
         /// ECU電源電圧から観察する充電・電源系です。
         case electrical
         /// 冷却水温または油温から観察する冷却・潤滑系です。
@@ -97,9 +187,9 @@ struct SessionComponentInsight: Identifiable, Equatable, Sendable {
 }
 
 /// 2件のPIDを近接時刻で対応付けた散布図状態です。
-struct SessionPIDRelationship: Identifiable, Equatable, Sendable {
+nonisolated struct SessionPIDRelationship: Identifiable, Equatable, Sendable {
     /// 散布図上の1対応点です。
-    struct Point: Identifiable, Equatable, Sendable {
+    nonisolated struct Point: Identifiable, Equatable, Sendable {
         /// 対応元系列のRawログ順序に由来する安定識別子です。
         let id: Int64
         /// 横軸PIDの値です。
@@ -119,7 +209,7 @@ struct SessionPIDRelationship: Identifiable, Equatable, Sendable {
 }
 
 /// バックグラウンド集計から一括反映するグラフ表示状態です。
-struct SessionLogVisualizationSnapshot: Equatable, Sendable {
+nonisolated struct SessionLogVisualizationSnapshot: Equatable, Sendable {
     /// Service/PID単位の折れ線系列です。
     let series: [SessionPIDSeries]
     /// 速度帯と回転域の推定滞在時間をまとめた走行サマリーです。
@@ -145,7 +235,7 @@ nonisolated enum SessionLogVisualizationBuilder {
 
     /// 解析済みタイムラインから全グラフ表示状態を一度だけ構築します。
     ///
-    /// 責務: `.experimental` 除外・同義指標重複排除のうえで、折れ線・走行サマリー・部品観察・相関を構築します。
+    /// 責務: `.experimental`・`.localCustom` 除外・同義指標重複排除のうえで、折れ線・走行サマリー・部品観察・相関を構築します。
     static func build(
         from timeline: [SessionLogAnalysisState.TimelineSample],
         metricPreferences: [String: OBDPIDRequest] = [:]
@@ -162,7 +252,7 @@ nonisolated enum SessionLogVisualizationBuilder {
 
     /// 数値化済みサンプルをService/PID単位の折れ線系列へまとめます。
     ///
-    /// 責務: `.experimental` 除外と同一セッション内同義指標重複排除を行い、安定整列した数値系列を返します。
+    /// 責務: `.experimental`・`.localCustom` 除外と同一セッション内同義指標重複排除を行い、3 表現モードと適応ギャップ切断情報を含む数値系列を返します。
     static func series(
         from timeline: [SessionLogAnalysisState.TimelineSample],
         metricPreferences: [String: OBDPIDRequest] = [:]
@@ -170,17 +260,32 @@ nonisolated enum SessionLogVisualizationBuilder {
         let verifiedTimeline = verifiedOnlyTimeline(timeline)
         let adoptedRequests = resolveAdoptedRequests(from: verifiedTimeline, metricPreferences: metricPreferences)
         let decoded = verifiedTimeline.compactMap { sample -> (OBDPIDRequest, SessionLogAnalysisState.TimelineSample, Double)? in
-            guard adoptedRequests.contains(sample.request), let value = sample.value else { return nil }
-            return (sample.request, sample, value)
+            let req = request(of: sample)
+            guard adoptedRequests.contains(req),
+                  let value = sample.value,
+                  value.isFinite else {
+                return nil
+            }
+            return (req, sample, value)
         }
         return Dictionary(grouping: decoded, by: { $0.0 })
             .map { request, samples in
                 let first = samples[0].1
+                let unit = first.unit ?? ""
                 let values = samples.map(\.2)
+                let rawPoints = samples.map {
+                    SessionPIDSeries.Point(id: $0.1.sequence, observedAt: $0.1.observedAt, value: $0.2)
+                }
+                let metadata = seriesChartMetadata(
+                    rawPoints: rawPoints,
+                    unit: unit,
+                    canonicalMetricKey: first.canonicalMetricKey,
+                    maxChartPointCount: maximumChartPointCount
+                )
                 return SessionPIDSeries(
                     id: request,
                     nameKey: first.nameKey,
-                    unit: first.unit ?? "",
+                    unit: unit,
                     vehicleModelCode: first.vehicleModelCode,
                     totalPointCount: samples.count,
                     minimumValue: values.min() ?? 0,
@@ -189,9 +294,13 @@ nonisolated enum SessionLogVisualizationBuilder {
                     latestValue: samples.last?.2 ?? 0,
                     interpretationKey: interpretationKey(for: request, canonicalMetricKey: first.canonicalMetricKey),
                     canonicalMetricKey: first.canonicalMetricKey,
-                    points: sampledPoints(samples.map {
-                        SessionPIDSeries.Point(id: $0.1.sequence, observedAt: $0.1.observedAt, value: $0.2)
-                    }, maxCount: maximumChartPointCount)
+                    points: metadata.points,
+                    renderMode: metadata.renderMode,
+                    segments: metadata.segments,
+                    effectiveSampleRateHz: metadata.effectiveSampleRateHz,
+                    medianGapSeconds: metadata.medianGapSeconds,
+                    breakGapSeconds: metadata.breakGapSeconds,
+                    gapIntervals: metadata.gapIntervals
                 )
             }
             .sorted { lhs, rhs in
@@ -199,6 +308,34 @@ nonisolated enum SessionLogVisualizationBuilder {
                     < (rhs.id.service, rhs.id.pid, rhs.id.header.map(Int.init) ?? -1)
             }
     }
+
+    /// 共通指標キーごとの観察ガイドローカライズキー対応表です。
+    private static let canonicalInterpretationKeys: [CanonicalMetricKey: String] = [
+        .atFluidTemperature: "analysis.trend.guide.zd8_atf",
+        .odometer: "analysis.trend.guide.odometer",
+        .engineSpeed: "analysis.trend.guide.rpm",
+        .vehicleSpeed: "analysis.trend.guide.speed",
+        .calculatedEngineLoad: "analysis.trend.guide.load",
+        .engineCoolantTemperature: "analysis.trend.guide.coolant",
+        .shortTermFuelTrimBank1: "analysis.trend.guide.fuel_trim",
+        .longTermFuelTrimBank1: "analysis.trend.guide.fuel_trim",
+        .shortTermFuelTrimBank2: "analysis.trend.guide.fuel_trim",
+        .longTermFuelTrimBank2: "analysis.trend.guide.fuel_trim",
+        .massAirFlowRate: "analysis.trend.guide.maf",
+        .absoluteThrottlePosition: "analysis.trend.guide.throttle",
+        .relativeThrottlePosition: "analysis.trend.guide.throttle",
+        .acceleratorPedalPositionD: "analysis.trend.guide.throttle",
+        .acceleratorPedalPositionE: "analysis.trend.guide.throttle",
+        .acceleratorPedalPositionF: "analysis.trend.guide.throttle",
+        .relativeAcceleratorPedalPosition: "analysis.trend.guide.throttle",
+        .runTimeSinceEngineStart: "analysis.trend.guide.runtime",
+        .distanceWithMILOn: "analysis.trend.guide.mil_distance",
+        .distanceSinceCodesCleared: "analysis.trend.guide.codes_cleared_distance",
+        .catalystTemperatureB1S1: "analysis.trend.guide.exhaust_temperature",
+        .dieselParticulateFilterTemperature: "analysis.trend.guide.exhaust_temperature",
+        .batteryVoltage: "analysis.trend.guide.voltage",
+        .engineOilTemperature: "analysis.trend.guide.oil_temperature"
+    ]
 
     /// Service/PID 識別子ごとの観察ガイドローカライズキー対応表です。
     private static let interpretationKeys: [OBDPIDRequest: String] = [
@@ -243,23 +380,30 @@ nonisolated enum SessionLogVisualizationBuilder {
         if let explicit = interpretationKeys[request] {
             return explicit
         }
-        switch canonicalMetricKey {
-        case CanonicalMetricKey.atFluidTemperature.rawValue:
-            return "analysis.trend.guide.zd8_atf"
-        case CanonicalMetricKey.odometer.rawValue:
-            return "analysis.trend.guide.odometer"
-        default:
-            return "analysis.trend.guide.generic"
+        if let canonicalMetricKey,
+           let metric = CanonicalMetricKey(rawValue: canonicalMetricKey),
+           let mapped = canonicalInterpretationKeys[metric] {
+            return mapped
         }
+        return "analysis.trend.guide.generic"
     }
 
-    /// `.experimental` 定義サンプルを除外したタイムラインを返します。
+    /// `.experimental` および `.localCustom` 定義サンプルを除外したタイムラインを返します。
     ///
-    /// 責務: 統計・グラフ・相関から未校正実験PIDを完全除外します。
+    /// 責務: 統計・グラフ・相関から未校正実験PIDおよびローカルカスタムPIDを完全除外します。
     private static func verifiedOnlyTimeline(
         _ timeline: [SessionLogAnalysisState.TimelineSample]
     ) -> [SessionLogAnalysisState.TimelineSample] {
-        timeline.filter { $0.verificationStatus != .experimental }
+        timeline.filter {
+            $0.verificationStatus != .experimental && $0.originKind != .localCustom
+        }
+    }
+
+    /// タイムラインサンプルから `OBD` 要求識別子を組み立てます。
+    ///
+    /// 責務: `MainActor` 隔離計算プロパティを経由せず安全に `OBDPIDRequest` を生成します。
+    private static func request(of sample: SessionLogAnalysisState.TimelineSample) -> OBDPIDRequest {
+        OBDPIDRequest(service: sample.service, pid: sample.pid, header: sample.header)
     }
 
     /// タイムライン内の同義指標を重複排除し、採用する `OBDPIDRequest` 集合を返します。
@@ -270,9 +414,12 @@ nonisolated enum SessionLogVisualizationBuilder {
         metricPreferences: [String: OBDPIDRequest]
     ) -> Set<OBDPIDRequest> {
         var definitions: [OBDPIDRequest: OBDPIDDefinition] = [:]
-        for sample in timeline where definitions[sample.request] == nil {
-            guard let metricKey = sample.canonicalMetricKey else { continue }
-            definitions[sample.request] = OBDPIDDefinition(
+        var requests: Set<OBDPIDRequest> = []
+        for sample in timeline {
+            let req = request(of: sample)
+            requests.insert(req)
+            guard definitions[req] == nil, let metricKey = sample.canonicalMetricKey else { continue }
+            definitions[req] = OBDPIDDefinition(
                 service: sample.service,
                 pid: sample.pid,
                 header: sample.header,
@@ -287,11 +434,12 @@ nonisolated enum SessionLogVisualizationBuilder {
                 verificationStatus: sample.verificationStatus ?? .verified,
                 masterSource: sample.masterSource ?? .bundled,
                 sourceURI: "local://timeline",
-                revision: sample.appliedDefinitionRevision ?? 1
+                revision: sample.appliedDefinitionRevision ?? 1,
+                originKind: sample.originKind ?? .officialAdmin
             )
         }
         return AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(
-            for: Set(timeline.map(\.request)),
+            for: requests,
             definitions: definitions,
             preferences: metricPreferences
         )

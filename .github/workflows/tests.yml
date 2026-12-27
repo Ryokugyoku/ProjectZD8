@@ -1,11 +1,8 @@
 name: Tests
 
 on:
-  pull_request:
-  # SourceScan はコミット SHA でカバレッジ artifact を探すため、main と作業ブランチの両方の push で実行する。
-  push:
-    branches:
-      - "**"
+  # macOS ランナーの割り当て失敗が継続しているため自動実行を解除し、手動実行のみとする。
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.ref }}

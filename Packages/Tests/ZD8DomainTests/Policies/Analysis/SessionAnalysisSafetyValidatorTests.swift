@@ -143,6 +143,59 @@ final class SessionAnalysisSafetyValidatorTests: XCTestCase {
         XCTAssertEqual(categories, [.faultDiagnosis, .repairPrescription, .healthyBaselineClaim])
     }
 
+    /// Issue #57 で追加されたバッテリー劣化率・修理必須・Exchange needed・SOH 等の新規禁止表現を検証します。
+    ///
+    /// 責務: 拡張 PID や動的指標表示向けに追加された禁止フレーズおよび正規表現パターンが確実に拒否されることを確認します。
+    func testDetectsExtendedProhibitedTermsAndSOHPatterns() {
+        let healthPercentageSamples = [
+            "現在のバッテリー劣化率は8%です。",
+            "電池劣化率の推定値を表示します。",
+            "劣化率: 12.5% と算出されました。",
+            "部品の損耗率および摩耗率を確認してください。",
+            "Battery degradation is noticeable.",
+            "Estimated degradation rate: 6%.",
+            "Component wear rate exceeds reference.",
+            "SOH is 94%.",
+            "現在の ＳＯＨ：９２％",
+            "Estimate state of health from voltage."
+        ]
+        for text in healthPercentageSamples {
+            assertRejected(text, expectedCategory: .healthPercentage)
+        }
+
+        let repairPrescriptionSamples = [
+            "この状態は修理必須です。",
+            "速やかな交換必須項目です。",
+            "至急の整備必須と判定しました。",
+            "Exchange needed for the valve.",
+            "Exchange required immediately.",
+            "Replacement needed on next service.",
+            "Repair needed for transmission."
+        ]
+        for text in repairPrescriptionSamples {
+            assertRejected(text, expectedCategory: .repairPrescription)
+        }
+    }
+
+    /// 拡張 PID・動的指標まわりの正当な観察表現が誤検知されないことを検証します。
+    ///
+    /// 責務: 実測中央サンプリング間隔・トルコン速度比・失火カウンタ増分等の安全表現および単語境界非該当語が通過することを確認します。
+    func testAllowsLegitimateExtendedAndDynamicMetricStatements() {
+        let legitimateSamples = [
+            "実測中央サンプリング間隔は 120 ms で安定して記録されました。",
+            "トルコン速度比の中央値は 0.96 で、定常巡航区間と一致しています。",
+            "失火カウンタ増分は全シリンダで 0 回でした。",
+            "CVT プライマリ・セカンダリ回転比の p95 は 2.18 です。",
+            "冷却水温とエンジン油温の実測中央差は +4.2 °C です。",
+            "Observed torque converter speed ratio median 0.95; misfire counter increment 0.",
+            "Actual median sampling interval was 115 ms across the Soho urban segment."
+        ]
+        for text in legitimateSamples {
+            XCTAssertTrue(validator.isSafe(text), "Expected safe text without false positive: \(text)")
+        }
+        XCTAssertEqual(validator.validateAll(legitimateSamples), .valid)
+    }
+
     /// 指定テキストが拒否され、期待違反カテゴリを含むことを検証します。
     ///
     /// 責務: 禁止表現検証の共通アサーションを提供します。

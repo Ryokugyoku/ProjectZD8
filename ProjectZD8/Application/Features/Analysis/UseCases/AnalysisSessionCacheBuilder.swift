@@ -17,7 +17,7 @@ nonisolated enum AnalysisSessionCacheBuilder {
 
     /// 単一セッションのデコード済み中間キャッシュ要素を構築します。
     ///
-    /// 責務: `.experimental` の完全除外、同一セッション内同義指標重複排除、定義ダイジェスト計算を一貫実行します。
+    /// 責務: `.experimental` および `.localCustom` の完全除外、同一セッション内同義指標重複排除、定義ダイジェスト計算を一貫実行します。
     static func makeCachedSession(
         session: ConnectionSession,
         rawEntries: [ConnectionSessionRawLogEntry],
@@ -31,7 +31,7 @@ nonisolated enum AnalysisSessionCacheBuilder {
     ) -> AnalysisCachedSession {
         let observedRequests = Set(rawEntries.map(\.request))
         let verifiedObservedRequests = observedRequests.filter {
-            definitions[$0]?.verificationStatus != .experimental
+            isVerifiedOfficialOrCommunity(definitions[$0], request: $0)
         }
         let adoptedRequests = AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(
             for: verifiedObservedRequests,
@@ -39,8 +39,8 @@ nonisolated enum AnalysisSessionCacheBuilder {
             preferences: metricPreferences
         )
         let samples = rawEntries.compactMap { entry -> SessionTelemetrySampleInput? in
-            guard adoptedRequests.contains(entry.request) else { return nil }
-            if definitions[entry.request]?.verificationStatus == .experimental {
+            guard adoptedRequests.contains(entry.request),
+                  isVerifiedOfficialOrCommunity(definitions[entry.request], request: entry.request) else {
                 return nil
             }
             return decodeSample(entry, definitions: definitions, evaluator: evaluator)
@@ -82,9 +82,24 @@ nonisolated enum AnalysisSessionCacheBuilder {
         )
     }
 
+    /// 定義が存在する場合に検証済み・非廃止（旧互換 `21/17` 例外）・非 `.localCustom` であるかを判定します。
+    ///
+    /// 責務: P0 除外境界として `.experimental`・`.localCustom` および非旧互換の廃止定義をセッションキャッシュ生成から遮断します。
+    private static func isVerifiedOfficialOrCommunity(
+        _ definition: OBDPIDDefinition?,
+        request: OBDPIDRequest
+    ) -> Bool {
+        guard let definition else { return true }
+        let isLegacyATF = request == OBDPIDRequest(service: 0x21, pid: 0x17)
+        let allowsStatus = !definition.isDeprecated || isLegacyATF
+        return allowsStatus
+            && definition.verificationStatus == .verified
+            && definition.originKind != .localCustom
+    }
+
     /// 1 件の Raw ログエントリを定義照合・数式評価済みの `SessionTelemetrySampleInput` へ変換します。
     ///
-    /// 責務: 未定義・未復号・範囲外値の 0 埋めを防ぎつつ `canonicalMetricKey` と `verificationStatus` を保持します。
+    /// 責務: 未定義・未復号・範囲外値の 0 埋めを防ぎつつ `canonicalMetricKey`・`verificationStatus`・`originKind` を保持します。
     private static func decodeSample(
         _ entry: ConnectionSessionRawLogEntry,
         definitions: [OBDPIDRequest: OBDPIDDefinition],
@@ -113,7 +128,8 @@ nonisolated enum AnalysisSessionCacheBuilder {
                 maximumValue: definition.maximumValue,
                 canonicalMetricKey: definition.canonicalMetricKey,
                 verificationStatus: definition.verificationStatus,
-                isDecodable: false
+                isDecodable: false,
+                originKind: definition.originKind
             )
         }
         let decoded = try? evaluator.evaluate(definition, bytes: entry.payload)
@@ -129,7 +145,8 @@ nonisolated enum AnalysisSessionCacheBuilder {
             maximumValue: definition.maximumValue,
             canonicalMetricKey: definition.canonicalMetricKey,
             verificationStatus: definition.verificationStatus,
-            isDecodable: true
+            isDecodable: true,
+            originKind: definition.originKind
         )
     }
 

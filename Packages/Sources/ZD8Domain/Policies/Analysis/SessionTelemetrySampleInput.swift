@@ -24,8 +24,15 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
     public let canonicalMetricKey: String?
     /// 定義の校正・検証状態です。既定は `.verified` です。
     public let verificationStatus: OBDPIDVerificationStatus
+    /// PID定義の由来（データ元）区分です。既定は `.officialAdmin` です。
+    public let originKind: OBDPIDOriginKind
     /// PID定義が数式変換可能な状態であったかを示します。
     public let isDecodable: Bool
+
+    /// 定義が検証済みかつ端末独自定義（`.localCustom`）でないかを返します。
+    public var isVerifiedOfficialOrCommunity: Bool {
+        verificationStatus == .verified && originKind != .localCustom
+    }
 
     /// 1件のPID観測入力を生成します。
     ///
@@ -43,6 +50,7 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
     ///   - canonicalMetricKey: 共通指標キー（任意）。
     ///   - verificationStatus: 校正・検証状態（既定は `.verified`）。
     ///   - isDecodable: 数式評価可能な定義か。
+    ///   - originKind: PID定義の由来区分（既定は `.officialAdmin`）。
     public init(
         sequence: Int64,
         observedAt: Date,
@@ -55,7 +63,8 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
         maximumValue: Double? = nil,
         canonicalMetricKey: String? = nil,
         verificationStatus: OBDPIDVerificationStatus = .verified,
-        isDecodable: Bool = true
+        isDecodable: Bool = true,
+        originKind: OBDPIDOriginKind = .officialAdmin
     ) {
         self.sequence = sequence
         self.observedAt = observedAt
@@ -68,6 +77,7 @@ nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
         self.maximumValue = maximumValue
         self.canonicalMetricKey = canonicalMetricKey
         self.verificationStatus = verificationStatus
+        self.originKind = originKind
         self.isDecodable = isDecodable
     }
 }

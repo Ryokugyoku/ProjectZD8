@@ -2,6 +2,48 @@ import Foundation
 
 /// 有効かつ時刻整列された単一セッションの OBD-II テレメトリ時系列索引です。
 nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
+    /// 疎サンプルを起点として密サンプルと結合した 1 組の観測ペアです。
+    nonisolated public struct JoinedSamplePair: Equatable, Sendable {
+        /// 起点となった疎サンプルの観測時刻です。
+        public let observedAt: Date
+        /// 疎サンプル側の有効数値です。
+        public let sparseValue: Double
+        /// 許容窓内で最近傍結合された密サンプル側の有効数値です。
+        public let denseValue: Double
+
+        /// 結合サンプルペアを生成します。
+        ///
+        /// 責務: 疎側観測時刻・疎側数値・密側最近傍数値を組として保持します。
+        public init(
+            observedAt: Date,
+            sparseValue: Double,
+            denseValue: Double
+        ) {
+            self.observedAt = observedAt
+            self.sparseValue = sparseValue
+            self.denseValue = denseValue
+        }
+    }
+
+    /// 疎サンプル起点の異密度結合結果と実採用許容窓です。
+    nonisolated public struct JoinResult: Equatable, Sendable {
+        /// 結合に成功した観測ペア配列です。
+        public let pairs: [JoinedSamplePair]
+        /// 結合時に実際に採用した許容窓（秒）です。
+        public let toleranceSeconds: TimeInterval
+
+        /// 結合結果を生成します。
+        ///
+        /// 責務: 結合済みペア一覧と算出根拠へ記録可能な実採用許容窓を保持します。
+        public init(
+            pairs: [JoinedSamplePair],
+            toleranceSeconds: TimeInterval
+        ) {
+            self.pairs = pairs
+            self.toleranceSeconds = toleranceSeconds
+        }
+    }
+
     /// 近接時刻照合の既定許容ウィンドウ（秒）です。
     public static let defaultAlignmentWindowSeconds: TimeInterval = 3.0
 
@@ -52,7 +94,7 @@ nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
     ) -> Double? {
         let list = samples(for: request)
         guard !list.isEmpty else { return nil }
-        let idx = nearestIndex(in: list, around: targetDate)
+        let idx = Self.nearestIndex(in: list, around: targetDate)
         let delta = abs(list[idx].observedAt.timeIntervalSince(targetDate))
         return delta <= maxGap ? list[idx].value : nil
     }
@@ -67,6 +109,53 @@ nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
     ) -> Double? {
         let vals = requests.compactMap { nearestValue(for: $0, around: targetDate, maxGap: maxGap) }
         return Self.mean(of: vals)
+    }
+
+    /// 指定 PID の整列済みサンプル列に対するギャップ評価結果を返します。
+    ///
+    /// 責務: 時系列索引に保持された特定 PID 列のサンプリング間隔と補間限界を評価します。
+    public func gapEvaluation(
+        for request: OBDPIDRequest,
+        profile: AdaptiveTelemetryGapPolicy.Profile
+    ) -> AdaptiveTelemetryGapPolicy.Evaluation {
+        Self.gapEvaluation(for: samples(for: request), profile: profile)
+    }
+
+    /// 疎側 PID の各観測時刻を起点に密側 PID から二分探索で最近傍点を結合します。
+    ///
+    /// 責務: 密側 p95 に基づく許容窓と既存の二分探索 `nearestValue` を用い、異密度シグナルの結合ペアと実採用許容窓を返します。
+    /// - Parameters:
+    ///   - sparseMetric: 起点となる疎側（低頻度）PID 要求。
+    ///   - denseMetric: 照合先となる密側（高頻度）PID 要求。
+    ///   - defaultWindowSeconds: 通常時の既定許容窓（秒）。既定は `2.5` 秒。
+    /// - Returns: 結合済みペアと実採用許容窓を含む結果。いずれかが 0 件時は空配列を返します。
+    public func joinPairs(
+        sparseMetric: OBDPIDRequest,
+        denseMetric: OBDPIDRequest,
+        defaultWindowSeconds: TimeInterval = 2.5
+    ) -> JoinResult {
+        let sparseSamples = samples(for: sparseMetric)
+        let denseSamples = samples(for: denseMetric)
+        let denseEval = Self.gapEvaluation(for: denseSamples, profile: .highFrequencyControl)
+        let tolerance = AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds(
+            denseP95GapSeconds: denseEval.p95GapSeconds,
+            defaultWindowSeconds: defaultWindowSeconds
+        )
+        guard !sparseSamples.isEmpty, !denseSamples.isEmpty else {
+            return JoinResult(pairs: [], toleranceSeconds: tolerance)
+        }
+        let pairs = sparseSamples.compactMap { sparse -> JoinedSamplePair? in
+            guard let sparseValue = sparse.value,
+                  let denseValue = nearestValue(for: denseMetric, around: sparse.observedAt, maxGap: tolerance) else {
+                return nil
+            }
+            return JoinedSamplePair(
+                observedAt: sparse.observedAt,
+                sparseValue: sparseValue,
+                denseValue: denseValue
+            )
+        }
+        return JoinResult(pairs: pairs, toleranceSeconds: tolerance)
     }
 
     /// 隣接サンプルから通信途絶区間を除いた代表滞在秒数列を返します。
@@ -85,6 +174,75 @@ nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
             let dt = points[index + 1].observedAt.timeIntervalSince(points[index].observedAt)
             return (dt > 0 && dt <= maxGap) ? dt : 0.0
         }
+    }
+
+    /// 指定プロファイルで通信途絶区間を除外した代表滞在秒数列を返します。
+    ///
+    /// 責務: 有効サンプルのみを抽出して `AdaptiveTelemetryGapPolicy` で適応滞在秒数を算出し、無効サンプル位置は `0.0` 秒として元配列長で返します。
+    public static func reliableDurations(
+        for points: [SessionTelemetrySampleInput],
+        profile: AdaptiveTelemetryGapPolicy.Profile
+    ) -> [TimeInterval] {
+        let validIndices = points.indices.filter { isValidSample(points[$0]) }
+        guard validIndices.count >= 2 else {
+            return Array(repeating: 0.0, count: points.count)
+        }
+        let validTimestamps = validIndices.map { points[$0].observedAt }
+        let (validDurations, _) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: validTimestamps,
+            profile: profile
+        )
+        var durations = Array(repeating: 0.0, count: points.count)
+        for (offset, originalIndex) in validIndices.enumerated() {
+            durations[originalIndex] = validDurations[offset]
+        }
+        return durations
+    }
+
+    /// サンプル列に対するギャップ統計と適応途絶上限を評価します。
+    ///
+    /// 責務: 未デコード・非有限値・定義値域外を除外した有効サンプル列から実測中央間隔・p95 間隔・途絶上限・補間限界注記を返します。
+    public static func gapEvaluation(
+        for points: [SessionTelemetrySampleInput],
+        profile: AdaptiveTelemetryGapPolicy.Profile
+    ) -> AdaptiveTelemetryGapPolicy.Evaluation {
+        let validTimestamps = points.filter(isValidSample).map(\.observedAt)
+        return AdaptiveTelemetryGapPolicy.evaluate(
+            timestamps: validTimestamps,
+            profile: profile
+        )
+    }
+
+    /// 疎サンプル列の各観測時刻を起点に密サンプル列から二分探索で最近傍点を結合します。
+    ///
+    /// 責務: 任意抽出済みの疎・密サンプル配列から有効値のみを整列し、異密度結合ペアと実採用許容窓を返します。
+    public static func joinPairs(
+        sparseSamples: [SessionTelemetrySampleInput],
+        denseSamples: [SessionTelemetrySampleInput],
+        defaultWindowSeconds: TimeInterval = 2.5
+    ) -> JoinResult {
+        let validSparse = sparseSamples.filter(isValidSample).sorted(by: isEarlierSample)
+        let validDense = denseSamples.filter(isValidSample).sorted(by: isEarlierSample)
+        let denseEval = gapEvaluation(for: validDense, profile: .highFrequencyControl)
+        let tolerance = AdaptiveTelemetryGapPolicy.resolveJoinToleranceSeconds(
+            denseP95GapSeconds: denseEval.p95GapSeconds,
+            defaultWindowSeconds: defaultWindowSeconds
+        )
+        guard !validSparse.isEmpty, !validDense.isEmpty else {
+            return JoinResult(pairs: [], toleranceSeconds: tolerance)
+        }
+        let pairs = validSparse.compactMap { sparse -> JoinedSamplePair? in
+            guard let sparseValue = sparse.value else { return nil }
+            let idx = nearestIndex(in: validDense, around: sparse.observedAt)
+            let delta = abs(validDense[idx].observedAt.timeIntervalSince(sparse.observedAt))
+            guard delta <= tolerance, let denseValue = validDense[idx].value else { return nil }
+            return JoinedSamplePair(
+                observedAt: sparse.observedAt,
+                sparseValue: sparseValue,
+                denseValue: denseValue
+            )
+        }
+        return JoinResult(pairs: pairs, toleranceSeconds: tolerance)
     }
 
     /// 有限数値配列の算術平均を返します。
@@ -126,7 +284,7 @@ nonisolated public struct AnalysisTelemetrySeries: Equatable, Sendable {
     /// 昇順配列から指定時刻に最も近い要素インデックスを二分探索で返します。
     ///
     /// 責務: 非空の整列配列に対し最寄りインデックスを特定します。
-    private func nearestIndex(in list: [SessionTelemetrySampleInput], around targetDate: Date) -> Int {
+    private static func nearestIndex(in list: [SessionTelemetrySampleInput], around targetDate: Date) -> Int {
         var low = 0
         var high = list.count - 1
         while low < high {

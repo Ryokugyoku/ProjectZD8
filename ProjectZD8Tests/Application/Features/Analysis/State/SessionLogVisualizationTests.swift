@@ -260,6 +260,209 @@ final class SessionLogVisualizationTests: XCTestCase {
         XCTAssertFalse(legacySnapshot.series.contains { $0.id == extATF })
     }
 
+    /// 3 表現モード（離散状態帯・低頻度疎点列・連続波形）の決定論的分類を検証します。
+    ///
+    /// 責務: `state` 単位／`brake_switch` キー、`< 0.15 Hz` または `medianGap > 6.67s`、および標準連続波形の判定を確認します。
+    func testRenderModeClassificationCoversAllThreeModes() throws {
+        XCTAssertEqual(
+            SessionLogVisualizationBuilder.resolveRenderMode(
+                unit: " STATE ", canonicalMetricKey: nil, effectiveSampleRateHz: 1.0, medianGapSeconds: 1.0
+            ),
+            .discreteBinaryBand
+        )
+        XCTAssertEqual(
+            SessionLogVisualizationBuilder.resolveRenderMode(
+                unit: "", canonicalMetricKey: CanonicalMetricKey.brakeSwitch.rawValue,
+                effectiveSampleRateHz: 2.0, medianGapSeconds: 0.5
+            ),
+            .discreteBinaryBand
+        )
+        XCTAssertEqual(
+            SessionLogVisualizationBuilder.resolveRenderMode(
+                unit: "°C", canonicalMetricKey: nil, effectiveSampleRateHz: 0.14, medianGapSeconds: 2.0
+            ),
+            .sparseStepOrPoints
+        )
+        XCTAssertEqual(
+            SessionLogVisualizationBuilder.resolveRenderMode(
+                unit: "°C", canonicalMetricKey: nil, effectiveSampleRateHz: 0.15, medianGapSeconds: 6.68
+            ),
+            .sparseStepOrPoints
+        )
+        let emptyMeta = SessionLogVisualizationBuilder.seriesChartMetadata(
+            rawPoints: [], unit: "state", canonicalMetricKey: nil, maxChartPointCount: 600
+        )
+        XCTAssertEqual(emptyMeta.renderMode, .discreteBinaryBand)
+        XCTAssertTrue(emptyMeta.segments.isEmpty)
+
+        let sparseTimeline = [0.0, 10.0, 20.0, 30.0].enumerated().map { idx, t in
+            makeSample(sequence: Int64(idx), time: t, service: 0x01, pid: 0x05, value: 85 + Double(idx), unit: "°C")
+        }
+        let sparseSeries = try XCTUnwrap(SessionLogVisualizationBuilder.series(from: sparseTimeline).first)
+        XCTAssertEqual(sparseSeries.renderMode, .sparseStepOrPoints)
+        XCTAssertEqual(sparseSeries.medianGapSeconds, 10.0)
+
+        let continuousTimeline = (0..<5).map { idx in
+            makeSample(sequence: Int64(idx), time: Double(idx), service: 0x01, pid: 0x0C, value: 2_000, unit: "rpm")
+        }
+        let continuousSeries = try XCTUnwrap(SessionLogVisualizationBuilder.series(from: continuousTimeline).first)
+        XCTAssertEqual(continuousSeries.renderMode, .continuousWaveformWithGapBreaks)
+        XCTAssertEqual(continuousSeries.effectiveSampleRateHz, 1.0)
+    }
+
+    /// 適応ギャップ切断による `segments` 分割、`gapIntervals` 抽出、およびセグメント跨ぎ間引きを検証します。
+    ///
+    /// 責務: `breakGapSeconds = max(median * 3.5, 10.0)` を超える欠測区間が偽補間せず切断されることを確認します。
+    func testAdaptiveGapBreaksAndGapIntervalsSplitSegmentsAndPreserveDownsampling() throws {
+        let gappedTimes = [0.0, 1.0, 2.0, 3.0, 4.0, 16.0, 17.0, 18.0, 19.0]
+        let gappedTimeline = gappedTimes.enumerated().map { idx, t in
+            makeSample(sequence: Int64(idx), time: t, service: 0x01, pid: 0x0C, value: Double(1_000 + idx * 100), unit: "rpm")
+        }
+        let gappedSeries = try XCTUnwrap(SessionLogVisualizationBuilder.series(from: gappedTimeline).first)
+        XCTAssertEqual(gappedSeries.medianGapSeconds, 1.0)
+        XCTAssertEqual(gappedSeries.breakGapSeconds, 10.0)
+        XCTAssertEqual(gappedSeries.segments.count, 2)
+        XCTAssertEqual(gappedSeries.segments.map(\.points.count), [5, 4])
+        XCTAssertEqual(gappedSeries.gapIntervals, [
+            Date(timeIntervalSince1970: 1_004)...Date(timeIntervalSince1970: 1_016)
+        ])
+
+        let slowTimes = [0.0, 4.0, 8.0, 12.0, 24.0, 28.0, 32.0, 47.0, 51.0]
+        let slowPoints = slowTimes.enumerated().map { idx, t in
+            SessionPIDSeries.Point(id: Int64(idx), observedAt: Date(timeIntervalSince1970: 1_000 + t), value: Double(idx))
+        }
+        let slowMeta = SessionLogVisualizationBuilder.seriesChartMetadata(
+            rawPoints: slowPoints, unit: "°C", canonicalMetricKey: nil, maxChartPointCount: 600
+        )
+        XCTAssertEqual(slowMeta.medianGapSeconds, 4.0)
+        XCTAssertEqual(slowMeta.breakGapSeconds, 14.0)
+        XCTAssertEqual(slowMeta.segments.count, 2)
+        XCTAssertEqual(slowMeta.gapIntervals, [Date(timeIntervalSince1970: 1_032)...Date(timeIntervalSince1970: 1_047)])
+
+        let denseLeft = (0..<350).map { i in
+            SessionPIDSeries.Point(id: Int64(i), observedAt: Date(timeIntervalSince1970: 1_000 + Double(i)), value: Double(i))
+        }
+        let denseRight = (0..<350).map { i in
+            SessionPIDSeries.Point(id: Int64(350 + i), observedAt: Date(timeIntervalSince1970: 1_400 + Double(i)), value: Double(350 + i))
+        }
+        let downsampledMeta = SessionLogVisualizationBuilder.seriesChartMetadata(
+            rawPoints: denseLeft + denseRight, unit: "rpm", canonicalMetricKey: nil, maxChartPointCount: 600
+        )
+        XCTAssertEqual(downsampledMeta.segments.count, 2)
+        XCTAssertLessThanOrEqual(downsampledMeta.points.count, 600)
+        XCTAssertEqual(downsampledMeta.points.first?.id, 0)
+        XCTAssertEqual(downsampledMeta.points.last?.id, 699)
+    }
+
+    /// 疎側起点結合（左右対称・適応許容窓）と空配列防御を検証します。
+    ///
+    /// 責務: 空配列で安全に `[]` を返し、疎側系列を起点に重複なしで密側最近傍点と結合することを確認します。
+    func testSparseAnchoredJoinAndEmptySeriesDefense() {
+        let emptySeries = makeTestSeries(pid: 0x0D, points: [])
+        let densePoints = (0..<10).map { i in
+            SessionPIDSeries.Point(id: Int64(i), observedAt: Date(timeIntervalSince1970: 1_000 + Double(i) * 0.5), value: Double(i * 10))
+        }
+        let denseSeries = makeTestSeries(pid: 0x0D, points: densePoints)
+        let sparseSeries = makeTestSeries(pid: 0x17, points: [
+            .init(id: 100, observedAt: Date(timeIntervalSince1970: 1_000.4), value: 75.0),
+            .init(id: 101, observedAt: Date(timeIntervalSince1970: 1_002.1), value: 82.0),
+            .init(id: 102, observedAt: Date(timeIntervalSince1970: 1_020.0), value: 90.0)
+        ])
+
+        XCTAssertTrue(SessionLogVisualizationBuilder.nearestPoints(xSeries: emptySeries, ySeries: denseSeries).isEmpty)
+        XCTAssertTrue(SessionLogVisualizationBuilder.nearestPoints(xSeries: denseSeries, ySeries: emptySeries).isEmpty)
+        XCTAssertTrue(SessionLogVisualizationBuilder.sparseAnchoredJoinPoints(xSeries: emptySeries, ySeries: sparseSeries).isEmpty)
+        XCTAssertTrue(SessionLogVisualizationBuilder.sparseAnchoredJoinPoints(xSeries: sparseSeries, ySeries: emptySeries).isEmpty)
+
+        XCTAssertEqual(SessionLogVisualizationBuilder.sparseAnchoredJoinPoints(xSeries: denseSeries, ySeries: sparseSeries), [
+            SessionPIDRelationship.Point(id: 100, x: 10.0, y: 75.0),
+            SessionPIDRelationship.Point(id: 101, x: 40.0, y: 82.0)
+        ])
+        XCTAssertEqual(SessionLogVisualizationBuilder.sparseAnchoredJoinPoints(xSeries: sparseSeries, ySeries: denseSeries), [
+            SessionPIDRelationship.Point(id: 100, x: 75.0, y: 10.0),
+            SessionPIDRelationship.Point(id: 101, x: 82.0, y: 40.0)
+        ])
+
+        let widerDense = makeTestSeries(pid: 0x0D, points: [
+            .init(id: 1, observedAt: Date(timeIntervalSince1970: 1_000), value: 30),
+            .init(id: 2, observedAt: Date(timeIntervalSince1970: 1_001), value: 40),
+            .init(id: 3, observedAt: Date(timeIntervalSince1970: 1_002), value: 50),
+            .init(id: 4, observedAt: Date(timeIntervalSince1970: 1_005), value: 60)
+        ])
+        let edgeSparse = makeTestSeries(pid: 0x17, points: [
+            .init(id: 10, observedAt: Date(timeIntervalSince1970: 1_008.2), value: 88),
+            .init(id: 11, observedAt: Date(timeIntervalSince1970: 1_009.0), value: 91)
+        ])
+        XCTAssertEqual(
+            SessionLogVisualizationBuilder.sparseAnchoredJoinPoints(xSeries: widerDense, ySeries: edgeSparse),
+            [SessionPIDRelationship.Point(id: 10, x: 60, y: 88)]
+        )
+    }
+
+    /// `.localCustom` の完全除外と、`originKind`（`.communityApproved` 等）の解決引き継ぎを検証します。
+    ///
+    /// 責務: `.localCustom` が可視化全要素から除外され、`.communityApproved` が `.officialAdmin` 同様に採用・分類・相関されることを確認します。
+    func testExcludesLocalCustomAndPreservesOriginKindDuringResolution() throws {
+        let localCustomReq = OBDPIDRequest(service: 0x22, pid: 0x10AA, header: 0x7E0)
+        let communityATF = OBDPIDRequest(service: 0x22, pid: 0x10D2, header: 0x7A3)
+        let legacyATF = OBDPIDRequest(service: 0x21, pid: 0x17)
+
+        let timeline: [SessionLogAnalysisState.TimelineSample] = [
+            makeSample(sequence: 1, time: 0, service: 0x01, pid: 0x0D, value: 40, unit: "km/h"),
+            makeSample(sequence: 2, time: 1, service: 0x01, pid: 0x0D, value: 60, unit: "km/h"),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 3, observedAt: Date(timeIntervalSince1970: 1_000),
+                service: localCustomReq.service, pid: localCustomReq.pid, header: localCustomReq.header,
+                nameKey: nil, value: 120, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 5, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                masterSource: .bundled, originKind: .localCustom
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 4, observedAt: Date(timeIntervalSince1970: 1_000),
+                service: legacyATF.service, pid: legacyATF.pid, nameKey: nil, value: 75, unit: "°C",
+                payload: [], decodingFailure: nil, appliedDefinitionRevision: 1, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                masterSource: .bundled, originKind: .officialAdmin
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 5, observedAt: Date(timeIntervalSince1970: 1_000.2),
+                service: communityATF.service, pid: communityATF.pid, header: communityATF.header,
+                nameKey: nil, value: 84, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 2, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                masterSource: .cloudkitPublic, originKind: .communityApproved
+            ),
+            SessionLogAnalysisState.TimelineSample(
+                sequence: 6, observedAt: Date(timeIntervalSince1970: 1_001.1),
+                service: communityATF.service, pid: communityATF.pid, header: communityATF.header,
+                nameKey: nil, value: 86, unit: "°C", payload: [], decodingFailure: nil,
+                appliedDefinitionRevision: 2, verificationStatus: .verified,
+                canonicalMetricKey: CanonicalMetricKey.atFluidTemperature.rawValue,
+                masterSource: .cloudkitPublic, originKind: .communityApproved
+            )
+        ]
+
+        let snapshot = SessionLogVisualizationBuilder.build(from: timeline)
+        XCTAssertFalse(snapshot.series.contains { $0.id == localCustomReq })
+        XCTAssertFalse(snapshot.series.contains { $0.id == legacyATF })
+        let adoptedATF = try XCTUnwrap(snapshot.series.first { $0.id == communityATF })
+        XCTAssertEqual(adoptedATF.totalPointCount, 2)
+        XCTAssertEqual(adoptedATF.latestValue, 86)
+        XCTAssertTrue(snapshot.componentInsights.contains { $0.series.id == communityATF && $0.component == .thermal })
+        XCTAssertFalse(snapshot.componentInsights.contains { $0.series.id == localCustomReq })
+        XCTAssertEqual(try XCTUnwrap(snapshot.relationships.first { $0.ySeries.id == communityATF }).points.count, 2)
+    }
+
+    private func makeTestSeries(pid: UInt16, points: [SessionPIDSeries.Point]) -> SessionPIDSeries {
+        SessionPIDSeries(
+            id: OBDPIDRequest(service: 0x01, pid: pid), nameKey: nil, unit: "u", vehicleModelCode: nil,
+            totalPointCount: points.count, minimumValue: points.map(\.value).min() ?? 0, averageValue: 0,
+            maximumValue: points.map(\.value).max() ?? 0, latestValue: points.last?.value ?? 0,
+            interpretationKey: "analysis.trend.guide.generic", points: points
+        )
+    }
+
     private func makeSample(
         sequence: Int64,
         time: TimeInterval,

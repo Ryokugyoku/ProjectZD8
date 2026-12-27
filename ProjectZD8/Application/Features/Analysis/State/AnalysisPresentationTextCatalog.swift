@@ -27,7 +27,7 @@ nonisolated enum AnalysisPresentationTextCatalog {
     /// 責務: ハブ・5 詳細画面・共通フィルタ・整備ケア・エラーの全文言を網羅して提供します。
     static var allEntries: [Entry] {
         commonEntries + hubEntries + engineEntries + thermalEntries
-            + drivetrainEntries + drivingEntries + electricalEntries
+            + drivetrainEntries + drivingEntries + electricalEntries + phase4Entries
     }
 
     /// キーに対する指定言語の文言を返します。

@@ -96,14 +96,16 @@ extension SessionLogAnalysisModel {
 
     /// デコード済みタイムラインから単一セッションの算出根拠 `ⓘ` 向け定義リビジョン・採用 PID インスペクターを構築します。
     ///
-    /// 責務: `.experimental` を除外し、重複排除された実採用 PID のリビジョン・採用ソースを提示用モデルへ変換します。
+    /// 責務: `.experimental` および `.localCustom` を除外し、重複排除された実採用 PID のリビジョン・採用ソースを提示用モデルへ変換します。
     nonisolated static func makeAppliedInspectorPresentation(
         from timeline: [SessionLogAnalysisState.TimelineSample],
         definitions: [OBDPIDRequest: OBDPIDDefinition],
         metricPreferences: [String: OBDPIDRequest]
     ) -> AnalysisCalculationInspectorPresentation? {
         let verifiedSamples = timeline.filter {
-            ($0.verificationStatus ?? definitions[$0.request]?.verificationStatus) != .experimental
+            let status = $0.verificationStatus ?? definitions[$0.request]?.verificationStatus ?? .verified
+            let origin = $0.originKind ?? definitions[$0.request]?.originKind
+            return status == .verified && origin != .localCustom
         }
         guard !verifiedSamples.isEmpty else { return nil }
         let adoptedRequests = AnalysisWorkspaceDefinitionResolver.resolveSessionAdoptedRequests(

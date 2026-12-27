@@ -52,7 +52,7 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
         environmentSnapshot: DrivingEnvironmentSnapshot? = nil,
         environmentSummary: SessionTelemetryEnvironmentSummary? = nil
     ) -> SessionTelemetryObservation {
-        let verifiedSamples = samples.filter { $0.verificationStatus == .verified }
+        let verifiedSamples = samples.filter(\.isVerifiedOfficialOrCommunity)
         let bucket = validateAndGroup(samples: verifiedSamples)
         let metricsBySystem = buildMetricsBySystem(
             from: bucket.validByRequest,
@@ -112,7 +112,7 @@ nonisolated public struct SessionTelemetryObservationPolicy: Sendable {
     private func validateAndGroup(samples: [SessionTelemetrySampleInput]) -> ValidationBucket {
         var bucket = ValidationBucket()
         for sample in samples {
-            guard sample.verificationStatus == .verified else { continue }
+            guard sample.isVerifiedOfficialOrCommunity else { continue }
             let cleanCanonicalKey = sample.canonicalMetricKey?
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             let canonicalKey = (cleanCanonicalKey?.isEmpty == false) ? cleanCanonicalKey : nil

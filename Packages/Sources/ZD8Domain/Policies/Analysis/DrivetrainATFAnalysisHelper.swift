@@ -4,8 +4,6 @@ import Foundation
 nonisolated enum DrivetrainATFAnalysisHelper {
     /// 過去の未移行ログ互換のために保持する旧AT油温PID要求です。
     private static let legacyATFRequest = OBDPIDRequest(service: 0x21, pid: 0x17)
-    /// 時間積分で許容するサンプル間ギャップ上限（秒）です。
-    private static let maxSampleGapSeconds: Double = 5.0
 
     /// 1件の採用済みAT油温サンプル群のメタ情報とサンプル列です。
     private struct AdoptedSessionSamples {
@@ -16,7 +14,7 @@ nonisolated enum DrivetrainATFAnalysisHelper {
 
     /// 複数セッションのテレメトリからAT油温統計と算出根拠を構築します。
     ///
-    /// 責務: `.experimental` を除外し、セッション内重複を排除して実採用PIDのAT油温統計と `usedPIDs` を返します。
+    /// 責務: `.experimental` および `.localCustom` を除外し、セッション内重複を排除して実採用PIDのAT油温統計と `usedPIDs` を返します。
     /// - Parameters:
     ///   - sessions: 解析対象セッション入力配列（時系列整列済み）。
     ///   - highThresholdCelsius: 高温度帯しきい値（°C）。
@@ -31,6 +29,7 @@ nonisolated enum DrivetrainATFAnalysisHelper {
         var values: [Double] = []
         var totalDuration = 0.0
         var highDuration = 0.0
+        var evaluations: [AdaptiveTelemetryGapPolicy.Evaluation] = []
         var usedPIDRefs: [CalculationEvidenceDescriptor.PIDReference] = []
         var seenRequests: Set<OBDPIDRequest> = []
 
@@ -42,12 +41,13 @@ nonisolated enum DrivetrainATFAnalysisHelper {
                 usedPIDRefs.append(.init(request: adopted.request, label: adopted.label))
             }
             values.append(contentsOf: adopted.points.map(\.value))
-            let (sessionDuration, sessionHighDuration) = accumulateATFDuration(
+            let (sessionDuration, sessionHighDuration, sessionEvaluation) = accumulateATFDuration(
                 samples: adopted.points,
                 highThresholdCelsius: safeThreshold
             )
             totalDuration += sessionDuration
             highDuration += sessionHighDuration
+            evaluations.append(sessionEvaluation)
         }
         guard !values.isEmpty,
               let minTemp = values.min(),
@@ -61,7 +61,8 @@ nonisolated enum DrivetrainATFAnalysisHelper {
         let evidence = makeATFEvidence(
             usedPIDs: usedPIDRefs,
             safeThreshold: safeThreshold,
-            sampleCount: values.count
+            sampleCount: values.count,
+            evaluations: evaluations
         )
         return ATFTemperatureSummary(
             maxTemperatureCelsius: maxTemp,
@@ -97,12 +98,12 @@ nonisolated enum DrivetrainATFAnalysisHelper {
 
     /// 1件のサンプルが有効なAT油温サンプルか判定します。
     ///
-    /// 責務: `.verified` かつデコード可能・有限値・範囲内であり、`at_fluid_temperature` または旧互換要求に一致するかを確認します。
+    /// 責務: `.verified` かつ非 `.localCustom` でデコード可能・有限値・範囲内であり、`at_fluid_temperature` または旧互換要求に一致するかを確認します。
     private static func isValidATFSample(
         _ sample: SessionTelemetrySampleInput,
         targetKey: String
     ) -> Bool {
-        guard sample.verificationStatus == .verified,
+        guard sample.isVerifiedOfficialOrCommunity,
               sample.isDecodable,
               let value = sample.value,
               value.isFinite,
@@ -189,52 +190,97 @@ nonisolated enum DrivetrainATFAnalysisHelper {
 
     /// 単一セッション内のAT油温時系列から総滞在時間と高温度帯滞在時間を積分します。
     ///
-    /// 責務: 通信途絶ギャップの上限を5.0秒に抑えながら、高温度帯滞在時間を積算します。
+    /// 責務: `AdaptiveTelemetryGapPolicy`（`.slowThermalOrState`）に基づき通信途絶区間を 0 秒除外して高温度帯滞在時間を積算します。
     private static func accumulateATFDuration(
         samples: [(observedAt: Date, sequence: Int64, value: Double)],
         highThresholdCelsius: Double
-    ) -> (totalSeconds: Double, highSeconds: Double) {
-        guard samples.count >= 2 else { return (0, 0) }
+    ) -> (totalSeconds: Double, highSeconds: Double, evaluation: AdaptiveTelemetryGapPolicy.Evaluation) {
+        let (durations, evaluation) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: samples.map(\.observedAt),
+            profile: .slowThermalOrState
+        )
+        guard samples.count >= 2 else { return (0, 0, evaluation) }
         var total = 0.0
         var high = 0.0
-        for idx in 1..<samples.count {
-            let dt = min(max(0, samples[idx].observedAt.timeIntervalSince(samples[idx - 1].observedAt)), maxSampleGapSeconds)
+        for idx in 0..<(samples.count - 1) {
+            let dt = durations[idx]
+            guard dt > 0 else { continue }
             total += dt
-            if samples[idx - 1].value >= highThresholdCelsius || samples[idx].value >= highThresholdCelsius {
-                if samples[idx - 1].value >= highThresholdCelsius && samples[idx].value >= highThresholdCelsius {
-                    high += dt
-                } else {
-                    high += dt * 0.5
-                }
+            let prevHigh = samples[idx].value >= highThresholdCelsius
+            let currHigh = samples[idx + 1].value >= highThresholdCelsius
+            if prevHigh && currHigh {
+                high += dt
+            } else if prevHigh || currHigh {
+                high += dt * 0.5
             }
         }
-        return (total, high)
+        return (total, high, evaluation)
     }
 
     /// AT油温解析の算出根拠記述モデルを構築します。
     ///
-    /// 責務: 実採用 `usedPIDs` と汎用化された抽出条件・限界事項を返します。
+    /// 責務: 実採用 `usedPIDs` と適応ギャップ条件・実測サンプリング限界注記を返します。
     private static func makeATFEvidence(
         usedPIDs: [CalculationEvidenceDescriptor.PIDReference],
         safeThreshold: Double,
-        sampleCount: Int
+        sampleCount: Int,
+        evaluations: [AdaptiveTelemetryGapPolicy.Evaluation]
     ) -> CalculationEvidenceDescriptor {
         let codes = usedPIDs.map(\.request.formattedCode).joined(separator: ", ")
+        let gapCondition = formatAdaptiveGapSummary(from: evaluations)
+        var limitations = [
+            "AT 油温は対応する車両・アダプターで当該 PID を取得できたセッションのみ集計されます。"
+        ]
+        if let samplingNote = selectCoarsestSamplingNote(from: evaluations) {
+            limitations.append(samplingNote)
+        }
         return CalculationEvidenceDescriptor(
             title: "analysis.drivetrain.atf.evidence.title",
             usedPIDs: usedPIDs,
             usedWeatherMetrics: [],
             extractionConditions: [
-                "AT 油温 PID（\(codes)）の有効数値サンプルを抽出（上限間隔 5.0 秒で時間積分）"
+                "AT 油温 PID（\(codes)）の有効数値サンプルを抽出（\(gapCondition)）"
             ],
             formulaExpression: "high_ratio = sum(dt | temp >= threshold) / sum(dt)",
             referenceThresholds: [
                 .init(label: "高温度帯参考しきい値", valueText: String(format: "%.0f °C", safeThreshold))
             ],
             sampleCount: sampleCount,
-            limitations: [
-                "AT 油温は対応する車両・アダプターで当該 PID を取得できたセッションのみ集計されます。"
-            ]
+            limitations: limitations
         )
+    }
+
+    /// セッション群の適応途絶上限を算出根拠用の抽出条件文言へ整形します。
+    ///
+    /// 責務: 実採用された途絶上限秒数（単一値または範囲）を日本語説明へ変換します。
+    private static func formatAdaptiveGapSummary(
+        from evaluations: [AdaptiveTelemetryGapPolicy.Evaluation]
+    ) -> String {
+        let maxGaps = evaluations.map(\.maxGapSeconds)
+        guard let minGap = maxGaps.min(), let maxGap = maxGaps.max() else {
+            return "適応途絶上限 5.0 秒超の空白を除外して時間積分"
+        }
+        if abs(maxGap - minGap) < 0.05 {
+            return String(format: "適応途絶上限 %.1f 秒超の空白を除外して時間積分", maxGap)
+        }
+        return String(format: "適応途絶上限 %.1f〜%.1f 秒超の空白を除外して時間積分", minGap, maxGap)
+    }
+
+    /// 複数セッションのうち最も粗いサンプリング間隔に対応する限界注記を返します。
+    ///
+    /// 責務: 補間限界が最も大きいセッションの実測中央間隔注記を `ⓘ` インスペクター向けに選定します。
+    private static func selectCoarsestSamplingNote(
+        from evaluations: [AdaptiveTelemetryGapPolicy.Evaluation]
+    ) -> String? {
+        evaluations
+            .compactMap { evaluation -> (median: TimeInterval, note: String)? in
+                guard let median = evaluation.medianGapSeconds,
+                      let note = evaluation.samplingNote else {
+                    return nil
+                }
+                return (median, note)
+            }
+            .max { $0.median < $1.median }?
+            .note
     }
 }

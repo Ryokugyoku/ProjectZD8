@@ -41,7 +41,11 @@ struct MacOSElectricalAnalysisView: View {
     @ViewBuilder
     private var mainContent: some View {
         if let snapshot = state.snapshot {
-            loadedContent(ElectricalAnalysisPresentation.build(from: snapshot))
+            loadedContent(
+                ElectricalAnalysisPresentation.build(from: snapshot),
+                extendedPresentation: ElectricalExtendedAnalysisPresentation.build(from: snapshot),
+                dynamicPresentation: ElectricalExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from: snapshot)
+            )
         } else if state.phase == .loading {
             loadingCard
         } else {
@@ -51,10 +55,14 @@ struct MacOSElectricalAnalysisView: View {
 
     /// 読込完了時の電装・ヘルス解析カード群を構築します。
     ///
-    /// 責務: Capability 駆動で各電装カードを表示し、非対応車両時は透明案内と整備履歴を表示します。
-    private func loadedContent(_ presentation: ElectricalAnalysisPresentation) -> some View {
+    /// 責務: Capability 駆動で各電装カード・Tier 1 拡張カード・Tier 2 動的指標カードを表示し、非対応車両時は透明案内と整備履歴を表示します。
+    private func loadedContent(
+        _ presentation: ElectricalAnalysisPresentation,
+        extendedPresentation: ElectricalExtendedAnalysisPresentation,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation
+    ) -> some View {
         VStack(alignment: .leading, spacing: MacOSAnalysisMetrics.sectionSpacing) {
-            if !presentation.hasAnyVisibleTelemetrySection {
+            if !presentation.hasAnyVisibleTelemetrySection && !extendedPresentation.isVisible && !dynamicPresentation.isVisible {
                 unsupportedTelemetryBanner
             }
 
@@ -72,6 +80,17 @@ struct MacOSElectricalAnalysisView: View {
 
             if presentation.diagnosticDistanceSection.isVisible {
                 MacOSElectricalAnalysisDiagnosticCard(section: presentation.diagnosticDistanceSection)
+            }
+
+            if extendedPresentation.isVisible {
+                MacOSElectricalAnalysisExtendedCard(presentation: extendedPresentation)
+            }
+
+            if dynamicPresentation.isVisible {
+                MacOSAnalysisDynamicMetricsCard(
+                    presentation: dynamicPresentation,
+                    accessibilityIdentifier: "macos-electrical-dynamic-metrics-card"
+                )
             }
 
             MacOSElectricalAnalysisMaintenanceCard(section: presentation.maintenanceSection)

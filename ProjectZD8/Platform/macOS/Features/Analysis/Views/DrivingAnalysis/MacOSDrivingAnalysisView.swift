@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import ZD8Domain
 
 /// macOS 第 2 層「走行・ドライビング解析（#16）」のルートビューです。
 struct MacOSDrivingAnalysisView: View {
@@ -41,7 +40,11 @@ struct MacOSDrivingAnalysisView: View {
     @ViewBuilder
     private var mainContent: some View {
         if let snapshot = state.snapshot {
-            loadedContent(DrivingAnalysisPresentation.build(from: snapshot))
+            loadedContent(
+                DrivingAnalysisPresentation.build(from: snapshot),
+                extendedPresentation: DrivingExtendedAnalysisPresentation.build(from: snapshot),
+                dynamicPresentation: DrivingExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from: snapshot)
+            )
         } else if state.phase == .loading {
             loadingCard
         } else {
@@ -51,8 +54,12 @@ struct MacOSDrivingAnalysisView: View {
 
     /// 読込完了時の走行・ドライビング解析カード群を構築します。
     ///
-    /// 責務: 走行サマリー・気象・シビアコンディション・理論燃費ウォーターフォール・運転スタイル・交通規制を配置します。
-    private func loadedContent(_ presentation: DrivingAnalysisPresentation) -> some View {
+    /// 責務: 走行サマリー・気象・シビアコンディション・理論燃費・運転スタイル・シャシー拡張・Tier 2 動的指標・交通規制を配置します。
+    private func loadedContent(
+        _ presentation: DrivingAnalysisPresentation,
+        extendedPresentation: DrivingExtendedAnalysisPresentation,
+        dynamicPresentation: AnalysisDynamicCategoryPresentation
+    ) -> some View {
         VStack(alignment: .leading, spacing: MacOSAnalysisMetrics.sectionSpacing) {
             overviewStrip(presentation)
 
@@ -65,6 +72,17 @@ struct MacOSDrivingAnalysisView: View {
             }
 
             MacOSDrivingAnalysisStyleCard(section: presentation.drivingStyleSection)
+
+            if extendedPresentation.isVisible {
+                MacOSDrivingAnalysisChassisCard(presentation: extendedPresentation)
+            }
+
+            if dynamicPresentation.isVisible {
+                MacOSAnalysisDynamicMetricsCard(
+                    presentation: dynamicPresentation,
+                    accessibilityIdentifier: "macos-driving-dynamic-metrics-card"
+                )
+            }
 
             MacOSDrivingAnalysisRoadRegulationCard(section: presentation.roadRegulationSection)
         }

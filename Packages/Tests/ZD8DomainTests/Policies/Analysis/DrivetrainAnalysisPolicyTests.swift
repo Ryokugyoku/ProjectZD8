@@ -435,7 +435,7 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
 
     /// AT 油温（`0x21/0x17`）の最大・平均・高温度帯積分および単一サンプルフォールバックを検証します。
     ///
-    /// 責務: ギャップ上限 5.0 秒・跨ぎ区間 0.5 倍積分・カスタムしきい値・不在時 `nil` を確認します。
+    /// 責務: 適応途絶上限 5.0 秒超の 0 秒除外・跨ぎ区間 0.5 倍積分・カスタムしきい値・不在時 `nil` を確認します。
     func testATFTemperatureIntegrationAndMissingFallback() {
         XCTAssertNil(policy.analyze(sessions: [DrivetrainAnalysisSessionInput(startedAt: baseDate, samples: [])]).atfTemperature)
 
@@ -461,10 +461,11 @@ final class DrivetrainAnalysisPolicyTests: XCTestCase {
         XCTAssertEqual(atf.minimumTemperatureCelsius, 96.0, accuracy: 1e-9)
         XCTAssertEqual(atf.maxTemperatureCelsius, 116.0, accuracy: 1e-9)
         XCTAssertEqual(atf.averageTemperatureCelsius, 106.0, accuracy: 1e-9)
-        XCTAssertEqual(atf.highTemperatureDurationSeconds, 5.5, accuracy: 1e-9)
-        XCTAssertEqual(atf.highTemperatureRatio, 5.5 / 9.0, accuracy: 1e-9)
+        XCTAssertEqual(atf.highTemperatureDurationSeconds, 3.0, accuracy: 1e-9)
+        XCTAssertEqual(atf.highTemperatureRatio, 3.0 / 4.0, accuracy: 1e-9)
         XCTAssertEqual(atf.sampleCount, 4)
         XCTAssertEqual(atf.evidence.usedPIDs.map(\.hexCode), ["21/17"])
+        XCTAssertTrue(atf.evidence.limitations.contains { $0.contains("約 2.0 秒") })
     }
 
     /// CVT 張り付き途切れ・ギャップ上限超過と電スロ 1.5 秒クールダウン制御を検証します。

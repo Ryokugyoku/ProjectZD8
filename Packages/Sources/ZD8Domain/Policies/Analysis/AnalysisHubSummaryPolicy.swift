@@ -37,11 +37,13 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
             ? inputs.totalDistanceKilometers
             : 0.0
 
+        let hasExtendedOnlyInput = inputByKind.values.contains { isExtendedOnlyActive($0) }
         let evidence = buildEvidence(
             inputs: inputs,
             cards: cards,
             activeSystemCount: activeCount,
-            totalSampleCount: totalSamples
+            totalSampleCount: totalSamples,
+            hasExtendedOnlyInput: hasExtendedOnlyInput
         )
 
         return AnalysisHubSummaryResult(
@@ -66,14 +68,14 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
 
     /// 系統入力配列を系統種別ごとの辞書へ正規化します。
     ///
-    /// 責務: 重複系統入力がある場合も有効データを持つ入力を優先して決定論的に 1 件へ集約します。
+    /// 責務: 重複系統入力がある場合も標準有効データ・拡張のみ有効データの順に優先して決定論的に 1 件へ集約します。
     private func indexInputsByKind(
         _ inputs: [AnalysisHubDomainInputs.SystemInput]
     ) -> [AnalysisHubSystemKind: AnalysisHubDomainInputs.SystemInput] {
         var indexed: [AnalysisHubSystemKind: AnalysisHubDomainInputs.SystemInput] = [:]
         for input in inputs {
             if let existing = indexed[input.kind] {
-                if !existing.hasData && input.hasData {
+                if inputPriority(input) > inputPriority(existing) {
                     indexed[input.kind] = input
                 }
             } else {
@@ -83,24 +85,64 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
         return indexed
     }
 
+    /// 系統入力の重複集約における優先順位を返します（標準有効 `2` ＞ 拡張のみ有効 `1` ＞ 不在 `0`）。
+    ///
+    /// 責務: 同一系統の重複入力から最も情報量の高い有効入力を決定論的に選択します。
+    private func inputPriority(_ input: AnalysisHubDomainInputs.SystemInput) -> Int {
+        if input.hasData && !input.hasExtendedDataOnly {
+            return 2
+        }
+        if isExtendedOnlyActive(input) {
+            return 1
+        }
+        return 0
+    }
+
+    /// 標準 PID 不在かつ拡張 `verified` データのみを有効に保持する系統入力かを判定します。
+    ///
+    /// 責務: `extendedSampleCount > 0`、または `hasExtendedDataOnly` 指定かつ有効サンプル数が 1 件以上ある場合に拡張のみ有効とみなします。
+    private func isExtendedOnlyActive(_ input: AnalysisHubDomainInputs.SystemInput) -> Bool {
+        if input.extendedSampleCount > 0 && !input.hasData {
+            return true
+        }
+        guard input.hasExtendedDataOnly else { return false }
+        return input.extendedSampleCount > 0 || input.sampleCount > 0
+    }
+
+    /// 系統カードが「標準スコア未算出かつ拡張観察データあり」の状態かを判定します。
+    ///
+    /// 責務: `AnalysisHubSummaryResult.SystemCardSummary` の既存契約（`hasData == true && stabilityTrend == .insufficientData`）に基づき専用ラベル表示対象かを返します。
+    /// - Parameter card: 判定対象の系統サマリーカード。
+    /// - Returns: 観察データが存在し標準安定スコアが未算出であれば `true`。
+    public static func isExtendedObservationOnly(_ card: AnalysisHubSummaryResult.SystemCardSummary) -> Bool {
+        card.hasData && card.observationStabilityScore == nil && card.stabilityTrend == .insufficientData
+    }
+
     /// 単一系統のカードサマリーを構築します。
     ///
-    /// 責務: スコアの有限性・範囲を検証し、データ不在系統は `.insufficientData` と重み 0 で安全に補完します。
+    /// 責務: 標準 PID あり系統のスコア・重み計算を不変に保ちつつ、拡張データのみ系統はスコア `nil`・重み `0`・`hasData: true` として安全に構築します。
     private func buildCardSummary(
         for kind: AnalysisHubSystemKind,
         input: AnalysisHubDomainInputs.SystemInput?
     ) -> AnalysisHubSummaryResult.SystemCardSummary {
-        guard let input, input.hasData else {
+        guard let input else {
+            return emptyCardSummary(for: kind, input: nil)
+        }
+        if isExtendedOnlyActive(input) {
+            let extendedCount = input.extendedSampleCount > 0 ? input.extendedSampleCount : input.sampleCount
             return AnalysisHubSummaryResult.SystemCardSummary(
                 kind: kind,
-                hasData: false,
+                hasData: true,
                 observationStabilityScore: nil,
-                stabilityTrend: .insufficientData,
-                sampleCount: input?.sampleCount ?? 0,
+                stabilityTrend: resolveTrend(score: nil, hasData: true),
+                sampleCount: extendedCount,
                 weightUsed: 0.0,
-                highlightSummaryKey: input?.highlightSummaryKey,
-                attentionTopicCount: input?.attentionTopicCount ?? 0
+                highlightSummaryKey: input.highlightSummaryKey,
+                attentionTopicCount: input.attentionTopicCount
             )
+        }
+        guard input.hasData && !input.hasExtendedDataOnly else {
+            return emptyCardSummary(for: kind, input: input)
         }
         let validScore = sanitizedScore(input.observationStabilityScore)
         let resolvedWeight = resolvedWeight(for: kind, explicitWeight: input.weight, hasScore: validScore != nil)
@@ -110,10 +152,29 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
             hasData: true,
             observationStabilityScore: validScore,
             stabilityTrend: trend,
-            sampleCount: input.sampleCount,
+            sampleCount: input.sampleCount + input.extendedSampleCount,
             weightUsed: resolvedWeight,
             highlightSummaryKey: input.highlightSummaryKey,
             attentionTopicCount: input.attentionTopicCount
+        )
+    }
+
+    /// データ不在系統の空サマリーカードを生成します。
+    ///
+    /// 責務: 有効データを持たない系統に対してスコア `nil`・重み `0`・`.insufficientData` のカード値を返します。
+    private func emptyCardSummary(
+        for kind: AnalysisHubSystemKind,
+        input: AnalysisHubDomainInputs.SystemInput?
+    ) -> AnalysisHubSummaryResult.SystemCardSummary {
+        AnalysisHubSummaryResult.SystemCardSummary(
+            kind: kind,
+            hasData: false,
+            observationStabilityScore: nil,
+            stabilityTrend: .insufficientData,
+            sampleCount: input?.sampleCount ?? 0,
+            weightUsed: 0.0,
+            highlightSummaryKey: input?.highlightSummaryKey,
+            attentionTopicCount: input?.attentionTopicCount ?? 0
         )
     }
 
@@ -184,10 +245,18 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
         inputs: AnalysisHubDomainInputs,
         cards: [AnalysisHubSummaryResult.SystemCardSummary],
         activeSystemCount: Int,
-        totalSampleCount: Int
+        totalSampleCount: Int,
+        hasExtendedOnlyInput: Bool
     ) -> CalculationEvidenceDescriptor {
         let activeNames = cards.filter(\.hasData).map { $0.kind.rawValue }.joined(separator: ", ")
         let activeLabel = activeNames.isEmpty ? "none" : activeNames
+        var limitations = [
+            "データ未取得（非対応 PID または未ダウンロード）の系統は加重平均の母数から除外されます。",
+            "本指標は取得済み走行ログに対する客観的な観察安定指標であり、単体部品の良否や交換時期を断定するものではありません。",
+        ]
+        if hasExtendedOnlyInput {
+            limitations.append("標準安定指標の算出対象 PID が未取得で拡張観察データのみ保持する系統は、観察件数へ含めつつ加重平均の母数から除外されます。")
+        }
         return CalculationEvidenceDescriptor(
             title: "analysis.hub.overall_stability.title",
             usedPIDs: [],
@@ -202,10 +271,7 @@ nonisolated public struct AnalysisHubSummaryPolicy: Sendable {
                 .init(label: "既定重み配分", valueText: "25 / 20 / 20 / 20 / 15 %"),
             ],
             sampleCount: totalSampleCount,
-            limitations: [
-                "データ未取得（非対応 PID または未ダウンロード）の系統は加重平均の母数から除外されます。",
-                "本指標は取得済み走行ログに対する客観的な観察安定指標であり、単体部品の良否や交換時期を断定するものではありません。",
-            ]
+            limitations: limitations
         )
     }
 

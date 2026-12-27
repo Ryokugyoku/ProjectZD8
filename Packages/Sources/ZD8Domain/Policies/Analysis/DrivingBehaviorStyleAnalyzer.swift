@@ -41,7 +41,6 @@ nonisolated enum DrivingBehaviorStyleAnalyzer {
     private static let speedRequest = OBDPIDRequest(service: 0x01, pid: 0x0D)
     private static let rpmRequest = OBDPIDRequest(service: 0x01, pid: 0x0C)
     private static let loadRequest = OBDPIDRequest(service: 0x01, pid: 0x04)
-    private static let maxSampleGapSeconds: Double = 5.0
     private static let harshEventCooldownSeconds: Double = 2.0
 
     /// 複数セッションから運転スタイルおよび負荷・速度帯滞在時間を集計します。
@@ -139,14 +138,18 @@ nonisolated enum DrivingBehaviorStyleAnalyzer {
         }
         guard samples.count >= 2 else { return }
 
+        let (durations, _) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: samples.map(\.observedAt),
+            profile: .highFrequencyControl
+        )
         var lastHarshAccelAt: Date?
         var lastHarshBrakeAt: Date?
         for idx in 1..<samples.count {
+            let dt = durations[idx - 1]
+            guard dt > 0 else { continue }
             let prev = samples[idx - 1]
             let curr = samples[idx]
             let rawDt = curr.observedAt.timeIntervalSince(prev.observedAt)
-            let dt = min(max(0, rawDt), maxSampleGapSeconds)
-            guard dt > 0 else { continue }
 
             let avgSpeedKmh = (prev.value + curr.value) * 0.5
             aggregate.speedMeasuredDurationSeconds += dt
@@ -258,17 +261,23 @@ nonisolated enum DrivingBehaviorStyleAnalyzer {
 
     /// 1 秒バケット辞書を走査して高回転・高負荷滞在時間を合算します。
     ///
-    /// 責務: バケット間の経過幅を積分し、回転数・負荷・OR 条件の滞在時間を集計します。
+    /// 責務: `AdaptiveTelemetryGapPolicy`（`.highFrequencyControl`）に基づき真の通信途絶を除外して滞在時間を集計します。
     private static func integrateTimeBuckets(
         buckets: [Int: TimeBucket],
         configuration: DrivingBehaviorAnalysisConfiguration,
         into aggregate: inout TelemetryStyleAggregate
     ) {
         let sortedSecs = buckets.keys.sorted()
+        guard !sortedSecs.isEmpty else { return }
+        let bucketDates = sortedSecs.map { Date(timeIntervalSinceReferenceDate: TimeInterval($0)) }
+        let (durations, _) = AdaptiveTelemetryGapPolicy.reliableDurations(
+            timestamps: bucketDates,
+            profile: .highFrequencyControl
+        )
         for idx in sortedSecs.indices {
             let sec = sortedSecs[idx]
             guard let bucket = buckets[sec] else { continue }
-            let dt = idx + 1 < sortedSecs.count ? min(Double(sortedSecs[idx + 1] - sec), maxSampleGapSeconds) : 1.0
+            let dt = idx + 1 < sortedSecs.count ? durations[idx] : 1.0
             integrateSingleTimeBucket(
                 bucket: bucket,
                 dt: dt,

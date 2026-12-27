@@ -293,6 +293,35 @@ final class OBDPIDCategoryResolverTests: XCTestCase {
         )
     }
 
+    /// 案 A 回帰: 4 輪車輪速（`wheel_speed_fl/fr/rl/rr`）が `.drivingBehavior` へ解決されることを検証します。
+    ///
+    /// 責務: カタログ一致により明示カテゴリや UDS 要求に関わらず 4 輪車輪速が `.drivingBehavior` と判定されることを確認します。
+    func testWheelSpeedCanonicalKeysResolveToDrivingBehavior() {
+        let keys: [CanonicalMetricKey] = [.wheelSpeedFL, .wheelSpeedFR, .wheelSpeedRL, .wheelSpeedRR]
+        let udsReq = OBDPIDRequest(service: 0x22, pid: 0x10B0, header: 0x7B0)
+
+        for (offset, key) in keys.enumerated() {
+            let def = makeDefinition(
+                service: 0x22,
+                pid: 0x10B0 + UInt16(offset),
+                header: 0x7B0,
+                modelCode: "ZD8",
+                canonicalMetricKey: key.rawValue,
+                category: .drivetrain
+            )
+            XCTAssertEqual(resolver.resolve(for: def), .drivingBehavior)
+            XCTAssertEqual(resolver.resolveOptional(for: def), .drivingBehavior)
+            XCTAssertEqual(
+                OBDPIDCategoryResolver.resolveOptional(
+                    canonicalMetricKey: "  \(key.rawValue) ",
+                    explicitCategory: .drivetrain,
+                    request: udsReq
+                ),
+                .drivingBehavior
+            )
+        }
+    }
+
     private func makeDefinition(
         service: UInt8,
         pid: UInt16,

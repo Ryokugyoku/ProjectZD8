@@ -65,12 +65,13 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// 基準集合と解決済み有効定義・実験的確認定義を結合した動的抽出対象 PID 集合を返します。
     ///
-    /// 責務: `canonicalMetricKey` を持つ有効定義・`.experimental` 確認用定義・旧 `0x21 0x17` を動的に結合します。
+    /// 責務: `canonicalMetricKey` を持つ有効定義・`.experimental` 確認用定義・旧 `0x21 0x17` を動的に結合し、`.localCustom` を除外します。
     static func requiredPIDRequests(
         from resolvedDefinitions: [OBDPIDRequest: OBDPIDDefinition]
     ) -> Set<OBDPIDRequest> {
         var requests = baselineRequiredPIDRequests
-        for definition in resolvedDefinitions.values where !definition.isDeprecated {
+        for definition in resolvedDefinitions.values
+        where !definition.isDeprecated && definition.originKind != .localCustom {
             let hasCanonical = normalizedKey(definition.canonicalMetricKey) != nil
             if (definition.isDecodable && hasCanonical) || definition.verificationStatus == .experimental {
                 requests.insert(definition.request)
@@ -120,7 +121,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// 同一セッション Raw に同義指標が混在する場合に集計対象とする単一 `OBDPIDRequest` 集合を解決します。
     ///
-    /// 責務: `CanonicalMetricPreference` → 標準 PID 優先 → 拡張 PID 優先（旧 `0x21 0x17` は後方互換）で重複を排除します。
+    /// 責務: 廃止定義・`.experimental`・`.localCustom` を除外した上で、`CanonicalMetricPreference` → 標準 → 拡張で重複を排除します。
     static func resolveSessionAdoptedRequests(
         for requests: Set<OBDPIDRequest>,
         definitions: [OBDPIDRequest: OBDPIDDefinition],
@@ -136,7 +137,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
         for request in requests {
             let def = definitions[request]
-            if def?.verificationStatus == .experimental {
+            if let def, !(!def.isDeprecated && def.verificationStatus == .verified && def.originKind != .localCustom) {
                 continue
             }
             let explicitKey = normalizedKey(def?.canonicalMetricKey)
@@ -163,7 +164,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// セッション Raw に出現する各 `OBDPIDRequest` と解決済み定義状態から決定論的 64bit ダイジェストを算出します。
     ///
-    /// 責務: 定義の追加・改訂・昇格・廃止・数式変更を長さ境界付き `SHA256` 先頭 64bit で検知します。
+    /// 責務: 定義の追加・改訂・昇格・廃止・由来変更・数式変更を長さ境界付き `SHA256` 先頭 64bit で検知します。
     static func definitionDigest(
         for requests: Set<OBDPIDRequest>,
         definitions: [OBDPIDRequest: OBDPIDDefinition]
@@ -175,7 +176,10 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
             feedString("\(request.service):\(request.pid):\(request.header.map(Int.init) ?? -1)", into: &hasher)
             if let def = definitions[request] {
                 feedString(def.definitionKey, into: &hasher)
-                feedString("\(def.revision):\(def.verificationStatus.rawValue):\(def.isDeprecated ? 1 : 0)", into: &hasher)
+                feedString(
+                    "\(def.revision):\(def.verificationStatus.rawValue):\(def.originKind.rawValue):\(def.isDeprecated ? 1 : 0)",
+                    into: &hasher
+                )
                 feedString(def.formula ?? "", into: &hasher)
             } else {
                 feedString("<missing>", into: &hasher)
@@ -254,7 +258,7 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// 同一 `OBDPIDRequest` 候補間で優先採用すべき定義を判定します。
     ///
-    /// 責務: 非廃止・検証済み・条件特異性・優先度・改訂番号・識別キーの決定論的優先順位で選択します。
+    /// 責務: 非廃止・検証済みかつ非 `.localCustom`・条件特異性・優先度・改訂番号・識別キーの決定論的優先順位で選択します。
     private static func isPreferred(
         _ candidate: OBDPIDDefinition,
         over existing: OBDPIDDefinition,
@@ -262,6 +266,11 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
     ) -> Bool {
         if candidate.isDeprecated != existing.isDeprecated {
             return !candidate.isDeprecated
+        }
+        let candidateAllowed = candidate.verificationStatus == .verified && candidate.originKind != .localCustom
+        let existingAllowed = existing.verificationStatus == .verified && existing.originKind != .localCustom
+        if candidateAllowed != existingAllowed {
+            return candidateAllowed
         }
         if candidate.verificationStatus != existing.verificationStatus {
             return candidate.verificationStatus == .verified
@@ -318,17 +327,19 @@ nonisolated enum AnalysisWorkspaceDefinitionResolver {
 
     /// 同義指標候補の採用ランク（小さいほど優先）を返します。
     ///
-    /// 責務: 標準 `.verified` → 非廃止拡張 `.verified` → 旧互換 / 非推奨 / 実験的 の順を決定します。
+    /// 責務: 標準 `.verified` → 非廃止拡張 `.verified` → 旧互換 / 非推奨 / 実験的・独自 の順を決定します。
     private static func candidateRank(
         for request: OBDPIDRequest,
         definition: OBDPIDDefinition?
     ) -> (Int, Int, Int, Int) {
         let isDeprecated = definition?.isDeprecated ?? false
-        let isExperimental = definition?.verificationStatus == .experimental
+        let isDisallowedOriginOrStatus = definition.map {
+            $0.verificationStatus != .verified || $0.originKind == .localCustom
+        } ?? false
         let isStandard = request.service == 0x01 && request.header == nil && !(definition?.isVehicleSpecific ?? false)
         let isLegacyATF = request == OBDPIDRequest(service: 0x21, pid: 0x17)
         let tier: Int
-        if isExperimental {
+        if isDisallowedOriginOrStatus {
             tier = 4
         } else if isDeprecated || isLegacyATF {
             tier = 3

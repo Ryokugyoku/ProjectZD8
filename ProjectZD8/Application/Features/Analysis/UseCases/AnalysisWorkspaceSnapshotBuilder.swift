@@ -63,10 +63,11 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         )
         let drivingResult = buildDrivingResult(analyzedSessions: analyzedSessions)
         let electricalResult = buildElectricalResult(analyzedSessions: analyzedSessions)
-        let envAggregate = buildEnvironmentAggregate(
-            filteredSessions: filtered,
-            weatherFilter: input.filter.weather
+        let extendedOutput = AnalysisWorkspaceExtendedSnapshotBuilder.build(
+            analyzedSessions: analyzedSessions,
+            resolvedDefinitions: input.resolvedDefinitions
         )
+        let envAggregate = buildEnvironmentAggregate(filteredSessions: filtered, weatherFilter: input.filter.weather)
         let filteredRoadReg = AnalysisRoadRegulationSummary.aggregate(
             sessionIDs: filtered.map(\.session.id),
             hasActiveDatasets: input.roadRegulationSummary.hasActiveDatasets,
@@ -83,7 +84,8 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             drivetrain: drivetrainResult,
             driving: drivingResult,
             electrical: electricalResult,
-            maintenance: input.maintenanceSummary
+            maintenance: input.maintenanceSummary,
+            extendedSampleCountsBySystem: extendedOutput.extendedSampleCountsBySystem
         )
         let hubSummary = AnalysisHubSummaryPolicy().summarize(hubInputs)
 
@@ -107,6 +109,7 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             vehicleCapabilities: input.vehicleCapabilities,
             resolvedDefinitions: input.resolvedDefinitions,
             supportedCanonicalMetricKeys: input.supportedCanonicalMetricKeys,
+            extendedDiagnostics: extendedOutput.extendedSnapshot,
             computedAt: input.referenceDate
         )
     }
@@ -272,9 +275,9 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         )
     }
 
-    /// 5 系統解析結果と整備サマリーから全体解析ハブ入力を構築します。
+    /// 5 系統解析結果・拡張サンプル数と整備サマリーから全体解析ハブ入力を構築します。
     ///
-    /// 責務: 系統ごとのデータ有無・観察安定スコア・注目トピック件数を `AnalysisHubDomainInputs` へ集約します。
+    /// 責務: 系統ごとのデータ有無・観察安定スコア・注目トピック件数・拡張観察件数を `AnalysisHubDomainInputs` へ集約します。
     private static func makeHubInputs(
         totalSessionCount: Int,
         analyzedSessionCount: Int,
@@ -286,15 +289,20 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
         drivetrain: DrivetrainAnalysisResult,
         driving: DrivingBehaviorAnalysisResult,
         electrical: ElectricalHealthAnalysisResult,
-        maintenance: AnalysisMaintenanceSummary
+        maintenance: AnalysisMaintenanceSummary,
+        extendedSampleCountsBySystem: [AnalysisHubSystemKind: Int] = [:]
     ) -> AnalysisHubDomainInputs {
-        let systemInputs = [
+        let standardInputs = [
             makeEngineSystemInput(engine),
             makeThermalSystemInput(thermal),
             makeDrivetrainSystemInput(drivetrain),
             makeDrivingSystemInput(driving),
             makeElectricalSystemInput(electrical)
         ]
+        let systemInputs = AnalysisWorkspaceExtendedSnapshotBuilder.mergeHubSystemInputs(
+            standardInputs,
+            extendedSampleCountsBySystem: extendedSampleCountsBySystem
+        )
         return AnalysisHubDomainInputs(
             totalSessionCount: totalSessionCount,
             analyzedSessionCount: analyzedSessionCount,

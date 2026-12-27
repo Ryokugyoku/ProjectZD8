@@ -27,6 +27,12 @@ struct MacOSThermalAnalysisView: View {
         ThermalAnalysisPresentation.build(from: state)
     }
 
+    /// スナップショットから構築した熱マネジメント Tier 1 拡張・Tier 2 動的表示データです。
+    private var extendedPresentation: ThermalExtendedAnalysisPresentation? {
+        guard let snapshot = state.snapshot else { return nil }
+        return ThermalExtendedAnalysisPresentation.build(from: snapshot)
+    }
+
     /// しきい値構成・4 指標カード・熱系整備記録・ローカルドラフト編集シートを描画します。
     ///
     /// 責務: `01/5C` Capability 判定としきい値編集シートの状態隔離を維持して描画します。
@@ -88,11 +94,25 @@ struct MacOSThermalAnalysisView: View {
         if model.cruiseCoolantSection.isVisible {
             MacOSThermalAnalysisCruiseCoolantCard(section: model.cruiseCoolantSection)
         }
-        if !model.hasAnyVisibleTelemetrySection {
-            noTelemetryCard
-        }
+        extendedSections(model)
 
         MacOSThermalAnalysisMaintenanceCard(section: model.maintenanceSection)
+    }
+
+    /// 拡張診断カード・Tier 2 動的テーブルおよびデータ不足案内を配置します。
+    ///
+    /// 責務: Tier 1 拡張 5 指標と残余 Tier 2 動的指標を描画し、全指標非表示時のみ案内カードを出します。
+    @ViewBuilder
+    private func extendedSections(_ model: ThermalAnalysisPresentation) -> some View {
+        if let extendedPresentation {
+            MacOSThermalAnalysisExtendedCard(presentation: extendedPresentation)
+            if extendedPresentation.dynamicMetricsSection.isVisible {
+                MacOSAnalysisDynamicMetricsCard(thermalSection: extendedPresentation.dynamicMetricsSection)
+            }
+        }
+        if !model.hasAnyVisibleTelemetrySection && !(extendedPresentation?.hasAnyVisibleSection ?? false) {
+            noTelemetryCard
+        }
     }
 
     /// 解析設定保存失敗時のローカルエラーバナーです。

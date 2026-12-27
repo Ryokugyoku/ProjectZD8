@@ -30,6 +30,16 @@ struct IOSDrivingAnalysisView: View {
         state.snapshot.map(DrivingAnalysisPresentation.build(from:))
     }
 
+    /// 現在のスナップショットから構築したシャシー・運動ダイナミクス拡張表示モデルです。
+    private var chassisPresentation: DrivingExtendedAnalysisPresentation? {
+        state.snapshot.map(DrivingExtendedAnalysisPresentation.build(from:))
+    }
+
+    /// Tier 1 シャシー拡張で消費済みの指標を除外した走行・ドライビング Tier 2 動的表示モデルです。
+    private var dynamicPresentation: AnalysisDynamicCategoryPresentation? {
+        state.snapshot.map(DrivingExtendedAnalysisPresentation.buildDynamicMetricsPresentation(from:))
+    }
+
     /// 気象コンテキスト・シビアコンディション・理論燃費ウォーターフォール・運転スタイル・交通規制を描画します。
     ///
     /// 責務: 5 セクションのカード配置および算出根拠 `ⓘ` シートの提示を担います。
@@ -88,6 +98,24 @@ struct IOSDrivingAnalysisView: View {
                 openInspector(presentation.drivingStyleSection.inspector, id: "driving-style")
             }
         )
+
+        if let chassisPresentation, chassisPresentation.isVisible {
+            IOSDrivingAnalysisChassisCard(
+                presentation: chassisPresentation,
+                onInspect: { inspector, id in
+                    openInspector(inspector, id: id)
+                }
+            )
+        }
+
+        if let dynamicPresentation, dynamicPresentation.isVisible {
+            IOSAnalysisDynamicMetricsCard(
+                presentation: dynamicPresentation,
+                onInspect: { inspector in
+                    openInspector(inspector, id: "driving-dynamic")
+                }
+            )
+        }
 
         IOSDrivingAnalysisRegulationCard(
             section: presentation.roadRegulationSection,
