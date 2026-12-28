@@ -103,6 +103,28 @@ enum VehicleSpecificationBrowserAssistSupport {
         !rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// クリップボード等から受け取った文字列配列を URL 入力欄向けに正規化します。
+    ///
+    /// 責務: 最初に見つかった非空文字列の前後空白・改行のみを除去して返し、空入力時は `nil` を返して既存入力を保護します。
+    /// - Parameter payloads: `PasteButton` 等から受け取った文字列配列。
+    /// - Returns: トリム済みの先頭非空文字列。有効な文字列がなければ `nil`。
+    static func normalizedPastedURL(from payloads: [String]) -> String? {
+        payloads.lazy.compactMap { nonEmptyTrimmed($0) }.first
+    }
+
+    /// クリップボード等から受け取った文字列配列を選択テキスト入力欄向けに正規化します。
+    ///
+    /// 責務: 各要素の前後空白・改行を除去し、空要素を省いて改行で結合します（全要素が空なら `nil`）。
+    /// - Parameter payloads: `PasteButton` 等から受け取った文字列配列。
+    /// - Returns: 改行結合済みの非空テキスト。有効な文字列がなければ `nil`。
+    static func normalizedPastedText(from payloads: [String]) -> String? {
+        let lines = payloads.compactMap { nonEmptyTrimmed($0) }
+        guard !lines.isEmpty else {
+            return nil
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// 検索キーワードから安全な HTTPS 検索 URL を組み立てます。
     ///
     /// 責務: `URLComponents` で安全にクエリエンコードし、`validatedSourceURL` を通過した URL のみ返します。

@@ -85,10 +85,19 @@ struct MacOSBrowserSpecificationAssistView: View {
                 .font(DesignTypographyTokens.cardTitle)
                 .foregroundStyle(DesignColorTokens.textPrimary)
 
-            TextField("garage.spec_lookup.browser.url_placeholder", text: $form.pageURLText)
-                .textFieldStyle(.roundedBorder)
-                .font(DesignTypographyTokens.body.monospaced())
-                .accessibilityIdentifier("macos-spec-lookup-browser-url-field")
+            HStack(spacing: DesignSpacingTokens.sm) {
+                TextField("garage.spec_lookup.browser.url_placeholder", text: $form.pageURLText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(DesignTypographyTokens.body.monospaced())
+                    .accessibilityIdentifier("macos-spec-lookup-browser-url-field")
+
+                urlPasteButton(
+                    accessibilityLabelKey: "garage.spec_lookup.browser.paste_url",
+                    identifier: "macos-spec-lookup-browser-paste-url"
+                ) { pastedURL in
+                    form.pageURLText = pastedURL
+                }
+            }
 
             Text("garage.spec_lookup.browser.url_footer")
                 .font(DesignTypographyTokens.caption)
@@ -120,38 +129,35 @@ struct MacOSBrowserSpecificationAssistView: View {
 
     /// コピーした選択テキスト（＋任意出典 URL）から諸元を抽出するカードです。
     private var pastedTextExtractionCard: some View {
-        let editorShape = DesignRadiusTokens.shape(DesignRadiusTokens.sm)
-        return VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
-            Text("garage.spec_lookup.browser.text_header")
-                .font(DesignTypographyTokens.cardTitle)
-                .foregroundStyle(DesignColorTokens.textPrimary)
-
-            ZStack(alignment: .topLeading) {
-                if form.pastedText.isEmpty {
-                    Text("garage.spec_lookup.browser.text_placeholder")
-                        .font(DesignTypographyTokens.body)
-                        .foregroundStyle(DesignColorTokens.textTertiary)
-                        .padding(DesignSpacingTokens.sm)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
+            HStack(spacing: DesignSpacingTokens.sm) {
+                Text("garage.spec_lookup.browser.text_header")
+                    .font(DesignTypographyTokens.cardTitle)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Spacer(minLength: DesignSpacingTokens.sm)
+                textPasteButton(
+                    accessibilityLabelKey: "garage.spec_lookup.browser.paste_text",
+                    identifier: "macos-spec-lookup-browser-paste-text"
+                ) { pastedText in
+                    form.pastedText = pastedText
                 }
-                TextEditor(text: $form.pastedText)
-                    .font(DesignTypographyTokens.body)
-                    .scrollContentBackground(.hidden)
-                    .padding(DesignSpacingTokens.xs)
-                    .frame(minHeight: 120)
-                    .accessibilityLabel("garage.spec_lookup.browser.text_header")
-                    .accessibilityIdentifier("macos-spec-lookup-browser-text-editor")
-            }
-            .background(DesignColorTokens.backgroundGrouped, in: editorShape)
-            .overlay {
-                editorShape.strokeBorder(DesignColorTokens.separator, lineWidth: 1)
             }
 
-            TextField("garage.spec_lookup.browser.source_url_optional_placeholder", text: $form.pastedSourceURLText)
-                .textFieldStyle(.roundedBorder)
-                .font(DesignTypographyTokens.subheadline.monospaced())
-                .accessibilityIdentifier("macos-spec-lookup-browser-source-url-field")
+            pastedTextEditorBlock
+
+            HStack(spacing: DesignSpacingTokens.sm) {
+                TextField("garage.spec_lookup.browser.source_url_optional_placeholder", text: $form.pastedSourceURLText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(DesignTypographyTokens.subheadline.monospaced())
+                    .accessibilityIdentifier("macos-spec-lookup-browser-source-url-field")
+
+                urlPasteButton(
+                    accessibilityLabelKey: "garage.spec_lookup.browser.paste_source_url",
+                    identifier: "macos-spec-lookup-browser-paste-source-url"
+                ) { pastedURL in
+                    form.pastedSourceURLText = pastedURL
+                }
+            }
 
             Text("garage.spec_lookup.browser.text_footer")
                 .font(DesignTypographyTokens.caption)
@@ -180,6 +186,81 @@ struct MacOSBrowserSpecificationAssistView: View {
         }
         .padding(DesignSpacingTokens.lg)
         .designSurface(.contentCard(cornerRadius: DesignRadiusTokens.lg))
+    }
+
+    /// 選択テキスト入力欄と枠線・プレースホルダーです。
+    private var pastedTextEditorBlock: some View {
+        let editorShape = DesignRadiusTokens.shape(DesignRadiusTokens.sm)
+        return ZStack(alignment: .topLeading) {
+            if form.pastedText.isEmpty {
+                Text("garage.spec_lookup.browser.text_placeholder")
+                    .font(DesignTypographyTokens.body)
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+                    .padding(DesignSpacingTokens.sm)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            TextEditor(text: $form.pastedText)
+                .font(DesignTypographyTokens.body)
+                .scrollContentBackground(.hidden)
+                .padding(DesignSpacingTokens.xs)
+                .frame(minHeight: 120)
+                .accessibilityLabel("garage.spec_lookup.browser.text_header")
+                .accessibilityIdentifier("macos-spec-lookup-browser-text-editor")
+        }
+        .background(DesignColorTokens.backgroundGrouped, in: editorShape)
+        .overlay {
+            editorShape.strokeBorder(DesignColorTokens.separator, lineWidth: 1)
+        }
+    }
+
+    /// URL 入力欄向けの `PasteButton` を構築します。
+    ///
+    /// 責務: クリップボード文字列配列から有効 URL を正規化し、通信を伴わず入力欄への反映のみを行います。
+    private func urlPasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        apply: @escaping (String) -> Void
+    ) -> some View {
+        pasteButton(accessibilityLabelKey: accessibilityLabelKey, identifier: identifier) { payloads in
+            guard let normalized = VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(from: payloads) else {
+                return
+            }
+            onLocalFailure(nil)
+            apply(normalized)
+        }
+    }
+
+    /// 選択テキスト入力欄向けの `PasteButton` を構築します。
+    ///
+    /// 責務: クリップボード文字列配列から非空テキストを正規化し、通信を伴わず入力欄への反映のみを行います。
+    private func textPasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        apply: @escaping (String) -> Void
+    ) -> some View {
+        pasteButton(accessibilityLabelKey: accessibilityLabelKey, identifier: identifier) { payloads in
+            guard let normalized = VehicleSpecificationBrowserAssistSupport.normalizedPastedText(from: payloads) else {
+                return
+            }
+            onLocalFailure(nil)
+            apply(normalized)
+        }
+    }
+
+    /// システム標準の `PasteButton` を共通スタイル・アクセシビリティ設定付きで返します。
+    ///
+    /// 責務: 実行中無効化、アクセント色、VoiceOver 用ラベルおよび UI テスト識別子を統一付与します。
+    private func pasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        onPaste: @escaping ([String]) -> Void
+    ) -> some View {
+        PasteButton(payloadType: String.self, onPaste: onPaste)
+            .tint(DesignColorTokens.accentCyan)
+            .disabled(isBusy)
+            .accessibilityLabel(Text(LocalizedStringKey(accessibilityLabelKey)))
+            .accessibilityIdentifier(identifier)
     }
 
     /// 入力キーワードまたは HTTPS URL を検証して macOS の既定ブラウザを起動します。
