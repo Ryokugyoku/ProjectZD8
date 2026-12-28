@@ -3,7 +3,7 @@ import SwiftUI
 
 /// iOS設定画面の走行ルート記録セクションで、記録の状態・概略の位置の注意・設定アプリへのリンクを描画します。
 ///
-/// 何を出すかの判定は `RouteRecordingSettingsSection` が持ち、この型は描画と設定アプリを開く操作だけを行います。
+/// 何を出すかの判定は `RouteRecordingSettingsSection` が持ち、この型は `DesignStatusNoticeBox` による描画と設定アプリを開く操作だけを行います。
 struct IOSSettingsRouteRecordingStatusNotice: View {
     /// URLを開くシステムの操作です。
     @Environment(\.openURL) private var openURL
@@ -15,51 +15,32 @@ struct IOSSettingsRouteRecordingStatusNotice: View {
     ///
     /// 責務: 状態を常に示し、警告ならアイコンだけを警告オレンジで強調し、注意とリンクは区画の判定どおりに出します。
     var body: some View {
-        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
-            noticeRow(key: section.status.localizationKey, systemImage: statusSymbol, isWarning: section.isWarning)
-                .accessibilityIdentifier("ios-settings-route-recording-status")
-            if section.showsReducedAccuracyNotice {
-                noticeRow(
-                    key: RouteRecordingSettingsSection.reducedAccuracyNoticeKey,
-                    systemImage: "location.circle",
-                    isWarning: true
-                )
-            }
-            if section.showsSystemSettingsLink {
-                Button(LocalizedStringKey(RouteRecordingSettingsSection.openSystemSettingsKey), action: openSystemSettings)
-                    .font(DesignTypographyTokens.caption.weight(.semibold))
-                    .tint(DesignColorTokens.accentCyan)
-                    .buttonStyle(.borderless)
-            }
-        }
-        .padding(DesignSpacingTokens.md)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DesignColorTokens.backgroundSecondary, in: DesignRadiusTokens.shape(DesignRadiusTokens.md))
+        DesignStatusNoticeBox(
+            statusKey: section.status.localizationKey,
+            isWarning: section.isWarning,
+            statusAccessibilityIdentifier: "ios-settings-route-recording-status",
+            secondaryWarningKey: secondaryWarningKey,
+            actionButtonKey: actionButtonKey,
+            onAction: openSystemSettingsAction
+        )
     }
 
-    /// 状態のアイコンです。警告なら注意の印、それ以外は情報の印です。
-    private var statusSymbol: String {
-        section.isWarning ? "exclamationmark.triangle.fill" : "info.circle"
+    /// 概略の位置のみが許可されている場合に表示する補助警告キーです。
+    private var secondaryWarningKey: String? {
+        section.showsReducedAccuracyNotice ? RouteRecordingSettingsSection.reducedAccuracyNoticeKey : nil
     }
 
-    /// アイコンと文言を並べた1行を作ります。
-    ///
-    /// 責務: 文言キーを `LocalizedStringKey` へ変換し、警告の時だけアイコンを警告オレンジにします。
-    /// - Parameters:
-    ///   - key: 文言のローカライズキー。
-    ///   - systemImage: アイコンのSF Symbol名。
-    ///   - isWarning: 警告として強調するなら `true`。
-    /// - Returns: 案内の1行。
-    private func noticeRow(key: String, systemImage: String, isWarning: Bool) -> some View {
-        Label {
-            Text(LocalizedStringKey(key))
-                .foregroundStyle(DesignColorTokens.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: systemImage)
-                .foregroundStyle(isWarning ? DesignColorTokens.warningPeakOrange : DesignColorTokens.textSecondary)
+    /// システムの設定アプリを開くボタンを表示する場合のラベルキーです。
+    private var actionButtonKey: String? {
+        section.showsSystemSettingsLink ? RouteRecordingSettingsSection.openSystemSettingsKey : nil
+    }
+
+    /// 設定アプリを開くボタン押下時に実行するアクションです。
+    private var openSystemSettingsAction: (@MainActor () -> Void)? {
+        if section.showsSystemSettingsLink {
+            return { openSystemSettings() }
         }
-        .font(DesignTypographyTokens.caption)
+        return nil
     }
 
     /// システムの設定アプリでこのアプリの設定を開きます。

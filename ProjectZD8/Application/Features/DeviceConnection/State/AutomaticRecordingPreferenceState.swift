@@ -6,6 +6,8 @@ struct AutomaticRecordingPreferenceState: Equatable, Sendable {
     var isChoicePromptCompleted = false
     /// 有効なアカウントでサインイン済みかどうかです。
     var isSignedIn = false
+    /// 非デモのプライマリーアダプターが設定済みかどうかです。
+    var hasPrimaryAdapter = false
 
     /// 設定画面の「車両検知時の記録開始」区画に表示する内容です。
     var settingsSection: AutomaticRecordingSettingsSection {
@@ -16,6 +18,7 @@ struct AutomaticRecordingPreferenceState: Equatable, Sendable {
     var isChoicePromptPresented: Bool {
         AutomaticRecordingChoicePromptPolicy.shouldPresent(
             isSignedIn: isSignedIn,
+            hasPrimaryAdapter: hasPrimaryAdapter,
             isPromptCompleted: isChoicePromptCompleted
         )
     }

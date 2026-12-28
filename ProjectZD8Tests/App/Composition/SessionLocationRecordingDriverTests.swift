@@ -29,18 +29,28 @@ final class SessionLocationRecordingDriverTests: XCTestCase {
     ]
     /// 常に許可の許可状態です。
     private let alwaysPermission = LocationPermission(level: .always, isPreciseAccuracy: true)
+    /// 常に許可(概略の位置)の許可状態です。
+    private let alwaysReducedPermission = LocationPermission(level: .always, isPreciseAccuracy: false)
     /// 使用中のみの許可状態です。
     private let whenInUsePermission = LocationPermission(level: .whenInUse, isPreciseAccuracy: true)
+    /// 使用中のみ(概略の位置)の許可状態です。
+    private let whenInUseReducedPermission = LocationPermission(level: .whenInUse, isPreciseAccuracy: false)
+    /// 未確定の許可状態です。
+    private let notDeterminedPermission = LocationPermission(level: .notDetermined, isPreciseAccuracy: true)
     /// 拒否の許可状態です。
     private let deniedPermission = LocationPermission(level: .denied, isPreciseAccuracy: false)
 
     /// 一式を組み立て、テスト終了時の後始末を登録します。
     ///
-    /// 責務: 設定オン・前面の条件で Driver を作ります。Driver は `launch()` していません。
-    /// - Parameter permission: 許可状態の初期値。
+    /// 責務: 前面の条件で Driver を作ります。Driver は `launch()` していません。
+    /// - Parameters:
+    ///   - permission: 許可状態の初期値。
+    ///   - isRecordingEnabled: 走行ルート記録設定の初期値。
     /// - Returns: 組み立てた一式。
-    private func makeFixture(permission: LocationPermission) -> Fixture {
-        let harness = SessionLocationRecordingUseCaseHarness(isRecordingEnabled: true, permission: permission, isForeground: true)
+    private func makeFixture(permission: LocationPermission, isRecordingEnabled: Bool = true) -> Fixture {
+        let harness = SessionLocationRecordingUseCaseHarness(
+            isRecordingEnabled: isRecordingEnabled, permission: permission, isForeground: true
+        )
         let authorization = LocationAuthorizationFake(currentPermission: permission)
         var ids = sessionIDs.makeIterator()
         let lifecycle = ConnectionSessionLifecycleModel(
@@ -48,7 +58,7 @@ final class SessionLocationRecordingDriverTests: XCTestCase {
             makeID: { ids.next() ?? ConnectionSessionID() }
         )
         let settings = RouteRecordingSettingsModel(
-            preference: RouteRecordingPreferenceUseCase(preferencePort: RouteRecordingPreferenceStoreFake(isEnabled: true)),
+            preference: RouteRecordingPreferenceUseCase(preferencePort: RouteRecordingPreferenceStoreFake(isEnabled: isRecordingEnabled)),
             authorization: authorization
         )
         let driver = SessionLocationRecordingDriver(
@@ -237,5 +247,91 @@ final class SessionLocationRecordingDriverTests: XCTestCase {
 
         XCTAssertEqual(fixture.harness.repository.storedEventKinds(for: id), [.recording])
         XCTAssertEqual(fixture.harness.subscription.terminationCount, 0)
+    }
+
+    /// 前面復帰時に設定アプリでの許可段階の変更がストリーム無しでも設定モデルとユースケースへ即時反映されます。
+    ///
+    /// 責務: `appDidBecomeActive()` が `authorization.currentPermission` の最新許可段階を両者へ反映することを確認します。
+    func testAppDidBecomeActiveReflectsUpdatedPermissionLevelImmediately() async throws {
+        let fixture = makeFixture(permission: whenInUsePermission)
+        fixture.driver.launch()
+        fixture.lifecycle.send(.startRequested)
+        let id = try activeID(fixture)
+        await fixture.harness.waitForEventKinds([.recording], for: id)
+
+        fixture.driver.appDidEnterBackground()
+        await fixture.harness.waitForEventKinds([.recording, .backgroundWithoutAlwaysAuthorization], for: id)
+        await fixture.harness.waitForSubscriptions(subscribed: 1, terminated: 1)
+
+        fixture.authorization.currentPermission = alwaysPermission
+        fixture.driver.appDidBecomeActive()
+
+        XCTAssertEqual(fixture.settings.section.status, .recordsInBackground)
+        await fixture.harness.waitForEventKinds([.recording, .backgroundWithoutAlwaysAuthorization, .recording], for: id)
+        await fixture.harness.waitForSubscriptions(subscribed: 2, terminated: 1)
+
+        fixture.driver.appDidEnterBackground()
+        await LocationRecordingBoundedWaiter.settle(polls: 120)
+        XCTAssertEqual(fixture.harness.subscription.terminationCount, 1)
+    }
+
+    /// 前面復帰時に設定アプリでの位置精度変更がストリーム無しでも設定モデルとユースケースへ即時反映されます。
+    ///
+    /// 責務: `appDidBecomeActive()` が `isPreciseAccuracy` の変化と拒否からの回復を両者へ反映することを確認します。
+    func testAppDidBecomeActiveReflectsUpdatedAccuracyImmediately() async throws {
+        let fixture = makeFixture(permission: deniedPermission)
+        fixture.driver.launch()
+        fixture.lifecycle.send(.startRequested)
+        let id = try activeID(fixture)
+        await fixture.harness.waitForEventKinds([.authorizationDenied], for: id)
+        XCTAssertFalse(fixture.settings.section.showsReducedAccuracyNotice)
+
+        fixture.authorization.currentPermission = alwaysReducedPermission
+        fixture.driver.appDidBecomeActive()
+
+        XCTAssertEqual(fixture.settings.section.status, .recordsInBackground)
+        XCTAssertTrue(fixture.settings.section.showsReducedAccuracyNotice)
+        await fixture.harness.waitForEventKinds([.authorizationDenied, .recordingWithReducedAccuracy], for: id)
+        await fixture.harness.waitForSubscriptions(subscribed: 1, terminated: 0)
+    }
+
+    /// 「使用中のみ」へ変わって前面復帰した時は保留中の「常に許可」を1回だけ要求し、後続ストリームで二重要求しません。
+    ///
+    /// 責務: 前面復帰時の `requestAlwaysAuthorization()` 呼び出しが後続の許可ストリーム到達に対して冪等であることを確認します。
+    func testAppDidBecomeActiveRequestsAlwaysOnceAndIgnoresSubsequentStream() async {
+        let fixture = makeFixture(permission: notDeterminedPermission, isRecordingEnabled: false)
+        fixture.driver.launch()
+        fixture.settings.send(.toggled(isEnabled: true))
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse])
+
+        fixture.authorization.currentPermission = whenInUseReducedPermission
+        fixture.driver.appDidBecomeActive()
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse, .always])
+        XCTAssertEqual(fixture.settings.section.status, .foregroundOnly)
+        XCTAssertTrue(fixture.settings.section.showsReducedAccuracyNotice)
+
+        fixture.authorization.sendPermissionChange(whenInUseReducedPermission)
+        await LocationRecordingBoundedWaiter.settle(polls: 120)
+        fixture.driver.appDidBecomeActive()
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse, .always])
+    }
+
+    /// 未確定のまま一時的に前面復帰しても「常に許可」の保留フラグは消えず、後の「使用中のみ」移行で要求されます。
+    ///
+    /// 責務: `.notDetermined` での `appDidBecomeActive()` が保留フラグを消費しないことを確認します。
+    func testAppDidBecomeActiveWhileNotDeterminedKeepsPendingAlwaysRequest() {
+        let fixture = makeFixture(permission: notDeterminedPermission, isRecordingEnabled: false)
+        fixture.driver.launch()
+        fixture.settings.send(.toggled(isEnabled: true))
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse])
+
+        fixture.driver.appDidBecomeActive()
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse])
+        XCTAssertEqual(fixture.settings.section.status, .awaitingPermission)
+
+        fixture.authorization.currentPermission = whenInUsePermission
+        fixture.driver.appDidBecomeActive()
+        XCTAssertEqual(fixture.authorization.requests, [.whenInUse, .always])
+        XCTAssertEqual(fixture.settings.section.status, .foregroundOnly)
     }
 }

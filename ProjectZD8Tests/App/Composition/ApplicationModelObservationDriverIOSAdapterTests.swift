@@ -205,6 +205,117 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
         XCTAssertEqual(settings.state.selectedAdapters[.primary], classicAdapter)
     }
 
+    /// `launch()` 時に保存済みの実アダプター有無を `automaticRecording.state.hasPrimaryAdapter` へ初期同期することを検証します。
+    ///
+    /// 責務: 実アダプター設定時は `true`、デモアダプター設定時および未設定時は `false` に揃うことを確認します。
+    func testLaunchSynchronizesPrimaryAdapterAvailabilityToAutomaticRecording() throws {
+        let bleHarness = makeSupervisionHarness(defaultAdapter: AdapterLinkSupervisionFixtures.blePreference)
+        let bleSettings = makeSettingsModel(preference: AdapterLinkSupervisionFixtures.blePreference)
+        let bleAutoRecording = makeAutomaticRecordingModel(initialHasPrimaryAdapter: false)
+        let bleDriver = try makeDriver(
+            supervisionHarness: bleHarness,
+            settings: bleSettings,
+            automaticRecording: bleAutoRecording
+        )
+        bleDriver.launch()
+        XCTAssertTrue(bleAutoRecording.state.hasPrimaryAdapter)
+
+        let demoPreference = DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate)
+        let demoHarness = makeSupervisionHarness(defaultAdapter: demoPreference)
+        let demoSettings = makeSettingsModel(preference: demoPreference)
+        let demoAutoRecording = makeAutomaticRecordingModel(initialHasPrimaryAdapter: true)
+        let demoDriver = try makeDriver(
+            supervisionHarness: demoHarness,
+            settings: demoSettings,
+            automaticRecording: demoAutoRecording
+        )
+        demoDriver.launch()
+        XCTAssertFalse(demoAutoRecording.state.hasPrimaryAdapter)
+
+        let emptyHarness = makeSupervisionHarness(defaultAdapter: nil)
+        let emptySettings = makeSettingsModel(preference: nil)
+        let emptyAutoRecording = makeAutomaticRecordingModel(initialHasPrimaryAdapter: true)
+        let emptyDriver = try makeDriver(
+            supervisionHarness: emptyHarness,
+            settings: emptySettings,
+            automaticRecording: emptyAutoRecording
+        )
+        emptyDriver.launch()
+        XCTAssertFalse(emptyAutoRecording.state.hasPrimaryAdapter)
+    }
+
+    /// 起動後にデモアダプターを選択しても `hasPrimaryAdapter == false` を維持することを検証します。
+    ///
+    /// 責務: `isDemoAdapter == true` の既定アダプター更新を `syncPrimaryAdapterAvailability` が除外することを確認します。
+    func testDemoAdapterSelectionAfterLaunchKeepsHasPrimaryAdapterFalse() async throws {
+        let demoPreference = DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate)
+        XCTAssertTrue(demoPreference.isDemoAdapter)
+        let supervisionHarness = makeSupervisionHarness(defaultAdapter: nil)
+        let settings = makeSettingsModel(preference: nil)
+        let automaticRecording = makeAutomaticRecordingModel()
+        let driver = try makeDriver(
+            supervisionHarness: supervisionHarness,
+            settings: settings,
+            automaticRecording: automaticRecording
+        )
+
+        driver.launch()
+        XCTAssertFalse(automaticRecording.state.hasPrimaryAdapter)
+
+        settings.state.defaultAdapterPreference = demoPreference
+        await drainObservationTasks()
+        XCTAssertFalse(automaticRecording.state.hasPrimaryAdapter)
+    }
+
+    /// 起動後に実 BLE / Classic アダプター設定で `true`、削除（`nil`）およびデモ切替で `false` へ追従することを検証します。
+    ///
+    /// 責務: `observeDefaultAdapterPreference()` が非デモ実アダプターの追加・削除を `automaticRecording` へ即時同期することを確認します。
+    func testRealBLEAndClassicAdapterChangesAndRemovalSyncPrimaryAdapterAvailability() async throws {
+        let blePreference = AdapterLinkSupervisionFixtures.blePreference
+        let classicPreference = DefaultAdapterPreference(
+            adapter: DiscoveredAdapter(
+                id: "classic-id",
+                transportMode: .bluetooth,
+                connectionTransport: .bluetoothClassic,
+                displayName: "OBDLink MX+",
+                systemIdentifier: "external-accessory:42",
+                isConnected: false
+            )
+        )
+        let demoPreference = DefaultAdapterPreference(adapter: DemoOBDAdapter.bluetoothCandidate)
+        let supervisionHarness = makeSupervisionHarness(defaultAdapter: nil)
+        let settings = makeSettingsModel(preference: nil)
+        let automaticRecording = makeAutomaticRecordingModel()
+        let driver = try makeDriver(
+            supervisionHarness: supervisionHarness,
+            settings: settings,
+            automaticRecording: automaticRecording
+        )
+
+        driver.launch()
+        XCTAssertFalse(automaticRecording.state.hasPrimaryAdapter)
+
+        settings.state.defaultAdapterPreference = blePreference
+        await waitUntil("実BLEアダプター設定でhasPrimaryAdapterがtrueになる") {
+            automaticRecording.state.hasPrimaryAdapter
+        }
+
+        settings.state.defaultAdapterPreference = nil
+        await waitUntil("既定アダプター削除でhasPrimaryAdapterがfalseになる") {
+            !automaticRecording.state.hasPrimaryAdapter
+        }
+
+        settings.state.defaultAdapterPreference = classicPreference
+        await waitUntil("実Classicアダプター設定でhasPrimaryAdapterがtrueになる") {
+            automaticRecording.state.hasPrimaryAdapter
+        }
+
+        settings.state.defaultAdapterPreference = demoPreference
+        await waitUntil("デモアダプターへの切替でhasPrimaryAdapterがfalseになる") {
+            !automaticRecording.state.hasPrimaryAdapter
+        }
+    }
+
     private func makeSupervisionHarness(defaultAdapter: DefaultAdapterPreference?) -> AdapterLinkSupervisionHarness {
         let harness = AdapterLinkSupervisionHarness(defaultAdapter: defaultAdapter)
         supervisionHarnesses.append(harness)
@@ -232,9 +343,24 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
         )
     }
 
+    private func makeAutomaticRecordingModel(
+        initialHasPrimaryAdapter: Bool = false
+    ) -> AutomaticRecordingPreferenceModel {
+        AutomaticRecordingPreferenceModel(
+            preference: AutomaticRecordingPreferenceUseCase(
+                preferencePort: AutomaticRecordingPreferenceFake(isEnabled: false)
+            ),
+            promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase(
+                completionPort: AutomaticRecordingChoicePromptCompletionFake(isCompleted: false)
+            ),
+            hasPrimaryAdapter: { initialHasPrimaryAdapter }
+        )
+    }
+
     private func makeDriver(
         supervisionHarness: AdapterLinkSupervisionHarness,
-        settings: IOSSettingsPresentationModel
+        settings: IOSSettingsPresentationModel,
+        automaticRecording: AutomaticRecordingPreferenceModel? = nil
     ) throws -> ApplicationModelObservationDriver {
         let queue = try DatabaseQueue()
         let sessionRepo = try GRDBConnectionSessionRepository(databaseQueue: queue)
@@ -272,7 +398,8 @@ final class ApplicationModelObservationDriverIOSAdapterTests: XCTestCase {
             ),
             iosAdapters: ApplicationModelObservationDriver.IOSAdapterTargets(
                 settings: settings,
-                adapterLinkSupervision: supervisionDriver
+                adapterLinkSupervision: supervisionDriver,
+                automaticRecording: automaticRecording
             )
         )
     }

@@ -385,16 +385,22 @@ enum IOSApplicationComposition: ApplicationPlatformComposing {
         )
     }
 
-    /// 端末ローカルの自動記録設定と選択画面の表示済みフラグを注入したモデルを生成します。
+    /// 端末ローカルの自動記録設定・選択画面の表示済みフラグ・プライマリーアダプター設定有無を注入したモデルを生成します。
     ///
-    /// 責務: iOSの `UserDefaults` 保存実装を自動記録設定と記録開始方法の選択画面の状態へ結び付けます。
+    /// 責務: iOSの `UserDefaults` 保存実装を自動記録設定・記録開始方法の選択画面・非デモプライマリーアダプター有無の初期読込へ結び付けます。
     /// - Returns: 保存済みの値を読み込んだ自動記録設定モデル。
     static func makeAutomaticRecordingPreferenceModel() -> AutomaticRecordingPreferenceModel {
-        AutomaticRecordingPreferenceModel(
+        let defaultAdapterPreference = DefaultAdapterPreferenceUseCase(
+            preferencePort: UserDefaultsDefaultAdapterPreferenceStore()
+        )
+        return AutomaticRecordingPreferenceModel(
             preference: AutomaticRecordingPreferenceUseCase(preferencePort: UserDefaultsAutomaticRecordingPreferenceStore()),
             promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase(
                 completionPort: UserDefaultsAutomaticRecordingChoicePromptCompletionStore()
-            )
+            ),
+            hasPrimaryAdapter: {
+                defaultAdapterPreference.load().map { !$0.isDemoAdapter } ?? false
+            }
         )
     }
 

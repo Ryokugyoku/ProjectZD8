@@ -10,8 +10,11 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// 独自 PID 探索・数式ラボシートの表示状態です。
     @State private var isPIDExplorerPresented = false
 
-    /// 閉鎖直前に表示していたルートシートです（退避中 `onDismiss` 判定のため `nil` 変化では上書きしません）。
-    @State private var lastPresentedSheetRoute: IOSAppShellSheetRoute?
+    /// ルートシートの表示・閉鎖・待機遷移を管理する純粋状態機械です。
+    @State private var transitionState = IOSAppShellSheetTransitionState()
+
+    /// `onDismiss` 完了後 1 ティック遅延で最新状態の `completeDismiss` を評価するためのトリガーです。
+    @State private var dismissReleaseTick: UInt = 0
 
     /// 車両を特定できなかったログの警告と紐付けを提供するモデルです。
     let vehicleUnknownSessionModel: VehicleUnknownSessionModel
@@ -84,9 +87,13 @@ struct IOSAppShellSheetPresentation: ViewModifier {
                 sheetContent(for: route)
             }
             .onChange(of: resolvedSheetRoute, initial: true) { _, newValue in
-                if let newValue {
-                    lastPresentedSheetRoute = newValue
-                }
+                transitionState.sync(with: newValue)
+            }
+            .onChange(of: dismissReleaseTick) { _, _ in
+                transitionState.completeDismiss(
+                    nextResolvedRoute: resolvedSheetRoute,
+                    accountDeletionPhase: accountDeletionPhase
+                )
             }
             .onChange(of: vehicleManagementModel.state.pidSettingsVehicleID) { _, _ in
                 dismissPIDExplorerIfNeeded()
@@ -106,7 +113,7 @@ struct IOSAppShellSheetPresentation: ViewModifier {
             pidSettingsVehicleID: vehicleManagementModel.state.pidSettingsVehicleID,
             vehicles: vehicleManagementModel.state.vehicles,
             accountDeletionPhase: accountDeletionPhase,
-            wasSettingsPresented: lastPresentedSheetRoute == .settings
+            wasSettingsPresented: transitionState.lastPresentedSheetRoute == .settings
         )
     }
 
@@ -115,9 +122,9 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// 閉じ操作時はルート種別と車両登録への退避状態に応じて適切なモデルアクションのみを送出します。
     private var activeSheetBinding: Binding<IOSAppShellSheetRoute?> {
         Binding(
-            get: { resolvedSheetRoute },
+            get: { transitionState.presentedRoute },
             set: { newValue in
-                guard newValue == nil, let currentRoute = resolvedSheetRoute else { return }
+                guard newValue == nil, let currentRoute = transitionState.presentedRoute else { return }
                 handleInteractiveDismiss(of: currentRoute)
             }
         )
@@ -125,15 +132,36 @@ struct IOSAppShellSheetPresentation: ViewModifier {
 
     /// 指定されたルートシートに対応する表示内容を返します。
     ///
+    /// 責務: 全ルート共通のマウント検知（`.onAppear`）を付与したシート表示を返します。
+    /// - Parameter route: 表示対象のルートシート識別子。
+    /// - Returns: マウント検知付きシート表示。
+    private func sheetContent(for route: IOSAppShellSheetRoute) -> some View {
+        sheetBody(for: route)
+            .onAppear {
+                transitionState.markSheetMounted(route)
+            }
+    }
+
+    /// 指定されたルートシートに対応する本体 View を構築します。
+    ///
     /// 責務: 4 種類のルートシートそれぞれに既存のロケール・外観およびネストシート配線を維持した View を構築します。
     /// - Parameter route: 表示対象のルートシート識別子。
-    /// - Returns: ルートに対応するシート表示。
+    /// - Returns: ルートに対応するシート本体表示。
     @ViewBuilder
-    private func sheetContent(for route: IOSAppShellSheetRoute) -> some View {
+    private func sheetBody(for route: IOSAppShellSheetRoute) -> some View {
         switch route {
         case .automaticRecordingChoice:
-            IOSAutomaticRecordingChoiceView { automaticRecordingModel.send(.promptChoiceSelected($0)) }
-                .environment(\.locale, Locale(identifier: localeIdentifier))
+            applyLocaleAndAppearance(
+                IOSAutomaticRecordingChoiceView(
+                    select: { automaticRecordingModel.send(.promptChoiceSelected($0)) },
+                    routeRecordingContent: {
+                        IOSAppShellAutomaticRecordingRouteSection(
+                            routeRecordingSection: routeRecordingSettingsModel.section,
+                            sendRouteRecordingAction: routeRecordingSettingsModel.send
+                        )
+                    }
+                )
+            )
         case .vehicleUnknownAssignment:
             IOSVehicleUnknownSessionAssignmentView(
                 state: vehicleUnknownSessionModel.assignment,
@@ -380,20 +408,20 @@ struct IOSAppShellSheetPresentation: ViewModifier {
         }
     }
 
-    /// ルートシート閉鎖完了時に、紐付け画面からの一時退避中であれば車両登録モーダルを起動します。
+    /// ルートシート閉鎖完了時に、紐付け退避遷移を実行し 1 ティック後に最新状態で次シート遷移を解放します。
     ///
-    /// 責務: `nil` 非上書きで保持した直前ルートが紐付けシートであり退避フェーズのときだけ登録遷移を実行し、終了後に保持ルートを最新状態へ同期します。
+    /// 責務: `beginDismiss()` で閉鎖直前ルートを確定して車両登録退避を評価・実行し、次ターンで最新 snapshot による解放を通知します。
     private func handleActiveSheetDismiss() {
-        defer {
-            lastPresentedSheetRoute = resolvedSheetRoute
-        }
-        guard IOSAppShellSheetRoute.shouldHandleAssignmentSheetDismiss(
-            dismissedRoute: lastPresentedSheetRoute,
+        let dismissedRoute = transitionState.beginDismiss()
+        if IOSAppShellSheetRoute.shouldHandleAssignmentSheetDismiss(
+            dismissedRoute: dismissedRoute,
             registrationFlowPhase: vehicleUnknownSessionModel.assignment.registrationFlowPhase
-        ) else {
-            return
+        ) {
+            handleAssignmentSheetDismiss()
         }
-        handleAssignmentSheetDismiss()
+        Task { @MainActor in
+            dismissReleaseTick &+= 1
+        }
     }
 
     /// 車両不明ログの紐付けシートが閉じた時に、車両登録への退避中であれば新規車両登録モーダルを開きます。

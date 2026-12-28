@@ -118,55 +118,17 @@ final class IOSAppShellSheetRouteTests: XCTestCase {
     /// 責務: 自動記録選択 ＞ 車両不明紐付け ＞ 設定 ＞ PID 設定 の優先順を全重複組合せで保証します。
     func testResolveRespectsRoutePriorityOrder() {
         let vehicle = makeVehicle()
-
-        XCTAssertEqual(
+        let resolve: (Bool, Bool, Bool) -> IOSAppShellSheetRoute? = { auto, unknown, settings in
             IOSAppShellSheetRoute.resolve(
-                isVehicleEditorPresented: false,
-                isAutomaticRecordingChoicePresented: true,
-                isVehicleUnknownAssignmentPresented: true,
-                isSettingsPresented: true,
-                pidSettingsVehicleID: vehicle.id,
-                vehicles: [vehicle],
-                accountDeletionPhase: .idle
-            ),
-            .automaticRecordingChoice
-        )
-        XCTAssertEqual(
-            IOSAppShellSheetRoute.resolve(
-                isVehicleEditorPresented: false,
-                isAutomaticRecordingChoicePresented: false,
-                isVehicleUnknownAssignmentPresented: true,
-                isSettingsPresented: true,
-                pidSettingsVehicleID: vehicle.id,
-                vehicles: [vehicle],
-                accountDeletionPhase: .idle
-            ),
-            .vehicleUnknownAssignment
-        )
-        XCTAssertEqual(
-            IOSAppShellSheetRoute.resolve(
-                isVehicleEditorPresented: false,
-                isAutomaticRecordingChoicePresented: false,
-                isVehicleUnknownAssignmentPresented: false,
-                isSettingsPresented: true,
-                pidSettingsVehicleID: vehicle.id,
-                vehicles: [vehicle],
-                accountDeletionPhase: .idle
-            ),
-            .settings
-        )
-        XCTAssertEqual(
-            IOSAppShellSheetRoute.resolve(
-                isVehicleEditorPresented: false,
-                isAutomaticRecordingChoicePresented: false,
-                isVehicleUnknownAssignmentPresented: false,
-                isSettingsPresented: false,
-                pidSettingsVehicleID: vehicle.id,
-                vehicles: [vehicle],
-                accountDeletionPhase: .idle
-            ),
-            .pidSettings(vehicle.id)
-        )
+                isVehicleEditorPresented: false, isAutomaticRecordingChoicePresented: auto,
+                isVehicleUnknownAssignmentPresented: unknown, isSettingsPresented: settings,
+                pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: .idle
+            )
+        }
+        XCTAssertEqual(resolve(true, true, false), .automaticRecordingChoice)
+        XCTAssertEqual(resolve(false, true, true), .vehicleUnknownAssignment)
+        XCTAssertEqual(resolve(false, false, true), .settings)
+        XCTAssertEqual(resolve(false, false, false), .pidSettings(vehicle.id))
     }
 
     /// `.pidSettings` は対象車両が登録済みかつアカウント削除が `.idle` のときのみ解決されます。
@@ -352,6 +314,27 @@ final class IOSAppShellSheetRouteTests: XCTestCase {
             isVehicleUnknownAssignmentPresented: true, isSettingsPresented: false,
             pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: .idle, wasSettingsPresented: true
         ))
+    }
+
+    /// 設定表示中は自動記録選択を抑止して `.settings` を維持し、3 重成立および設定閉鎖後の優先順と抑止回帰を検証します。
+    ///
+    /// 責務: `isSettingsPresented == true` 中の強制置換抑止、3 重成立時の `.vehicleUnknownAssignment` 選択、閉鎖後優先順を保証します。
+    func testResolveSuppressesAutomaticRecordingChoiceWhileSettingsPresented() {
+        let vehicle = makeVehicle()
+        let resolve: (Bool, Bool, Bool, Bool, AccountDeletionPhase) -> IOSAppShellSheetRoute? = { editor, auto, unknown, settings, phase in
+            IOSAppShellSheetRoute.resolve(
+                isVehicleEditorPresented: editor, isAutomaticRecordingChoicePresented: auto,
+                isVehicleUnknownAssignmentPresented: unknown, isSettingsPresented: settings,
+                pidSettingsVehicleID: vehicle.id, vehicles: [vehicle], accountDeletionPhase: phase
+            )
+        }
+        XCTAssertEqual(resolve(false, true, false, true, .idle), .settings)
+        XCTAssertEqual(resolve(false, true, true, true, .idle), .vehicleUnknownAssignment)
+        XCTAssertEqual(resolve(false, true, true, false, .idle), .automaticRecordingChoice)
+        XCTAssertEqual(resolve(false, false, true, false, .idle), .vehicleUnknownAssignment)
+        XCTAssertEqual(resolve(false, false, false, false, .idle), .pidSettings(vehicle.id))
+        XCTAssertEqual(resolve(true, true, true, true, .deleting), .settings)
+        XCTAssertNil(resolve(true, true, true, true, .idle))
     }
 
     // MARK: - interactiveDismissTarget

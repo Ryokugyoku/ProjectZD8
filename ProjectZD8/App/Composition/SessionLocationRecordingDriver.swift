@@ -63,11 +63,12 @@ final class SessionLocationRecordingDriver {
         }
     }
 
-    /// アプリが前面へ戻ったこと(scenePhase が active)を伝えます。
+    /// アプリが前面へ戻ったこと(scenePhase が active)を伝え、現在の位置情報の許可状態を再読込します。
     ///
-    /// 責務: 前面復帰をユースケースの入力へ写します。
+    /// 責務: 前面復帰をユースケースの入力へ写し、設定アプリで変更された許可状態や精度を即時反映します。
     func appDidBecomeActive() {
         useCase.foregroundDidChange(isForeground: true)
+        permissionDidChange(authorization.currentPermission)
     }
 
     /// アプリが背面へ移ったこと(scenePhase が background)を伝えます。

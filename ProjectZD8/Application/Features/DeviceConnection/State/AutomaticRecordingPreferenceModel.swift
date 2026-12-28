@@ -15,22 +15,30 @@ final class AutomaticRecordingPreferenceModel {
     @ObservationIgnored
     private let promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase
 
+    /// 非デモのプライマリーアダプターが設定済みかを返すクロージャです。
+    @ObservationIgnored
+    private let loadHasPrimaryAdapter: @MainActor () -> Bool
+
     /// ユースケースを注入し、保存済みの値を読み込んで生成します。
     ///
-    /// 責務: 自動記録設定と表示済みフラグの保存値を初期状態へ反映します。サインイン状態は未サインインで始めます。
+    /// 責務: 自動記録設定・表示済みフラグ・プライマリーアダプター設定有無の保存値を初期状態へ反映します。サインイン状態は未サインインで始めます。
     /// - Parameters:
     ///   - preference: 自動記録設定の読み書きを行うユースケース。
     ///   - promptCompletion: 選択画面の表示済みフラグを読み書きするユースケース。
+    ///   - hasPrimaryAdapter: 非デモのプライマリーアダプターが設定済みかを読み込むクロージャ。
     init(
         preference: AutomaticRecordingPreferenceUseCase,
-        promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase
+        promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase,
+        hasPrimaryAdapter: @escaping @MainActor () -> Bool = { false }
     ) {
         self.preference = preference
         self.promptCompletion = promptCompletion
+        self.loadHasPrimaryAdapter = hasPrimaryAdapter
         state = AutomaticRecordingPreferenceState(
             isAutomaticRecordingEnabled: preference.load(),
             isChoicePromptCompleted: promptCompletion.isCompleted(),
-            isSignedIn: false
+            isSignedIn: false,
+            hasPrimaryAdapter: loadHasPrimaryAdapter()
         )
     }
 
@@ -42,6 +50,8 @@ final class AutomaticRecordingPreferenceModel {
         switch action {
         case let .signInStateChanged(isSignedIn):
             state.isSignedIn = isSignedIn
+        case let .primaryAdapterAvailabilityChanged(hasPrimaryAdapter):
+            state.hasPrimaryAdapter = hasPrimaryAdapter
         case let .settingsChoiceSelected(choice):
             save(choice)
         case let .promptChoiceSelected(choice):
@@ -62,11 +72,12 @@ final class AutomaticRecordingPreferenceModel {
         state.isAutomaticRecordingEnabled = preference.load()
     }
 
-    /// 端末ローカル保存先から自動記録設定と表示済みフラグを読み直して状態へ反映します。
+    /// 端末ローカル保存先から自動記録設定・表示済みフラグ・プライマリーアダプター設定有無を読み直して状態へ反映します。
     ///
     /// 責務: アカウント消去などで外部から初期化された後の保存値をメモリ状態へ同期します。
     private func reloadPreference() {
         state.isAutomaticRecordingEnabled = preference.load()
         state.isChoicePromptCompleted = promptCompletion.isCompleted()
+        state.hasPrimaryAdapter = loadHasPrimaryAdapter()
     }
 }

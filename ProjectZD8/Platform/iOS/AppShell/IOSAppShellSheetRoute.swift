@@ -16,7 +16,7 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
         case pidSettings
     }
 
-    /// 初回サインイン直後の自動記録開始方法選択シートです。
+    /// プライマリーアダプター設定後（設定シート閉鎖後）の自動記録開始方法選択シートです。
     case automaticRecordingChoice
     /// 車両を特定できなかった走行ログの紐付けシートです。
     case vehicleUnknownAssignment
@@ -43,10 +43,10 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
     ///
     /// 責務: 削除フロー中に設定シートが表示されていた場合は他シートやフラグ変化より最優先で `.settings` を維持し、
     /// 車両登録・編集 `.fullScreenCover` 表示中は `nil` を返して競合を遮断し、
-    /// それ以外は優先順位（自動記録選択 ＞ 車両不明紐付け ＞ 設定 ＞ PID 設定）で 1 件を選択します。
+    /// それ以外は設定シート表示中の自動記録選択抑止を踏まえて優先順位（自動記録選択〔設定非表示時〕 ＞ 車両不明紐付け ＞ 設定 ＞ PID 設定）で 1 件を選択します。
     /// - Parameters:
     ///   - isVehicleEditorPresented: 車両登録・編集フルスクリーンモーダルが表示中かどうか。
-    ///   - isAutomaticRecordingChoicePresented: 自動記録開始方法の選択シートが表示中かどうか。
+    ///   - isAutomaticRecordingChoicePresented: プライマリーアダプター設定後の自動記録開始方法選択シートを表示すべきかどうか。
     ///   - isVehicleUnknownAssignmentPresented: 車両不明ログ紐付けシートが表示中かどうか。
     ///   - isSettingsPresented: 設定シートが表示中かどうか。
     ///   - pidSettingsVehicleID: 車両管理状態が保持する PID 設定対象車両 ID。
@@ -69,7 +69,7 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
             return .settings
         }
         guard !isVehicleEditorPresented else { return nil }
-        if isAutomaticRecordingChoicePresented {
+        if isAutomaticRecordingChoicePresented, !isSettingsPresented {
             return .automaticRecordingChoice
         }
         if isVehicleUnknownAssignmentPresented {
@@ -78,6 +78,38 @@ enum IOSAppShellSheetRoute: Identifiable, Equatable, Sendable {
         if isSettingsPresented {
             return .settings
         }
+        return resolvePIDSettingsRoute(
+            pidSettingsVehicleID: pidSettingsVehicleID,
+            vehicles: vehicles,
+            accountDeletionPhase: accountDeletionPhase,
+            isSettingsPresented: isSettingsPresented,
+            isVehicleEditorPresented: isVehicleEditorPresented,
+            isVehicleUnknownAssignmentPresented: isVehicleUnknownAssignmentPresented,
+            isAutomaticRecordingChoicePresented: isAutomaticRecordingChoicePresented
+        )
+    }
+
+    /// 車両別 PID 設定シートを提示できる場合に限り `.pidSettings` ルートを解決します。
+    ///
+    /// 責務: `IOSPIDSettingsSheetPresentationPolicy` の条件を満たす場合のみ対象車両の PID 設定シートを返します。
+    /// - Parameters:
+    ///   - pidSettingsVehicleID: 車両管理状態が保持する PID 設定対象車両 ID。
+    ///   - vehicles: 現在の登録済み車両一覧。
+    ///   - accountDeletionPhase: 現在のアカウント削除進行段階。
+    ///   - isSettingsPresented: 設定シートが表示中かどうか。
+    ///   - isVehicleEditorPresented: 車両登録・編集フルスクリーンモーダルが表示中かどうか。
+    ///   - isVehicleUnknownAssignmentPresented: 車両不明ログ紐付けシートが表示中かどうか。
+    ///   - isAutomaticRecordingChoicePresented: 自動記録開始方法選択シートを表示すべきかどうか。
+    /// - Returns: PID 設定シートを表示可能な場合は `.pidSettings`、それ以外は `nil`。
+    private static func resolvePIDSettingsRoute(
+        pidSettingsVehicleID: VehicleID?,
+        vehicles: [VehicleProfile],
+        accountDeletionPhase: AccountDeletionPhase,
+        isSettingsPresented: Bool,
+        isVehicleEditorPresented: Bool,
+        isVehicleUnknownAssignmentPresented: Bool,
+        isAutomaticRecordingChoicePresented: Bool
+    ) -> IOSAppShellSheetRoute? {
         guard let pidSettingsVehicleID else { return nil }
         let canPresentPIDSettings = IOSPIDSettingsSheetPresentationPolicy.isSheetPresented(
             pidSettingsVehicleID: pidSettingsVehicleID,
