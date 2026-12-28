@@ -88,6 +88,13 @@ struct IOSVehicleSpecificationBrowserAssistTab: View {
                 .font(DesignTypographyTokens.body.monospaced())
                 .accessibilityIdentifier("ios-spec-lookup-browser-url-field")
 
+            urlPasteButton(
+                accessibilityLabelKey: "garage.spec_lookup.browser.paste_url",
+                identifier: "ios-spec-lookup-browser-paste-url"
+            ) { pastedURL in
+                form.pageURLText = pastedURL
+            }
+
             Button {
                 onLocalFailure(nil)
                 send(.webPageURLSpecificationExtractionRequested(urlText: form.pageURLText, currentProfile: currentProfile))
@@ -108,21 +115,13 @@ struct IOSVehicleSpecificationBrowserAssistTab: View {
     /// コピーした選択テキスト（＋任意出典 URL）から諸元を抽出するセクションです。
     private var pastedTextExtractionSection: some View {
         Section {
-            ZStack(alignment: .topLeading) {
-                if form.pastedText.isEmpty {
-                    Text("garage.spec_lookup.browser.text_placeholder")
-                        .font(DesignTypographyTokens.body)
-                        .foregroundStyle(DesignColorTokens.textTertiary)
-                        .padding(.top, 8)
-                        .padding(.leading, 4)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-                TextEditor(text: $form.pastedText)
-                    .frame(minHeight: 112)
-                    .font(DesignTypographyTokens.body)
-                    .accessibilityLabel("garage.spec_lookup.browser.text_header")
-                    .accessibilityIdentifier("ios-spec-lookup-browser-text-editor")
+            pastedTextEditorRow
+
+            textPasteButton(
+                accessibilityLabelKey: "garage.spec_lookup.browser.paste_text",
+                identifier: "ios-spec-lookup-browser-paste-text"
+            ) { pastedText in
+                form.pastedText = pastedText
             }
 
             TextField("garage.spec_lookup.browser.source_url_optional_placeholder", text: $form.pastedSourceURLText)
@@ -131,6 +130,13 @@ struct IOSVehicleSpecificationBrowserAssistTab: View {
                 .keyboardType(.URL)
                 .font(DesignTypographyTokens.subheadline.monospaced())
                 .accessibilityIdentifier("ios-spec-lookup-browser-source-url-field")
+
+            urlPasteButton(
+                accessibilityLabelKey: "garage.spec_lookup.browser.paste_source_url",
+                identifier: "ios-spec-lookup-browser-paste-source-url"
+            ) { pastedURL in
+                form.pastedSourceURLText = pastedURL
+            }
 
             Button {
                 onLocalFailure(nil)
@@ -153,6 +159,75 @@ struct IOSVehicleSpecificationBrowserAssistTab: View {
         } footer: {
             Text("garage.spec_lookup.browser.text_footer")
         }
+    }
+
+    /// 選択テキスト入力欄とプレースホルダーの行です。
+    private var pastedTextEditorRow: some View {
+        ZStack(alignment: .topLeading) {
+            if form.pastedText.isEmpty {
+                Text("garage.spec_lookup.browser.text_placeholder")
+                    .font(DesignTypographyTokens.body)
+                    .foregroundStyle(DesignColorTokens.textTertiary)
+                    .padding(.top, 8)
+                    .padding(.leading, 4)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            TextEditor(text: $form.pastedText)
+                .frame(minHeight: 112)
+                .font(DesignTypographyTokens.body)
+                .accessibilityLabel("garage.spec_lookup.browser.text_header")
+                .accessibilityIdentifier("ios-spec-lookup-browser-text-editor")
+        }
+    }
+
+    /// URL 入力欄向けの `PasteButton` を構築します。
+    ///
+    /// 責務: クリップボード文字列配列から有効 URL を正規化し、通信を伴わず入力欄への反映のみを行います。
+    private func urlPasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        apply: @escaping (String) -> Void
+    ) -> some View {
+        pasteButton(accessibilityLabelKey: accessibilityLabelKey, identifier: identifier) { payloads in
+            guard let normalized = VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(from: payloads) else {
+                return
+            }
+            onLocalFailure(nil)
+            apply(normalized)
+        }
+    }
+
+    /// 選択テキスト入力欄向けの `PasteButton` を構築します。
+    ///
+    /// 責務: クリップボード文字列配列から非空テキストを正規化し、通信を伴わず入力欄への反映のみを行います。
+    private func textPasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        apply: @escaping (String) -> Void
+    ) -> some View {
+        pasteButton(accessibilityLabelKey: accessibilityLabelKey, identifier: identifier) { payloads in
+            guard let normalized = VehicleSpecificationBrowserAssistSupport.normalizedPastedText(from: payloads) else {
+                return
+            }
+            onLocalFailure(nil)
+            apply(normalized)
+        }
+    }
+
+    /// システム標準の `PasteButton` を共通スタイル・アクセシビリティ設定付きで返します。
+    ///
+    /// 責務: 実行中無効化、アクセント色、VoiceOver 用ラベルおよび UI テスト識別子を統一付与します。
+    private func pasteButton(
+        accessibilityLabelKey: String,
+        identifier: String,
+        onPaste: @escaping ([String]) -> Void
+    ) -> some View {
+        PasteButton(payloadType: String.self, onPaste: onPaste)
+            .tint(DesignColorTokens.accentCyan)
+            .disabled(isBusy)
+            .accessibilityLabel(Text(LocalizedStringKey(accessibilityLabelKey)))
+            .accessibilityIdentifier(identifier)
     }
 
     /// 入力キーワードまたは HTTPS URL を検証して Safari シートを開きます。

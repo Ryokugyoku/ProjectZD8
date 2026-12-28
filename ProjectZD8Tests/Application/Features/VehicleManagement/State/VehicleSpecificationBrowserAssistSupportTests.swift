@@ -125,4 +125,73 @@ final class VehicleSpecificationBrowserAssistSupportTests: XCTestCase {
             .emptyQuery
         )
     }
+
+    /// URL 貼付文字列の正規化でトリム・先頭非空要素採用が行われることを検証します。
+    ///
+    /// 責務: 単一 URL のトリム、先頭空白スキップ、複数有効 URL 時の先頭採用を確認します。
+    func testNormalizedPastedURLTrimsAndPicksFirstNonEmpty() {
+        XCTAssertEqual(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(
+                from: [" \n https://www.subaru.jp/brz/spec/ \t\n "]
+            ),
+            "https://www.subaru.jp/brz/spec/"
+        )
+
+        XCTAssertEqual(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(
+                from: ["", "  \n\t ", " https://example.com/first ", "https://example.com/second"]
+            ),
+            "https://example.com/first"
+        )
+
+        XCTAssertEqual(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(
+                from: [" https://example.com/one ", " https://example.com/two "]
+            ),
+            "https://example.com/one"
+        )
+    }
+
+    /// URL 貼付文字列の正規化で空配列・空白のみ配列に対し `nil` が返ることを検証します。
+    ///
+    /// 責務: 無効な貼付入力時に既存入力を上書きしないための `nil` 返却を確認します。
+    func testNormalizedPastedURLReturnsNilForEmptyOrWhitespace() {
+        XCTAssertNil(VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(from: []))
+        XCTAssertNil(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedURL(
+                from: ["", " ", "\n\t\r "]
+            )
+        )
+    }
+
+    /// テキスト貼付文字列の正規化でトリム・空要素除外・改行結合が行われることを検証します。
+    ///
+    /// 責務: 単一文字列のトリムと、複数文字列から空要素を除いた `\n` 結合を確認します。
+    func testNormalizedPastedTextTrimsAndJoinsNonEmptyLines() {
+        XCTAssertEqual(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedText(
+                from: [" \n FA24 235 PS \t "]
+            ),
+            "FA24 235 PS"
+        )
+
+        XCTAssertEqual(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedText(
+                from: ["", "  FA24 2.4L  ", " \n\t ", "\n235 PS / 7000 rpm\n", "  "]
+            ),
+            "FA24 2.4L\n235 PS / 7000 rpm"
+        )
+    }
+
+    /// テキスト貼付文字列の正規化で空配列・全要素空白時に `nil` が返ることを検証します。
+    ///
+    /// 責務: 有効テキストが存在しない場合に `nil` を返すことを確認します。
+    func testNormalizedPastedTextReturnsNilForEmptyOrWhitespace() {
+        XCTAssertNil(VehicleSpecificationBrowserAssistSupport.normalizedPastedText(from: []))
+        XCTAssertNil(
+            VehicleSpecificationBrowserAssistSupport.normalizedPastedText(
+                from: ["", "   ", "\n\t "]
+            )
+        )
+    }
 }
