@@ -31,6 +31,9 @@ struct IOSSettingsOBDSection: View {
     /// エンジン停止判定セクション内容です。
     let vehicleOffSection: VehicleOffDetectionSettingsSection
 
+    /// OBD ポーリングプリセット設定セクション内容です。
+    let pollingPresetSection: OBDPollingPresetSettingsSection
+
     /// アダプタースロット選択が求められたことを通知するクロージャです。
     let requestAdapterSelection: (AdapterConnectionRole) -> Void
 
@@ -43,15 +46,19 @@ struct IOSSettingsOBDSection: View {
     /// エンジン停止判定時間の選択を通知するクロージャです。
     let selectVehicleOffDelay: (VehicleOffDetectionDelay) -> Void
 
-    /// 「OBD 接続と記録」セクションの4項目を提供します。
+    /// ポーリングプリセットの選択を通知するクロージャです。
+    let selectPollingPreset: (OBDPollingPreset) -> Void
+
+    /// 「OBD 接続と記録」セクションの5項目を提供します。
     ///
-    /// 責務: アダプター設定・自動記録・走行ルート・エンジン停止判定を `.insetGrouped` セクションとして描画します。
+    /// 責務: アダプター設定・自動記録・走行ルート・エンジン停止判定・ポーリングプリセットを `.insetGrouped` セクションとして描画します。
     var body: some View {
         Section {
             adapterRows
             automaticRecordingRow
             routeRecordingRow
             vehicleOffRow
+            IOSSettingsPollingPresetRow(section: pollingPresetSection, selectPreset: selectPollingPreset)
         } header: {
             Text("settings.section.obd")
         }

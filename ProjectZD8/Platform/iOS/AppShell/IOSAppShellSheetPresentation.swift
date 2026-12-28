@@ -46,6 +46,9 @@ struct IOSAppShellSheetPresentation: ViewModifier {
     /// 「エンジン停止とみなす時間」の設定を提供するモデルです。
     let vehicleOffDelayModel: VehicleOffDetectionDelayModel
 
+    /// OBD ポーリングプリセットの設定を提供するモデルです。
+    let pollingPresetModel: OBDPollingPresetModel
+
     /// 交通規制データの管理画面の状態を提供するモデルです。
     let roadRegulationSettingsModel: RoadRegulationSettingsModel
 
@@ -196,6 +199,8 @@ struct IOSAppShellSheetPresentation: ViewModifier {
                     sendRouteRecordingAction: routeRecordingSettingsModel.send,
                     vehicleOffSection: vehicleOffDelayModel.section,
                     sendVehicleOffAction: vehicleOffDelayModel.send,
+                    pollingPresetSection: pollingPresetModel.section,
+                    sendPollingPresetAction: pollingPresetModel.send,
                     sendAuthenticationAction: sendAuthenticationAction,
                     roadRegulationState: roadRegulationSettingsModel.state,
                     sendRoadRegulationAction: roadRegulationSettingsModel.send,

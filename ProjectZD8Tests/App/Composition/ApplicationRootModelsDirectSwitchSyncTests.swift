@@ -29,6 +29,7 @@ final class ApplicationRootModelsDirectSwitchSyncTests: XCTestCase {
         )
         let targets = harness.models.makeAccountScopeTargets(
             vehicleOffDelay: harness.vehicleOffDelay,
+            pollingPreset: harness.pollingPreset,
             resetPlatformSettings: {}
         )
 
@@ -63,6 +64,7 @@ final class ApplicationRootModelsDirectSwitchSyncTests: XCTestCase {
     ) throws -> (
         models: ApplicationRootModels,
         vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel,
         locationHarness: SessionLocationRecordingUseCaseHarness,
         roadRegulationHarness: RoadRegulationSettingsModelHarness
     ) {
@@ -96,7 +98,12 @@ final class ApplicationRootModelsDirectSwitchSyncTests: XCTestCase {
                 preferencePort: VehicleOffDetectionDelayPreferencePortFake(initial: .seconds30)
             )
         )
-        return (models, delay, locationHarness, roadRegulationHarness)
+        let pollingPreset = OBDPollingPresetModel(
+            preference: OBDPollingPresetPreferenceUseCase(
+                preferencePort: DirectSwitchPollingPresetPortStub()
+            )
+        )
+        return (models, delay, pollingPreset, locationHarness, roadRegulationHarness)
     }
 
     private func buildApplicationRootModels(
@@ -239,4 +246,20 @@ private final class DirectSwitchMaintenanceRemoteFake: MaintenanceRemoteStore {
         MaintenanceRemoteCatalogSnapshot(records: [], changeTag: nil)
     }
     func saveCatalog(_: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {}
+}
+
+/// 直接切替同期テスト用のポーリングプリセット保存ポート最小スタブです。
+private nonisolated final class DirectSwitchPollingPresetPortStub: OBDPollingPresetPreferencePort, @unchecked Sendable {
+    /// 保存済みの既定プリセットを返します。
+    ///
+    /// 責務: プロトコル準拠のための固定応答です。
+    func load() -> OBDPollingPreset { .standard }
+    /// 保存を無操作で受理します。
+    ///
+    /// 責務: プロトコル準拠のための空実装です。
+    func save(_: OBDPollingPreset) {}
+    /// 削除を無操作で受理します。
+    ///
+    /// 責務: プロトコル準拠のための空実装です。
+    func remove() {}
 }

@@ -99,7 +99,7 @@ final class LiveTelemetryAcquisitionLoopTests: XCTestCase {
     ///
     /// 責務: 確定後の `abandonRound` が `batchOrdinal` と `policyTick` の双方を進め、復帰後に次位相の要求列が選ばれることを確認します。
     func testEffectiveTickAdvancesWithAbandonRoundAfterConfirmation() async {
-        let fixture = LiveTelemetryAcquisitionLoopFixture()
+        let fixture = LiveTelemetryAcquisitionLoopFixture(pollingPreset: { .comprehensive })
         self.fixture = fixture
         fixture.linkRecovery.schedule([true])
         let definitions = [

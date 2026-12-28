@@ -1,13 +1,15 @@
-/// 応答駆動ポーリングの各周回で照会するPIDの優先順位と3段階間引き周期を決定します。
+/// 応答駆動ポーリングの各周回で照会するPIDの優先順位とプリセットに応じた間引き周期を決定します。
 ///
 /// 周回は固定時間間隔ではなく、前の周回の全要求が応答または失敗で終わった時点で次へ進みます。
 nonisolated public struct OBDPIDPollingPolicy: Sendable {
-    /// 確定後の1周回あたりに追加で照会する非 `.high` PID数の上限です。
-    private static let defaultBackgroundSlotBudget = 2
-    /// 4周回サイクルで `.normal` と `.low` を配分する周期数です。
+    /// `.comprehensive` プリセット時に確定後の1周回あたりへ追加する非 `.high` PID数の上限です。
+    private static let comprehensiveBackgroundSlotBudget = 2
+    /// 4回サイクルで `.normal` と `.low` を配分する周期数です。
     private static let backgroundCycleLength: UInt = 4
-    /// 4周回サイクル（phase 0〜3）で消費される `.normal` PID総数（1 + 2 + 2 + 2）です。
-    private static let normalSlotsPerCycle: UInt = 7
+    /// `.comprehensive` の4周回サイクル（phase 0〜3）で消費される `.normal` PID総数（1 + 2 + 2 + 2）です。
+    private static let comprehensiveNormalSlotsPerCycle: UInt = 7
+    /// 1スロットモード（`.fast` / `.balanced`）の4回サイクル（phase 1〜3）で消費される `.normal` PID総数です。
+    private static let singleSlotNormalPerCycle: UInt = 3
 
     /// 高頻度更新する標準OBD用途PIDです。
     private static let highPriorityRequests: Set<OBDPIDRequest> = [
@@ -17,10 +19,13 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
         OBDPIDRequest(service: 0x01, pid: 0x11)
     ]
 
+    /// 適用中のポーリング間引きプリセットです。
+    public let preset: OBDPollingPreset
+
     /// 対応済みPIDから現在の周回で照会する定義を選びます。
     ///
     /// 責務: 各ティア内をECUヘッダー順へ整列した上で、`tick == 0` または `.high` 不在時は全件、
-    /// 確定後周回では `.high` 全件に加えて非 `.high` を最大2件インターリーブして返します。
+    /// 確定後周回では `.high` 全件に加えてプリセットに応じた非 `.high` 定義を選択して返します。
     /// - Parameters:
     ///   - definitions: 初回探索または現在対象のPID定義一覧。
     ///   - tick: 応答駆動の周回番号。`0` は未確定初回探索、`1` 以上は確定後の周回を表します。
@@ -63,8 +68,11 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
 
     /// `OBDPIDPollingPolicy` を生成します。
     ///
-    /// 責務: 既定状態の `OBDPIDPollingPolicy` インスタンスを生成します。
-    public init() {}
+    /// 責務: 指定されたプリセット（既定は `.standard`）を保持する `OBDPIDPollingPolicy` インスタンスを生成します。
+    /// - Parameter preset: 適用するポーリング間引きプリセット。
+    public init(preset: OBDPollingPreset = .standard) {
+        self.preset = preset
+    }
 
     /// 定義一覧を実効ティア別に分類し、各ティア内をECUヘッダー順の決定論的順序に整列します。
     ///
@@ -106,25 +114,163 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
         return lhsKey < rhsKey
     }
 
-    /// 確定後の周回で照会する非 `.high`（`.normal` / `.low`）PIDを最大スロット数まで選びます。
+    /// 確定後の周回で照会する非 `.high`（`.normal` / `.low`）PIDをプリセット仕様に従って選びます。
     ///
-    /// 責務: `.normal` と `.low` の有無に応じて、4周回サイクルのインターリーブまたは単一ティアの2件巡回を実行します。
+    /// 責務: プリセットごとの間引き周期とスロット上限を適用し、重複を除いた非 `.high` 定義一覧を返します。
     /// - Parameters:
     ///   - normal: ヘッダー順に整列された `.normal` 定義一覧。
     ///   - low: ヘッダー順に整列された `.low` 定義一覧。
     ///   - highRequests: 既にこの周回へ含まれた `.high` 要求の集合。
     ///   - roundIndex: `0` 始まりの確定後周回インデックス（`tick - 1`）。
-    /// - Returns: 重複を除いた最大 `defaultBackgroundSlotBudget` 件の非 `.high` 定義一覧。
+    /// - Returns: 今回の周回へ追加する非 `.high` 定義一覧。
     private func selectBackgroundDefinitions(
         normal: [OBDPIDDefinition],
         low: [OBDPIDDefinition],
         highRequests: Set<OBDPIDRequest>,
         roundIndex: UInt
     ) -> [OBDPIDDefinition] {
-        let budget = Self.defaultBackgroundSlotBudget
+        guard !normal.isEmpty || !low.isEmpty else { return [] }
         var selected: [OBDPIDDefinition] = []
         var seenRequests = highRequests
 
+        switch preset {
+        case .fast:
+            selectSingleSlotBackground(
+                normal: normal,
+                low: low,
+                roundIndex: roundIndex,
+                interval: 4,
+                into: &selected,
+                seenRequests: &seenRequests
+            )
+        case .balanced:
+            selectSingleSlotBackground(
+                normal: normal,
+                low: low,
+                roundIndex: roundIndex,
+                interval: 2,
+                into: &selected,
+                seenRequests: &seenRequests
+            )
+        case .comprehensive:
+            selectComprehensiveBackground(
+                normal: normal,
+                low: low,
+                roundIndex: roundIndex,
+                into: &selected,
+                seenRequests: &seenRequests
+            )
+        }
+        return selected
+    }
+
+    /// 1スロット間引きモード（`.fast` / `.balanced`）で非 `.high` PIDを最大1件選択します。
+    ///
+    /// 責務: `roundIndex` が指定間隔に一致する周回のみ背景実行回 `bgIndex` を算出し、1件を選択します。
+    /// - Parameters:
+    ///   - normal: ヘッダー順に整列された `.normal` 定義一覧。
+    ///   - low: ヘッダー順に整列された `.low` 定義一覧。
+    ///   - roundIndex: `0` 始まりの確定後周回インデックス（`tick - 1`）。
+    ///   - interval: 背景照会を挟む実周回間隔（`.fast` は4、`.balanced` は2）。
+    ///   - selected: 選択結果の追加先配列。
+    ///   - seenRequests: 重複排除用の既選択要求集合。
+    private func selectSingleSlotBackground(
+        normal: [OBDPIDDefinition],
+        low: [OBDPIDDefinition],
+        roundIndex: UInt,
+        interval: UInt,
+        into selected: inout [OBDPIDDefinition],
+        seenRequests: inout Set<OBDPIDRequest>
+    ) {
+        guard roundIndex % interval == 0 else { return }
+        let bgIndex = roundIndex / interval
+
+        if !normal.isEmpty && !low.isEmpty {
+            selectSingleSlotInterleaved(
+                normal: normal,
+                low: low,
+                bgIndex: bgIndex,
+                into: &selected,
+                seenRequests: &seenRequests
+            )
+            return
+        }
+
+        let singleTier = normal.isEmpty ? low : normal
+        let start = wrappedStartIndex(base: bgIndex, multiplier: 1, addend: 0, count: singleTier.count)
+        appendWrappedDefinitions(
+            from: singleTier,
+            startIndex: start,
+            limit: 1,
+            into: &selected,
+            seenRequests: &seenRequests
+        )
+    }
+
+    /// 1スロットモードで `.normal` と `.low` の双方が存在する場合に4回サイクルで1件を選択します。
+    ///
+    /// 責務: `phase == 0` は `.low`（全重複時は `.normal` 補完）、`phase == 1..3` は `.normal`（全重複時は `.low` 補完）を選びます。
+    /// - Parameters:
+    ///   - normal: ヘッダー順に整列された `.normal` 定義一覧（非空）。
+    ///   - low: ヘッダー順に整列された `.low` 定義一覧（非空）。
+    ///   - bgIndex: 背景実行回数インデックス（`roundIndex / interval`）。
+    ///   - selected: 選択結果の追加先配列。
+    ///   - seenRequests: 重複排除用の既選択要求集合。
+    private func selectSingleSlotInterleaved(
+        normal: [OBDPIDDefinition],
+        low: [OBDPIDDefinition],
+        bgIndex: UInt,
+        into selected: inout [OBDPIDDefinition],
+        seenRequests: inout Set<OBDPIDRequest>
+    ) {
+        let phase = bgIndex % Self.backgroundCycleLength
+        let cycle = bgIndex / Self.backgroundCycleLength
+
+        if phase == 0 {
+            let lowStart = wrappedStartIndex(base: cycle, multiplier: 1, addend: 0, count: low.count)
+            appendWrappedDefinitions(from: low, startIndex: lowStart, limit: 1, into: &selected, seenRequests: &seenRequests)
+            if selected.isEmpty {
+                let fallbackStart = wrappedStartIndex(
+                    base: cycle,
+                    multiplier: Self.singleSlotNormalPerCycle,
+                    addend: 0,
+                    count: normal.count
+                )
+                appendWrappedDefinitions(from: normal, startIndex: fallbackStart, limit: 1, into: &selected, seenRequests: &seenRequests)
+            }
+            return
+        }
+
+        let normalStart = wrappedStartIndex(
+            base: cycle,
+            multiplier: Self.singleSlotNormalPerCycle,
+            addend: phase - 1,
+            count: normal.count
+        )
+        appendWrappedDefinitions(from: normal, startIndex: normalStart, limit: 1, into: &selected, seenRequests: &seenRequests)
+        if selected.isEmpty {
+            let fallbackStart = wrappedStartIndex(base: cycle, multiplier: 1, addend: phase, count: low.count)
+            appendWrappedDefinitions(from: low, startIndex: fallbackStart, limit: 1, into: &selected, seenRequests: &seenRequests)
+        }
+    }
+
+    /// `.comprehensive` プリセット時に毎周回最大2スロットで非 `.high` PIDを選択します。
+    ///
+    /// 責務: `.normal` と `.low` の有無に応じて4周回サイクルのインターリーブまたは単一ティアの2件巡回を実行します。
+    /// - Parameters:
+    ///   - normal: ヘッダー順に整列された `.normal` 定義一覧。
+    ///   - low: ヘッダー順に整列された `.low` 定義一覧。
+    ///   - roundIndex: `0` 始まりの確定後周回インデックス（`tick - 1`）。
+    ///   - selected: 選択結果の追加先配列。
+    ///   - seenRequests: 重複排除用の既選択要求集合。
+    private func selectComprehensiveBackground(
+        normal: [OBDPIDDefinition],
+        low: [OBDPIDDefinition],
+        roundIndex: UInt,
+        into selected: inout [OBDPIDDefinition],
+        seenRequests: inout Set<OBDPIDRequest>
+    ) {
+        let budget = Self.comprehensiveBackgroundSlotBudget
         if !normal.isEmpty && !low.isEmpty {
             selectInterleavedBackground(
                 normal: normal,
@@ -134,11 +280,10 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
                 into: &selected,
                 seenRequests: &seenRequests
             )
-            return selected
+            return
         }
 
         let singleTier = normal.isEmpty ? low : normal
-        guard !singleTier.isEmpty else { return [] }
         let start = wrappedStartIndex(base: roundIndex, multiplier: UInt(budget), addend: 0, count: singleTier.count)
         appendWrappedDefinitions(
             from: singleTier,
@@ -147,10 +292,9 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
             into: &selected,
             seenRequests: &seenRequests
         )
-        return selected
     }
 
-    /// `.normal` と `.low` の双方がある場合に4周回サイクルで2スロットを配分します。
+    /// `.comprehensive` で `.normal` と `.low` の双方がある場合に4周回サイクルで2スロットを配分します。
     ///
     /// 責務: `phase == 0` で `.normal` 1件＋`.low` 1件、`phase == 1..3` で `.normal` 2件を選び、不足時はフェーズ巡回オフセットで `.low` から補完します。
     /// - Parameters:
@@ -172,7 +316,7 @@ nonisolated public struct OBDPIDPollingPolicy: Sendable {
         let phase = roundIndex % Self.backgroundCycleLength
         let normalStart = wrappedStartIndex(
             base: cycle,
-            multiplier: Self.normalSlotsPerCycle,
+            multiplier: Self.comprehensiveNormalSlotsPerCycle,
             addend: normalPhaseAddend(for: phase),
             count: normal.count
         )

@@ -24,7 +24,7 @@ final class LiveTelemetryAcquisitionLoopRoundTests: XCTestCase {
     ///
     /// 責務: 周回0〜5の要求列と、記録へ渡すbatch番号・周回番号・要求列を4周回サイクル仕様の期待値と照合します。
     func testConfirmedFourRoundCycleInterleavesAndDropsSilentPID() async {
-        let fixture = LiveTelemetryAcquisitionLoopFixture()
+        let fixture = LiveTelemetryAcquisitionLoopFixture(pollingPolicy: OBDPIDPollingPolicy(preset: .comprehensive))
         self.fixture = fixture
         let definitions = [
             LiveTelemetryTestDefinitions.standard(0x04),
@@ -64,7 +64,7 @@ final class LiveTelemetryAcquisitionLoopRoundTests: XCTestCase {
     ///
     /// 責務: 保存済みcapabilityで収集無効のPIDが、要求・記録開始入力のどちらにも現れないことを確認します。
     func testCollectionDisabledPIDIsNeverRequestedThroughPreparationAndLoop() async throws {
-        let fixture = LiveTelemetryAcquisitionLoopFixture()
+        let fixture = LiveTelemetryAcquisitionLoopFixture(pollingPolicy: OBDPIDPollingPolicy(preset: .comprehensive))
         self.fixture = fixture
         let catalog = LiveTelemetryTestDefinitions.standard([0x05, 0x0C, 0x0D, 0x0F])
         let disabled = LiveTelemetryTestDefinitions.request(0x05)

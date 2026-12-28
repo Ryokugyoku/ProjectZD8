@@ -61,6 +61,8 @@ actor LiveTelemetryAcquisitionLoop {
     private let pauseChannel = LiveTelemetryPauseWakeChannel()
     /// 取得開始時点の「エンジン停止とみなす時間」を返す処理です。
     private let vehicleOffDelay: @Sendable () -> VehicleOffDetectionDelay
+    /// 取得開始時点のポーリング間引きプリセットを返す処理です。`nil` 時は注入済みの `pollingPolicy` を使用します。
+    private let pollingPreset: (@Sendable () -> OBDPollingPreset)?
     /// 取得記録を行うかどうかです。
     nonisolated let recordsAcquisition: Bool
     /// 現在の世代の取得Taskです。
@@ -91,6 +93,7 @@ actor LiveTelemetryAcquisitionLoop {
     ///   - linkRecovery: 途切れた後の回復操作の境界。
     ///   - deadlineWaiter: 一時停止中に猶予切れの期限まで待つ境界。
     ///   - vehicleOffDelay: 取得開始時点の「エンジン停止とみなす時間」を返す処理。取得中に設定が変わっても次回の取得から反映します。
+    ///   - pollingPreset: 取得開始時点のポーリング間引きプリセットを返す処理。`nil` 時は注入済みの `pollingPolicy` を使用します。
     init(
         telemetry: any OBDPIDTelemetryPort,
         decoder: OBDPIDPayloadDecoder = .init(),
@@ -100,7 +103,8 @@ actor LiveTelemetryAcquisitionLoop {
         clock: any MonotonicClockPort,
         linkRecovery: any LiveTelemetryLinkRecoveryPort,
         deadlineWaiter: any LiveTelemetryDeadlineWaitPort,
-        vehicleOffDelay: @escaping @Sendable () -> VehicleOffDetectionDelay = { .standard }
+        vehicleOffDelay: @escaping @Sendable () -> VehicleOffDetectionDelay = { .standard },
+        pollingPreset: (@Sendable () -> OBDPollingPreset)? = nil
     ) {
         reader = OBDPIDSingleRequestReader(telemetry: telemetry)
         self.telemetry = telemetry
@@ -116,6 +120,7 @@ actor LiveTelemetryAcquisitionLoop {
             deadlineWaiter: deadlineWaiter
         )
         self.vehicleOffDelay = vehicleOffDelay
+        self.pollingPreset = pollingPreset
         recordsAcquisition = recorder != nil
     }
 
@@ -305,8 +310,9 @@ actor LiveTelemetryAcquisitionLoop {
         var cursor = LiveTelemetryPollingCursor(definitions: input.definitions)
         var tracker = LiveTelemetryReceiveTracker(startedNanoseconds: clock.nowNanoseconds(), startedAt: now())
         let vehicleOffDelay = vehicleOffDelay()
+        let sessionPolicy = pollingPreset.map { OBDPIDPollingPolicy(preset: $0()) } ?? pollingPolicy
         while true {
-            let cause = try await pollUntilInterrupted(&cursor, tracker: &tracker, input: input, continuation: continuation)
+            let cause = try await pollUntilInterrupted(&cursor, tracker: &tracker, input: input, policy: sessionPolicy, continuation: continuation)
             try await recorder?.endSegment(
                 generation: input.generation,
                 reason: cause.segmentEndReason,
@@ -318,7 +324,7 @@ actor LiveTelemetryAcquisitionLoop {
                     lastReceivedNanoseconds: tracker.lastReceivedNanoseconds,
                     vehicleOffDelay: vehicleOffDelay
                 ),
-                probe: pollingPolicy.definitionsToPoll(from: cursor.targets, tick: 0).first,
+                probe: sessionPolicy.definitionsToPoll(from: cursor.targets, tick: 0).first,
                 endpoint: input.endpoint,
                 channel: pauseChannel,
                 linkAvailability: { await self.currentLinkAvailability() },
@@ -347,6 +353,7 @@ actor LiveTelemetryAcquisitionLoop {
     ///   - cursor: 取得対象・周回番号・batch番号。
     ///   - tracker: 最後の受信と途切れの判定。
     ///   - input: 世代、取得対象定義、capability、終端。
+    ///   - policy: セッション開始時に確定したポーリング方針。
     ///   - continuation: 出来事を流すストリームの送出口。
     /// - Returns: 途切れの原因。
     /// - Throws: 取消、または記録境界の失敗。
@@ -354,12 +361,13 @@ actor LiveTelemetryAcquisitionLoop {
         _ cursor: inout LiveTelemetryPollingCursor,
         tracker: inout LiveTelemetryReceiveTracker,
         input: LiveTelemetryAcquisitionLoopInput,
+        policy: OBDPIDPollingPolicy,
         continuation: AsyncStream<LiveTelemetryAcquisitionEvent>.Continuation
     ) async throws -> LiveTelemetryInterruptionCause {
         while true {
             try Task.checkCancellation()
             let effectiveTick = cursor.isConfirmed ? max(1, cursor.tick) : 0
-            let round = pollingPolicy.definitionsToPoll(from: cursor.targets, tick: effectiveTick)
+            let round = policy.definitionsToPoll(from: cursor.targets, tick: effectiveTick)
             let result = try await pollRound(round, cursor: cursor, tracker: &tracker, input: input, continuation: continuation)
             switch result {
             case let .interrupted(cause):
@@ -367,7 +375,7 @@ actor LiveTelemetryAcquisitionLoop {
                 return cause
             case let .completed(outcome):
                 if let confirmed = cursor.advance(after: outcome) {
-                    let orderedConfirmed = pollingPolicy.definitionsToPoll(from: confirmed, tick: 0)
+                    let orderedConfirmed = policy.definitionsToPoll(from: confirmed, tick: 0)
                     loadTracker.updateConfiguration(definitions: orderedConfirmed)
                     continuation.yield(.targetsConfirmed(orderedConfirmed))
                 }

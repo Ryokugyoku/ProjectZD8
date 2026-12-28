@@ -4,7 +4,7 @@ import XCTest
 @testable import ProjectZD8
 import ZD8Domain
 
-/// `ProjectZD8AccountDataEraser` の複数経路車両ID統合・削除順序・拡張PIDローカル4表消去・端末ローカル設定4項目消去を検証します。
+/// `ProjectZD8AccountDataEraser` の複数経路車両ID統合・削除順序・拡張PIDローカル4表消去・端末ローカル設定5項目消去を検証します。
 @MainActor
 final class ProjectZD8AccountDataEraserCompletenessTests: XCTestCase {
     /// 車両キャッシュが空でも接続セッションと整備記録の車両IDを統合し、セッション・整備記録より先にPID設定を削除することを検証します。
@@ -46,10 +46,10 @@ final class ProjectZD8AccountDataEraserCompletenessTests: XCTestCase {
         XCTAssertEqual(events.events, ["delete_capabilities", "delete_sessions", "replace_maintenance"])
     }
 
-    /// `eraseAllData` と `eraseDeviceLocalPreferences` が端末ローカル設定4項目と既定アダプターをすべて消去することを検証します。
+    /// `eraseAllData` と `eraseDeviceLocalPreferences` が端末ローカル設定5項目と既定アダプターをすべて消去することを検証します。
     ///
-    /// 責務: 自動記録・初回選択済み・ルート記録・エンジン停止時間・既定アダプターが保存先から完全に削除され初期値へ戻ることを確認します。
-    func testEraseLocalPreferencesAndEraseAllDataClearAllFourLocalPreferences() async throws {
+    /// 責務: 自動記録・初回選択済み・ルート記録・エンジン停止時間・OBDポーリングプリセット・既定アダプターが保存先から完全に削除され初期値へ戻ることを確認します。
+    func testEraseLocalPreferencesAndEraseAllDataClearAllFiveLocalPreferences() async throws {
         let suiteName = "ProjectZD8AccountDataEraserCompletenessTests.prefs.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -57,58 +57,59 @@ final class ProjectZD8AccountDataEraserCompletenessTests: XCTestCase {
         let promptStore = UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults)
         let routeStore = UserDefaultsRouteRecordingPreferenceStore(defaults: defaults)
         let delayStore = UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults)
+        let pollingPresetStore = UserDefaultsOBDPollingPresetStore(defaults: defaults)
         let adapterStore = UserDefaultsDefaultAdapterPreferenceStore(defaults: defaults)
         let settings = UbiquitousKeyValueStoreAccountSettingsStore(
-            defaults: defaults,
-            ubiquitousStore: ErasureCompletenessUbiquitousStoreFake(),
-            notificationCenter: NotificationCenter()
+            defaults: defaults, ubiquitousStore: ErasureCompletenessUbiquitousStoreFake(), notificationCenter: NotificationCenter()
         )
         let sessions = OrderedSessionErasureFake()
         let eraser = makeEraser(
-            defaults: defaults,
-            settings: settings,
-            sessions: sessions,
-            capabilities: OrderedPIDCapabilityErasureFake(),
-            maintenance: OrderedMaintenanceRepositoryFake()
+            defaults: defaults, settings: settings, sessions: sessions,
+            capabilities: OrderedPIDCapabilityErasureFake(), maintenance: OrderedMaintenanceRepositoryFake()
         )
-
         func seedPreferences() {
             autoStore.save(true)
             promptStore.markCompleted()
             routeStore.save(true)
             delayStore.save(.seconds180)
-            adapterStore.save(
-                DefaultAdapterPreference(
-                    adapterID: "usb:1",
-                    transportMode: .usb,
-                    displayName: "OBD",
-                    systemIdentifier: "/dev/cu.usb"
-                )
-            )
+            pollingPresetStore.save(.comprehensive)
+            adapterStore.save(DefaultAdapterPreference(adapterID: "usb:1", transportMode: .usb, displayName: "OBD", systemIdentifier: "/dev/cu.usb"))
             settings.save(AccountSettings(language: .english, appearance: .dark), for: "account")
         }
-
         seedPreferences()
         eraser.eraseDeviceLocalPreferences()
-
         XCTAssertFalse(autoStore.load())
         XCTAssertFalse(promptStore.isCompleted())
         XCTAssertFalse(routeStore.load())
         XCTAssertEqual(delayStore.load(), .seconds30)
+        XCTAssertEqual(pollingPresetStore.load(), .balanced)
+        XCTAssertNil(defaults.object(forKey: "deviceConnection.obdPollingPreset"))
         XCTAssertNil(adapterStore.load())
         XCTAssertNotNil(settings.load(for: "account"))
         XCTAssertTrue(sessions.deletedAccountIdentifiers.isEmpty)
-
         seedPreferences()
         try await eraser.eraseAllData(for: "account")
-
         XCTAssertFalse(autoStore.load())
         XCTAssertFalse(promptStore.isCompleted())
         XCTAssertFalse(routeStore.load())
         XCTAssertEqual(delayStore.load(), .seconds30)
+        XCTAssertEqual(pollingPresetStore.load(), .balanced)
+        XCTAssertNil(defaults.object(forKey: "deviceConnection.obdPollingPreset"))
         XCTAssertNil(adapterStore.load())
         XCTAssertNil(settings.load(for: "account"))
         XCTAssertEqual(sessions.deletedAccountIdentifiers, ["account"])
+        let pollingPresetSpy = OBDPollingPresetPreferencePortFake(initial: .fast)
+        let spyEraser = makeEraser(
+            defaults: defaults, sessions: OrderedSessionErasureFake(),
+            capabilities: OrderedPIDCapabilityErasureFake(), maintenance: OrderedMaintenanceRepositoryFake(),
+            pollingPresetStore: pollingPresetSpy
+        )
+        spyEraser.eraseDeviceLocalPreferences()
+        XCTAssertEqual(pollingPresetSpy.removeCount, 1)
+        pollingPresetSpy.save(.comprehensive)
+        try await spyEraser.eraseAllData(for: "account", knownVehicleIDs: [])
+        XCTAssertEqual(pollingPresetSpy.removeCount, 2)
+        XCTAssertEqual(pollingPresetSpy.load(), .balanced)
     }
 
     /// 既存の削除順序を保ったまま新規ローカル4表が対象アカウントのみ完全消去されることを検証します。
@@ -208,6 +209,7 @@ final class ProjectZD8AccountDataEraserCompletenessTests: XCTestCase {
         sessions: OrderedSessionErasureFake,
         capabilities: OrderedPIDCapabilityErasureFake,
         maintenance: OrderedMaintenanceRepositoryFake,
+        pollingPresetStore: (any OBDPollingPresetPreferencePort)? = nil,
         customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)? = nil,
         pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)? = nil,
         communityPIDCacheRepository: (any PIDReliabilityCacheRepository)? = nil
@@ -228,6 +230,7 @@ final class ProjectZD8AccountDataEraserCompletenessTests: XCTestCase {
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            pollingPresetStore: pollingPresetStore ?? UserDefaultsOBDPollingPresetStore(defaults: defaults),
             customOBDPIDDefinitionRepository: customOBDPIDDefinitionRepository,
             pidDiscoverySnapshotRepository: pidDiscoverySnapshotRepository,
             communityPIDCacheRepository: communityPIDCacheRepository

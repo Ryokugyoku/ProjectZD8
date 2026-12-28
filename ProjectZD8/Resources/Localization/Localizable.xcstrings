@@ -41378,6 +41378,182 @@
         }
       }
     },
+    "settings.polling_preset.description" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balances high-frequency readings with normal and low-frequency items. Applies from the next recording start."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibra las lecturas de alta frecuencia con las de frecuencia normal y baja. Se aplica desde el próximo inicio de registro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高頻度項目と通常・低頻度項目のバランスを調整します。次回取得開始時から反映されます。"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.preset.balanced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Balanced (Default)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrado (predeterminado)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バランス（既定）"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.preset.comprehensive" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprehensive"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網羅優先"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.preset.fast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rápido"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答速度優先"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.summary.balanced" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polls 1 normal or low-frequency item every 2 rounds. Standard balance of speed and coverage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta 1 elemento normal o de baja frecuencia cada 2 rondas. Equilibrio estándar de velocidad y cobertura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2周回に1回だけ通常・低頻度項目を1件取得します。応答速度と記録網羅性の標準設定です。"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.summary.comprehensive" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polls up to 2 normal or low-frequency items every round. Legacy behavior prioritizing coverage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta hasta 2 elementos normales o de baja frecuencia en cada ronda. Comportamiento anterior centrado en cobertura."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "毎周回、通常・低頻度項目を最大2件取得します。従来の挙動で記録の網羅性を重視します。"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.summary.fast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polls 1 normal or low-frequency item every 4 rounds to maximize high-frequency response."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta 1 elemento normal o de baja frecuencia cada 4 rondas para maximizar la respuesta rápida."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4周回に1回だけ通常・低頻度項目を1件取得し、高頻度項目の応答速度を最大化します。"
+          }
+        }
+      }
+    },
+    "settings.polling_preset.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polling Preset"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil de muestreo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得頻度プリセット"
+          }
+        }
+      }
+    },
     "settings.section.account" : {
       "localizations" : {
         "en" : {

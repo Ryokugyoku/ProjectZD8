@@ -60,6 +60,9 @@ struct ProjectZD8App: App {
     /// 「エンジン停止とみなす時間」の設定を保持するモデルです。
     @State private var vehicleOffDelayModel: VehicleOffDetectionDelayModel
 
+    /// OBD ポーリングプリセットの設定を保持するモデルです。
+    @State private var pollingPresetModel: OBDPollingPresetModel
+
     /// 現在のセッション・位置情報の許可・前面かどうかを走行ルート記録へ伝える型です。
     private let sessionLocationRecording: SessionLocationRecordingDriver
 
@@ -110,10 +113,11 @@ struct ProjectZD8App: App {
         let models = ApplicationRootAssembly.makeModels(MacOSApplicationComposition.self)
         let settingsModel = MacOSApplicationComposition.makeSettingsPresentationModel()
         #endif
-        let vehicleOffDelay = ApplicationRootAssembly.makeVehicleOffDetectionDelayModel()
+        let preferences = Self.makeDevicePreferenceModels()
         models.connectAccountDeletionDrain()
         _authenticationModel = State(initialValue: models.authentication)
-        _vehicleOffDelayModel = State(initialValue: vehicleOffDelay)
+        _vehicleOffDelayModel = State(initialValue: preferences.vehicleOffDelay)
+        _pollingPresetModel = State(initialValue: preferences.pollingPreset)
         _accountSettingsModel = State(initialValue: models.accountSettings)
         _vehicleManagementModel = State(initialValue: models.vehicleManagement)
         _maintenanceModel = State(initialValue: models.maintenance)
@@ -139,17 +143,55 @@ struct ProjectZD8App: App {
         _vehicleUnknownSessionModel = State(initialValue: root.vehicleUnknownSessions)
         adapterLinkSupervision = root.adapterLinkSupervision
         sessionActivity = root.sessionActivity
-        let scopeDriver = root.makeAccountScopeDriver(vehicleOffDelay: vehicleOffDelay, settingsModel: settingsModel)
+        let drivers = Self.makeAndLaunchIOSDrivers(
+            root: root,
+            models: models,
+            settingsModel: settingsModel,
+            vehicleOffDelay: preferences.vehicleOffDelay,
+            pollingPreset: preferences.pollingPreset
+        )
         #elseif os(macOS)
         _macOSSettingsModel = State(initialValue: settingsModel)
-        let targets = models.makeAccountScopeTargets(
-            vehicleOffDelay: vehicleOffDelay,
-            resetPlatformSettings: { settingsModel.resetForSignOut() }
+        let drivers = Self.makeAndLaunchMacOSDrivers(
+            models: models,
+            settingsModel: settingsModel,
+            vehicleOffDelay: preferences.vehicleOffDelay,
+            pollingPreset: preferences.pollingPreset
         )
-        let scopeDriver = AccountScopeDriver(authentication: models.authentication, targets: targets)
         #endif
-        accountScopeDriver = scopeDriver
-        #if os(iOS)
+        accountScopeDriver = drivers.scopeDriver
+        modelObservationDriver = drivers.observationDriver
+    }
+
+    /// 端末ローカル設定の共通モデル組を生成します。
+    ///
+    /// 責務: `ApplicationRootAssembly` からエンジン停止判定時間モデルと OBD ポーリングプリセットモデルをまとめて組み立てます。
+    private static func makeDevicePreferenceModels() -> (
+        vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel
+    ) {
+        (
+            vehicleOffDelay: ApplicationRootAssembly.makeVehicleOffDetectionDelayModel(),
+            pollingPreset: ApplicationRootAssembly.makeOBDPollingPresetModel()
+        )
+    }
+
+    #if os(iOS)
+    /// iOS プラットフォームのアカウントスコープ・観測ドライバーを生成して起動します。
+    ///
+    /// 責務: iOS の各モデルを `AccountScopeDriver` と `ApplicationModelObservationDriver` へ配線し、バックグラウンド監視を開始します。
+    private static func makeAndLaunchIOSDrivers(
+        root: IOSApplicationRoot,
+        models: ApplicationRootModels,
+        settingsModel: IOSSettingsPresentationModel,
+        vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel
+    ) -> (scopeDriver: AccountScopeDriver, observationDriver: ApplicationModelObservationDriver) {
+        let scopeDriver = root.makeAccountScopeDriver(
+            vehicleOffDelay: vehicleOffDelay,
+            pollingPreset: pollingPreset,
+            settingsModel: settingsModel
+        )
         let observationDriver = ApplicationModelObservationDriver(
             common: models.makeObservationTargets(),
             warnings: .init(
@@ -161,20 +203,38 @@ struct ProjectZD8App: App {
                 adapterLinkSupervision: root.adapterLinkSupervision
             )
         )
-        #elseif os(macOS)
+        models.sessionLocationRecording.launch()
+        scopeDriver.launch()
+        root.adapterLinkSupervision.launch()
+        root.sessionActivity.launch()
+        observationDriver.launch()
+        return (scopeDriver, observationDriver)
+    }
+    #elseif os(macOS)
+    /// macOS プラットフォームのアカウントスコープ・観測ドライバーを生成して起動します。
+    ///
+    /// 責務: macOS の各モデルを `AccountScopeDriver` と `ApplicationModelObservationDriver` へ配線し、観測を開始します。
+    private static func makeAndLaunchMacOSDrivers(
+        models: ApplicationRootModels,
+        settingsModel: MacOSSettingsPresentationModel,
+        vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel
+    ) -> (scopeDriver: AccountScopeDriver, observationDriver: ApplicationModelObservationDriver) {
+        let targets = models.makeAccountScopeTargets(
+            vehicleOffDelay: vehicleOffDelay,
+            pollingPreset: pollingPreset,
+            resetPlatformSettings: { settingsModel.resetForSignOut() }
+        )
+        let scopeDriver = AccountScopeDriver(authentication: models.authentication, targets: targets)
         let observationDriver = ApplicationModelObservationDriver(
             common: models.makeObservationTargets()
         )
-        #endif
-        modelObservationDriver = observationDriver
         models.sessionLocationRecording.launch()
         scopeDriver.launch()
-        #if os(iOS)
-        root.adapterLinkSupervision.launch()
-        root.sessionActivity.launch()
-        #endif
         observationDriver.launch()
+        return (scopeDriver, observationDriver)
     }
+    #endif
 
     /// 現在のプラットフォームが所有するルート画面をアプリケーションウインドウへ配置します。
     ///
@@ -237,6 +297,7 @@ struct ProjectZD8App: App {
             automaticRecordingModel: automaticRecordingModel,
             routeRecordingSettingsModel: routeRecordingSettingsModel,
             vehicleOffDelayModel: vehicleOffDelayModel,
+            pollingPresetModel: pollingPresetModel,
             unassignedVINWarningModel: unassignedVINWarningModel,
             vehicleUnknownSessionModel: vehicleUnknownSessionModel,
             accountDeletionPhase: authenticationModel.state.accountDeletionPhase,
@@ -268,6 +329,7 @@ struct ProjectZD8App: App {
             analysisWorkspaceModel: analysisWorkspaceModel,
             startVehicleConnection: startVehicleConnection,
             vehicleOffDelayModel: vehicleOffDelayModel,
+            pollingPresetModel: pollingPresetModel,
             accountDeletionPhase: authenticationModel.state.accountDeletionPhase,
             accountDeletionFailure: authenticationModel.state.accountDeletionFailure,
             sendAuthenticationAction: authenticationModel.send,

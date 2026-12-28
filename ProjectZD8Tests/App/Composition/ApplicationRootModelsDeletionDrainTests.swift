@@ -232,6 +232,7 @@ final class ApplicationRootModelsDeletionDrainTests: XCTestCase {
         )
         let targets = harness.models.makeAccountScopeTargets(
             vehicleOffDelay: harness.vehicleOffDelay,
+            pollingPreset: harness.pollingPreset,
             resetPlatformSettings: {}
         )
         harness.driver = AccountScopeDriver(authentication: harness.authentication, targets: targets)

@@ -32,20 +32,26 @@ final class LiveTelemetryAcquisitionLoopFixture {
     /// - Parameters:
     ///   - recorder: 記録ポートのスパイ。`nil` なら記録しない経路にします。
     ///   - vehicleOffDelay: ループへ注入するエンジン停止とみなす時間。
+    ///   - pollingPolicy: 周回ごとの要求列を選ぶ方針。
+    ///   - pollingPreset: 取得開始時点のポーリング間引きプリセットを返す処理。`nil` 時は `pollingPolicy` を使用します。
     init(
         recorder: LiveTelemetryRecordingPortSpy? = LiveTelemetryRecordingPortSpy(),
-        vehicleOffDelay: VehicleOffDetectionDelay = .standard
+        vehicleOffDelay: VehicleOffDetectionDelay = .standard,
+        pollingPolicy: OBDPIDPollingPolicy = .init(),
+        pollingPreset: (@Sendable () -> OBDPollingPreset)? = nil
     ) {
         self.recorder = recorder
         let dates = dates
         loop = LiveTelemetryAcquisitionLoop(
             telemetry: telemetry,
+            pollingPolicy: pollingPolicy,
             recorder: recorder,
             now: { dates.now() },
             clock: clock,
             linkRecovery: linkRecovery,
             deadlineWaiter: deadlineWaiter,
-            vehicleOffDelay: { vehicleOffDelay }
+            vehicleOffDelay: { vehicleOffDelay },
+            pollingPreset: pollingPreset
         )
     }
 

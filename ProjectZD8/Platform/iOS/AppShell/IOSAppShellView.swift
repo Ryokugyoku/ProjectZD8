@@ -76,6 +76,9 @@ struct IOSAppShellView: View {
     /// 「エンジン停止とみなす時間」の設定を提供するモデルです。
     let vehicleOffDelayModel: VehicleOffDetectionDelayModel
 
+    /// OBD ポーリングプリセットの設定を提供するモデルです。
+    let pollingPresetModel: OBDPollingPresetModel
+
     /// 未登録車両の警告を提供するモデルです。
     let unassignedVINWarningModel: UnassignedObservedVINWarningModel
 
@@ -119,6 +122,7 @@ struct IOSAppShellView: View {
     ///   - automaticRecordingModel: 自動記録設定と記録開始方法の選択画面の状態を提供するモデル。
     ///   - routeRecordingSettingsModel: 「走行ルートを記録」の設定と許可の状態を提供するモデル。
     ///   - vehicleOffDelayModel: 「エンジン停止とみなす時間」の設定を提供するモデル。
+    ///   - pollingPresetModel: OBD ポーリングプリセットの設定を提供するモデル。
     ///   - unassignedVINWarningModel: 未登録車両の警告を提供するモデル。
     ///   - vehicleUnknownSessionModel: 車両を特定できなかったログの警告と紐付けを提供するモデル。
     ///   - accountDeletionPhase: アカウント削除の現在段階。
@@ -147,6 +151,7 @@ struct IOSAppShellView: View {
         automaticRecordingModel: AutomaticRecordingPreferenceModel,
         routeRecordingSettingsModel: RouteRecordingSettingsModel,
         vehicleOffDelayModel: VehicleOffDetectionDelayModel,
+        pollingPresetModel: OBDPollingPresetModel,
         unassignedVINWarningModel: UnassignedObservedVINWarningModel,
         vehicleUnknownSessionModel: VehicleUnknownSessionModel,
         accountDeletionPhase: AccountDeletionPhase,
@@ -175,6 +180,7 @@ struct IOSAppShellView: View {
         self.automaticRecordingModel = automaticRecordingModel
         self.routeRecordingSettingsModel = routeRecordingSettingsModel
         self.vehicleOffDelayModel = vehicleOffDelayModel
+        self.pollingPresetModel = pollingPresetModel
         self.unassignedVINWarningModel = unassignedVINWarningModel
         self.vehicleUnknownSessionModel = vehicleUnknownSessionModel
         self.accountDeletionPhase = accountDeletionPhase
@@ -259,6 +265,7 @@ struct IOSAppShellView: View {
                 connectionHistoryModel: connectionHistoryModel,
                 routeRecordingSettingsModel: routeRecordingSettingsModel,
                 vehicleOffDelayModel: vehicleOffDelayModel,
+                pollingPresetModel: pollingPresetModel,
                 roadRegulationSettingsModel: roadRegulationSettingsModel,
                 accountDeletionPhase: accountDeletionPhase,
                 accountDeletionFailure: accountDeletionFailure,

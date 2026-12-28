@@ -323,6 +323,7 @@ enum MacOSApplicationComposition: ApplicationPlatformComposing {
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(),
+            pollingPresetStore: UserDefaultsOBDPollingPresetStore(),
             eraseWeatherGridCache: { await DrivingEnvironmentComposition.sharedWeatherGridCache.clearAll() },
             customOBDPIDDefinitionRepository: PIDExplorerComposition.makeCustomOBDPIDDefinitionRepository(database: database),
             pidDiscoverySnapshotRepository: PIDExplorerComposition.makePIDDiscoverySnapshotRepository(database: database),

@@ -144,6 +144,7 @@ extension ApplicationRootModels {
     /// 前面復帰時の再同期・サインアウト時の初期化を含む一括制御ターゲットを組み立てます。
     /// - Parameters:
     ///   - vehicleOffDelay: 端末ローカルのエンジン停止判定時間モデル。
+    ///   - pollingPreset: 端末ローカルの OBD ポーリングプリセット設定モデル。
     ///   - resetPlatformSettings: プラットフォーム設定プレゼンテーション状態のサインアウト初期化処理。
     ///   - platformActivate: プラットフォーム固有モデルのアカウント有効化処理。
     ///   - platformDetach: プラットフォーム固有モデルのアカウント解除処理。
@@ -151,6 +152,7 @@ extension ApplicationRootModels {
     /// - Returns: `AccountScopeDriver` へ渡すプラットフォーム非依存のターゲット束。
     func makeAccountScopeTargets(
         vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel,
         resetPlatformSettings: @escaping @MainActor () -> Void,
         platformActivate: @escaping @MainActor (String) -> Void = { _ in },
         platformDetach: @escaping @MainActor () -> Void = {},
@@ -172,6 +174,7 @@ extension ApplicationRootModels {
                 Task { await cancelDrivingEnvironmentWork() }
                 resetPlatformSettings()
                 vehicleOffDelay.send(.reloadPreference)
+                pollingPreset.send(.reloadPreference)
                 platformReloadPreferences()
             },
             refreshActiveAccount: {

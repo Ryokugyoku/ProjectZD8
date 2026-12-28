@@ -134,6 +134,50 @@ final class ApplicationRootModelsAccountScopeTests: XCTestCase {
         )
     }
 
+    /// 遠隔失効および直接サインアウト時の `resetLocalStateOnSignOut` により `pollingPreset` が再読込されることを検証します。
+    ///
+    /// 責務: サインアウト前の保存先削除・変更がサインアウト時に `.reloadPreference` 経由で `pollingPreset` へ反映されることを確認します。
+    func testRevokingSessionAndDirectSignOutReloadPollingPresetPreference() async throws {
+        let revokingHarness = try makeHarness(
+            initialAuthState: AuthenticationState(
+                phase: .signedIn,
+                session: AppleAccountSession(userIdentifier: "user-rev-preset")
+            ),
+            initialPollingPreset: .comprehensive
+        )
+        revokingHarness.authStore.identifier = "user-rev-preset"
+        revokingHarness.driver.launch()
+        revokingHarness.platformEvents.removeAll()
+        XCTAssertEqual(revokingHarness.pollingPreset.section.selectedPreset, .comprehensive)
+
+        revokingHarness.pollingPresetPort.remove()
+        XCTAssertEqual(revokingHarness.pollingPreset.section.selectedPreset, .comprehensive)
+        revokingHarness.revocation.deliverRevocation()
+        await waitUntil {
+            revokingHarness.authentication.state.phase == .signedOut
+                && revokingHarness.platformEvents.contains("platformReloadPreferences")
+        }
+        XCTAssertEqual(revokingHarness.pollingPreset.section.selectedPreset, .balanced)
+
+        let directHarness = try makeHarness(
+            initialAuthState: AuthenticationState(
+                phase: .signedIn,
+                session: AppleAccountSession(userIdentifier: "user-direct-preset")
+            ),
+            initialPollingPreset: .comprehensive
+        )
+        directHarness.driver.launch()
+        directHarness.platformEvents.removeAll()
+        XCTAssertEqual(directHarness.pollingPreset.section.selectedPreset, .comprehensive)
+
+        directHarness.pollingPresetPort.save(.fast)
+        XCTAssertEqual(directHarness.pollingPreset.section.selectedPreset, .comprehensive)
+        directHarness.authentication.state.session = nil
+        directHarness.authentication.state.phase = .signedOut
+        await waitUntil { directHarness.platformEvents.contains("platformReloadPreferences") }
+        XCTAssertEqual(directHarness.pollingPreset.section.selectedPreset, .fast)
+    }
+
     /// `appDidBecomeActive()` で設定再読込直後に `automaticUploadChanged` が同期伝播し、履歴・整備・車両が再同期されることを検証します。
     ///
     /// 責務: サインイン時の前面復帰再同期と、サインアウト時に再同期しない境界条件の両方を確認します。
@@ -258,17 +302,20 @@ final class ApplicationRootModelsAccountScopeTests: XCTestCase {
         storedAccountSettings: [String: AccountSettings] = [:],
         vehicles: [VehicleProfile] = [],
         maintenanceRecords: [MaintenanceRecord] = [],
-        initialVehicleOffDelay: VehicleOffDetectionDelay = .seconds30
+        initialVehicleOffDelay: VehicleOffDetectionDelay = .seconds30,
+        initialPollingPreset: OBDPollingPreset = .standard
     ) throws -> RootScopeHarness {
         let harness = try RootScopeHarness(
             initialAuthState: initialAuthState,
             storedAccountSettings: storedAccountSettings,
             vehicles: vehicles,
             maintenanceRecords: maintenanceRecords,
-            initialVehicleOffDelay: initialVehicleOffDelay
+            initialVehicleOffDelay: initialVehicleOffDelay,
+            initialPollingPreset: initialPollingPreset
         )
         let targets = harness.models.makeAccountScopeTargets(
             vehicleOffDelay: harness.vehicleOffDelay,
+            pollingPreset: harness.pollingPreset,
             resetPlatformSettings: { [weak harness] in harness?.platformEvents.append("resetPlatformSettings") },
             platformActivate: { [weak harness] id in harness?.platformEvents.append("platformActivate:\(id)") },
             platformDetach: { [weak harness] in

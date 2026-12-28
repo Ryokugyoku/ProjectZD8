@@ -26,6 +26,8 @@ final class ApplicationRootModelsDeletionDrainHarness {
     let roadRegulationHarness: RoadRegulationSettingsModelHarness
     /// エンジン停止判定時間モデルです。
     let vehicleOffDelay: VehicleOffDetectionDelayModel
+    /// OBD ポーリングプリセット設定モデルです。
+    let pollingPreset: OBDPollingPresetModel
     /// 自動アップロード要求を受けたセッション識別子の記録箱です。
     private let uploadRecorder = DrainUploadRecorder()
 
@@ -50,6 +52,9 @@ final class ApplicationRootModelsDeletionDrainHarness {
         let delayPort = VehicleOffDetectionDelayPreferencePortFake(initial: .seconds30)
         vehicleOffDelay = VehicleOffDetectionDelayModel(
             preference: VehicleOffDetectionDelayPreferenceUseCase(preferencePort: delayPort)
+        )
+        pollingPreset = OBDPollingPresetModel(
+            preference: OBDPollingPresetPreferenceUseCase(preferencePort: DrainPollingPresetPortStub())
         )
         let auth = Self.makeAuthentication(initialState: initialAuthState)
         authentication = auth
@@ -302,4 +307,20 @@ private final class DrainTransferRepositoryFake: ConnectionSessionTransferReposi
     ///
     /// 責務: プロトコル準拠のための空実装です。
     func deleteAll(for _: String) async throws {}
+}
+
+/// 削除ドレイン結合テスト用のポーリングプリセット保存ポート最小スタブです。
+private nonisolated final class DrainPollingPresetPortStub: OBDPollingPresetPreferencePort, @unchecked Sendable {
+    /// 保存済みの既定プリセットを返します。
+    ///
+    /// 責務: プロトコル準拠のための固定応答です。
+    func load() -> OBDPollingPreset { .standard }
+    /// 保存を無操作で受理します。
+    ///
+    /// 責務: プロトコル準拠のための空実装です。
+    func save(_: OBDPollingPreset) {}
+    /// 削除を無操作で受理します。
+    ///
+    /// 責務: プロトコル準拠のための空実装です。
+    func remove() {}
 }

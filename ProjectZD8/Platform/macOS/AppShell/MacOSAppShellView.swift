@@ -73,6 +73,9 @@ struct MacOSAppShellView: View {
     /// 「エンジン停止とみなす時間」の設定を提供するモデルです。
     let vehicleOffDelayModel: VehicleOffDetectionDelayModel
 
+    /// OBD ポーリングプリセットの設定を提供するモデルです。
+    let pollingPresetModel: OBDPollingPresetModel
+
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -100,6 +103,7 @@ struct MacOSAppShellView: View {
     ///   - analysisWorkspaceModel: 全体解析ワークスペースの状態と操作を統括するモデル。
     ///   - startVehicleConnection: HOME接続要求を車両識別とPID取得へ展開するユースケース。
     ///   - vehicleOffDelayModel: 「エンジン停止とみなす時間」の設定を提供するモデル。
+    ///   - pollingPresetModel: OBD ポーリングプリセットの設定を提供するモデル。
     ///   - accountDeletionPhase: アカウント削除の現在段階。
     ///   - accountDeletionFailure: 直近のアカウント削除失敗。
     ///   - sendAuthenticationAction: アカウント削除操作の通知先。
@@ -122,6 +126,7 @@ struct MacOSAppShellView: View {
         analysisWorkspaceModel: AnalysisWorkspaceModel,
         startVehicleConnection: StartVehicleConnectionUseCase,
         vehicleOffDelayModel: VehicleOffDetectionDelayModel,
+        pollingPresetModel: OBDPollingPresetModel,
         accountDeletionPhase: AccountDeletionPhase,
         accountDeletionFailure: AccountDeletionFailure?,
         sendAuthenticationAction: @escaping (AuthenticationAction) -> Void,
@@ -130,6 +135,7 @@ struct MacOSAppShellView: View {
         self.accountSettingsModel = accountSettingsModel
         self.settingsModel = settingsModel
         self.vehicleOffDelayModel = vehicleOffDelayModel
+        self.pollingPresetModel = pollingPresetModel
         self.vehicleManagementModel = vehicleManagementModel
         self.maintenanceModel = maintenanceModel
         self.liveTelemetryModel = liveTelemetryModel
@@ -308,6 +314,8 @@ struct MacOSAppShellView: View {
             sendAnalysisWorkspaceAction: { analysisWorkspaceModel.send($0) },
             vehicleOffSection: vehicleOffDelayModel.section,
             sendVehicleOffAction: vehicleOffDelayModel.send,
+            pollingPresetSection: pollingPresetModel.section,
+            sendPollingPresetAction: pollingPresetModel.send,
             selectedVehicleID: selectedVehicleID,
             onSelectVehicle: { vehicleID in
                 if let vehicleID {

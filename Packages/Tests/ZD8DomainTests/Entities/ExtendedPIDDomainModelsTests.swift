@@ -94,20 +94,27 @@ final class ExtendedPIDDomainModelsTests: XCTestCase {
         XCTAssertEqual(decodedExtendedRaw, extendedRaw)
     }
 
-    /// `OBDPIDPollingPolicy` の3段階（`.high` / `.normal` / `.low`）4周回サイクル間引き周期を検証します。
+    /// `OBDPIDPollingPolicy` の3段階（`.high` / `.normal` / `.low`）間引き周期を検証します。
     ///
-    /// 責務: `tick == 0` 全件、確定後 phase 0 で `.normal` 1件＋`.low` 1件、phase 1 で `.normal` 2件が選択されることを確認します。
+    /// 責務: `.comprehensive` での2スロット配分と既定 `.balanced` での2周回に1回の1スロット配分が仕様どおり選択されることを確認します。
     func testThreeTierPollingPolicy() {
         let high = makePollingDef(pid: 0x1029, tier: .high)
         let normal1 = makePollingDef(pid: 0x1298, tier: .normal)
         let normal2 = makePollingDef(pid: 0x1299, tier: .normal)
         let low = makePollingDef(pid: 0x10D2, tier: .low)
-        let policy = OBDPIDPollingPolicy()
+        let comprehensive = OBDPIDPollingPolicy(preset: .comprehensive)
+        let balanced = OBDPIDPollingPolicy()
         let all = [high, normal1, normal2, low]
 
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 0).map(\.pid), [0x1029, 0x1298, 0x1299, 0x10D2])
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 1).map(\.pid), [0x1029, 0x1298, 0x10D2])
-        XCTAssertEqual(policy.definitionsToPoll(from: all, tick: 2).map(\.pid), [0x1029, 0x1299, 0x1298])
+        XCTAssertEqual(comprehensive.definitionsToPoll(from: all, tick: 0).map(\.pid), [0x1029, 0x1298, 0x1299, 0x10D2])
+        XCTAssertEqual(comprehensive.definitionsToPoll(from: all, tick: 1).map(\.pid), [0x1029, 0x1298, 0x10D2])
+        XCTAssertEqual(comprehensive.definitionsToPoll(from: all, tick: 2).map(\.pid), [0x1029, 0x1299, 0x1298])
+
+        XCTAssertEqual(balanced.preset, .balanced)
+        XCTAssertEqual(balanced.definitionsToPoll(from: all, tick: 0).map(\.pid), [0x1029, 0x1298, 0x1299, 0x10D2])
+        XCTAssertEqual(balanced.definitionsToPoll(from: all, tick: 1).map(\.pid), [0x1029, 0x10D2])
+        XCTAssertEqual(balanced.definitionsToPoll(from: all, tick: 2).map(\.pid), [0x1029])
+        XCTAssertEqual(balanced.definitionsToPoll(from: all, tick: 3).map(\.pid), [0x1029, 0x1298])
     }
 
     /// `VehicleConnectionMatchingPolicy.normalizedModelCode` と `PublicPIDMasterSyncState` / NRC を検証します。

@@ -32,6 +32,9 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     /// エンジン停止とみなす時間設定の端末ローカル保存先です。
     private let vehicleOffDelayStore: any VehicleOffDetectionDelayPreferencePort
 
+    /// OBDポーリングプリセット設定の端末ローカル保存先です。
+    private let pollingPresetStore: any OBDPollingPresetPreferencePort
+
     /// 気象空間格子ローカルキャッシュを消去する処理です。
     private let eraseWeatherGridCache: @Sendable () async -> Void
 
@@ -58,6 +61,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
     ///   - automaticRecordingPromptStore: 自動記録の選択画面表示済みフラグ保存先。
     ///   - routeRecordingStore: 走行ルート記録設定保存先。
     ///   - vehicleOffDelayStore: エンジン停止とみなす時間設定保存先。
+    ///   - pollingPresetStore: OBDポーリングプリセット設定保存先。
     ///   - eraseWeatherGridCache: 気象空間格子キャッシュを消去する処理。既定は何もしません。
     ///   - customOBDPIDDefinitionRepository: 独自PID定義テーブルのローカル削除境界（未指定時は互換のため `nil`）。
     ///   - pidDiscoverySnapshotRepository: 探索スナップショットテーブルのローカル削除境界（未指定時は互換のため `nil`）。
@@ -73,6 +77,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         automaticRecordingPromptStore: (any AutomaticRecordingChoicePromptCompletionPort)? = nil,
         routeRecordingStore: (any RouteRecordingPreferencePort)? = nil,
         vehicleOffDelayStore: (any VehicleOffDetectionDelayPreferencePort)? = nil,
+        pollingPresetStore: (any OBDPollingPresetPreferencePort)? = nil,
         eraseWeatherGridCache: @escaping @Sendable () async -> Void = {},
         customOBDPIDDefinitionRepository: (any CustomOBDPIDDefinitionRepository)? = nil,
         pidDiscoverySnapshotRepository: (any PIDDiscoverySnapshotRepository)? = nil,
@@ -89,6 +94,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
             ?? UserDefaultsAutomaticRecordingChoicePromptCompletionStore()
         self.routeRecordingStore = routeRecordingStore ?? UserDefaultsRouteRecordingPreferenceStore()
         self.vehicleOffDelayStore = vehicleOffDelayStore ?? UserDefaultsVehicleOffDetectionDelayStore()
+        self.pollingPresetStore = pollingPresetStore ?? UserDefaultsOBDPollingPresetStore()
         self.eraseWeatherGridCache = eraseWeatherGridCache
         self.customOBDPIDDefinitionRepository = customOBDPIDDefinitionRepository
         self.pidDiscoverySnapshotRepository = pidDiscoverySnapshotRepository
@@ -135,7 +141,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         await eraseWeatherGridCache()
     }
 
-    /// 端末ローカルに保持している設定4項目と既定アダプター選択をすべて消去します。
+    /// 端末ローカルに保持している設定5項目と既定アダプター選択をすべて消去します。
     ///
     /// 責務: アカウント切替や次期サインインへ端末ローカル設定を持ち越さないよう、DB 消去とは独立して `UserDefaults` を初期化します。
     func eraseDeviceLocalPreferences() {
@@ -143,6 +149,7 @@ final class ProjectZD8AccountDataEraser: AccountDataErasurePort {
         automaticRecordingPromptStore.remove()
         routeRecordingStore.remove()
         vehicleOffDelayStore.remove()
+        pollingPresetStore.remove()
         defaultAdapterStore.remove()
     }
 

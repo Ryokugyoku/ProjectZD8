@@ -24,6 +24,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
         let vehicles = AccountVehicleDataErasurePortFake()
         let capabilities = AccountVehiclePIDCapabilityErasureRepositoryFake()
         let maintenance = AccountMaintenanceRecordRepositoryFake()
+        let pollingPreset = UserDefaultsOBDPollingPresetStore(defaults: defaults)
         settings.save(AccountSettings(language: .english, appearance: .dark), for: "account")
         adapter.save(
             DefaultAdapterPreference(
@@ -33,6 +34,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
                 systemIdentifier: "/dev/cu.test"
             )
         )
+        pollingPreset.save(.comprehensive)
         var weatherGridCacheEraseCount = 0
         let eraser = ProjectZD8AccountDataEraser(
             accountSettingsStore: settings,
@@ -45,6 +47,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            pollingPresetStore: pollingPreset,
             eraseWeatherGridCache: { @MainActor in weatherGridCacheEraseCount += 1 }
         )
 
@@ -57,6 +60,8 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
         XCTAssertEqual(replaced, ["account"])
         XCTAssertNil(settings.load(for: "account"))
         XCTAssertNil(adapter.load())
+        XCTAssertEqual(pollingPreset.load(), .balanced)
+        XCTAssertNil(defaults.object(forKey: "deviceConnection.obdPollingPreset"))
         XCTAssertTrue(cloud.values.isEmpty)
         XCTAssertEqual(weatherGridCacheEraseCount, 1)
     }
@@ -85,6 +90,7 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
             automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
             routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
             vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            pollingPresetStore: UserDefaultsOBDPollingPresetStore(defaults: defaults),
             eraseWeatherGridCache: { @MainActor in weatherGridCacheEraseCount += 1 }
         )
         let known = [VehicleID(), VehicleID()]
@@ -93,6 +99,42 @@ final class ProjectZD8AccountDataEraserTests: XCTestCase {
 
         XCTAssertEqual(capabilities.deletedVehicleIDs, known)
         XCTAssertEqual(weatherGridCacheEraseCount, 1)
+    }
+
+    /// 注入した `pollingPresetStore` の `remove()` が `eraseDeviceLocalPreferences` と `eraseAllData` の双方で呼ばれることを検証します。
+    ///
+    /// 責務: 端末ローカル設定消去および全データ消去が `pollingPresetStore.remove()` へ委譲されることを確認します。
+    func testEraseLocalPreferencesAndAllDataCallPollingPresetStoreRemove() async throws {
+        let suiteName = "ProjectZD8AccountDataEraserTests.pollingPreset.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let pollingPresetSpy = OBDPollingPresetPreferencePortFake(initial: .fast)
+        let eraser = ProjectZD8AccountDataEraser(
+            accountSettingsStore: UbiquitousKeyValueStoreAccountSettingsStore(
+                defaults: defaults,
+                ubiquitousStore: AccountDataErasureUbiquitousStoreFake(),
+                notificationCenter: NotificationCenter()
+            ),
+            defaultAdapterStore: UserDefaultsDefaultAdapterPreferenceStore(defaults: defaults),
+            connectionSessionStorage: AccountConnectionSessionErasureRepositoryFake(),
+            vehicleDataEraser: AccountVehicleDataErasurePortFake(localIDs: []),
+            vehiclePIDCapabilityEraser: AccountVehiclePIDCapabilityErasureRepositoryFake(),
+            maintenanceRecordRepository: AccountMaintenanceRecordRepositoryFake(),
+            automaticRecordingStore: UserDefaultsAutomaticRecordingPreferenceStore(defaults: defaults),
+            automaticRecordingPromptStore: UserDefaultsAutomaticRecordingChoicePromptCompletionStore(defaults: defaults),
+            routeRecordingStore: UserDefaultsRouteRecordingPreferenceStore(defaults: defaults),
+            vehicleOffDelayStore: UserDefaultsVehicleOffDetectionDelayStore(defaults: defaults),
+            pollingPresetStore: pollingPresetSpy
+        )
+
+        eraser.eraseDeviceLocalPreferences()
+        XCTAssertEqual(pollingPresetSpy.removeCount, 1)
+        XCTAssertEqual(pollingPresetSpy.load(), .balanced)
+
+        pollingPresetSpy.save(.comprehensive)
+        try await eraser.eraseAllData(for: "account", knownVehicleIDs: [])
+        XCTAssertEqual(pollingPresetSpy.removeCount, 2)
+        XCTAssertEqual(pollingPresetSpy.load(), .balanced)
     }
 }
 

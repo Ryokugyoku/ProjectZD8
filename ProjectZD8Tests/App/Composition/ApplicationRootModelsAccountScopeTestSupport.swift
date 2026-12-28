@@ -25,6 +25,8 @@ final class RootScopeHarness {
     let roadRegulationHarness: RoadRegulationSettingsModelHarness
     let delayPort: VehicleOffDetectionDelayPreferencePortFake
     let vehicleOffDelay: VehicleOffDetectionDelayModel
+    let pollingPresetPort: AccountScopePollingPresetPortStub
+    let pollingPreset: OBDPollingPresetModel
     private let uploadBox = UploadSessionSpy()
     var platformEvents: [String] = []
     var telemetryPhaseAtPlatformDetach: LiveTelemetryState.Phase?
@@ -38,7 +40,8 @@ final class RootScopeHarness {
         storedAccountSettings: [String: AccountSettings],
         vehicles: [VehicleProfile],
         maintenanceRecords: [MaintenanceRecord],
-        initialVehicleOffDelay: VehicleOffDetectionDelay
+        initialVehicleOffDelay: VehicleOffDetectionDelay,
+        initialPollingPreset: OBDPollingPreset = .standard
     ) throws {
         accountSettingsStore = RootAccountSettingsStoreFake(savedSettings: storedAccountSettings)
         if let account = initialAuthState.session?.userIdentifier ?? storedAccountSettings.keys.first {
@@ -48,6 +51,10 @@ final class RootScopeHarness {
         delayPort = VehicleOffDetectionDelayPreferencePortFake(initial: initialVehicleOffDelay)
         vehicleOffDelay = VehicleOffDetectionDelayModel(
             preference: VehicleOffDetectionDelayPreferenceUseCase(preferencePort: delayPort)
+        )
+        pollingPresetPort = AccountScopePollingPresetPortStub(initial: initialPollingPreset)
+        pollingPreset = OBDPollingPresetModel(
+            preference: OBDPollingPresetPreferenceUseCase(preferencePort: pollingPresetPort)
         )
         let dataEraser = AuthenticationModelAccountDataEraserFake()
         authentication = Self.makeAuthentication(
@@ -284,5 +291,41 @@ final class CountingMaintenanceRemoteFake: MaintenanceRemoteStore {
     /// 責務: メモリ上の保持記録を更新します。
     func saveCatalog(_ records: [MaintenanceRecord], expectedChangeTag _: String?, for _: String) async throws {
         storedRecords = records
+    }
+}
+
+/// アカウントスコープ結合テスト用のポーリングプリセット保存ポート最小スタブです。
+nonisolated final class AccountScopePollingPresetPortStub: OBDPollingPresetPreferencePort, @unchecked Sendable {
+    /// 保存値を保護するロックです。
+    private let lock = NSLock()
+    /// 現在の保存値です。
+    private var stored: OBDPollingPreset
+
+    /// 初期値を指定して生成します。
+    ///
+    /// 責務: 指定した初期プリセットを保持するスタブを構築します。
+    init(initial: OBDPollingPreset = .standard) {
+        stored = initial
+    }
+
+    /// 現在のプリセットを読み込みます。
+    ///
+    /// 責務: 保持中のプリセットを返します。
+    func load() -> OBDPollingPreset {
+        lock.withLock { stored }
+    }
+
+    /// プリセットを保存します。
+    ///
+    /// 責務: 保持中のプリセットを置き換えます。
+    func save(_ preset: OBDPollingPreset) {
+        lock.withLock { stored = preset }
+    }
+
+    /// 保存済みプリセットを削除し既定値へ戻します。
+    ///
+    /// 責務: 保持中のプリセットを `.standard` へ戻します。
+    func remove() {
+        lock.withLock { stored = .standard }
     }
 }

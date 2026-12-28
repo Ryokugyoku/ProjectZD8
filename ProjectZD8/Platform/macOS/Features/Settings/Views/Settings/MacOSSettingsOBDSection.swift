@@ -28,19 +28,26 @@ struct MacOSSettingsOBDSection: View {
     /// 「エンジン停止とみなす時間」区画の表示内容です。
     let vehicleOffSection: VehicleOffDetectionSettingsSection
 
+    /// 「OBD ポーリングプリセット」区画の表示内容です。
+    let pollingPresetSection: OBDPollingPresetSettingsSection
+
     /// アダプタースロットの選択が求められたことを通知するクロージャです。
     let requestAdapterSelection: (AdapterConnectionRole) -> Void
 
     /// エンジン停止判定時間の選択を通知するクロージャです。
     let selectVehicleOffDelay: (VehicleOffDetectionDelay) -> Void
 
-    /// 「OBD 接続と記録」セクションのアダプター選択行とエンジン停止判定行を提供します。
+    /// OBD ポーリングプリセットの選択を通知するクロージャです。
+    let selectPollingPreset: (OBDPollingPreset) -> Void
+
+    /// 「OBD 接続と記録」セクションのアダプター選択行、エンジン停止判定行、およびポーリングプリセット行を提供します。
     ///
-    /// 責務: プライマリー／セカンダリーアダプター行とエンジン停止判定を `.grouped` フォームセクションとして描画します。
+    /// 責務: プライマリー／セカンダリーアダプター行、エンジン停止判定、およびポーリングプリセットを `.grouped` フォームセクションとして描画します。
     var body: some View {
         Section {
             adapterRows
             vehicleOffRow
+            pollingPresetRow
         } header: {
             Text("settings.section.obd")
         }
@@ -90,6 +97,43 @@ struct MacOSSettingsOBDSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-settings-vehicle-off")
+    }
+
+    /// OBD ポーリングプリセットの選択行です。
+    private var pollingPresetRow: some View {
+        VStack(alignment: .leading, spacing: DesignSpacingTokens.sm) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(LocalizedStringKey(OBDPollingPresetSettingsSection.titleKey))
+                    .font(DesignTypographyTokens.body)
+                    .foregroundStyle(DesignColorTokens.textPrimary)
+                Text(LocalizedStringKey(OBDPollingPresetSettingsSection.descriptionKey))
+                    .font(DesignTypographyTokens.caption)
+                    .foregroundStyle(DesignColorTokens.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Picker(
+                LocalizedStringKey(OBDPollingPresetSettingsSection.titleKey),
+                selection: Binding(
+                    get: { pollingPresetSection.selectedPreset },
+                    set: { selectPollingPreset($0) }
+                )
+            ) {
+                ForEach(pollingPresetSection.presets) { preset in
+                    Text(LocalizedStringKey(OBDPollingPresetSettingsSection.titleKey(for: preset))).tag(preset)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("macos-settings-polling-preset-picker")
+
+            Text(LocalizedStringKey(OBDPollingPresetSettingsSection.summaryKey(for: pollingPresetSection.selectedPreset)))
+                .font(DesignTypographyTokens.caption)
+                .foregroundStyle(DesignColorTokens.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("macos-settings-polling-preset")
     }
 
     /// 1件のアダプタースロット行を生成します。

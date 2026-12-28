@@ -250,14 +250,17 @@ struct IOSApplicationRoot {
     /// 責務: 共通モデルとiOS固有モデル群へのアカウント配布・解除・リセットを1本の `AccountScopeDriver` へ統合します。
     /// - Parameters:
     ///   - vehicleOffDelay: エンジン停止判定時間モデル。
+    ///   - pollingPreset: OBD ポーリングプリセット設定モデル。
     ///   - settingsModel: iOS設定プレゼンテーションモデル。
     /// - Returns: `launch()` 未呼出しのアカウントスコープドライバー。
     func makeAccountScopeDriver(
         vehicleOffDelay: VehicleOffDetectionDelayModel,
+        pollingPreset: OBDPollingPresetModel,
         settingsModel: IOSSettingsPresentationModel
     ) -> AccountScopeDriver {
         let targets = models.makeAccountScopeTargets(
             vehicleOffDelay: vehicleOffDelay,
+            pollingPreset: pollingPreset,
             resetPlatformSettings: { settingsModel.resetForSignOut() },
             platformActivate: { userIdentifier in
                 automaticRecording.send(.signInStateChanged(isSignedIn: true))

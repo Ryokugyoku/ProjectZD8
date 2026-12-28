@@ -52,6 +52,12 @@ struct IOSSettingsView: View {
     /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
     let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
+    /// OBD ポーリングプリセットの区画に表示する内容です。
+    let pollingPresetSection: OBDPollingPresetSettingsSection
+
+    /// OBD ポーリングプリセットの操作を設定モデルへ通知するクロージャです。
+    let sendPollingPresetAction: (OBDPollingPresetAction) -> Void
+
     /// アカウント削除の型付き操作をAuthenticationへ通知します。
     let sendAuthenticationAction: (AuthenticationAction) -> Void
 
@@ -132,10 +138,12 @@ struct IOSSettingsView: View {
                 automaticRecordingSection: automaticRecordingSection,
                 routeRecordingSection: routeRecordingSection,
                 vehicleOffSection: vehicleOffSection,
+                pollingPresetSection: pollingPresetSection,
                 requestAdapterSelection: { send(.adapterSelectionRequested($0)) },
                 selectAutomaticRecording: { sendAutomaticRecordingAction(.settingsChoiceSelected($0)) },
                 toggleRouteRecording: { sendRouteRecordingAction(.toggled(isEnabled: $0)) },
-                selectVehicleOffDelay: { sendVehicleOffAction(.delaySelected($0)) }
+                selectVehicleOffDelay: { sendVehicleOffAction(.delaySelected($0)) },
+                selectPollingPreset: { sendPollingPresetAction(.presetSelected($0)) }
             )
 
             IOSSettingsSyncSection(

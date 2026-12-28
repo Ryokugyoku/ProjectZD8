@@ -106,6 +106,12 @@ struct MacOSDestinationView: View {
     /// 「エンジン停止とみなす時間」の操作を設定モデルへ通知するクロージャです。
     let sendVehicleOffAction: (VehicleOffDetectionDelayAction) -> Void
 
+    /// 設定画面の「OBD ポーリングプリセット」区画に表示する内容です。
+    let pollingPresetSection: OBDPollingPresetSettingsSection
+
+    /// 「OBD ポーリングプリセット」の操作を設定モデルへ通知するクロージャです。
+    let sendPollingPresetAction: (OBDPollingPresetAction) -> Void
+
     /// サイドバーの車両セレクターと共有している現在の選択車両 ID です。
     let selectedVehicleID: VehicleID?
 
@@ -209,6 +215,8 @@ struct MacOSDestinationView: View {
             sendAccountSettingsAction: sendAccountSettingsAction,
             vehicleOffSection: vehicleOffSection,
             sendVehicleOffAction: sendVehicleOffAction,
+            pollingPresetSection: pollingPresetSection,
+            sendPollingPresetAction: sendPollingPresetAction,
             sendAuthenticationAction: sendAuthenticationAction,
             roadRegulationState: roadRegulationSettingsState,
             sendRoadRegulationAction: sendRoadRegulationSettingsAction
