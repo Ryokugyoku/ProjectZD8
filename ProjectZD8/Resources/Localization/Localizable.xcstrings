@@ -114,6 +114,50 @@
         }
       }
     },
+    "automatic_recording.prompt.recording_mode_section" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording Start on Detection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio de grabación al detectar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両検知時の記録開始"
+          }
+        }
+      }
+    },
+    "automatic_recording.prompt.route_section" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Driving Route (Optional)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruta de conducción (opcional)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "走行ルート（オプション）"
+          }
+        }
+      }
+    },
     "automatic_recording.prompt.title" : {
       "localizations" : {
         "en" : {

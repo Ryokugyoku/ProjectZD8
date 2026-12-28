@@ -41,5 +41,23 @@ enum IOSAutomaticRecordingChoiceMetrics {
     static let optionTextSpacing: CGFloat = DesignSpacingTokens.xs
     /// 選択肢ボタンの矢印の前に空ける最小の幅です。
     static let optionSpacerMinLength: CGFloat = DesignSpacingTokens.xs
+    /// セクション見出しと配下カード群の間隔です。
+    static let sectionHeaderSpacing: CGFloat = DesignSpacingTokens.sm
+    /// GPS 走行ルート設定カード内側の余白です。
+    static let routeCardPadding: CGFloat = DesignSpacingTokens.lg
+    /// GPS 走行ルート設定カードの角丸半径です。
+    static let routeCardCornerRadius: CGFloat = DesignRadiusTokens.lg
+    /// GPS 走行ルート設定カード内の要素間隔です。
+    static let routeCardSpacing: CGFloat = DesignSpacingTokens.md
+    /// GPS 走行ルートアイコンバッジの一辺です。
+    static let routeIconSize: CGFloat = 32
+    /// GPS 走行ルートアイコンバッジの角丸半径です。
+    static let routeIconCornerRadius: CGFloat = DesignRadiusTokens.standard
+    /// GPS 走行ルートアイコンのフォントサイズです。
+    static let routeIconFontSize: CGFloat = 15
+    /// GPS 走行ルートアイコン背景の不透明度です。
+    static let routeIconFillOpacity: Double = 0.12
+    /// GPS 走行ルートカードのタイトルと説明の間隔です。
+    static let routeTextSpacing: CGFloat = DesignSpacingTokens.xs
 }
 #endif

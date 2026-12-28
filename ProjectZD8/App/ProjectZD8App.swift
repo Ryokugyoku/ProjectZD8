@@ -200,7 +200,8 @@ struct ProjectZD8App: App {
             ),
             iosAdapters: .init(
                 settings: settingsModel,
-                adapterLinkSupervision: root.adapterLinkSupervision
+                adapterLinkSupervision: root.adapterLinkSupervision,
+                automaticRecording: root.automaticRecording
             )
         )
         models.sessionLocationRecording.launch()

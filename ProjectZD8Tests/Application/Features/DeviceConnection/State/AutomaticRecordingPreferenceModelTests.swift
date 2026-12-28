@@ -11,28 +11,39 @@ final class AutomaticRecordingPreferenceModelTests: XCTestCase {
 
     /// fake を指定の保存値で用意してモデルを生成します。
     ///
-    /// 責務: 自動記録設定と表示済みフラグの初期値から、テスト対象のモデルを組み立てます。
+    /// 責務: 自動記録設定・表示済みフラグ・プライマリーアダプター有無から、テスト対象のモデルを組み立てます。
     /// - Parameters:
     ///   - isEnabled: 自動記録設定の初期値。
     ///   - isCompleted: 表示済みフラグの初期値。
+    ///   - hasPrimaryAdapter: プライマリーアダプター設定有無を返すクロージャ。
     /// - Returns: fake の保存境界につながったモデル。
-    private func makeModel(isEnabled: Bool = false, isCompleted: Bool = false) -> AutomaticRecordingPreferenceModel {
+    private func makeModel(
+        isEnabled: Bool = false,
+        isCompleted: Bool = false,
+        hasPrimaryAdapter: @escaping @MainActor () -> Bool = { false }
+    ) -> AutomaticRecordingPreferenceModel {
         preference = AutomaticRecordingPreferenceFake(isEnabled: isEnabled)
         completion = AutomaticRecordingChoicePromptCompletionFake(isCompleted: isCompleted)
         return AutomaticRecordingPreferenceModel(
             preference: AutomaticRecordingPreferenceUseCase(preferencePort: preference),
-            promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase(completionPort: completion)
+            promptCompletion: AutomaticRecordingChoicePromptCompletionUseCase(completionPort: completion),
+            hasPrimaryAdapter: hasPrimaryAdapter
         )
     }
 
-    /// 起動時は保存済みの自動記録設定を選択中として表示し、未サインインなので選択画面は出しません。
+    /// 起動時は保存値とプライマリーアダプター有無を読み込み、未サインインなので選択画面は出しません。
     ///
-    /// 責務: オン・オフ両方の保存値が初期状態の選択中へ反映され、未表示でも表示条件が偽であることを確認します。
-    func testInitialStateReflectsSavedPreferenceAndIsSignedOut() {
-        XCTAssertEqual(makeModel(isEnabled: true).state.settingsSection.selectedChoice, .startAutomatically)
-        let model = makeModel(isEnabled: false, isCompleted: false)
-        XCTAssertEqual(model.state.settingsSection.selectedChoice, .startFromNotification)
-        XCTAssertFalse(model.state.isChoicePromptPresented)
+    /// 責務: 保存値と `hasPrimaryAdapter` の初期注入値(true/false)が状態へ反映され、未サインイン時は非表示であることを確認します。
+    func testInitialStateReflectsSavedPreferenceAndPrimaryAdapter() {
+        let withPrimary = makeModel(isEnabled: true, isCompleted: false) { true }
+        XCTAssertEqual(withPrimary.state.settingsSection.selectedChoice, .startAutomatically)
+        XCTAssertTrue(withPrimary.state.hasPrimaryAdapter)
+        XCTAssertFalse(withPrimary.state.isChoicePromptPresented)
+
+        let withoutPrimary = makeModel(isEnabled: false, isCompleted: false)
+        XCTAssertEqual(withoutPrimary.state.settingsSection.selectedChoice, .startFromNotification)
+        XCTAssertFalse(withoutPrimary.state.hasPrimaryAdapter)
+        XCTAssertFalse(withoutPrimary.state.isChoicePromptPresented)
     }
 
     /// 設定画面で「自動で開始」を選ぶとオンが保存され、選択中が切り替わります。
@@ -101,20 +112,46 @@ final class AutomaticRecordingPreferenceModelTests: XCTestCase {
         XCTAssertEqual(completion.markCount, 0)
     }
 
-    /// 保存先が外部で削除された後に `.reloadPreference` を送るとメモリ上の自動記録設定と表示済みフラグが初期値へ戻ることを検証します。
+    /// `.primaryAdapterAvailabilityChanged` は状態だけを更新し、保存先へ書き込みません。
     ///
-    /// 責務: `remove()` 後の再読込で `isAutomaticRecordingEnabled` と `isChoicePromptCompleted` が `false` に同期されることを確認します。
-    func testReloadPreferenceReflectsRemovedStoreValues() {
-        let model = makeModel(isEnabled: true, isCompleted: true)
+    /// 責務: `hasPrimaryAdapter` の `true` / `false` 切替と、自動記録設定・表示済みフラグへの非干渉を確認します。
+    func testPrimaryAdapterAvailabilityChangedUpdatesStateWithoutWritingPreferences() {
+        let model = makeModel(isEnabled: false, isCompleted: false)
+        XCTAssertFalse(model.state.hasPrimaryAdapter)
+
+        model.send(.primaryAdapterAvailabilityChanged(hasPrimaryAdapter: true))
+        XCTAssertTrue(model.state.hasPrimaryAdapter)
+        XCTAssertTrue(preference.savedValues.isEmpty)
+        XCTAssertEqual(completion.markCount, 0)
+
+        model.send(.primaryAdapterAvailabilityChanged(hasPrimaryAdapter: false))
+        XCTAssertFalse(model.state.hasPrimaryAdapter)
+        XCTAssertTrue(preference.savedValues.isEmpty)
+        XCTAssertEqual(completion.markCount, 0)
+    }
+
+    /// アカウント消去などで保存先が初期化された後に `.reloadPreference` を送ると3点すべてが同時に再読込されることを検証します。
+    ///
+    /// 責務: `isAutomaticRecordingEnabled`・`isChoicePromptCompleted`・`hasPrimaryAdapter` の3点が保存先削除と同期して同時に戻ることを確認します。
+    func testReloadPreferenceReflectsRemovedStoreValuesAndPrimaryAdapter() {
+        var adapterAvailable = true
+        let model = makeModel(isEnabled: true, isCompleted: true) { adapterAvailable }
         XCTAssertTrue(model.state.isAutomaticRecordingEnabled)
         XCTAssertTrue(model.state.isChoicePromptCompleted)
+        XCTAssertTrue(model.state.hasPrimaryAdapter)
 
         preference.remove()
         completion.remove()
+        adapterAvailable = false
         model.send(.reloadPreference)
 
         XCTAssertFalse(model.state.isAutomaticRecordingEnabled)
         XCTAssertEqual(model.state.settingsSection.selectedChoice, .startFromNotification)
         XCTAssertFalse(model.state.isChoicePromptCompleted)
+        XCTAssertFalse(model.state.hasPrimaryAdapter)
+
+        adapterAvailable = true
+        model.send(.reloadPreference)
+        XCTAssertTrue(model.state.hasPrimaryAdapter)
     }
 }

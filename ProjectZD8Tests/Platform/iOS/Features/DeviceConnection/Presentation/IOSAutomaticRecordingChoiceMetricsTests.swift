@@ -77,5 +77,48 @@ final class IOSAutomaticRecordingChoiceMetricsTests: XCTestCase {
         XCTAssertGreaterThan(IOSAutomaticRecordingChoiceMetrics.optionIconFillOpacity, 0)
         XCTAssertLessThanOrEqual(IOSAutomaticRecordingChoiceMetrics.optionIconFillOpacity, 0.3)
     }
+
+    /// 新設したセクション見出しと GPS 走行ルートカードの各メトリクスがトークン整合・正値・操作領域基準を満たすことを検証します。
+    ///
+    /// 責務: `sectionHeaderSpacing` と `route*` 定数の DesignSystem トークン一致、親子間隔階層、アイコン比率および最小領域を確認します。
+    func testRouteCardAndSectionHeaderMetricsAlignWithDesignTokens() {
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.sectionHeaderSpacing, DesignSpacingTokens.sm)
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.routeCardPadding, DesignSpacingTokens.lg)
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.routeCardCornerRadius, DesignRadiusTokens.lg)
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.routeCardSpacing, DesignSpacingTokens.md)
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.routeTextSpacing, DesignSpacingTokens.xs)
+        XCTAssertEqual(IOSAutomaticRecordingChoiceMetrics.routeIconCornerRadius, DesignRadiusTokens.standard)
+
+        XCTAssertGreaterThan(IOSAutomaticRecordingChoiceMetrics.sectionHeaderSpacing, 0)
+        XCTAssertGreaterThan(
+            IOSAutomaticRecordingChoiceMetrics.sectionSpacing,
+            IOSAutomaticRecordingChoiceMetrics.sectionHeaderSpacing
+        )
+        XCTAssertGreaterThanOrEqual(
+            IOSAutomaticRecordingChoiceMetrics.routeCardPadding,
+            IOSAutomaticRecordingChoiceMetrics.routeCardSpacing
+        )
+        XCTAssertGreaterThan(
+            IOSAutomaticRecordingChoiceMetrics.routeCardSpacing,
+            IOSAutomaticRecordingChoiceMetrics.routeTextSpacing
+        )
+
+        XCTAssertGreaterThan(IOSAutomaticRecordingChoiceMetrics.routeIconSize, 0)
+        XCTAssertGreaterThan(IOSAutomaticRecordingChoiceMetrics.routeIconFontSize, 0)
+        XCTAssertLessThan(
+            IOSAutomaticRecordingChoiceMetrics.routeIconFontSize,
+            IOSAutomaticRecordingChoiceMetrics.routeIconSize
+        )
+        XCTAssertLessThanOrEqual(
+            IOSAutomaticRecordingChoiceMetrics.routeIconCornerRadius,
+            IOSAutomaticRecordingChoiceMetrics.routeIconSize / 2
+        )
+        XCTAssertGreaterThan(IOSAutomaticRecordingChoiceMetrics.routeIconFillOpacity, 0)
+        XCTAssertLessThanOrEqual(IOSAutomaticRecordingChoiceMetrics.routeIconFillOpacity, 0.3)
+
+        let minimumRouteCardHeight =
+            IOSAutomaticRecordingChoiceMetrics.routeCardPadding * 2 + IOSAutomaticRecordingChoiceMetrics.routeIconSize
+        XCTAssertGreaterThanOrEqual(minimumRouteCardHeight, 44)
+    }
 }
 #endif

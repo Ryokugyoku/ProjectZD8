@@ -65,6 +65,21 @@ final class ApplicationModelObservationDriver {
         let settings: IOSSettingsPresentationModel
         /// 常駐Bluetoothリンク監視ドライバーです。
         let adapterLinkSupervision: IOSAdapterLinkSupervisionDriver
+        /// 自動記録設定と記録開始方法の選択画面のモデルです。
+        let automaticRecording: AutomaticRecordingPreferenceModel?
+
+        /// iOS 固有の既定アダプター観測対象を初期化します。
+        ///
+        /// 責務: 既存テスト互換のデフォルト引数付きで設定・常駐リンク・自動記録モデルを結び付けます。
+        init(
+            settings: IOSSettingsPresentationModel,
+            adapterLinkSupervision: IOSAdapterLinkSupervisionDriver,
+            automaticRecording: AutomaticRecordingPreferenceModel? = nil
+        ) {
+            self.settings = settings
+            self.adapterLinkSupervision = adapterLinkSupervision
+            self.automaticRecording = automaticRecording
+        }
     }
     #endif
 
@@ -152,6 +167,7 @@ final class ApplicationModelObservationDriver {
         #if os(iOS)
         if let iosAdapters {
             lastDefaultAdapterPreference = iosAdapters.settings.state.defaultAdapterPreference
+            syncPrimaryAdapterAvailability(for: lastDefaultAdapterPreference, using: iosAdapters)
             observeDefaultAdapterPreference()
             lastAdapterLinkState = iosAdapters.adapterLinkSupervision.currentLinkState
             synchronizeResidentAdapterIfSupported(using: iosAdapters)
@@ -245,9 +261,9 @@ final class ApplicationModelObservationDriver {
     }
 
     #if os(iOS)
-    /// 既定アダプター設定の次の変化を観測し、差分がある場合のみ常駐リンク監視へ伝えます。
+    /// 既定アダプター設定の次の変化を観測し、差分がある場合のみ常駐リンク監視と自動記録モデルへ伝えます。
     ///
-    /// 責務: iOS 設定画面または設定変更による既定アダプター更新を、`Equatable` 差分チェック付きで監視ドライバーへ伝えます。
+    /// 責務: iOS 設定画面または設定変更による既定アダプター更新を、`Equatable` 差分チェック付きで監視ドライバーと自動記録設定へ伝えます。
     private func observeDefaultAdapterPreference() {
         guard let iosAdapters else { return }
         let current = withObservationTracking {
@@ -257,8 +273,25 @@ final class ApplicationModelObservationDriver {
         }
         guard current != lastDefaultAdapterPreference else { return }
         lastDefaultAdapterPreference = current
+        syncPrimaryAdapterAvailability(for: current, using: iosAdapters)
         iosAdapters.adapterLinkSupervision.defaultAdapterPreferenceDidChange()
         synchronizeResidentAdapterIfSupported(using: iosAdapters)
+    }
+
+    /// 既定アダプター設定から非デモのプライマリーアダプター有無を算出し、自動記録設定モデルへ通知します。
+    ///
+    /// 責務: デモアダプターを除外したプライマリーアダプター設定有無を自動記録の選択画面提示判定へ同期します。
+    /// - Parameters:
+    ///   - preference: 現在の既定アダプター設定。未設定時は `nil`。
+    ///   - iosAdapters: 通知先となる自動記録設定モデルを含む iOS 固有ターゲット。
+    private func syncPrimaryAdapterAvailability(
+        for preference: DefaultAdapterPreference?,
+        using iosAdapters: IOSAdapterTargets
+    ) {
+        let hasPrimaryAdapter = preference.map { !$0.isDemoAdapter } ?? false
+        iosAdapters.automaticRecording?.send(
+            .primaryAdapterAvailabilityChanged(hasPrimaryAdapter: hasPrimaryAdapter)
+        )
     }
 
     /// 常駐Bluetoothリンク状態の次の変化を観測し、常駐対応方式の非デモ設定時に設定モデルのプライマリー状態を即時同期します。
