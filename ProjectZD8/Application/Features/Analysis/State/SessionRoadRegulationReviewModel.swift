@@ -17,6 +17,8 @@ final class SessionRoadRegulationReviewModel {
 
     /// 照合の結果を返すポートです。
     @ObservationIgnored private let reviewPort: any SessionRoadRegulationReviewPort
+    /// 通過未取得・要更新県の一括取得を連携する狭いポートです。
+    @ObservationIgnored private let batchImportPort: (any SessionRoadRegulationBatchImportPort)?
     /// 結果から表示の内容を作る部品です。
     @ObservationIgnored private let contentBuilder: SessionRoadRegulationReviewContentBuilder
     /// 種類ごとの一覧を作る部品です。
@@ -33,37 +35,43 @@ final class SessionRoadRegulationReviewModel {
     @ObservationIgnored private var rows: [SessionRoadRegulationReviewRow] = []
     /// 実行中の照合です。
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// 一括取得スナップショットの購読タスクです。
+    @ObservationIgnored private var batchObservationTask: Task<Void, Never>?
     /// 照合の世代の番号です。
     @ObservationIgnored private var generation = 0
 
     /// ポートと純粋な部品を固定して生成します。
     ///
-    /// 責務: 照合のポートと、内容・一覧・重ね合わせを作る部品を保持し、`idle` から始めます。
+    /// 責務: 照合のポート、一括取得ポート、および内容・一覧・重ね合わせを作る部品を保持し、`idle` から始めます。
     /// - Parameters:
     ///   - reviewPort: 照合の結果を返すポート。
+    ///   - batchImportPort: 通過県の一括取得ポート(未接続時は `nil`)。
     ///   - contentBuilder: 結果から表示の内容を作る部品。
     ///   - sectionBuilder: 種類ごとの一覧を作る部品。
     ///   - overlayBuilder: 重ね合わせを作る部品。
     init(
         reviewPort: any SessionRoadRegulationReviewPort,
+        batchImportPort: (any SessionRoadRegulationBatchImportPort)? = nil,
         contentBuilder: SessionRoadRegulationReviewContentBuilder = .init(),
         sectionBuilder: SessionRoadRegulationReviewSectionBuilder = .init(),
         overlayBuilder: SessionRoadRegulationReviewOverlayBuilder = .init()
     ) {
         self.reviewPort = reviewPort
+        self.batchImportPort = batchImportPort
         self.contentBuilder = contentBuilder
         self.sectionBuilder = sectionBuilder
         self.overlayBuilder = overlayBuilder
     }
 
-    /// 実行中の照合を取り消します。
+    /// 実行中の照合および一括取得の購読を取り消します。
     deinit {
         task?.cancel()
+        batchObservationTask?.cancel()
     }
 
     /// 画面からの操作を受け取ります。
     ///
-    /// 責務: Action の種類ごとに、アカウント・準備の段階・絞り込み・行の選択・再試行・閉じる処理へ振り分けます。
+    /// 責務: Action の種類ごとに、一括取得・アカウント・準備の段階・絞り込み・行の選択・再試行・閉じる処理へ振り分けます。
     /// - Parameter action: 画面からの操作。
     func send(_ action: SessionRoadRegulationReviewAction) {
         switch action {
@@ -81,10 +89,73 @@ final class SessionRoadRegulationReviewModel {
         case .retryRequested:
             retryIfReady(onlyWhenFailed: true)
         case .sessionHidden(let sessionID):
-            if state.sessionID == sessionID { dismiss() }
+            if state.sessionID == sessionID { resetAll() }
         case .dismissed:
-            dismiss()
+            resetAll()
+        default:
+            handleBatchAction(action)
         }
+    }
+
+    /// 一括取得に関する操作を処理します。
+    ///
+    /// 責務: 一括取得開始・再試行・中止・結果閉じの各 Action を、状態ガード付きでポート呼び出しへ変換します。
+    /// - Parameter action: 画面からの操作。
+    private func handleBatchAction(_ action: SessionRoadRegulationReviewAction) {
+        switch action {
+        case .batchImportRequested:
+            guard state.canStartBatchImport else { return }
+            startBatchObservationIfNeeded()
+            batchImportPort?.startBatchImport(prefectures: state.prefectureAvailability.targetPrefectureCodes)
+        case .batchRetryRequested:
+            guard state.batchImport.canRetry else { return }
+            startBatchObservationIfNeeded()
+            batchImportPort?.retryRemainingBatchImport()
+        case .batchCancelRequested:
+            guard state.batchImport.isRunning else { return }
+            batchImportPort?.cancelBatchImport()
+        case .batchResultDismissed:
+            batchImportPort?.dismissBatchResult()
+        default:
+            break
+        }
+    }
+
+    /// 一括取得ポートの購読を開始します(未開始時のみ)。
+    ///
+    /// 責務: 一括取得ポートの現在スナップショットを即同期し、初回同期時に残留していた `.completed` を破棄した上で以降の変化ストリームを購読します。
+    private func startBatchObservationIfNeeded() {
+        guard batchObservationTask == nil, let batchImportPort else { return }
+        let ignoredStaleSnapshot = sanitizeCompletedBatchImport(from: batchImportPort.currentSnapshot)
+        let stream = batchImportPort.observeSnapshots()
+        batchObservationTask = Task { [weak self] in
+            var staleSnapshot = ignoredStaleSnapshot
+            for await snapshot in stream {
+                guard !Task.isCancelled, let self else { return }
+                let previousStale = staleSnapshot
+                staleSnapshot = nil
+                if previousStale == snapshot { continue }
+                self.state.batchImport = snapshot
+            }
+        }
+    }
+
+    /// 過去の一括取得完了（`.completed`）が残留していれば待機状態へ戻します。
+    ///
+    /// 責務: 初回同期時および別セッション切替時に過去の完了バナーと共有側の完了状態をクリアし、新セッションの案内表示を妨げないようにします。
+    /// - Parameter snapshot: 判定対象の一括取得スナップショット。
+    /// - Returns: 残留していた `.completed` を破棄した場合はその旧スナップショット、それ以外は `nil`。
+    @discardableResult
+    private func sanitizeCompletedBatchImport(
+        from snapshot: SessionRoadRegulationBatchImportSnapshot
+    ) -> SessionRoadRegulationBatchImportSnapshot? {
+        guard case .completed = snapshot.phase else {
+            state.batchImport = snapshot
+            return nil
+        }
+        state.batchImport = .idle
+        batchImportPort?.dismissBatchResult()
+        return snapshot
     }
 
     /// 実行中の照合(置き換わったものを含む)が終わるまで待ちます。テスト用です。
@@ -120,16 +191,19 @@ final class SessionRoadRegulationReviewModel {
     ///   - readiness: 準備の段階。
     ///   - sessionID: 表示中のセッション ID。
     private func receiveReadiness(_ readiness: SessionRoadRegulationReviewReadiness, for sessionID: ConnectionSessionID) {
+        startBatchObservationIfNeeded()
         if state.sessionID != sessionID {
             cancelEvaluation()
             evaluatedRawLog = nil
-            state = SessionRoadRegulationReviewState(sessionID: sessionID)
+            sanitizeCompletedBatchImport(from: state.batchImport)
+            state = SessionRoadRegulationReviewState(sessionID: sessionID, batchImport: state.batchImport)
         }
         lastReadiness = readiness
         guard case .ready(let rawLog) = readiness else {
             cancelEvaluation()
             evaluatedRawLog = nil
-            clearContent(status: Self.waitingStatus(for: readiness))
+            rows = []
+            state.clearForStatus(Self.waitingStatus(for: readiness))
             return
         }
         guard !isDuplicateEvaluation(of: rawLog) else {
@@ -166,7 +240,7 @@ final class SessionRoadRegulationReviewModel {
         state.sections = sectionBuilder.sections(for: rows, filter: filter)
         if let selectedRowID = state.selectedRowID, !sectionBuilder.isVisible(rowID: selectedRowID, in: state.sections) {
             state.selectedRowID = nil
-            rebuildOverlays()
+            state.overlays = overlayBuilder.overlays(for: rows, selectedRowID: nil)
         }
     }
 
@@ -179,7 +253,7 @@ final class SessionRoadRegulationReviewModel {
             return
         }
         state.selectedRowID = state.selectedRowID == rowID ? nil : rowID
-        rebuildOverlays()
+        state.overlays = overlayBuilder.overlays(for: rows, selectedRowID: state.selectedRowID)
     }
 
     /// 準備の段階が `ready` かつ表示中の時だけ、同じ入力で照合をやり直します。
@@ -196,18 +270,13 @@ final class SessionRoadRegulationReviewModel {
         beginEvaluation(sessionID: sessionID, rawLog: rawLog)
     }
 
-    /// カードを閉じます。
+    /// 照合と一括取得購読を取り消し、アカウント以外の内部の状態と表示をすべて捨てます。
     ///
-    /// 責務: 照合を取り消し、内部の状態と表示をすべて捨てて初期の状態に戻します(アカウントは保持します)。
-    private func dismiss() {
-        resetAll()
-    }
-
-    /// 照合を取り消し、アカウント以外の内部の状態と表示をすべて捨てます。
-    ///
-    /// 責務: 実行中の照合を取り消し、最後の段階・照合の入力・行を捨て、状態を初期値(重ね合わせも空)にします。
+    /// 責務: 実行中の照合と購読を取り消し、最後の段階・照合の入力・行を捨て、状態を初期値(重ね合わせも空)にします。
     private func resetAll() {
         cancelEvaluation()
+        batchObservationTask?.cancel()
+        batchObservationTask = nil
         lastReadiness = nil
         evaluatedRawLog = nil
         state = SessionRoadRegulationReviewState()
@@ -223,15 +292,6 @@ final class SessionRoadRegulationReviewModel {
         rows = []
     }
 
-    /// 表示の内容と選択と重ね合わせを捨て、段階を変えます。
-    ///
-    /// 責務: まとめ・一覧・注記・出典・選択・重ね合わせを空にし、指定の段階にします(セッションと絞り込みは保持します)。
-    /// - Parameter status: 新しい段階。
-    private func clearContent(status: SessionRoadRegulationReviewStatus) {
-        rows = []
-        state = SessionRoadRegulationReviewState(sessionID: state.sessionID, status: status, filter: state.filter)
-    }
-
     /// 照合を始めます。
     ///
     /// 責務: 前の照合を取り消し、入力を覚えて `evaluating` にし、内容と重ね合わせを空にして新しい世代の照合を起動します。
@@ -241,7 +301,8 @@ final class SessionRoadRegulationReviewModel {
     private func beginEvaluation(sessionID: ConnectionSessionID, rawLog: SessionRoadRegulationRawLogAvailability) {
         cancelEvaluation()
         evaluatedRawLog = rawLog
-        clearContent(status: .evaluating)
+        rows = []
+        state.clearForStatus(.evaluating)
         let generation = generation
         task = Task { [weak self] in
             await self?.performEvaluation(sessionID: sessionID, rawLog: rawLog, generation: generation)
@@ -250,8 +311,8 @@ final class SessionRoadRegulationReviewModel {
 
     /// 1回の照合を行い、世代が変わっていなければ結果を反映します。
     ///
-    /// 責務: ポートから結果を受け取り、取消は状態を変えずに戻り、それ以外の失敗は `failed` に、結果のない段階はその段階にし、
-    /// 照合できた時は内容を作って反映します。
+    /// 責務: ポートから照合結果と通過県状況を受け取り、取消は状態を変えずに戻り、それ以外の失敗は `failed` に、
+    /// 結果のない段階はその段階にし、照合できた時は内容と通過県状況を反映します。
     /// - Parameters:
     ///   - sessionID: 対象のセッション ID。
     ///   - rawLog: 照合の時点の Raw の状態。
@@ -262,9 +323,9 @@ final class SessionRoadRegulationReviewModel {
                 task = nil
             }
         }
-        let result: SessionRoadRegulationReviewResult
+        let response: SessionRoadRegulationReviewResult.WithPrefectures
         do {
-            result = try await reviewPort.review(sessionID: sessionID)
+            response = try await reviewPort.reviewWithPrefectures(sessionID: sessionID)
         } catch is CancellationError {
             return
         } catch {
@@ -276,13 +337,15 @@ final class SessionRoadRegulationReviewModel {
         guard self.generation == generation else {
             return
         }
-        switch result {
+        switch response.result {
         case .noTrack:
+            state.prefectureAvailability = .empty
             state.status = .noTrack
         case .noRegulationData:
+            state.prefectureAvailability = response.prefectureAvailability
             state.status = .noRegulationData
         case .reviewed(let review):
-            await buildContent(for: review, rawLog: rawLog, generation: generation)
+            await buildContent(for: review, rawLog: rawLog, availability: response.prefectureAvailability, generation: generation)
         }
     }
 
@@ -292,8 +355,14 @@ final class SessionRoadRegulationReviewModel {
     /// - Parameters:
     ///   - review: 照合の結果。
     ///   - rawLog: 照合の時点の Raw の状態。
+    ///   - availability: 通過都道府県の未取得・要更新状況。
     ///   - generation: この照合の世代。
-    private func buildContent(for review: SessionRoadRegulationReview, rawLog: SessionRoadRegulationRawLogAvailability, generation: Int) async {
+    private func buildContent(
+        for review: SessionRoadRegulationReview,
+        rawLog: SessionRoadRegulationRawLogAvailability,
+        availability: SessionRoadRegulationPrefectureAvailability,
+        generation: Int
+    ) async {
         let contentBuilder = contentBuilder
         let builder = Task.detached(priority: .userInitiated) { () -> SessionRoadRegulationReviewContent? in
             Task.isCancelled ? nil : contentBuilder.content(for: review, rawLog: rawLog)
@@ -302,29 +371,23 @@ final class SessionRoadRegulationReviewModel {
         guard let content, self.generation == generation else {
             return
         }
-        applyContent(content)
+        applyContent(content, availability: availability)
     }
 
     /// 作った内容を状態へ反映します。
     ///
-    /// 責務: 行を覚え、まとめ・注記・出典を入れ、今の絞り込みで一覧を作り、選択なしの重ね合わせを作って `loaded` にします。
-    /// - Parameter content: 結果から作った内容。
-    private func applyContent(_ content: SessionRoadRegulationReviewContent) {
+    /// 責務: 行を覚え、今の絞り込みで一覧と重ね合わせを作り、状態へ反映して `loaded` にします。
+    /// - Parameters:
+    ///   - content: 結果から作った内容。
+    ///   - availability: 通過都道府県の未取得・要更新状況。
+    private func applyContent(
+        _ content: SessionRoadRegulationReviewContent,
+        availability: SessionRoadRegulationPrefectureAvailability
+    ) {
         rows = content.rows
-        state.summaries = content.summaries
-        state.notices = content.notices
-        state.attribution = content.attribution
-        state.sections = sectionBuilder.sections(for: rows, filter: state.filter)
-        state.selectedRowID = nil
-        rebuildOverlays()
-        state.status = .loaded
-    }
-
-    /// 今の行と選択から重ね合わせを作り直します。
-    ///
-    /// 責務: 重ね合わせの部品に行と選択中の行の id を渡し、結果を状態へ入れます。
-    private func rebuildOverlays() {
-        state.overlays = overlayBuilder.overlays(for: rows, selectedRowID: state.selectedRowID)
+        let sections = sectionBuilder.sections(for: rows, filter: state.filter)
+        let overlays = overlayBuilder.overlays(for: rows, selectedRowID: nil)
+        state.applyLoadedContent(content, sections: sections, overlays: overlays, availability: availability)
     }
 
     /// 待ちの段階に対応する表示の段階を返します。

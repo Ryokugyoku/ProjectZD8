@@ -111,10 +111,12 @@ struct ApplicationRootModels {
         self.cancelDrivingEnvironmentWork = cancelDrivingEnvironmentWork
         self.cancelAnalysisWorkspaceWork = {
             resolvedAnalysisWorkspace.cancelAllWork()
+            sessionLogAnalysis.send(.dismissed)
             cancelAnalysisWorkspaceWork?()
         }
         self.waitForAnalysisWorkspaceDrain = {
             await resolvedAnalysisWorkspace.waitUntilIdle()
+            await sessionLogAnalysis.waitUntilIdle()
             if let waitForAnalysisWorkspaceDrain {
                 await waitForAnalysisWorkspaceDrain()
             }

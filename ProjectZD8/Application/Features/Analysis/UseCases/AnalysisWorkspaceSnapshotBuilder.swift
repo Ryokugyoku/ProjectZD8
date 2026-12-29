@@ -41,7 +41,7 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
             referenceDate: input.referenceDate,
             calendar: input.calendar
         )
-        let analyzedSessions = filtered.filter(\.hasLocalRawLogs)
+        let analyzedSessions = filtered.filter(\.hasAnalyzableData)
         let pendingEstimate = computePendingEstimate(from: input.orderedSessions)
 
         let oilResolution = OilThermalPresetResolver.resolve(
@@ -135,8 +135,8 @@ nonisolated enum AnalysisWorkspaceSnapshotBuilder {
     /// 責務: `BatchRawDownloadEstimate` と同じ基準で残件数・推定容量を最新化します。
     private static func computePendingEstimate(from sessions: [AnalysisCachedSession]) -> BatchRawDownloadEstimate {
         let removed = sessions
+            .filter { $0.session.rawLogSummary.localState == .removed && !$0.hasAnalyzableData }
             .map(\.session)
-            .filter { $0.rawLogSummary.localState == .removed }
             .sorted { lhs, rhs in
                 if lhs.startedAt != rhs.startedAt {
                     return lhs.startedAt > rhs.startedAt

@@ -158,18 +158,21 @@ extension ApplicationRootModels {
         let cancelDrivingEnvironment = cancelDrivingEnvironmentWork
         let cancelAnalysisWorkspace = cancelAnalysisWorkspaceWork
         let waitForAnalysisWorkspace = waitForAnalysisWorkspaceDrain
+        let logAnalysis = sessionLogAnalysis
         authentication.acquisitionDrain = AccountDeletionAcquisitionDrain(
             liveTelemetry: liveTelemetry,
             suspendAutomaticUpload: {
                 lifecycle.send(.automaticUploadChanged(false))
                 history.send(.automaticUploadChanged(false))
                 cancelAnalysisWorkspace()
+                logAnalysis.send(.dismissed)
                 coordinator.beginSuspension()
                 beginPlatformDrain()
             },
             drainBackgroundTransfers: {
                 await cancelDrivingEnvironment()
                 await waitForAnalysisWorkspace()
+                await logAnalysis.waitUntilIdle()
                 await waitForPlatformDrain()
                 await coordinator.suspendAndDrain()
             },

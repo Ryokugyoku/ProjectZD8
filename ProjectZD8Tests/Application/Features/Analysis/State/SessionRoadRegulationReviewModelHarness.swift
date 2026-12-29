@@ -28,20 +28,28 @@ final class SessionRoadRegulationReviewModelHarness {
 
     /// ポートの Fake です。
     let port = SessionRoadRegulationReviewPortFake()
+    /// 一括取得ポートの Fake です(`nil` 指定時は未接続)。
+    let batchImportPort: SessionRoadRegulationBatchImportPortFake?
     /// 既定のセッションです。
     let sessionID = ConnectionSessionID()
     /// 作った門です(`tearDown` で開けるため)。
     private var gates: [RoadRegulationTestGate] = []
     /// 検証対象のモデルです。
     private(set) lazy var model = SessionRoadRegulationReviewModel(
-        reviewPort: port, contentBuilder: Self.makeContentBuilder(), sectionBuilder: SessionRoadRegulationReviewSectionBuilder(),
+        reviewPort: port,
+        batchImportPort: batchImportPort,
+        contentBuilder: Self.makeContentBuilder(),
+        sectionBuilder: SessionRoadRegulationReviewSectionBuilder(),
         overlayBuilder: SessionRoadRegulationReviewOverlayBuilder(highlightPaddingSeconds: 0.5, localize: { Self.localize($0) })
     )
 
     /// 部品を作ります。
     ///
     /// 責務: Fake を空の状態で用意します(モデルは最初の参照で作ります)。
-    init() {}
+    /// - Parameter batchImportPort: 一括取得ポートの Fake(既定は `nil` で既存テストと互換)。
+    init(batchImportPort: SessionRoadRegulationBatchImportPortFake? = nil) {
+        self.batchImportPort = batchImportPort
+    }
 
     /// 現在の状態です。
     var state: SessionRoadRegulationReviewState {
@@ -71,18 +79,27 @@ final class SessionRoadRegulationReviewModelHarness {
     /// 責務: 次の呼び出しの振る舞いを、呼び出しの順に積みます。
     /// - Parameters:
     ///   - result: 返す結果。
+    ///   - prefectureAvailability: 併せて返す通過都道府県状況。
     ///   - held: 門で止めるか。
     ///   - ignoresCancellation: 取消に応じずに門の再開まで待つか。
     /// - Returns: 止める時はその門。
     @discardableResult
     func enqueue(
         _ result: Result<SessionRoadRegulationReviewResult, any Error>,
+        prefectureAvailability: SessionRoadRegulationPrefectureAvailability = .empty,
         held: Bool = false,
         ignoresCancellation: Bool = false
     ) -> RoadRegulationTestGate? {
         let gate = held ? RoadRegulationTestGate(isOpen: false) : nil
         if let gate { gates.append(gate) }
-        port.responses.append(.init(result: result, gate: gate, ignoresCancellation: ignoresCancellation))
+        port.responses.append(
+            .init(
+                result: result,
+                prefectureAvailability: prefectureAvailability,
+                gate: gate,
+                ignoresCancellation: ignoresCancellation
+            )
+        )
         return gate
     }
 

@@ -6,4 +6,10 @@ enum ConnectionHistoryAlertMessage: Equatable, Sendable {
     ///
     /// `ConnectionHistoryRawSummaryMessageFormatter` で文字列化します。
     case rawSummary(formatKey: String, recordCount: Int64, byteCount: Int64)
+    /// まとめて削除確認の書式付き文言です。
+    case batchDeletion(sessionCount: Int, recordCount: Int64, byteCount: Int64)
+    /// まとめて容量解放確認の書式付き文言です。
+    case batchRawRemoval(safeCount: Int, warningCount: Int, recordCount: Int64, byteCount: Int64)
+    /// まとめて正式データ扱い（停止確認）の書式付き文言です。
+    case batchStopReview(sessionCount: Int)
 }

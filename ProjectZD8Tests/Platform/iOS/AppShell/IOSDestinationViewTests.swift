@@ -9,7 +9,7 @@ import ZD8Domain
 final class IOSDestinationViewTests: XCTestCase {
     /// どのアラート条件も満たさない状態では、全種類分の `nil` 配列を返します。
     ///
-    /// 責務: 初期 `ConnectionHistoryState` に対して `connectionHistoryAlerts()` が固定長 6 の全 `nil` を返すことを確認します。
+    /// 責務: 初期 `ConnectionHistoryState` に対して `connectionHistoryAlerts()` が固定長 7 の全 `nil` を返すことを確認します。
     func testConnectionHistoryAlertsReturnsAllNilsWhenNoAlertStateIsActive() {
         let view = makeDestinationView(connectionHistoryState: ConnectionHistoryState())
 
@@ -19,9 +19,9 @@ final class IOSDestinationViewTests: XCTestCase {
         XCTAssertTrue(alerts.allSatisfy { $0 == nil })
     }
 
-    /// 6種類のアラート各条件を有効にした時、`ConnectionHistoryAlertKind.allCases` 順の該当位置だけ非 `nil` になります。
+    /// 7種類のアラート各条件を有効にした時、`ConnectionHistoryAlertKind.allCases` 順の該当位置だけ非 `nil` になります。
     ///
-    /// 責務: 6種それぞれのトリガ状態が対応位置に正しい `ConnectionHistoryAlert` を生成し、他位置を `nil` に保つことを確認します。
+    /// 責務: 7種それぞれのトリガ状態が対応位置に正しい `ConnectionHistoryAlert` を生成し、他位置を `nil` に保つことを確認します。
     func testConnectionHistoryAlertsPresentsEachAlertInAllCasesOrder() {
         let sessionID = ConnectionSessionID()
         let factory = ConnectionHistoryAlertFactory()
@@ -57,11 +57,25 @@ final class IOSDestinationViewTests: XCTestCase {
             byteCount: 256
         )
         state.uploadFailureSessionID = sessionID
+        var batchSession = ConnectionSession(
+            accountIdentifier: "account-a",
+            startedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        batchSession.endedAt = Date(timeIntervalSince1970: 1_300)
+        batchSession.endReason = .userDisconnected
+        state.batchOperation.confirmationPrompt = .delete(
+            sessions: [batchSession],
+            totalRecordCount: 4,
+            totalByteCount: 512
+        )
         let view = makeDestinationView(connectionHistoryState: state)
 
         let alerts = view.connectionHistoryAlerts()
 
-        XCTAssertEqual(alerts.map { $0?.kind }, [.rawRemovalConfirmation, nil, nil, nil, nil, .uploadFailure])
+        XCTAssertEqual(
+            alerts.map { $0?.kind },
+            [.rawRemovalConfirmation, nil, nil, nil, nil, .uploadFailure, .batchOperationConfirmation]
+        )
     }
 
     /// `.localized(key:)` 本文は対応する `LocalizedStringKey` を包んだ `Text` を返します。
@@ -120,6 +134,24 @@ final class IOSDestinationViewTests: XCTestCase {
         XCTAssertEqual(deletionWarningText, Text(expectedDeletionWarning))
     }
 
+    /// 一括確認用の本文3種が共通フォーマッタと同一のローカライズ整形 `Text` を返します。
+    ///
+    /// 責務: `connectionHistoryAlertMessage(_:)` の `.batchDeletion`・`.batchRawRemoval`・`.batchStopReview` 分岐を確認します。
+    func testConnectionHistoryAlertMessageBatchCasesFormatUsingSharedFormatter() {
+        let view = makeDestinationView()
+        let formatter = ConnectionHistoryRawSummaryMessageFormatter.localized(EnvironmentValues().locale)
+        let messages: [ConnectionHistoryAlertMessage] = [
+            .batchDeletion(sessionCount: 3, recordCount: 15, byteCount: 4_096),
+            .batchRawRemoval(safeCount: 2, warningCount: 0, recordCount: 10, byteCount: 2_048),
+            .batchRawRemoval(safeCount: 1, warningCount: 2, recordCount: 20, byteCount: 8_192),
+            .batchStopReview(sessionCount: 4)
+        ]
+
+        for message in messages {
+            XCTAssertEqual(view.connectionHistoryAlertMessage(message), Text(formatter.text(for: message)))
+        }
+    }
+
     /// テスト対象の `IOSDestinationView` を最小限の既定状態で生成します。
     ///
     /// 責務: 指定した `ConnectionHistoryState` を注入した `.history` 向け `IOSDestinationView` を構築します。
@@ -175,7 +207,7 @@ final class IOSDestinationViewTests: XCTestCase {
 
     /// 指定した種類のアラートだけを有効化した `ConnectionHistoryState` を生成します。
     ///
-    /// 責務: 6種類のアラートトリガを個別に有効化した検証用状態を返します。
+    /// 責務: 7種類のアラートトリガを個別に有効化した検証用状態を返します。
     /// - Parameters:
     ///   - kind: 有効化するアラートの種類。
     ///   - sessionID: 確認および失敗状態へ設定するセッション ID。
@@ -210,6 +242,14 @@ final class IOSDestinationViewTests: XCTestCase {
             state.stopReviewFailureKey = "history.stop_review.error"
         case .uploadFailure:
             state.uploadFailureSessionID = sessionID
+        case .batchOperationConfirmation:
+            var session = ConnectionSession(
+                accountIdentifier: "account-a",
+                startedAt: Date(timeIntervalSince1970: 1_000)
+            )
+            session.endedAt = Date(timeIntervalSince1970: 1_200)
+            session.endReason = .connectionLost
+            state.batchOperation.confirmationPrompt = .reviewStop(sessions: [session])
         }
         return state
     }

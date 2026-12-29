@@ -2,72 +2,15 @@ import Foundation
 @testable import ProjectZD8
 import ZD8Domain
 
-/// キャンセル可能な一時停止ゲートを汎用管理するテスト用ヘルパーです。
-@MainActor
-final class ConnectionHistoryQueuePauseBox<Key: Hashable & Sendable, Value: Sendable> {
-    /// 待機中の継続マップです。
-    private var continuations: [Key: CheckedContinuation<Value, any Error>] = [:]
-
-    /// 指定キーが停止待機中かどうかを返します。
-    ///
-    /// 責務: テスト側からの待機到達判定を提供します。
-    func isWaiting(for key: Key) -> Bool {
-        continuations[key] != nil
-    }
-
-    /// 指定キーで再開またはキャンセルされるまで待機します。
-    ///
-    /// 責務: 非同期処理を任意の境界で一時停止させ、タスクキャンセル時には即時離脱します。
-    func pause(for key: Key) async throws -> Value {
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Value, any Error>) in
-                enqueue(continuation, for: key)
-            }
-        } onCancel: {
-            Task { @MainActor [weak self] in
-                self?.cancel(for: key)
-            }
-        }
-    }
-
-    /// 待機継続を登録します。既にキャンセル済みなら即時終了します。
-    ///
-    /// 責務: 登録とキャンセル検査を同期的に実行します。
-    private func enqueue(_ continuation: CheckedContinuation<Value, any Error>, for key: Key) {
-        if Task.isCancelled {
-            continuation.resume(throwing: CancellationError())
-            return
-        }
-        continuations[key] = continuation
-    }
-
-    /// 指定キーの待機継続をキャンセルで再開します。
-    ///
-    /// 責務: `@MainActor` 上で安全に 1 回だけ継続を再開します。
-    private func cancel(for key: Key) {
-        continuations.removeValue(forKey: key)?.resume(throwing: CancellationError())
-    }
-
-    /// 指定キーの待機を成功値で再開します。
-    ///
-    /// 責務: 一時停止中の処理を正常完了へ進めます。
-    func resume(for key: Key, returning value: Value) {
-        continuations.removeValue(forKey: key)?.resume(returning: value)
-    }
-
-    /// 指定キーの待機をエラーで再開します。
-    ///
-    /// 責務: 一時停止中の処理へ任意の失敗を注入します。
-    func fail(for key: Key, error: any Error) {
-        continuations.removeValue(forKey: key)?.resume(throwing: error)
-    }
-}
-
 /// アップロード・削除・同期をセッション単位で一時停止・失敗させられる転送境界 Fake です。
 @MainActor
 final class ConnectionHistoryQueueTransferFake: ConnectionSessionTransferRepository {
     /// アップロード開始順に記録されたセッション識別子です。
     private(set) var uploadedSessionIDs: [ConnectionSessionID] = []
+    /// `deletedSessionIDs(for:)` が呼び出された累計回数です。
+    private(set) var fetchDeletedCallCount = 0
+    /// セッション ID ごとに `deleteSession` で投げるエラーです。
+    var deleteErrorsBySessionID: [ConnectionSessionID: any Error] = [:]
     /// 一時停止対象にするアップロード対象セッション一覧です。
     var pauseOnUploadSessionIDs: Set<ConnectionSessionID> = []
     /// 一時停止対象にする削除対象セッション一覧です。
@@ -129,18 +72,22 @@ final class ConnectionHistoryQueueTransferFake: ConnectionSessionTransferReposit
         for accountIdentifier: String
     ) async throws -> [(ConnectionSessionID, ConnectionSessionMacImportReceipt)] { [] }
 
-    /// 削除マーカー照会を実行し、設定時は停止ゲートで待機します。
+    /// 削除マーカー照会を実行し、呼び出し回数を記録した上で設定時は停止ゲートで待機します。
     ///
-    /// 責務: 同期タスクの停止点を提供します。
+    /// 責務: 同期タスクの停止点と同期呼出回数の観測を提供します。
     func deletedSessionIDs(for accountIdentifier: String) async throws -> Set<ConnectionSessionID> {
+        fetchDeletedCallCount += 1
         guard pauseOnFetchDeletedSessionIDs else { return [] }
         return try await fetchDeletedPauseBox.pause(for: 0)
     }
 
-    /// 全端末セッション削除を実行し、対象なら停止ゲートで待機します。
+    /// 全端末セッション削除を実行し、設定エラーの送出または停止ゲートでの待機を行います。
     ///
-    /// 責務: 削除処理の一時停止とキャンセル観測を可能にします。
+    /// 責務: 削除処理の失敗注入・一時停止・キャンセル観測を可能にします。
     func deleteSession(_ sessionID: ConnectionSessionID, for accountIdentifier: String) async throws {
+        if let error = deleteErrorsBySessionID[sessionID] {
+            throw error
+        }
         if pauseOnDeleteSessionIDs.contains(sessionID) {
             try await deletePauseBox.pause(for: sessionID)
         }
@@ -191,5 +138,19 @@ final class ConnectionHistoryQueueTransferFake: ConnectionSessionTransferReposit
     /// 責務: 停止していた削除処理へ失敗を注入します。
     func failPausedDelete(for sessionID: ConnectionSessionID, error: any Error) {
         deletePauseBox.fail(for: sessionID, error: error)
+    }
+
+    /// 削除マーカー照会が一時停止に到達するまで待ちます。
+    ///
+    /// 責務: 同期タスクの停止点を決定的に揃えます。
+    func waitUntilFetchDeletedPaused() async {
+        await LocationRecordingBoundedWaiter.waitUntil("削除マーカー照会一時停止") { fetchDeletedPauseBox.isWaiting(for: 0) }
+    }
+
+    /// 一時停止中の削除マーカー照会を指定結果で再開します。
+    ///
+    /// 責務: 停止していた同期タスクを完了へ進めます。
+    func resumePausedFetchDeleted(returning ids: Set<ConnectionSessionID> = []) {
+        fetchDeletedPauseBox.resume(for: 0, returning: ids)
     }
 }

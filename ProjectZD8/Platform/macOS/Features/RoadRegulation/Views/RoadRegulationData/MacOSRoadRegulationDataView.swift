@@ -29,8 +29,13 @@ struct MacOSRoadRegulationDataView: View {
             Form {
                 Section {
                     MacOSRoadRegulationDataCatalogHeader(
-                        content: RoadRegulationCatalogHeaderContent(status: state.catalogStatus),
-                        check: { send(.checkUpdatesRequested) }
+                        content: RoadRegulationCatalogHeaderContent(state: state),
+                        formatter: formatter,
+                        check: { send(.checkUpdatesRequested) },
+                        batchUpdate: { send(.batchUpdateRequested) },
+                        cancelBatch: { send(.cancelRequested) },
+                        retryBatch: { send(.batchRetryRequested) },
+                        dismissBatchResult: { send(.batchErrorDismissed) }
                     )
                 }
                 Section {

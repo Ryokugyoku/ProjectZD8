@@ -38,7 +38,7 @@ final class ConnectionHistoryAlertIOSPresentationTests: XCTestCase {
         XCTAssertEqual(ConnectionHistoryAlertButton.Role.destructive.buttonRole, .destructive)
     }
 
-    /// iOS で接続する6件の記述列は、表示中の種類だけが値を持ち順序が固定です。
+    /// iOS で接続する7件の記述列は、表示中の種類だけが値を持ち順序が固定です。
     ///
     /// 責務: View が渡す `allCases` 順の記述列の長さと位置を確認します。
     func testAlertListKeepsKindOrderAndPresentsOnlyActiveKind() {
@@ -46,8 +46,24 @@ final class ConnectionHistoryAlertIOSPresentationTests: XCTestCase {
         state.stopReviewFailureKey = "history.stop_review.error"
         let alerts = ConnectionHistoryAlertKind.allCases.map { factory.alert($0, in: state) }
 
-        XCTAssertEqual(alerts.count, 6)
-        XCTAssertEqual(alerts.map { $0?.kind }, [nil, nil, nil, nil, .stopReviewFailure, nil])
+        XCTAssertEqual(alerts.count, 7)
+        XCTAssertEqual(alerts.map { $0?.kind }, [nil, nil, nil, nil, .stopReviewFailure, nil, nil])
+    }
+
+    /// 一括操作確認 alert が SwiftUI の汎用 alert 契約として正しい役割と操作を露出します。
+    ///
+    /// 責務: 7件目 `.batchOperationConfirmation` の取消/破壊的ボタン変換を確認します。
+    func testBatchOperationConfirmationExposesSwiftUIButtonRolesAndActions() throws {
+        var session = ConnectionSession(accountIdentifier: "account-a", startedAt: Date(timeIntervalSince1970: 1_000))
+        session.endedAt = Date(timeIntervalSince1970: 1_200)
+        var state = ConnectionHistoryState()
+        state.batchOperation.confirmationPrompt = .delete(sessions: [session], totalRecordCount: 5, totalByteCount: 512)
+        let alert = try XCTUnwrap(factory.alert(.batchOperationConfirmation, in: state))
+
+        XCTAssertEqual(titleKey(of: alert), "history.batch.confirm.delete.title")
+        XCTAssertEqual(dismissAction(of: alert), .batchOperationCancelled)
+        XCTAssertEqual(buttonSummaries(of: alert).map(\.role), [.cancel, .destructive])
+        XCTAssertEqual(buttonSummaries(of: alert).map(\.action), [.batchOperationCancelled, .batchOperationConfirmed])
     }
 
     /// 汎用契約経由でタイトルキーを読みます。

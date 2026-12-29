@@ -5,7 +5,8 @@ import ZD8Domain
 
 /// `RoadRegulationSettingsModel` の表示時の読み込みと掃除、「更新を確認」と更新ありの判定を検証します。
 ///
-/// 取り込みは `RoadRegulationSettingsModelImportTests`、削除は `RoadRegulationSettingsModelRemovalTests` で検証します。
+/// 取り込みは `RoadRegulationSettingsModelImportTests`、一括取り込みは `RoadRegulationSettingsModelBatchTests`、
+/// 削除は `RoadRegulationSettingsModelRemovalTests` で検証します。
 @MainActor
 final class RoadRegulationSettingsModelTests: XCTestCase {
     private typealias Values = RoadRegulationTestValues

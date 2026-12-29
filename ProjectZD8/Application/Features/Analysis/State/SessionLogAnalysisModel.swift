@@ -8,7 +8,7 @@ final class SessionLogAnalysisModel {
     /// 画面へ公開する解析状態です。
     private(set) var state: SessionLogAnalysisState
     /// 保存済みログを時系列表示へ変換するユースケースです。
-    private let decodeTimeline: DecodeSessionLogTimelineUseCase
+    @ObservationIgnored let decodeTimeline: DecodeSessionLogTimelineUseCase
     /// 解析前にRawログをオンデマンドで利用可能にするユースケースです。
     private let prepareRawLog: PrepareConnectionSessionRawLogUseCase?
     /// CloudKit から Raw ログを復元した直後に呼び出す通知クロージャです。
@@ -21,6 +21,10 @@ final class SessionLogAnalysisModel {
     @ObservationIgnored let metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)?
     /// セッションの保存済み走行環境スナップショットを読み込むポートです（未注入時は `nil`）。
     @ObservationIgnored let environmentPort: (any SessionEnvironmentWeatherPort)?
+    /// 単一セッション解析結果の端末ローカル永続キャッシュ境界です（未注入時は `nil`）。
+    @ObservationIgnored let sessionCachePort: (any AnalysisSessionCachePort)?
+    /// 進行中および終了待機中の非同期タスク集合です（ドレイン保証用）。
+    @ObservationIgnored var activeTasks: [UUID: Task<Void, Never>] = [:]
     /// 現在実行中の逐次解析処理です。
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     /// 現在実行中の AI サマリー生成タスクです。
@@ -52,7 +56,9 @@ final class SessionLogAnalysisModel {
     ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に呼ばれる通知クロージャ。
     ///   - narrativePort: オンデバイス AI サマリー生成ポート（未注入時は `nil`）。
     ///   - vehicleRepository: 車両一般分類取得用の登録車両リポジトリ（未注入時は `nil`）。
+    ///   - metricPreferenceRepository: 同義指標の手動採用元設定リポジトリ（未注入時は `nil`）。
     ///   - environmentPort: 保存済み走行環境データ取得ポート（未注入時は `nil`）。
+    ///   - sessionCachePort: 単一セッション解析の端末ローカル永続キャッシュ境界（未注入時は `nil`）。
     init(
         state: SessionLogAnalysisState,
         decodeTimeline: DecodeSessionLogTimelineUseCase,
@@ -61,7 +67,8 @@ final class SessionLogAnalysisModel {
         narrativePort: (any SessionAnalysisNarrativePort)? = nil,
         vehicleRepository: (any VehicleRepository)? = nil,
         metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
-        environmentPort: (any SessionEnvironmentWeatherPort)? = nil
+        environmentPort: (any SessionEnvironmentWeatherPort)? = nil,
+        sessionCachePort: (any AnalysisSessionCachePort)? = nil
     ) {
         self.state = state
         self.decodeTimeline = decodeTimeline
@@ -71,12 +78,12 @@ final class SessionLogAnalysisModel {
         self.vehicleRepository = vehicleRepository
         self.metricPreferenceRepository = metricPreferenceRepository
         self.environmentPort = environmentPort
+        self.sessionCachePort = sessionCachePort
     }
 
     /// 実行中の解析処理および AI サマリー生成処理を破棄します。
     deinit {
-        loadTask?.cancel()
-        narrativeTask?.cancel()
+        activeTasks.values.forEach { $0.cancel() }
         narrativeGeneration &+= 1
     }
 
@@ -97,20 +104,12 @@ final class SessionLogAnalysisModel {
         }
     }
 
-    /// 実行中の読込処理および AI サマリー生成処理（置き換わったものを含む）が終わるまで待機します。テスト用です。
+    /// キャンセル済みや置き換わったものを含む、実行中の全読込・AI サマリー生成タスクが完了するまで待機します。
     ///
-    /// 責務: `loadTask` と `narrativeTask` の両方が完了して不在になるまで順に待機します。
+    /// 責務: アカウント削除やサインアウト時の消去処理より前に永続キャッシュ書き込みを含む全インフライト処理の完了を保証します。
     func waitUntilIdle() async {
-        while true {
-            if let task = loadTask {
-                await task.value
-                continue
-            }
-            if let task = narrativeTask {
-                await task.value
-                continue
-            }
-            return
+        while let task = activeTasks.values.first {
+            await task.value
         }
     }
 
@@ -195,7 +194,9 @@ final class SessionLogAnalysisModel {
         let expectedAccountGeneration = accountGeneration
         let expectedLoadGeneration = loadGeneration
         state.resetForLoading(sessionID: sessionID, downloadsRaw: downloadsRaw)
-        loadTask = Task { [weak self] in
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            defer { self?.activeTasks[taskID] = nil }
             await self?.runLoading(
                 session: session,
                 downloadsRaw: downloadsRaw,
@@ -203,6 +204,8 @@ final class SessionLogAnalysisModel {
                 expectedLoadGeneration: expectedLoadGeneration
             )
         }
+        activeTasks[taskID] = task
+        loadTask = task
     }
 
     /// Raw取得・時系列デコード・可視化生成を世代検証付きで順次実行します。
@@ -228,22 +231,9 @@ final class SessionLogAnalysisModel {
         await Task.yield()
         guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
         do {
-            try await prepareRawLogIfNeeded(
+            try await executeLoadingPipeline(
                 session: session,
                 downloadsRaw: downloadsRaw,
-                expectedAccountGeneration: expectedAccountGeneration,
-                expectedLoadGeneration: expectedLoadGeneration
-            )
-            guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
-            guard let decodingContext = try await decodeSessionTimeline(
-                sessionID: sessionID,
-                expectedAccountGeneration: expectedAccountGeneration,
-                expectedLoadGeneration: expectedLoadGeneration
-            ),
-            isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
-            await applyVisualization(
-                sessionID: sessionID,
-                decodingContext: decodingContext,
                 expectedAccountGeneration: expectedAccountGeneration,
                 expectedLoadGeneration: expectedLoadGeneration
             )
@@ -266,7 +256,7 @@ final class SessionLogAnalysisModel {
     ///   - downloadsRaw: 開始時にiCloud取得を伴う場合 `true`。
     ///   - expectedAccountGeneration: 開始時点のアカウント世代番号。
     ///   - expectedLoadGeneration: 開始時点の読込世代番号。
-    private func prepareRawLogIfNeeded(
+    func prepareRawLogIfNeeded(
         session: ConnectionSession,
         downloadsRaw: Bool,
         expectedAccountGeneration: UInt,
@@ -301,7 +291,7 @@ final class SessionLogAnalysisModel {
     ///   - sessionID: デコード対象のセッションID。
     ///   - expectedAccountGeneration: 開始時点のアカウント世代番号。
     ///   - expectedLoadGeneration: 開始時点の読込世代番号。
-    private func decodeSessionTimeline(
+    func decodeSessionTimeline(
         sessionID: ConnectionSessionID,
         expectedAccountGeneration: UInt,
         expectedLoadGeneration: UInt
@@ -340,7 +330,7 @@ final class SessionLogAnalysisModel {
     /// デコード済み時系列から可視化スナップショットと 5 系統観察を構築して状態へ反映します。
     ///
     /// 責務: バックグラウンドでの集計完了後、世代とセッションIDが一致する場合のみ表示結果を確定し、必要時は AI 生成を起動します。
-    private func applyVisualization(
+    func applyVisualization(
         sessionID: ConnectionSessionID,
         decodingContext: SessionDecodingContext,
         expectedAccountGeneration: UInt,
@@ -349,12 +339,8 @@ final class SessionLogAnalysisModel {
         let timeline = state.timeline
         let session = currentSession
         guard isCurrentSession(sessionID, accountGeneration: expectedAccountGeneration, loadGeneration: expectedLoadGeneration) else { return }
-        let definitions = (try? decodeTimeline.definitionMap(
-            vehicleModelCode: decodingContext.vehicleContext.vehicleModelCode,
-            modelYear: decodingContext.vehicleContext.modelYear,
-            vinPrefix: decodingContext.vehicleContext.vinPrefix,
-            transmissionType: decodingContext.vehicleContext.transmissionType
-        )) ?? [:]
+        let resolvedDefinitions = resolveDefinitionsForCache(for: decodingContext.vehicleContext)
+        let definitions = resolvedDefinitions ?? [:]
         let environmentSnapshot = await loadSavedEnvironmentSnapshot(
             sessionID: sessionID,
             accountIdentifier: accountIdentifier
@@ -375,6 +361,16 @@ final class SessionLogAnalysisModel {
             appliedInspectorPresentation: result.inspector
         )
         startNarrativeGenerationIfNeeded()
+        if let resolvedDefinitions {
+            await persistCachedSnapshotIfEligible(
+                session: session,
+                decodingContext: decodingContext,
+                definitions: resolvedDefinitions,
+                environmentSnapshot: environmentSnapshot,
+                expectedAccountGeneration: expectedAccountGeneration,
+                expectedLoadGeneration: expectedLoadGeneration
+            )
+        }
     }
 
     /// ダウンロード進捗率を現在セッション・世代が一致する場合のみ更新します。
@@ -421,7 +417,7 @@ final class SessionLogAnalysisModel {
     /// 現在の両世代番号と表示セッションIDが処理開始時と一致し、未キャンセルであるかを返します。
     ///
     /// 責務: 非同期結果の採用可否を判定します。
-    private func isCurrentSession(
+    func isCurrentSession(
         _ sessionID: ConnectionSessionID,
         accountGeneration expectedAccountGeneration: UInt,
         loadGeneration expectedLoadGeneration: UInt
@@ -438,6 +434,14 @@ final class SessionLogAnalysisModel {
     /// - Parameter phase: 新しい AI サマリー生成段階。
     func applyNarrativePhase(_ phase: SessionAnalysisNarrativePhase) {
         state.narrativePhase = phase
+    }
+
+    /// 永続キャッシュから復元したスナップショットを拡張ファイルから状態へ反映します。
+    ///
+    /// 責務: `private(set)` な公開状態のカプセル化を保ったままキャッシュ復元結果を適用します。
+    /// - Parameter snapshot: 復元済みの単一セッション解析スナップショット。
+    func applyCachedSnapshot(_ snapshot: SessionLogAnalysisCacheSnapshot) {
+        state.applyCachedSnapshot(snapshot)
     }
 
     /// 現在の解析および AI サマリー生成を中止して表示状態を初期化します。

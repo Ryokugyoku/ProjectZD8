@@ -2,7 +2,21 @@ import Foundation
 import ZD8Domain
 
 /// セッション単位のデコード済み中間データ・環境要約・位置標高を保持するメモリキャッシュ要素です。
-nonisolated struct AnalysisCachedSession: Equatable, Sendable {
+nonisolated struct AnalysisCachedSession: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case fingerprint
+        case observedPIDRequests
+        case session
+        case telemetrySamples
+        case electricalSamples
+        case milOnDistanceKilometers
+        case distanceSinceCodesClearedKilometers
+        case elevationSpeedSamples
+        case obdAmbientCelsius
+        case environmentSnapshot
+        case environmentSummary
+    }
+
     /// 再利用判定用のセッション指紋です。
     let fingerprint: AnalysisSessionFingerprint
     /// セッション Raw 内に出現したユニークな `OBDPIDRequest` 集合です（定義変更検知用）。
@@ -25,8 +39,10 @@ nonisolated struct AnalysisCachedSession: Equatable, Sendable {
     let environmentSnapshot: DrivingEnvironmentSnapshot?
     /// WeatherKit 全 8 項目＋OBD 外気温から構築した座標なし環境要約です。
     let environmentSummary: AnalysisEnvironmentSessionSummary?
+    /// 3 日退避後（`.removed`）に永続キャッシュまたはメモリキャッシュから事前計算結果を再利用したかを示します。
+    var isPrecomputedCacheReused: Bool = false
 
-    /// 既存呼び出し元互換のデフォルト `observedPIDRequests` 付き初期化を提供します。
+    /// 既存呼び出し元互換のデフォルト `observedPIDRequests`・`isPrecomputedCacheReused` 付き初期化を提供します。
     ///
     /// 責務: セッション単位の中間解析データを保持します。
     init(
@@ -40,7 +56,8 @@ nonisolated struct AnalysisCachedSession: Equatable, Sendable {
         elevationSpeedSamples: [SessionElevationSpeedSample],
         obdAmbientCelsius: Double?,
         environmentSnapshot: DrivingEnvironmentSnapshot?,
-        environmentSummary: AnalysisEnvironmentSessionSummary?
+        environmentSummary: AnalysisEnvironmentSessionSummary?,
+        isPrecomputedCacheReused: Bool = false
     ) {
         self.fingerprint = fingerprint
         self.observedPIDRequests = observedPIDRequests
@@ -53,10 +70,39 @@ nonisolated struct AnalysisCachedSession: Equatable, Sendable {
         self.obdAmbientCelsius = obdAmbientCelsius
         self.environmentSnapshot = environmentSnapshot
         self.environmentSummary = environmentSummary
+        self.isPrecomputedCacheReused = isPrecomputedCacheReused
     }
 
-    /// セッションがローカル Raw ログを保持しており解析計算の対象となるかを示します。
+    /// セッションがローカル Raw ログを保持しているかを示します。
     var hasLocalRawLogs: Bool {
         session.endedAt != nil && session.rawLogSummary.localState == .available
+    }
+
+    /// 解析集計の対象となるデータ（ローカル Raw または退避後再利用済みキャッシュ）を保持するかを示します。
+    var hasAnalyzableData: Bool {
+        hasLocalRawLogs || (session.endedAt != nil && isPrecomputedCacheReused)
+    }
+
+    /// 既存のデコード済み中間データを維持したまま、最新セッション情報と退避再利用フラグを更新した複製を返します。
+    ///
+    /// 責務: 構築時の指紋を保ちつつ最新の `ConnectionSession` 状態（`.removed` 遷移等）を反映します。
+    func reused(
+        with updatedSession: ConnectionSession,
+        isPrecomputedCacheReused: Bool
+    ) -> AnalysisCachedSession {
+        AnalysisCachedSession(
+            fingerprint: fingerprint,
+            observedPIDRequests: observedPIDRequests,
+            session: updatedSession,
+            telemetrySamples: telemetrySamples,
+            electricalSamples: electricalSamples,
+            milOnDistanceKilometers: milOnDistanceKilometers,
+            distanceSinceCodesClearedKilometers: distanceSinceCodesClearedKilometers,
+            elevationSpeedSamples: elevationSpeedSamples,
+            obdAmbientCelsius: obdAmbientCelsius,
+            environmentSnapshot: environmentSnapshot,
+            environmentSummary: environmentSummary,
+            isPrecomputedCacheReused: isPrecomputedCacheReused
+        )
     }
 }

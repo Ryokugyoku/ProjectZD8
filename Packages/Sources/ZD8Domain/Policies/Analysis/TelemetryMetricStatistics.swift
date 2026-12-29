@@ -1,7 +1,7 @@
 import Foundation
 
 /// 単一指標のロバスト統計値（中央値・p95・最小・最大・IQR・MAD・サンプル件数）を保持します。
-nonisolated public struct TelemetryMetricStatistics: Equatable, Sendable {
+nonisolated public struct TelemetryMetricStatistics: Codable, Equatable, Sendable {
     /// 中央値（p50）です。
     public let median: Double
     /// 95パーセンタイル値です。

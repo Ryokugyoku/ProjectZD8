@@ -25,6 +25,7 @@ enum AnalysisWorkspaceComposition {
         let environmentRepository = factory.makeDrivingEnvironmentSnapshotRepository(database: database)
         let locationRepository = factory.makeConnectionSessionLocationRepository(database: database)
         let maintenanceRepository = factory.makeMaintenanceRecordRepository(database: database)
+        let sessionCacheRepository = factory.makeAnalysisSessionCacheRepository(database: database)
 
         let maintenanceReadPort = AnalysisMaintenanceReadAdapter(repository: maintenanceRepository)
         let roadRegulationPort = makeRoadRegulationSummaryPort(
@@ -48,7 +49,8 @@ enum AnalysisWorkspaceComposition {
             locationRepository: locationRepository,
             maintenanceReadPort: maintenanceReadPort,
             roadRegulationPort: roadRegulationPort,
-            deletedSessionIDsProvider: resolvedDeletedIDsProvider
+            deletedSessionIDsProvider: resolvedDeletedIDsProvider,
+            sessionCachePort: sessionCacheRepository
         )
         let batchDownload = BatchDownloadConnectionSessionRawLogsUseCase(
             sessionRepository: sessionStorage,

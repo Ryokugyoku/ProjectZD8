@@ -18,24 +18,42 @@ final class RoadRegulationSessionReviewAdapterTests: XCTestCase {
 
     /// 判定の closure が返す結果です。
     private var evaluateResult: Result<SessionRoadRegulationEvaluationOutcome, any Error> = .success(.noTrack)
+    /// 通過県つき判定の closure が返す結果です。
+    private var evaluateWithPrefecturesResult: Result<EvaluateSessionRoadRegulationsUseCase.EvaluationWithPrefectures, any Error> =
+        .success(.init(outcome: .noTrack, detectedPrefectures: [], activeDatasets: []))
     /// 版の一覧の closure が返す結果です。
     private var listResult: Result<[RoadRegulationDataset], any Error> = .success([])
+    /// 確認済み配布一覧の closure が返す値です。
+    private var confirmedCatalogValue: RoadRegulationCatalog?
     /// 判定の closure が受け取ったセッション ID の記録です。
     private var evaluatedSessionIDs: [ConnectionSessionID] = []
+    /// 通過県つき判定の closure が受け取ったセッション ID の記録です。
+    private var evaluatedWithPrefecturesSessionIDs: [ConnectionSessionID] = []
     /// 版の一覧の closure が呼ばれた回数です。
     private var listCallCount = 0
+    /// 確認済み配布一覧の closure が呼ばれた回数です。
+    private var confirmedCatalogCallCount = 0
 
     /// 責務: 記録つきの closure を渡したアダプターを作ります。
+    /// - Parameter supportsPrefectures: 通過県つき評価クロージャを注入するかどうか。
     /// - Returns: アダプター。
-    private func makeAdapter() -> RoadRegulationSessionReviewAdapter {
+    private func makeAdapter(supportsPrefectures: Bool = false) -> RoadRegulationSessionReviewAdapter {
         RoadRegulationSessionReviewAdapter(
             evaluate: { [unowned self] sessionID in
                 evaluatedSessionIDs.append(sessionID)
                 return try evaluateResult.get()
             },
+            evaluateWithPrefectures: supportsPrefectures ? { [unowned self] sessionID in
+                evaluatedWithPrefecturesSessionIDs.append(sessionID)
+                return try evaluateWithPrefecturesResult.get()
+            } : nil,
             listDatasets: { [unowned self] in
                 listCallCount += 1
                 return try listResult.get()
+            },
+            confirmedCatalog: { [unowned self] in
+                confirmedCatalogCallCount += 1
+                return confirmedCatalogValue
             },
             sourceURL: Fixtures.sourceURL
         )
@@ -208,5 +226,129 @@ final class RoadRegulationSessionReviewAdapterTests: XCTestCase {
 
         XCTAssertEqual(error as? AdapterTestError, AdapterTestError(code: 9))
         XCTAssertEqual(listCallCount, 1)
+    }
+
+    /// 責務: `reviewWithPrefectures` で確認済みカタログがある時、未取得県と `publicationStamp` 不一致の要更新県を算出し `listDatasets` を再読込しないことを確かめます。
+    func testReviewWithPrefecturesEvaluatedDetectsMissingAndOutdatedWhenCatalogConfirmed() async throws {
+        let report = setEvaluatedReport()
+        let hokkaido = RoadRegulationTestValues.prefecture(1)
+        let tokyo = RoadRegulationTestValues.prefecture(13)
+        let osaka = RoadRegulationTestValues.prefecture(27)
+        let okinawa = RoadRegulationTestValues.prefecture(47)
+        let currentStamp = RoadRegulationTestValues.publicationStamp
+        confirmedCatalogValue = RoadRegulationTestValues.catalog([tokyo, osaka, okinawa], stamp: currentStamp)
+        let activeDatasets = [
+            RoadRegulationTestValues.dataset(
+                tokyo, month: RoadRegulationTestValues.month(2026, 8),
+                stamp: "202610010000", downloadedAt: Date(timeIntervalSince1970: 1_790_100_000)
+            ),
+            RoadRegulationTestValues.dataset(
+                osaka, month: RoadRegulationTestValues.month(2026, 9),
+                stamp: currentStamp, downloadedAt: Date(timeIntervalSince1970: 1_790_900_000)
+            ),
+            RoadRegulationTestValues.dataset(
+                okinawa, month: RoadRegulationTestValues.month(2026, 9),
+                stamp: currentStamp, downloadedAt: Date(timeIntervalSince1970: 1_790_500_000)
+            ),
+        ]
+        evaluateWithPrefecturesResult = .success(.init(
+            outcome: .evaluated(report),
+            detectedPrefectures: [hokkaido, tokyo, osaka],
+            activeDatasets: activeDatasets
+        ))
+        let sessionID = ConnectionSessionID()
+
+        let response = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: sessionID)
+
+        XCTAssertEqual(evaluatedWithPrefecturesSessionIDs, [sessionID])
+        XCTAssertEqual(listCallCount, 0)
+        XCTAssertEqual(confirmedCatalogCallCount, 1)
+        XCTAssertEqual(
+            response.prefectureAvailability,
+            SessionRoadRegulationPrefectureAvailability(missingPrefectureCodes: [hokkaido], outdatedPrefectureCodes: [tokyo])
+        )
+        guard case .reviewed(let review) = response.result else {
+            return XCTFail("reviewed ではありません: \(response.result)")
+        }
+        XCTAssertEqual(review.usedOn, Date(timeIntervalSince1970: 1_790_500_000))
+    }
+
+    /// 責務: `confirmedCatalog() == nil` のオフライン制約下では未取得県のみを返し、要更新県は空であることを確かめます(`.noRegulationData`・空検出県含む)。
+    func testReviewWithPrefecturesOfflineConstraintSuppressesOutdatedWhenCatalogIsNil() async throws {
+        let hokkaido = RoadRegulationTestValues.prefecture(1)
+        let tokyo = RoadRegulationTestValues.prefecture(13)
+        confirmedCatalogValue = nil
+        evaluateWithPrefecturesResult = .success(.init(
+            outcome: .noRegulationData,
+            detectedPrefectures: [hokkaido, tokyo],
+            activeDatasets: [dataset(13, 2026, 8, downloadedAt: 1_790_000_000)]
+        ))
+
+        let noDataResponse = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: ConnectionSessionID())
+
+        XCTAssertEqual(noDataResponse.result, .noRegulationData)
+        XCTAssertEqual(
+            noDataResponse.prefectureAvailability,
+            SessionRoadRegulationPrefectureAvailability(missingPrefectureCodes: [hokkaido], outdatedPrefectureCodes: [])
+        )
+        XCTAssertEqual(confirmedCatalogCallCount, 1)
+        XCTAssertEqual(listCallCount, 0)
+
+        let report = setEvaluatedReport()
+        evaluateWithPrefecturesResult = .success(.init(outcome: .evaluated(report), detectedPrefectures: [], activeDatasets: []))
+
+        let emptyDetectedResponse = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: ConnectionSessionID())
+
+        XCTAssertEqual(emptyDetectedResponse.prefectureAvailability, .empty)
+        XCTAssertEqual(confirmedCatalogCallCount, 1)
+    }
+
+    /// 責務: `.noTrack` 時は利用可能県が空になり、`evaluateWithPrefectures == nil` の時は `review(sessionID:)` へフォールバックすることを確かめます。
+    func testReviewWithPrefecturesNoTrackAndNilClosureFallback() async throws {
+        evaluateWithPrefecturesResult = .success(.init(
+            outcome: .noTrack,
+            detectedPrefectures: [RoadRegulationTestValues.prefecture(13)],
+            activeDatasets: []
+        ))
+
+        let noTrackResponse = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: ConnectionSessionID())
+
+        XCTAssertEqual(noTrackResponse.result, .noTrack)
+        XCTAssertEqual(noTrackResponse.prefectureAvailability, .empty)
+        XCTAssertEqual(confirmedCatalogCallCount, 0)
+
+        let sessionID = ConnectionSessionID()
+        setEvaluatedReport()
+        listResult = .success([dataset(47, 2026, 9, downloadedAt: 1_790_000_000)])
+
+        let fallbackResponse = try await makeAdapter(supportsPrefectures: false).reviewWithPrefectures(sessionID: sessionID)
+
+        XCTAssertEqual(evaluatedSessionIDs, [sessionID])
+        XCTAssertEqual(listCallCount, 1)
+        XCTAssertEqual(fallbackResponse.prefectureAvailability, .empty)
+        guard case .reviewed(let review) = fallbackResponse.result else {
+            return XCTFail("フォールバック結果が reviewed ではありません: \(fallbackResponse.result)")
+        }
+        XCTAssertEqual(review.usedOn, Date(timeIntervalSince1970: 1_790_000_000))
+    }
+
+    /// 責務: `evaluateWithPrefectures` が投げたエラーおよび `CancellationError` が握りつぶされず再スローされることを確かめます。
+    func testReviewWithPrefecturesRethrowsErrorAndCancellation() async {
+        evaluateWithPrefecturesResult = .failure(AdapterTestError(code: 11))
+        do {
+            let value = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: ConnectionSessionID())
+            XCTFail("エラーが投げられませんでした: \(value)")
+        } catch {
+            XCTAssertEqual(error as? AdapterTestError, AdapterTestError(code: 11))
+        }
+
+        evaluateWithPrefecturesResult = .failure(CancellationError())
+        do {
+            let value = try await makeAdapter(supportsPrefectures: true).reviewWithPrefectures(sessionID: ConnectionSessionID())
+            XCTFail("CancellationError が投げられませんでした: \(value)")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "CancellationError ではありません: \(error)")
+        }
+        XCTAssertEqual(listCallCount, 0)
     }
 }

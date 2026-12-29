@@ -4,9 +4,10 @@ import ZD8Domain
 /// 交通規制データの管理画面の状態と、その遷移の規則です(SwiftUI に依存しない純粋型)。
 ///
 /// - 行は常に47件(都道府県コードの昇順)です。
-/// - 同時に取り込めるのは1県だけです。取り込み中は、ほかの行の取得・削除を押せません。
+/// - 同時に取り込めるのは1県だけです(一括取り込みも内部で1県ずつ直列実行します)。取り込み中は、ほかの行の取得・削除を押せません。
 /// - 「更新あり」は、確かめた一覧の公開の印が手元の版と違う時です。
-/// - 取り込みに失敗しても手元の版は残し、行に失敗を記録して画面にエラーを出します。
+/// - 単県取り込みに失敗しても手元の版は残し、行に失敗を記録して画面にエラーを出します。
+/// - 一括取り込みの失敗は `batchImport` 状態に保持し、単県画面の `presentedError` とは分離します。
 nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
     /// 都道府県の行(常に47件)。
     var rows: [RoadRegulationPrefectureRow]
@@ -16,8 +17,23 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
     var importingPrefecture: JapanesePrefectureCode?
     /// 削除の確認を出している県。
     var pendingRemoval: JapanesePrefectureCode?
-    /// 画面に出しているエラー。
+    /// 画面に出している単県・初期読み込み・掃除のエラー。
     var presentedError: RoadRegulationImportError?
+    /// 複数県の一括取り込み状態。
+    var batchImport: RoadRegulationBatchImportState = .idle
+
+    /// 単県取り込みまたは一括取り込み(中止・掃除待機中を含む)が進行中かどうか。
+    var isImportingAny: Bool {
+        importingPrefecture != nil || batchImport.isActive
+    }
+
+    /// 確認済み一覧と比べて更新がある都道府県コード一覧(昇順)。
+    var updatablePrefectures: [JapanesePrefectureCode] {
+        RoadRegulationBatchImportState.updatablePrefectures(
+            from: rows.compactMap(\.dataset),
+            catalog: catalogStatus.catalog
+        )
+    }
 
     /// 設定画面のカードに出すまとめ。
     var summary: RoadRegulationSettingsSummary {
@@ -26,7 +42,7 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
             downloadedCount: datasets.count,
             oldestDataMonth: datasets.map(\.dataMonth).min(),
             latestDownloadedAt: datasets.map(\.downloadedAt).max(),
-            isImporting: importingPrefecture != nil
+            isImporting: isImportingAny
         )
     }
 
@@ -46,7 +62,8 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
             catalogStatus: .notChecked,
             importingPrefecture: nil,
             pendingRemoval: nil,
-            presentedError: nil
+            presentedError: nil,
+            batchImport: .idle
         )
         state.replaceDatasets(datasets)
         return state
@@ -81,14 +98,80 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
 
     /// 県の取り込みを始めます。
     ///
-    /// 責務: 取り込み中の県が無く、その行が取得できる時だけ、取り込み中にします。
+    /// 責務: 単県・一括を含め取り込み中が無く、その行が取得できる時だけ、取り込み中にします。
     /// - Parameter prefecture: 取り込む県。
     /// - Returns: 始めたら `true`。
     mutating func beginImport(of prefecture: JapanesePrefectureCode) -> Bool {
-        guard importingPrefecture == nil, row(for: prefecture)?.canStartDownload == true else { return false }
+        guard !isImportingAny, row(for: prefecture)?.canStartDownload == true else { return false }
         importingPrefecture = prefecture
         updateRow(prefecture) { row in (row.dataset, .preparing, nil) }
         return true
+    }
+
+    /// 一括取り込みを始めます。
+    ///
+    /// 責務: 単県・一括とも非実行中で対象が1件以上ある時だけ、一括状態を初期化して全行を操作ブロックします。
+    /// - Parameter prefectures: 取り込む対象県一覧。
+    /// - Returns: 重複除去・昇順ソート済みの対象県配列。開始できない時は空配列。
+    mutating func beginBatchImport(prefectures: [JapanesePrefectureCode]) -> [JapanesePrefectureCode] {
+        guard !isImportingAny else { return [] }
+        let targets = batchImport.begin(prefectures: prefectures, needsCatalogFetch: catalogStatus.catalog == nil)
+        guard !targets.isEmpty else { return [] }
+        updateRows { row in (row.dataset, row.activeImport, row.lastFailure) }
+        return targets
+    }
+
+    /// 一括取り込みユースケースの事象を状態へ反映します。
+    ///
+    /// 責務: 先頭一覧取得の反映、取り込み中県の行表示同期、完了県の即時反映、終了時の後処理(`presentedError` は非汚染)を行います。
+    /// - Parameters:
+    ///   - event: 一括取り込みから届いた事象。
+    ///   - catalogCheckedAt: 先頭で一覧を取得した時に `catalogStatus` へ記録する確認日時。
+    mutating func applyBatchEvent(_ event: BatchImportRoadRegulationDatasetsUseCase.Event, catalogCheckedAt: Date) {
+        batchImport.apply(event)
+        switch event {
+        case .fetchingCatalog:
+            updateRows { row in (row.dataset, row.activeImport, row.lastFailure) }
+        case let .catalogResolved(catalog):
+            setCatalogStatus(.checked(at: catalogCheckedAt, catalog: catalog))
+        case let .prefectureStarted(prefecture, _, _):
+            importingPrefecture = prefecture
+            updateRow(prefecture) { row in (row.dataset, .preparing, nil) }
+        case let .prefectureProgress(prefecture, phase):
+            importingPrefecture = prefecture
+            updateRow(prefecture) { row in (row.dataset, phase, row.lastFailure) }
+        case let .prefectureCompleted(dataset, _, _):
+            importingPrefecture = nil
+            updateRow(dataset.prefecture) { _ in (dataset, nil, nil) }
+        case .finished:
+            importingPrefecture = nil
+            updateRows { row in (row.dataset, nil, row.lastFailure) }
+        }
+    }
+
+    /// 一括取り込みの中止開始を反映します。
+    ///
+    /// 責務: 進行中県の行表示を解除しつつ、`batchImport` を `.cancelling` にして掃除完了まで全行の操作をブロックします。
+    mutating func beginBatchCancellation() {
+        importingPrefecture = nil
+        batchImport.beginCancellation()
+        updateRows { row in (row.dataset, nil, row.lastFailure) }
+    }
+
+    /// 一括取り込みの中止と掃除の完了を反映します。
+    ///
+    /// 責務: `batchImport` を待機状態へ戻し、全行の排他ブロックを解除します。
+    mutating func finishBatchCancellation() {
+        importingPrefecture = nil
+        batchImport.finishCancellation()
+        updateRows { row in (row.dataset, nil, row.lastFailure) }
+    }
+
+    /// 一括取り込みの完了・失敗表示を閉じます。
+    ///
+    /// 責務: 実行中でない時だけ `batchImport` を待機状態へ戻します。
+    mutating func dismissBatchResult() {
+        batchImport.dismissResult()
     }
 
     /// 取り込み中の段階を更新します。
@@ -140,11 +223,11 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
 
     /// 削除の確認を受け、削除する県を返します。
     ///
-    /// 責務: 確認を閉じ、取り込み中でなければ削除する県を返します。
+    /// 責務: 確認を閉じ、単県・一括とも取り込み中でなければ削除する県を返します。
     /// - Returns: 削除する県。確認が無いか取り込み中なら `nil`。
     mutating func confirmRemoval() -> JapanesePrefectureCode? {
         defer { pendingRemoval = nil }
-        guard importingPrefecture == nil else { return nil }
+        guard !isImportingAny else { return nil }
         return pendingRemoval
     }
 
@@ -173,11 +256,12 @@ nonisolated struct RoadRegulationSettingsState: Equatable, Sendable {
     private mutating func updateRows(_ change: (RoadRegulationPrefectureRow) -> RowContent) {
         let catalog = catalogStatus.catalog
         let importing = importingPrefecture
+        let isAnyActive = isImportingAny
         rows = rows.map { row in
             let content = change(row)
             var rebuilt = Self.row(row.prefecture, dataset: content.dataset, activeImport: content.activeImport, lastFailure: content.lastFailure,
                                    catalog: catalog)
-            rebuilt.isBlockedByOtherImport = importing != nil && importing != row.prefecture
+            rebuilt.isBlockedByOtherImport = isAnyActive && importing != row.prefecture
             return rebuilt
         }
     }

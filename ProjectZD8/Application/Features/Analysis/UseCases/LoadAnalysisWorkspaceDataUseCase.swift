@@ -48,6 +48,7 @@ struct LoadAnalysisWorkspaceDataUseCase {
     private let maintenanceReadPort: any AnalysisMaintenanceReadPort
     private let roadRegulationPort: any AnalysisRoadRegulationSummaryPort
     private let deletedSessionIDsProvider: (@MainActor (String) async throws -> Set<ConnectionSessionID>)?
+    let sessionCachePort: (any AnalysisSessionCachePort)?
     private let evaluator: OBDPIDFormulaEvaluator
     private let rawLogBatchSize: Int
     private let now: @Sendable () -> Date
@@ -68,6 +69,7 @@ struct LoadAnalysisWorkspaceDataUseCase {
         maintenanceReadPort: any AnalysisMaintenanceReadPort,
         roadRegulationPort: any AnalysisRoadRegulationSummaryPort,
         deletedSessionIDsProvider: (@MainActor (String) async throws -> Set<ConnectionSessionID>)? = nil,
+        sessionCachePort: (any AnalysisSessionCachePort)? = nil,
         evaluator: OBDPIDFormulaEvaluator = .init(),
         rawLogBatchSize: Int = 512,
         now: @escaping @Sendable () -> Date = Date.init,
@@ -84,6 +86,7 @@ struct LoadAnalysisWorkspaceDataUseCase {
         self.maintenanceReadPort = maintenanceReadPort
         self.roadRegulationPort = roadRegulationPort
         self.deletedSessionIDsProvider = deletedSessionIDsProvider
+        self.sessionCachePort = sessionCachePort
         self.evaluator = evaluator
         self.rawLogBatchSize = max(1, rawLogBatchSize)
         self.now = now
@@ -180,17 +183,23 @@ struct LoadAnalysisWorkspaceDataUseCase {
             sessionIDs: vehicleSessions.map(\.id)
         )
         try Task.checkCancellation()
+        let mergedCache = try await loadPersistentCachedSessions(
+            for: vehicleSessions,
+            existingMemoryCache: cachedSessions,
+            accountIdentifier: accountIdentifier
+        )
+        try Task.checkCancellation()
         let rawFetch = try await fetchRawEntriesRequiringRecompute(
             sessions: vehicleSessions,
             snapshotsBySessionID: auxiliary.snapshotsBySessionID,
             elevationsBySessionID: auxiliary.elevationsBySessionID,
-            cachedSessions: cachedSessions,
+            cachedSessions: mergedCache,
             definitionMap: definitionMap,
             metricPreferencesDigest: metricPreferencesDigest,
             requiredRequests: requiredRequests
         )
         try Task.checkCancellation()
-        return try await buildCachedSessionsOffMainActor(
+        let updatedSessions = try await buildCachedSessionsOffMainActor(
             sessions: vehicleSessions,
             reusedSessions: rawFetch.reusedSessions,
             rawEntriesBySessionID: rawFetch.rawEntriesBySessionID,
@@ -201,6 +210,13 @@ struct LoadAnalysisWorkspaceDataUseCase {
             metricPreferencesDigest: metricPreferencesDigest,
             requiredRequests: requiredRequests
         )
+        try Task.checkCancellation()
+        try await persistUpdatedWorkspaceSessions(
+            reusedSessionIDs: Set(rawFetch.reusedSessions.keys),
+            updatedSessions: updatedSessions,
+            accountIdentifier: accountIdentifier
+        )
+        return updatedSessions
     }
 
     /// 既存の中間キャッシュから I/O なしで全 6 系統の解析スナップショットを再計算します。
@@ -358,8 +374,13 @@ struct LoadAnalysisWorkspaceDataUseCase {
                     definitionDigest: defDigest,
                     metricPreferencesDigest: metricPreferencesDigest
                 )
-                if cached.fingerprint == fingerprint {
-                    reused[session.id] = cached
+                if AnalysisCacheReusePolicy.canReuseWorkspaceCache(
+                    cachedFingerprint: cached.fingerprint,
+                    currentFingerprint: fingerprint
+                ) {
+                    let isEvictedReuse = fingerprint.rawLocalState == .removed
+                        && (cached.fingerprint.rawLocalState == .available || cached.isPrecomputedCacheReused)
+                    reused[session.id] = cached.reused(with: session, isPrecomputedCacheReused: isEvictedReuse)
                     continue
                 }
             }

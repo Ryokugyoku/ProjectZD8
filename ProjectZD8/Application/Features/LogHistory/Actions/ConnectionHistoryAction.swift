@@ -27,6 +27,8 @@ enum ConnectionHistoryAction: Equatable, Sendable {
     case endReasonFilterChanged(ConnectionHistoryEndReasonFilter)
     /// セッション一覧の並び順を変更します。
     case sortOrderChanged(ConnectionHistorySortOrder)
+    /// 短時間または短距離のセッションを一覧から非表示にするかを変更します。
+    case shortSessionsFilterChanged(Bool)
     /// セッション一覧の絞り込み条件を初期化します。
     case filtersReset
     /// 応答停止または接続喪失をユーザー操作として確認する前の説明を要求します。
@@ -57,4 +59,28 @@ enum ConnectionHistoryAction: Equatable, Sendable {
     case sessionDeletionCancelled
     /// 全端末削除失敗の通知を閉じます。
     case sessionDeletionFailureDismissed
+    /// 複数選択モードを開始します。
+    case batchSelectionEntered
+    /// 複数選択モードを終了し、選択状態をすべて解除します。
+    case batchSelectionExited
+    /// 指定セッションの複数選択状態を切り替えます。
+    case batchSelectionToggled(ConnectionSessionID)
+    /// 範囲選択などにより複数選択中のセッションID集合と起点を置き換えます。
+    case batchSelectionReplaced(Set<ConnectionSessionID>, anchor: ConnectionSessionID?)
+    /// 現在一覧に表示されている指定セッションID群をすべて選択します。
+    case batchSelectAllRequested([ConnectionSessionID])
+    /// 選択モードを維持したまますべての選択を解除します。
+    case batchDeselectAllRequested
+    /// 有効なセッションID集合に含まれない選択済みIDを除外して整合します。
+    case batchSelectionReconciled(Set<ConnectionSessionID>)
+    /// 選択中セッションに対する指定種別の一括操作を要求します。
+    case batchOperationRequested(ConnectionHistoryBatchOperationKind)
+    /// 表示中の一括操作確認ダイアログの内容を確定して実行します。
+    case batchOperationConfirmed
+    /// 表示中の一括操作確認ダイアログを取り消します。
+    case batchOperationCancelled
+    /// 実行中の一括操作のキャンセルを要求します。
+    case batchExecutionCancelled
+    /// 一括操作の結果サマリーバナーを閉じます。
+    case batchResultDismissed
 }

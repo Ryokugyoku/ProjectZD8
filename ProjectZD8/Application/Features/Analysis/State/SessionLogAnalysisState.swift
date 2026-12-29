@@ -39,7 +39,7 @@ struct SessionLogAnalysisState: Equatable {
     }
 
     /// 1件の時系列PID表示値です。
-    struct TimelineSample: Identifiable, Equatable, Sendable {
+    nonisolated struct TimelineSample: Identifiable, Codable, Equatable, Sendable {
         /// セッション内のRawログ順序です。
         let sequence: Int64
         /// 応答を観測した実時間です。
@@ -85,7 +85,7 @@ struct SessionLogAnalysisState: Equatable {
         var request: OBDPIDRequest { OBDPIDRequest(service: service, pid: pid, header: header) }
 
         /// 数値化不能なPIDの理由です。
-        enum DecodingFailure: Equatable, Sendable {
+        nonisolated enum DecodingFailure: String, Codable, Equatable, Sendable {
             /// 保存済み定義がありません。
             case missingDefinition
             /// 定義はありますが式が確認されていません。
@@ -250,6 +250,24 @@ struct SessionLogAnalysisState: Equatable {
         self.observation = observation
         self.appliedInspectorPresentation = appliedInspectorPresentation
         phase = .loaded
+    }
+
+    /// 永続キャッシュから復元した単一セッション解析スナップショットを一括反映し、読込完了状態へ確定します。
+    ///
+    /// 責務: タイムライン・サンプル件数・可視化・5系統観察・適用定義インスペクターを欠損なく復元して `.loaded` にします。
+    /// - Parameter snapshot: 永続キャッシュから復号された単一セッションスナップショット。
+    mutating func applyCachedSnapshot(_ snapshot: SessionLogAnalysisCacheSnapshot) {
+        downloadPrompt = nil
+        downloadProgress = nil
+        failureKey = nil
+        timeline = snapshot.timeline
+        decodedSampleCount = snapshot.decodedSampleCount
+        totalSampleCount = snapshot.totalSampleCount
+        apply(
+            visualization: snapshot.visualization,
+            observation: snapshot.observation,
+            appliedInspectorPresentation: snapshot.appliedInspectorPresentation
+        )
     }
 
     /// 時系列読込または復元失敗時の状態とエラーキーを設定します。

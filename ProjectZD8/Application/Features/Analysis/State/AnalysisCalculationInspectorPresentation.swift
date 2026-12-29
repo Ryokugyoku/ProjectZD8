@@ -2,9 +2,9 @@ import Foundation
 import ZD8Domain
 
 /// 算出根拠 `ⓘ` インスペクターをドメイン型非依存の汎用 UI 部品へ渡す純粋プレゼンテーションモデルです（C2 準拠）。
-nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable {
+nonisolated struct AnalysisCalculationInspectorPresentation: Codable, Equatable, Sendable {
     /// 算出に使用した OBD-II PID 1 件のプリミティブ表示項目です。
-    nonisolated struct PIDItem: Equatable, Identifiable, Sendable {
+    nonisolated struct PIDItem: Codable, Equatable, Identifiable, Sendable {
         /// `Identifiable` 用の一意識別子です。
         let id: String
         /// `01/5C` 形式または `7A3 / 22 10D2` 形式の 16 進コード文字列です。
@@ -44,7 +44,7 @@ nonisolated struct AnalysisCalculationInspectorPresentation: Equatable, Sendable
     }
 
     /// 参考しきい値 1 件のプリミティブ表示項目です。
-    nonisolated struct ReferenceThresholdItem: Equatable, Identifiable, Sendable {
+    nonisolated struct ReferenceThresholdItem: Codable, Equatable, Identifiable, Sendable {
         /// `Identifiable` 用の一意識別子です。
         let id: String
         /// しきい値の項目名です。
