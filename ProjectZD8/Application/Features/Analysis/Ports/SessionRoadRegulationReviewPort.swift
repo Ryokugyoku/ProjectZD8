@@ -10,4 +10,23 @@ import ZD8Domain
     /// - Parameter sessionID: 照合するセッションの ID。
     /// - Returns: 照合の結果。
     func review(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationReviewResult
+
+    /// セッションの走行を交通規制データと照合し、通過都道府県の未取得・要更新状況も併せて返します。
+    ///
+    /// 責務: 位置軌跡から検出された通過県と手元データ／確認済み一覧との差分を含めて返します。
+    /// 既定実装は `review(sessionID:)` の結果へ空の通過県状況を添えて返します。
+    /// - Parameter sessionID: 照合するセッションの ID。
+    /// - Returns: 照合結果と通過都道府県状況。
+    func reviewWithPrefectures(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationReviewResult.WithPrefectures
+}
+
+extension SessionRoadRegulationReviewPort {
+    /// 既定では既存の `review(sessionID:)` 結果に空の通過都道府県状況を添えて返します。
+    ///
+    /// 責務: 既存実装やテスト Fake の後方互換を保ちます。
+    /// - Parameter sessionID: 照合するセッションの ID。
+    /// - Returns: 照合結果と空の通過都道府県状況。
+    func reviewWithPrefectures(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationReviewResult.WithPrefectures {
+        SessionRoadRegulationReviewResult.WithPrefectures(result: try await review(sessionID: sessionID))
+    }
 }

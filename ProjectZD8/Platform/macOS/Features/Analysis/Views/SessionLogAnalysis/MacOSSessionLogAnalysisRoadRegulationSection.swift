@@ -15,7 +15,7 @@ struct MacOSSessionLogAnalysisRoadRegulationSection: View {
 
     /// 交通規制照合セクションを描画します。
     ///
-    /// 責務: 照合結果がある時は注記・まとめ・フィルター・種類別一覧を、未完了時は段階別ステータスを描画します。
+    /// 責務: 照合結果がある時は通過県案内／進捗・注記・まとめ・フィルター・種類別一覧を、未完了時は段階別ステータスと案内カードを描きます。
     var body: some View {
         VStack(alignment: .leading, spacing: DesignSpacingTokens.md) {
             VStack(alignment: .leading, spacing: DesignSpacingTokens.xs) {
@@ -29,16 +29,35 @@ struct MacOSSessionLogAnalysisRoadRegulationSection: View {
             }
 
             if state.status == .loaded {
+                if state.shouldShowBatchImportCard {
+                    batchCard
+                }
                 results
             } else {
                 MacOSSessionLogAnalysisRoadRegulationStatus(status: state.status) {
                     send(.retryRequested)
+                }
+                if state.shouldShowBatchImportCard {
+                    batchCard
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("macos-analysis-road-regulation-section")
+    }
+
+    /// 通過都道府県の取得・更新案内または一括取り込み進捗カードです。
+    private var batchCard: some View {
+        MacOSSessionLogAnalysisRoadRegulationBatchCard(
+            availability: state.prefectureAvailability,
+            batchImport: state.batchImport,
+            canStartBatchImport: state.canStartBatchImport,
+            onStartImport: { send(.batchImportRequested) },
+            onRetry: { send(.batchRetryRequested) },
+            onCancel: { send(.batchCancelRequested) },
+            onDismiss: { send(.batchResultDismissed) }
+        )
     }
 
     /// 照合の結果（注記・まとめ・切替・種類ごとの一覧）です。

@@ -11,6 +11,16 @@ import ZD8Domain
 /// リポジトリのエラーは握りつぶさずにそのまま投げます。位置は端末の外へ送りません。
 @MainActor
 struct EvaluateSessionRoadRegulationsUseCase {
+    /// 1回の走行の交通規制判定結果と、同じ位置サンプルから検出した通過都道府県・有効な版の一覧です。
+    nonisolated struct EvaluationWithPrefectures: Equatable, Sendable {
+        /// 判定結果。
+        let outcome: SessionRoadRegulationEvaluationOutcome
+        /// 同じ位置サンプルから検出された通過都道府県コード集合。位置が無い時は空集合。
+        let detectedPrefectures: Set<JapanesePrefectureCode>
+        /// 判定時点で読み込んだ有効な版の一覧。位置が無い時または版が空の時は空配列。
+        let activeDatasets: [RoadRegulationDataset]
+    }
+
     /// メインスレッドの外での計算に渡す入力です。
     private struct EvaluationInput: Sendable {
         /// 位置サンプル。
@@ -39,6 +49,8 @@ struct EvaluateSessionRoadRegulationsUseCase {
     private let evaluator: SessionRoadRegulationEvaluator
     /// 升目の計算器です。
     private let grid: RoadRegulationGrid
+    /// 通過都道府県の検出器です。
+    private let prefectureDetector: RoutePrefectureDetector
     /// Raw を1回に読む件数です。
     private let pageSize: Int
     /// 車速の抜き出しです。
@@ -46,7 +58,7 @@ struct EvaluateSessionRoadRegulationsUseCase {
 
     /// 読み取り先と評価器を受け取ります。
     ///
-    /// 責務: 判定に使う保存先・評価器・升目・Raw の読み取り件数を保持します(件数は1以上にそろえます)。
+    /// 責務: 判定に使う保存先・評価器・升目・通過県検出器・Raw の読み取り件数を保持します(件数は1以上にそろえます)。
     /// - Parameters:
     ///   - locations: 位置の保存先。
     ///   - rawLogs: Raw ログの保存先。
@@ -54,6 +66,7 @@ struct EvaluateSessionRoadRegulationsUseCase {
     ///   - datasets: 版の保存先。
     ///   - evaluator: 評価器。
     ///   - grid: 升目の計算器。
+    ///   - prefectureDetector: 通過都道府県の検出器。
     ///   - pageSize: Raw を1回に読む件数。
     init(
         locations: any ConnectionSessionLocationRepository,
@@ -62,6 +75,7 @@ struct EvaluateSessionRoadRegulationsUseCase {
         datasets: any RoadRegulationDatasetRepository,
         evaluator: SessionRoadRegulationEvaluator = .init(),
         grid: RoadRegulationGrid = .init(),
+        prefectureDetector: RoutePrefectureDetector = .init(),
         pageSize: Int = 1_000
     ) {
         self.locations = locations
@@ -70,6 +84,7 @@ struct EvaluateSessionRoadRegulationsUseCase {
         self.datasets = datasets
         self.evaluator = evaluator
         self.grid = grid
+        self.prefectureDetector = prefectureDetector
         self.pageSize = max(1, pageSize)
     }
 
@@ -80,12 +95,43 @@ struct EvaluateSessionRoadRegulationsUseCase {
     /// - Returns: 判定の結果。
     /// - Throws: リポジトリのエラー(そのまま)、または `CancellationError`。
     func execute(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationEvaluationOutcome {
+        try await runEvaluation(sessionID: sessionID, includePrefectures: false).outcome
+    }
+
+    /// 1回の走行を判定し、同じ位置サンプルから検出した通過都道府県と有効な版も併せて返します。
+    ///
+    /// 責務: 位置サンプルを1回だけ読み込み、規制照合結果とともに通過都道府県集合・有効な版を返します。
+    /// - Parameter sessionID: 判定するセッション。
+    /// - Returns: 判定結果・通過都道府県・有効な版の組。
+    /// - Throws: リポジトリのエラー(そのまま)、または `CancellationError`。
+    func executeWithPrefectures(sessionID: ConnectionSessionID) async throws -> EvaluationWithPrefectures {
+        try await runEvaluation(sessionID: sessionID, includePrefectures: true)
+    }
+
+    /// 位置・版・車速を読み込んで判定を実行します。
+    ///
+    /// 責務: 位置サンプルを1回だけ読み、必要時はメインスレッド外で通過県を検出した上で規制照合を行います。
+    /// - Parameters:
+    ///   - sessionID: 判定するセッション。
+    ///   - includePrefectures: 通過都道府県を算出するかどうか。
+    /// - Returns: 判定結果と、要求された場合は通過都道府県・有効な版。
+    private func runEvaluation(
+        sessionID: ConnectionSessionID,
+        includePrefectures: Bool
+    ) async throws -> EvaluationWithPrefectures {
         try Task.checkCancellation()
         let samples = try await Self.loadSamples(from: locations, sessionID: sessionID)
-        guard !samples.isEmpty else { return .noTrack }
+        guard !samples.isEmpty else {
+            return EvaluationWithPrefectures(outcome: .noTrack, detectedPrefectures: [], activeDatasets: [])
+        }
         try Task.checkCancellation()
         let active = try await Self.loadActiveDatasets(from: datasets)
-        guard !active.isEmpty else { return .noRegulationData }
+        let detected = includePrefectures
+            ? await Self.detectPrefectures(from: samples, using: prefectureDetector)
+            : []
+        guard !active.isEmpty else {
+            return EvaluationWithPrefectures(outcome: .noRegulationData, detectedPrefectures: detected, activeDatasets: [])
+        }
         let observations = try await readSpeedObservations(sessionID: sessionID)
         try Task.checkCancellation()
         let input = EvaluationInput(
@@ -98,8 +144,8 @@ struct EvaluateSessionRoadRegulationsUseCase {
         )
         let report = try await Self.evaluate(input)
         try Task.checkCancellation()
-        guard let report else { return .noRegulationData }
-        return .evaluated(report)
+        let outcome: SessionRoadRegulationEvaluationOutcome = report.map(SessionRoadRegulationEvaluationOutcome.evaluated) ?? .noRegulationData
+        return EvaluationWithPrefectures(outcome: outcome, detectedPrefectures: detected, activeDatasets: active)
     }
 
     /// Raw ログを小分けに読み、車速だけを抜き出します。
@@ -149,6 +195,21 @@ struct EvaluateSessionRoadRegulationsUseCase {
     @concurrent
     private static func loadActiveDatasets(from datasets: any RoadRegulationDatasetRepository) async throws -> [RoadRegulationDataset] {
         try datasets.activeDatasets()
+    }
+
+    /// 位置サンプルから通過した都道府県をメインスレッドの外で検出します。
+    ///
+    /// 責務: すでに読み込んだ位置サンプルを `RoutePrefectureDetector` へ渡して通過都道府県集合を算出します。
+    /// - Parameters:
+    ///   - samples: 位置サンプル。
+    ///   - detector: 通過都道府県の検出器。
+    /// - Returns: 検出された都道府県コード集合。
+    @concurrent
+    private static func detectPrefectures(
+        from samples: [ConnectionSessionLocationSample],
+        using detector: RoutePrefectureDetector
+    ) async -> Set<JapanesePrefectureCode> {
+        detector.detect(samples: samples)
     }
 
     /// メインスレッドの外で、軌跡と車速を作り、周辺の規制を引いて判定します。

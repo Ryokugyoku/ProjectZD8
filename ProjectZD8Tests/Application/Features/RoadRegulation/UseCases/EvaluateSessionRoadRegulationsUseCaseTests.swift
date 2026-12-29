@@ -202,4 +202,121 @@ final class EvaluateSessionRoadRegulationsUseCaseTests: XCTestCase {
         XCTAssertLessThan(harness.rawLogs.pageRequests.count, 6)
         XCTAssertTrue(harness.regulations.requests.isEmpty)
     }
+
+    /// 責務: `executeWithPrefectures` 用の位置サンプルを指定座標で 1 点保存します。
+    private func appendCoordinateFix(
+        to targetHarness: Harness,
+        second: Double,
+        latitude: Double,
+        longitude: Double,
+        accuracy: Double = 5
+    ) throws {
+        let fix = try XCTUnwrap(LocationFix(
+            latitude: latitude,
+            longitude: longitude,
+            altitudeMeters: nil,
+            horizontalAccuracyMeters: accuracy,
+            verticalAccuracyMeters: nil,
+            speedMetersPerSecond: 10,
+            courseDegrees: 180,
+            observedAt: Harness.baseDate.addingTimeInterval(second),
+            monotonicNanoseconds: UInt64((Harness.monotonicStartSeconds + second) * 1_000_000_000)
+        ))
+        try targetHarness.locations.appendSample(fix, for: targetHarness.sessionID)
+    }
+
+    /// 責務: `executeWithPrefectures` の位置なし・有効版なし・範囲外版のみの各ケースで通過県と結果を確かめます。
+    func testExecuteWithPrefecturesNoTrackAndNoRegulationDataCases() async throws {
+        harness.seedOkinawaDataset()
+        let noTrackUseCase = harness.makeUseCase()
+        let noTrackID = harness.sessionID
+        let noTrackEval = await TestBoundedAsyncRun {
+            try await noTrackUseCase.executeWithPrefectures(sessionID: noTrackID)
+        }.value(on: self)
+        XCTAssertEqual(noTrackEval?.outcome, .noTrack)
+        XCTAssertEqual(noTrackEval?.detectedPrefectures, [])
+        XCTAssertEqual(noTrackEval?.activeDatasets, [])
+        XCTAssertFalse(harness.datasets.log.steps.contains(.activeDatasets))
+
+        let noDatasetHarness = Harness()
+        try appendCoordinateFix(to: noDatasetHarness, second: 0, latitude: 35.70, longitude: 139.76)
+        try appendCoordinateFix(to: noDatasetHarness, second: 1, latitude: 35.44, longitude: 139.64)
+        let noDatasetUseCase = noDatasetHarness.makeUseCase()
+        let noDatasetID = noDatasetHarness.sessionID
+        let noDatasetEval = await TestBoundedAsyncRun {
+            try await noDatasetUseCase.executeWithPrefectures(sessionID: noDatasetID)
+        }.value(on: self)
+        XCTAssertEqual(noDatasetEval?.outcome, .noRegulationData)
+        XCTAssertEqual(
+            noDatasetEval?.detectedPrefectures,
+            [RoadRegulationTestValues.prefecture(13), RoadRegulationTestValues.prefecture(14)]
+        )
+        XCTAssertEqual(noDatasetEval?.activeDatasets, [])
+
+        let outOfRangeHarness = Harness()
+        try appendCoordinateFix(to: outOfRangeHarness, second: 0, latitude: 35.70, longitude: 139.76)
+        let hokkaido = Self.hokkaidoDataset()
+        outOfRangeHarness.datasets.seedActive(hokkaido)
+        let outOfRangeUseCase = outOfRangeHarness.makeUseCase()
+        let outOfRangeID = outOfRangeHarness.sessionID
+        let outOfRangeEval = await TestBoundedAsyncRun {
+            try await outOfRangeUseCase.executeWithPrefectures(sessionID: outOfRangeID)
+        }.value(on: self)
+        XCTAssertEqual(outOfRangeEval?.outcome, .noRegulationData)
+        XCTAssertEqual(outOfRangeEval?.detectedPrefectures, [RoadRegulationTestValues.prefecture(13)])
+        XCTAssertEqual(outOfRangeEval?.activeDatasets, [hokkaido])
+    }
+
+    /// 責務: `executeWithPrefectures` は一部県（東京）のみ取得済みで東京→神奈川を走行したとき `.evaluated` と両通過県・有効版を返すことを確かめます。
+    func testExecuteWithPrefecturesReturnsAllPassedPrefecturesWhenPartiallyCovered() async throws {
+        let tokyo = RoadRegulationTestValues.prefecture(13)
+        let kanagawa = RoadRegulationTestValues.prefecture(14)
+        let tokyoDataset = RoadRegulationDataset(
+            id: RoadRegulationDatasetID(rawValue: UUID()),
+            prefecture: tokyo,
+            state: .active,
+            dataMonth: RoadRegulationTestValues.month(2026, 9),
+            publicationStamp: RoadRegulationTestValues.publicationStamp,
+            sourceURL: RoadRegulationTestValues.archiveURL(tokyo),
+            downloadedAt: RoadRegulationTestValues.fixedNow,
+            activatedAt: RoadRegulationTestValues.fixedNow,
+            formatVersion: "k_2.1",
+            counts: RoadRegulationTestValues.counts(),
+            coverage: RoadRegulationTestValues.box(minLatitude: 35.55, maxLatitude: 35.82, minLongitude: 139.56, maxLongitude: 139.92)
+        )
+        harness.datasets.seedActive(tokyoDataset)
+        harness.regulations.replaceRegulations([])
+        try appendCoordinateFix(to: harness, second: 0, latitude: 35.70, longitude: 139.76)
+        try appendCoordinateFix(to: harness, second: 1, latitude: 35.44, longitude: 139.64)
+        harness.seedRaw(count: 2)
+
+        let useCase = harness.makeUseCase()
+        let sessionID = harness.sessionID
+        let evaluation = await TestBoundedAsyncRun {
+            try await useCase.executeWithPrefectures(sessionID: sessionID)
+        }.value(on: self)
+        guard let evaluation else { return }
+
+        XCTAssertNotNil(Harness.report(evaluation.outcome))
+        XCTAssertEqual(evaluation.detectedPrefectures, [tokyo, kanagawa])
+        XCTAssertEqual(evaluation.activeDatasets, [tokyoDataset])
+    }
+
+    /// 責務: `executeWithPrefectures` は全点の水平精度が許容上限を超えるとき通過県が空集合になることを確かめます。
+    func testExecuteWithPrefecturesDropsLowAccuracySamplesFromDetection() async throws {
+        try appendCoordinateFix(to: harness, second: 0, latitude: 35.70, longitude: 139.76, accuracy: 60)
+        harness.seedOkinawaDataset()
+        harness.seedRaw(count: 1)
+
+        let useCase = harness.makeUseCase()
+        let sessionID = harness.sessionID
+        let evaluation = await TestBoundedAsyncRun {
+            try await useCase.executeWithPrefectures(sessionID: sessionID)
+        }.value(on: self)
+        guard let evaluation else { return }
+
+        let report = Harness.report(evaluation.outcome)
+        XCTAssertEqual(report?.coverage.droppedPointCount, 1)
+        XCTAssertEqual(evaluation.detectedPrefectures, [])
+    }
 }

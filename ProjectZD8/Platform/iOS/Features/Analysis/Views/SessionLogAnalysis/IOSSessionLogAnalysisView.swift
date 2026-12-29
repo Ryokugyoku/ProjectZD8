@@ -157,7 +157,11 @@ struct IOSSessionLogAnalysisView: View {
             state: roadRegulationReviewState,
             onFilterChanged: { sendRoadRegulationReview(.filterChanged($0)) },
             onRowSelected: selectRoadRegulationRow,
-            onRetry: { sendRoadRegulationReview(.retryRequested) }
+            onRetry: { sendRoadRegulationReview(.retryRequested) },
+            onBatchImport: { sendRoadRegulationReview(.batchImportRequested) },
+            onBatchRetry: { sendRoadRegulationReview(.batchRetryRequested) },
+            onBatchCancel: { sendRoadRegulationReview(.batchCancelRequested) },
+            onBatchDismiss: { sendRoadRegulationReview(.batchResultDismissed) }
         )
     }
 

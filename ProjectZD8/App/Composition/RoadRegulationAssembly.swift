@@ -29,17 +29,20 @@ enum RoadRegulationAssembly {
         let source = URLSessionJARTICRoadRegulationSource(
             downloadDirectory: cachesDirectory.appendingPathComponent(downloadDirectoryName, isDirectory: true)
         )
+        let importer = ImportRoadRegulationDatasetUseCase(
+            source: source,
+            archiveReader: JARTICRoadRegulationArchiveReader(),
+            datasets: datasets,
+            capacity: VolumeRoadRegulationStorageCapacityAdapter(volumeURL: cachesDirectory)
+        )
+        let catalog = FetchRoadRegulationCatalogUseCase(source: source)
         return RoadRegulationSettingsModel(
             list: ListRoadRegulationDatasetsUseCase(datasets: datasets),
-            importer: ImportRoadRegulationDatasetUseCase(
-                source: source,
-                archiveReader: JARTICRoadRegulationArchiveReader(),
-                datasets: datasets,
-                capacity: VolumeRoadRegulationStorageCapacityAdapter(volumeURL: cachesDirectory)
-            ),
+            importer: importer,
             remover: RemoveRoadRegulationDatasetUseCase(datasets: datasets),
-            catalog: FetchRoadRegulationCatalogUseCase(source: source),
+            catalog: catalog,
             purge: PurgeRoadRegulationLeftoversUseCase(datasets: datasets, source: source),
+            batchImporter: BatchImportRoadRegulationDatasetsUseCase(importer: importer, catalogFetcher: catalog),
             datasetsDidChange: datasetsDidChange
         )
     }

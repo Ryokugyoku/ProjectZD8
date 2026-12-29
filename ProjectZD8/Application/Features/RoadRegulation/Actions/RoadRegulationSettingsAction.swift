@@ -11,6 +11,12 @@ enum RoadRegulationSettingsAction: Equatable {
     case downloadRequested(JapanesePrefectureCode)
     /// 取得中の中止が押された。
     case cancelRequested
+    /// 更新がある都道府県の一括更新が押された。
+    case batchUpdateRequested
+    /// 一括取り込みの部分失敗から残りの再試行が押された。
+    case batchRetryRequested
+    /// 一括取り込みの完了・失敗表示が閉じられた。
+    case batchErrorDismissed
     /// 都道府県の削除が押された(確認前)。
     case removeRequested(JapanesePrefectureCode)
     /// 削除の確認で「削除」が選ばれた。

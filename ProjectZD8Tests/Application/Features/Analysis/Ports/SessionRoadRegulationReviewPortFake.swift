@@ -13,6 +13,8 @@ final class SessionRoadRegulationReviewPortFake: SessionRoadRegulationReviewPort
     struct Response {
         /// 返す結果か投げるエラーです。
         var result: Result<SessionRoadRegulationReviewResult, any Error>
+        /// 併せて返す通過都道府県の未取得・要更新状況です。
+        var prefectureAvailability: SessionRoadRegulationPrefectureAvailability = .empty
         /// 結果を返す前に待つ門です。nil なら待ちません。
         var gate: RoadRegulationTestGate?
         /// 取消に応じずに門の再開まで待つかです。
@@ -40,6 +42,14 @@ final class SessionRoadRegulationReviewPortFake: SessionRoadRegulationReviewPort
     /// - Returns: 決めておいた結果。
     /// - Throws: 決めておいたエラー、取消に応じた時の `CancellationError`、門の上限を超えた時の `TimeoutError`。
     func review(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationReviewResult {
+        try await reviewWithPrefectures(sessionID: sessionID).result
+    }
+
+    /// 責務: 呼び出しを記録し、その番号の振る舞いどおりに門で待ってから結果と通過県状況を返します。
+    /// - Parameter sessionID: 対象のセッション。
+    /// - Returns: 決めておいた照合結果と通過都道府県状況の組。
+    /// - Throws: 決めておいたエラー、取消に応じた時の `CancellationError`、門の上限を超えた時の `TimeoutError`。
+    func reviewWithPrefectures(sessionID: ConnectionSessionID) async throws -> SessionRoadRegulationReviewResult.WithPrefectures {
         let index = calls.count
         calls.append(sessionID)
         let response = index < responses.count ? responses[index] : fallback
@@ -53,7 +63,10 @@ final class SessionRoadRegulationReviewPortFake: SessionRoadRegulationReviewPort
             cancelledCalls.append(index)
         }
         completedCalls.append(index)
-        return try response.result.get()
+        return SessionRoadRegulationReviewResult.WithPrefectures(
+            result: try response.result.get(),
+            prefectureAvailability: response.prefectureAvailability
+        )
     }
 
     /// 責務: 門があれば、取消への応じ方に従って門が開くまで待ちます。
