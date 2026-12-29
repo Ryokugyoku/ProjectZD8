@@ -120,4 +120,104 @@ final class ConnectionHistoryRawSummaryMessageFormatterTests: XCTestCase {
             ConnectionHistoryRawSummaryMessageFormatter().text(formatKey: "history.raw.remove.safe.message", recordCount: 5, byteCount: 2_048)
         )
     }
+
+    /// `text(for:)` が `.localized` と `.rawSummary` を適切な整形経路へ振り分けます。
+    ///
+    /// 責務: 非一括メッセージ2種の分岐結果が既定挙動と一致することを確認します。
+    func testTextForAlertMessageRoutesLocalizedAndRawSummary() {
+        let formatter = ConnectionHistoryRawSummaryMessageFormatter(
+            localizedFormat: { key in key == "raw.key" ? "%lld/%@" : "resolved:\(key)" },
+            byteCountText: { "\($0)B" },
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+
+        XCTAssertEqual(formatter.text(for: .localized(key: "plain.key")), "resolved:plain.key")
+        XCTAssertEqual(
+            formatter.text(for: .rawSummary(formatKey: "raw.key", recordCount: 9, byteCount: 300)),
+            "9/300B"
+        )
+    }
+
+    /// `text(for:)` が一括操作確認メッセージ3種の数値を埋め込み、負値を0へ丸めます。
+    ///
+    /// 責務: `.batchDeletion`・`.batchRawRemoval`（safe/warning）・`.batchStopReview` の書式引数順と境界値クランプを確認します。
+    func testTextForBatchMessagesEmbedsCountsAndClampsNegatives() {
+        let formatter = ConnectionHistoryRawSummaryMessageFormatter(
+            localizedFormat: { key in
+                switch key {
+                case "history.batch.confirm.delete.message":
+                    return "del:%lld:%lld:%@"
+                case "history.batch.confirm.release_raw.safe.message":
+                    return "safe:%lld:%lld:%@"
+                case "history.batch.confirm.release_raw.warning.message":
+                    return "warn:%lld:%lld:%lld:%@"
+                case "history.batch.confirm.stop_review.message":
+                    return "stop:%lld"
+                default:
+                    return key
+                }
+            },
+            byteCountText: { "\($0)B" },
+            locale: Locale(identifier: "en_US_POSIX")
+        )
+
+        XCTAssertEqual(
+            formatter.text(for: .batchDeletion(sessionCount: 3, recordCount: 12, byteCount: 500)),
+            "del:3:12:500B"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchDeletion(sessionCount: -2, recordCount: -5, byteCount: -99)),
+            "del:0:0:0B"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchRawRemoval(safeCount: 2, warningCount: 0, recordCount: 8, byteCount: 256)),
+            "safe:2:8:256B"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchRawRemoval(safeCount: -1, warningCount: -3, recordCount: -4, byteCount: -1)),
+            "safe:0:0:0B"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchRawRemoval(safeCount: 1, warningCount: 4, recordCount: 20, byteCount: 1_024)),
+            "warn:1:4:20:1024B"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchStopReview(sessionCount: 5)),
+            "stop:5"
+        )
+        XCTAssertEqual(
+            formatter.text(for: .batchStopReview(sessionCount: -1)),
+            "stop:0"
+        )
+    }
+
+    /// `localized(_:)` が `ja` / `en` / `es` の全言語で一括操作確認本文を正しく翻訳・埋め込みます。
+    ///
+    /// 責務: `Localizable.xcstrings` 上の一括確認メッセージ4キーのフォーマット指定子と数値埋込を確認します。
+    func testLocalizedFactoryFormatsBatchMessagesAcrossLocales() {
+        let messages: [ConnectionHistoryAlertMessage] = [
+            .batchDeletion(sessionCount: 2, recordCount: 1_234, byteCount: 1_500_000),
+            .batchRawRemoval(safeCount: 3, warningCount: 0, recordCount: 1_234, byteCount: 1_500_000),
+            .batchRawRemoval(safeCount: 2, warningCount: 4, recordCount: 1_234, byteCount: 1_500_000),
+            .batchStopReview(sessionCount: 5)
+        ]
+
+        for identifier in ["ja_JP", "en_US", "es_ES"] {
+            let locale = Locale(identifier: identifier)
+            let localized = ConnectionHistoryRawSummaryMessageFormatter.localized(locale)
+            let expectedBytes = Int64(1_500_000).formatted(.byteCount(style: .file).locale(locale))
+
+            for message in messages {
+                let text = localized.text(for: message)
+                XCTAssertFalse(text.contains("%lld"), "\(identifier): \(text)")
+                XCTAssertFalse(text.contains("%@"), "\(identifier): \(text)")
+                XCTAssertFalse(text.hasPrefix("history.batch."), "\(identifier): \(text)")
+                if case .batchStopReview = message {
+                    XCTAssertTrue(text.contains("5"), "\(identifier): \(text)")
+                } else {
+                    XCTAssertTrue(text.contains(expectedBytes), "\(identifier): \(text)")
+                }
+            }
+        }
+    }
 }

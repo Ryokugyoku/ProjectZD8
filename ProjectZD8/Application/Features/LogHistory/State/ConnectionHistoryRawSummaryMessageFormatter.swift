@@ -60,4 +60,83 @@ struct ConnectionHistoryRawSummaryMessageFormatter {
         let bytes = byteCountText(max(0, byteCount))
         return String(format: format, locale: locale, recordCount, bytes)
     }
+
+    /// 接続履歴 alert 本文を現在ロケール向けの表示文字列へ変換します。
+    ///
+    /// 責務: Raw集計文言および一括操作確認文言の書式解決と数値・容量埋め込みをiOS/macOS共通で提供します。
+    /// - Parameter message: Applicationが準備した alert 本文。
+    /// - Returns: 整形済みの表示文字列。
+    func text(for message: ConnectionHistoryAlertMessage) -> String {
+        switch message {
+        case let .localized(key):
+            localizedFormat(key)
+        case let .rawSummary(formatKey, recordCount, byteCount):
+            text(formatKey: formatKey, recordCount: recordCount, byteCount: byteCount)
+        case let .batchDeletion(sessionCount, recordCount, byteCount):
+            batchDeletionText(sessionCount: sessionCount, recordCount: recordCount, byteCount: byteCount)
+        case let .batchRawRemoval(safeCount, warningCount, recordCount, byteCount):
+            batchRawRemovalText(
+                safeCount: safeCount,
+                warningCount: warningCount,
+                recordCount: recordCount,
+                byteCount: byteCount
+            )
+        case let .batchStopReview(sessionCount):
+            batchStopReviewText(sessionCount: sessionCount)
+        }
+    }
+
+    /// まとめて削除確認の本文を整形します。
+    ///
+    /// 責務: 削除対象セッション件数・Raw合計件数・合計容量を書式文字列へ埋め込みます。
+    private func batchDeletionText(sessionCount: Int, recordCount: Int64, byteCount: Int64) -> String {
+        let format = localizedFormat("history.batch.confirm.delete.message")
+        let bytes = byteCountText(max(0, byteCount))
+        return String(
+            format: format,
+            locale: locale,
+            Int64(max(0, sessionCount)),
+            max(0, recordCount),
+            bytes
+        )
+    }
+
+    /// まとめて容量解放確認の本文を整形します。
+    ///
+    /// 責務: iCloud保管確認済み件数・未確認件数（警告あり時）・Raw合計件数・合計容量を書式文字列へ埋め込みます。
+    private func batchRawRemovalText(
+        safeCount: Int,
+        warningCount: Int,
+        recordCount: Int64,
+        byteCount: Int64
+    ) -> String {
+        let bytes = byteCountText(max(0, byteCount))
+        if warningCount <= 0 {
+            let format = localizedFormat("history.batch.confirm.release_raw.safe.message")
+            return String(
+                format: format,
+                locale: locale,
+                Int64(max(0, safeCount)),
+                max(0, recordCount),
+                bytes
+            )
+        }
+        let format = localizedFormat("history.batch.confirm.release_raw.warning.message")
+        return String(
+            format: format,
+            locale: locale,
+            Int64(max(0, safeCount)),
+            Int64(max(0, warningCount)),
+            max(0, recordCount),
+            bytes
+        )
+    }
+
+    /// まとめて正式データ扱い（停止確認）の本文を整形します。
+    ///
+    /// 責務: 確認対象セッション件数を停止確認メッセージへ埋め込みます。
+    private func batchStopReviewText(sessionCount: Int) -> String {
+        let format = localizedFormat("history.batch.confirm.stop_review.message")
+        return String(format: format, locale: locale, Int64(max(0, sessionCount)))
+    }
 }

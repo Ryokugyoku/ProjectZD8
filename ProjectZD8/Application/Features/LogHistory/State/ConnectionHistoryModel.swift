@@ -29,6 +29,8 @@ final class ConnectionHistoryModel {
     @ObservationIgnored let drivingEnvironmentDidSync: (@MainActor () -> Void)?
     /// CloudKit同期・アップロード・削除をFIFO直列化する共有コーディネータです。
     @ObservationIgnored let synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator
+    /// 複数セッション一括操作ユースケースです。
+    @ObservationIgnored let executeBatchOperation: ExecuteConnectionSessionBatchOperationUseCase
     /// 現在のAppleアカウント識別子です。
     @ObservationIgnored var accountIdentifier: String?
     /// 古いアカウント同期完了を現在状態へ反映しないための世代です。
@@ -47,6 +49,10 @@ final class ConnectionHistoryModel {
     @ObservationIgnored var deletionTask: Task<Void, Never>?
     /// 古いアカウントまたは置換済み削除完了を反映しないための世代です。
     @ObservationIgnored var deletionGeneration: UInt = 0
+    /// 現在進行中の一括操作タスクです。
+    @ObservationIgnored var batchTask: Task<Void, Never>?
+    /// 古いアカウントまたは置換済み一括操作完了を反映しないための世代です。
+    @ObservationIgnored var batchGeneration: UInt = 0
 
     /// 初期状態とセッション照会先を固定して生成します。
     ///
@@ -73,6 +79,7 @@ final class ConnectionHistoryModel {
         reviewInterruptedSession: ReviewInterruptedConnectionSessionUseCase? = nil,
         evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase? = nil,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
+        executeBatchOperation: ExecuteConnectionSessionBatchOperationUseCase? = nil,
         uploadLocationTrack: (@MainActor (ConnectionSessionID, String) async throws -> Void)? = nil,
         loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil,
         synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))? = nil,
@@ -86,6 +93,12 @@ final class ConnectionHistoryModel {
         self.reviewInterruptedSession = reviewInterruptedSession
         self.evictStaleRawLogs = evictStaleRawLogs
         self.synchronizationCoordinator = synchronizationCoordinator
+        self.executeBatchOperation = executeBatchOperation ?? ExecuteConnectionSessionBatchOperationUseCase(
+            deleteSessionEverywhere: deleteSessionEverywhere,
+            releaseRawCache: releaseRawCache,
+            reviewInterruptedSession: reviewInterruptedSession,
+            synchronizationCoordinator: synchronizationCoordinator
+        )
         self.uploadLocationTrack = uploadLocationTrack
         self.loadPendingLocationTrackSessionIDs = loadPendingLocationTrackSessionIDs
         self.synchronizeDrivingEnvironment = synchronizeDrivingEnvironment
@@ -115,6 +128,7 @@ final class ConnectionHistoryModel {
         reviewInterruptedSession: ReviewInterruptedConnectionSessionUseCase? = nil,
         evictStaleRawLogs: EvictStaleConnectionSessionRawLogsUseCase? = nil,
         synchronizationCoordinator: LogHistoryCloudSynchronizationCoordinator = LogHistoryCloudSynchronizationCoordinator(),
+        executeBatchOperation: ExecuteConnectionSessionBatchOperationUseCase? = nil,
         uploadLocationTrack: (@MainActor (ConnectionSessionID, String) async throws -> Void)? = nil,
         loadPendingLocationTrackSessionIDs: (@MainActor (String) throws -> Set<ConnectionSessionID>)? = nil,
         synchronizeDrivingEnvironment: (@MainActor (String) async throws -> (downloadedCount: Int, firstError: (any Error)?))? = nil,
@@ -129,6 +143,7 @@ final class ConnectionHistoryModel {
             reviewInterruptedSession: reviewInterruptedSession,
             evictStaleRawLogs: evictStaleRawLogs,
             synchronizationCoordinator: synchronizationCoordinator,
+            executeBatchOperation: executeBatchOperation,
             uploadLocationTrack: uploadLocationTrack,
             loadPendingLocationTrackSessionIDs: loadPendingLocationTrackSessionIDs,
             synchronizeDrivingEnvironment: synchronizeDrivingEnvironment,
@@ -149,7 +164,7 @@ final class ConnectionHistoryModel {
              .sessionUploadRequested, .sessionUploadFailureDismissed, .syncFailureDismissed:
             handleSyncAndUploadAction(action)
         case .filterStartDateChanged, .filterEndDateChanged, .endReasonFilterChanged,
-             .sortOrderChanged, .filtersReset:
+             .sortOrderChanged, .shortSessionsFilterChanged, .filtersReset:
             handleFilterAction(action)
         case .stopReviewRequested, .stopReviewConfirmed, .stopReviewCancelled, .stopReviewFailureDismissed:
             handleStopReviewAction(action)
@@ -159,6 +174,11 @@ final class ConnectionHistoryModel {
         case .sessionDeletionRequested, .sessionDeletionConfirmed,
              .sessionDeletionCancelled, .sessionDeletionFailureDismissed:
             handleSessionDeletionAction(action)
+        case .batchSelectionEntered, .batchSelectionExited, .batchSelectionToggled,
+             .batchSelectionReplaced, .batchSelectAllRequested, .batchDeselectAllRequested,
+             .batchSelectionReconciled, .batchOperationRequested, .batchOperationConfirmed,
+             .batchOperationCancelled, .batchExecutionCancelled, .batchResultDismissed:
+            handleBatchAction(action)
         }
     }
 
@@ -191,10 +211,12 @@ final class ConnectionHistoryModel {
         case let .filterEndDateChanged(date): state.filterEndDate = date
         case let .endReasonFilterChanged(filter): state.endReasonFilter = filter
         case let .sortOrderChanged(order): state.sortOrder = order
+        case let .shortSessionsFilterChanged(hidesShort): state.hidesShortSessions = hidesShort
         case .filtersReset:
             state.filterStartDate = nil
             state.filterEndDate = nil
             state.endReasonFilter = .all
+            state.hidesShortSessions = false
         default: break
         }
     }
@@ -259,7 +281,8 @@ final class ConnectionHistoryModel {
     /// 責務: 1件の確認可能なセッションIDを観測済み終了理由を含む確認表示へ変換します。
     /// - Parameter sessionID: 確認対象の接続セッションID。
     private func prepareStopReview(sessionID: ConnectionSessionID) {
-        guard reviewInterruptedSession != nil,
+        guard !state.isBatchOperationRunning,
+              reviewInterruptedSession != nil,
               let session = state.sessions.first(where: { $0.id == sessionID }),
               session.needsStopReview,
               let reason = session.endReason else { return }
@@ -274,7 +297,8 @@ final class ConnectionHistoryModel {
     ///
     /// 責務: 現在の停止確認内容をユーザー操作停止として保存し、即座の一覧反映と端末間同期へ変換します。
     private func confirmStopReview() {
-        guard let prompt = state.stopReviewPrompt,
+        guard !state.isBatchOperationRunning,
+              let prompt = state.stopReviewPrompt,
               let session = state.sessions.first(where: { $0.id == prompt.sessionID }),
               let reviewInterruptedSession else { return }
         do {
@@ -307,9 +331,12 @@ final class ConnectionHistoryModel {
         uploadTask = nil
         deletionTask?.cancel()
         deletionTask = nil
+        batchTask?.cancel()
+        batchTask = nil
         syncGeneration &+= 1
         uploadGeneration &+= 1
         deletionGeneration &+= 1
+        batchGeneration &+= 1
         state = ConnectionHistoryState(automaticUploadEnabled: preservedAutomaticUpload)
         guard identifier?.isEmpty == false else { return }
         refreshSessions()
@@ -320,7 +347,8 @@ final class ConnectionHistoryModel {
     /// 責務: 1件のセッションIDをiCloud保管証跡付きの端末容量解放確認状態へ変換します。
     /// - Parameter sessionID: 除去候補の接続セッションID。
     private func prepareRawRemoval(sessionID: ConnectionSessionID) {
-        guard let releaseRawCache,
+        guard !state.isBatchOperationRunning,
+              let releaseRawCache,
               let session = state.sessions.first(where: { $0.id == sessionID }) else { return }
         let decision = releaseRawCache.decision(for: session)
         guard decision != .unavailable else { return }
@@ -337,7 +365,8 @@ final class ConnectionHistoryModel {
     ///
     /// 責務: 現在の除去確認状態をローカルRawログ削除と履歴再読込または専用エラー通知へ変換します。
     private func confirmRawRemoval() {
-        guard let prompt = state.rawRemovalPrompt,
+        guard !state.isBatchOperationRunning,
+              let prompt = state.rawRemovalPrompt,
               let session = state.sessions.first(where: { $0.id == prompt.sessionID }),
               let releaseRawCache else { return }
         do {
@@ -360,6 +389,7 @@ final class ConnectionHistoryModel {
         do {
             state.sessions = try repository.sessions(for: accountIdentifier)
             state.pendingLocationTrackSessionIDs = try loadPendingLocationTrackSessionIDs?(accountIdentifier) ?? []
+            state.batchSelection.reconcile(validSessionIDs: Set(state.closedSessions.map(\.id)))
             state.phase = .loaded
             state.failureKey = nil
         } catch {
