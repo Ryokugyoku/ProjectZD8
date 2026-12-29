@@ -2,7 +2,7 @@ import Foundation
 import ZD8Domain
 
 /// セッション単位の解析中間キャッシュ再利用可否を判定するための指紋です。
-nonisolated struct AnalysisSessionFingerprint: Equatable, Hashable, Sendable {
+nonisolated struct AnalysisSessionFingerprint: Codable, Equatable, Hashable, Sendable {
     /// セッションの安定識別子です。
     let sessionID: ConnectionSessionID
     /// セッション終了日時です。

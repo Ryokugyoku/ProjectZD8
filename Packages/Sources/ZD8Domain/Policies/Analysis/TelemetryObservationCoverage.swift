@@ -1,7 +1,7 @@
 import Foundation
 
 /// 5系統すべてを網羅した全体および系統別のPID取得カバレッジです。
-nonisolated public struct TelemetryObservationCoverage: Equatable, Sendable {
+nonisolated public struct TelemetryObservationCoverage: Codable, Equatable, Sendable {
     /// 固定表示順に並んだ5系統すべてのカバレッジ一覧です（0件の系統も省略しません）。
     public let systemCoverages: [SystemTelemetryCoverage]
     /// 全体で有効数値が1件以上観測されたユニークPID種類数です。

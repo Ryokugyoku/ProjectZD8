@@ -1,7 +1,7 @@
 import Foundation
 
 /// セッション内の注目時刻ジャンプに対応する根拠付き観察イベントです。
-nonisolated public struct SessionTelemetryHighlightEvent: Equatable, Identifiable, Sendable {
+nonisolated public struct SessionTelemetryHighlightEvent: Codable, Equatable, Identifiable, Sendable {
     /// イベントの注意度区分です。
     nonisolated public enum Severity: String, Codable, Equatable, Sendable {
         /// 通常の記録ピークまたは参考指標です。

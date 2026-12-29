@@ -2,7 +2,7 @@ import Foundation
 import ZD8Domain
 
 /// 単一セッション推移チャートの表現モードです。
-nonisolated public enum TrendChartRenderMode: String, Sendable, Equatable {
+nonisolated public enum TrendChartRenderMode: String, Codable, Sendable, Equatable {
     /// 状態フラグ（`state` 単位）を離散状態帯として描画するモードです。
     case discreteBinaryBand
     /// 低頻度・疎サンプリングの観測をステップ線または点列として描画するモードです。
@@ -12,7 +12,7 @@ nonisolated public enum TrendChartRenderMode: String, Sendable, Equatable {
 }
 
 /// 通信途絶や長大空白を跨がずに連続計測された推移チャートの 1 セグメントです。
-nonisolated public struct SessionPIDSeriesSegment: Sendable, Equatable, Identifiable {
+nonisolated public struct SessionPIDSeriesSegment: Codable, Sendable, Equatable, Identifiable {
     /// セッション内でのセグメント連番（0 始まり）です。
     public let id: Int
     /// この連続区間に含まれる観測点列です。
@@ -28,9 +28,9 @@ nonisolated public struct SessionPIDSeriesSegment: Sendable, Equatable, Identifi
 }
 
 /// PID時系列の1系列を用途別表示と折れ線グラフへ渡す状態です。
-nonisolated public struct SessionPIDSeries: Identifiable, Equatable, Sendable {
+nonisolated public struct SessionPIDSeries: Identifiable, Codable, Equatable, Sendable {
     /// 折れ線上の1観測点です。
-    nonisolated public struct Point: Identifiable, Equatable, Sendable {
+    nonisolated public struct Point: Identifiable, Codable, Equatable, Sendable {
         /// Rawログ順序に由来する安定識別子です。
         public let id: Int64
         /// 応答を観測した日時です。
@@ -130,7 +130,7 @@ nonisolated public struct SessionPIDSeries: Identifiable, Equatable, Sendable {
 }
 
 /// 観測値が属した数値帯と推定滞在時間です。
-nonisolated struct SessionDurationBand: Identifiable, Equatable, Sendable {
+nonisolated struct SessionDurationBand: Identifiable, Codable, Equatable, Sendable {
     /// 数値帯の下限を安定識別子として使用します。
     var id: Double { lowerBound }
     /// 数値帯に含める下限値です。
@@ -144,7 +144,7 @@ nonisolated struct SessionDurationBand: Identifiable, Equatable, Sendable {
 }
 
 /// 1セッションの走行傾向を表す集計状態です。
-nonisolated struct SessionPerformanceSummary: Equatable, Sendable {
+nonisolated struct SessionPerformanceSummary: Codable, Equatable, Sendable {
     /// データがない初期状態です。
     static let empty = SessionPerformanceSummary(
         speedBands: [],
@@ -163,9 +163,9 @@ nonisolated struct SessionPerformanceSummary: Equatable, Sendable {
 }
 
 /// 車両部品・系統に結び付く1件の観測要約です。
-nonisolated struct SessionComponentInsight: Identifiable, Equatable, Sendable {
+nonisolated struct SessionComponentInsight: Identifiable, Codable, Equatable, Sendable {
     /// 部品・系統の表示分類です。
-    nonisolated enum Component: String, Equatable, Sendable {
+    nonisolated enum Component: String, Codable, Equatable, Sendable {
         /// ECU電源電圧から観察する充電・電源系です。
         case electrical
         /// 冷却水温または油温から観察する冷却・潤滑系です。
@@ -187,9 +187,9 @@ nonisolated struct SessionComponentInsight: Identifiable, Equatable, Sendable {
 }
 
 /// 2件のPIDを近接時刻で対応付けた散布図状態です。
-nonisolated struct SessionPIDRelationship: Identifiable, Equatable, Sendable {
+nonisolated struct SessionPIDRelationship: Identifiable, Codable, Equatable, Sendable {
     /// 散布図上の1対応点です。
-    nonisolated struct Point: Identifiable, Equatable, Sendable {
+    nonisolated struct Point: Identifiable, Codable, Equatable, Sendable {
         /// 対応元系列のRawログ順序に由来する安定識別子です。
         let id: Int64
         /// 横軸PIDの値です。
@@ -209,7 +209,7 @@ nonisolated struct SessionPIDRelationship: Identifiable, Equatable, Sendable {
 }
 
 /// バックグラウンド集計から一括反映するグラフ表示状態です。
-nonisolated struct SessionLogVisualizationSnapshot: Equatable, Sendable {
+nonisolated struct SessionLogVisualizationSnapshot: Codable, Equatable, Sendable {
     /// Service/PID単位の折れ線系列です。
     let series: [SessionPIDSeries]
     /// 速度帯と回転域の推定滞在時間をまとめた走行サマリーです。
