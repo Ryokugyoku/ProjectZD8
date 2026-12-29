@@ -39,6 +39,8 @@ struct LiveTelemetryState: Equatable {
     var pauseStatus: LiveTelemetryPauseStatus?
     /// 直近セッションのインメモリ集計による取得負荷要約です。新規開始時にリセットされ、終了時に反映されます。
     var lastAcquisitionLoadSummary: ConnectionSessionAcquisitionLoadSummary?
+    /// 故障コード（DTC）単発読取の現在状態です。ライブ取得の `phase` / `failureKey` とは独立して管理します。
+    var dtcScan: DiagnosticTroubleCodeScanState = .idle
 
     /// HOMEで切断操作を提供する接続中段階かどうかです。
     var isConnectionActive: Bool {

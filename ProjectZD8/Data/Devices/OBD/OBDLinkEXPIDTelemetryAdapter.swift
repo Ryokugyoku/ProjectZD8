@@ -28,15 +28,15 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
     /// ELM/STNバイトストリームTransportを生成するFactoryです。
     private let makeTransport: @MainActor @Sendable (OBDConnectionEndpoint) throws -> any OBDCommandTransport
     /// チャネル初期化とヘッダー設定を実行します。
-    private let configurator = ELM327ChannelConfigurator()
+    let configurator = ELM327ChannelConfigurator()
     /// 現在開いているELM/STNバイトストリームTransportです。
-    private var activeTransport: (any OBDCommandTransport)?
+    var activeTransport: (any OBDCommandTransport)?
     /// 現在の単一inflightコマンドチャネルです。
-    private var activeChannel: SerializedELMCommandChannel?
+    var activeChannel: SerializedELMCommandChannel?
     /// 現在の接続資源が属するOBD終端です。
-    private var activeEndpoint: OBDConnectionEndpoint?
+    var activeEndpoint: OBDConnectionEndpoint?
     /// 現在のチャネルの送受信ヘッダーおよび受信フィルタ状態です。
-    private var headerState = ELM327ChannelHeaderState()
+    var headerState = ELM327ChannelHeaderState()
 
     /// Transport Factoryを固定して生成します。
     ///
@@ -346,14 +346,14 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
     /// - Parameter endpoint: PID取得に使用するシリアル終端。
     /// - Returns: 同一終端で再利用する単一inflightコマンドチャネル。
     /// - Throws: Transport生成、接続、またはELM初期化に失敗した場合のエラー。
-    private func channel(for endpoint: OBDConnectionEndpoint) async throws -> SerializedELMCommandChannel {
+    func channel(for endpoint: OBDConnectionEndpoint) async throws -> SerializedELMCommandChannel {
         if activeEndpoint == endpoint, let activeChannel { return activeChannel }
         await closeActiveSession()
         let transport = try await makeTransport(endpoint)
         try await transport.open()
         let channel = SerializedELMCommandChannel(transport: transport)
         do {
-            try await configurator.initialize(channel)
+            headerState = try await configurator.initialize(channel)
         } catch {
             await transport.close()
             throw error
@@ -366,7 +366,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
 
     /// リンクを保ったまま、次のプロンプトまで読み捨てて応答の境界を合わせ直します。
     ///
-    /// 責務: 保持中のトランスポートで `ATI` の応答まで読み、送信・受信ヘッダー状態を再同期対象へ戻します。
+    /// 責務: 保持中のトランスポートで `ATI` の応答まで読み、必要に応じて `ATH0` を防御的に再適用して応答境界を再同期します。
     /// - Parameter endpoint: 取得に使っているOBD終端。
     /// - Throws: 保持中のトランスポートが無い場合は `.linkUnavailable`、期限切れは `.timedOut`、取消は `CancellationError`。
     func promptResync(using endpoint: OBDConnectionEndpoint) async throws {
@@ -375,12 +375,15 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         }
         activeChannel = nil
         headerState.resetForResyncOrAbandon()
+        let resyncedChannel = SerializedELMCommandChannel(transport: transport)
         do {
             try await ELM327PromptResynchronizer().resync(transport)
+            try await ensureHeadersDisabledAfterResyncIfNeeded(using: resyncedChannel)
         } catch {
+            if error as? VehicleIdentificationError == .connectionFailed { await closeActiveSession() }
             throw recoveryError(from: error)
         }
-        activeChannel = SerializedELMCommandChannel(transport: transport)
+        activeChannel = resyncedChannel
     }
 
     /// リンクを保ったまま、`ATZ` からアダプターを初期化し直します。
@@ -399,7 +402,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
         activeChannel = nil
         headerState.resetForFullAdapterReset()
         do {
-            try await configurator.initialize(channel)
+            headerState = try await configurator.initialize(channel)
         } catch {
             await closeActiveSession()
             throw recoveryError(from: error)
@@ -476,7 +479,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
     /// 応答境界を失ったチャネルだけを捨て、トランスポートは開いたまま保持します。
     ///
     /// 責務: 送受信ヘッダー状態をリセットし、次の通常要求や回復処理でヘッダー・フィルタを再同期できるようにします。
-    private func abandonChannelKeepingTransport() {
+    func abandonChannelKeepingTransport() {
         activeChannel = nil
         headerState.resetForResyncOrAbandon()
     }
@@ -484,7 +487,7 @@ actor OBDLinkEXPIDTelemetryAdapter: OBDPIDTelemetryPort, LiveTelemetryLinkRecove
     /// 保持中のTransportを閉じて再利用状態を解除します。
     ///
     /// 責務: 現在のPID接続資源を閉じた空状態へ遷移させます。
-    private func closeActiveSession() async {
+    func closeActiveSession() async {
         await activeTransport?.close()
         activeTransport = nil
         activeChannel = nil

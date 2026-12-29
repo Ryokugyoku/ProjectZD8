@@ -20,6 +20,10 @@ nonisolated struct ELM327ChannelHeaderState: Equatable, Sendable {
     var isReceiveFilterUnsupported = false
     /// 現セッション内で一度でも `ATCRA` 設定を試行したかどうかです。
     var hasAttemptedReceiveFilter = false
+    /// 現在の応答ヘッダー表示状態（`ATH1` = `true`、`ATH0` = `false`、未確定 = `nil`）です。
+    var isHeadersEnabled: Bool?
+    /// 現チャネル上で `ATH1` 有効化を試みた後に `ATH0` 復帰を確認できていないかどうかです。
+    var requiresHeadersOffOnResync = false
 
     /// 既定の初期状態を生成します。
     ///
@@ -33,12 +37,28 @@ nonisolated struct ELM327ChannelHeaderState: Equatable, Sendable {
         hasAttemptedReceiveFilter = true
     }
 
+    /// `ATH1` 有効化試行の開始を記録し、タイムアウトや再同期後も `ATH0` 復帰対象として追跡できるようにします。
+    ///
+    /// 責務: `ATH1` 送信途絶や復帰失敗後にハードウェア側の応答ヘッダー表示が残留する事態を防ぎます。
+    mutating func markHeadersOnAttempted() {
+        requiresHeadersOffOnResync = true
+    }
+
+    /// `ATH0` 維持が確認された場合に再同期時の `ATH0` 復帰要求を解除します。
+    ///
+    /// 責務: 元々 `ATH0` で `ATH1` が拒否された場合など、不要な `ATH0` 再送を避けるため追跡を解除します。
+    mutating func clearHeadersOnResyncRequirement() {
+        requiresHeadersOffOnResync = false
+    }
+
     /// `promptResync` およびチャネル放棄時にヘッダー・フィルタ同期状態をリセットします。
     ///
-    /// 責務: `activeTransmitHeader` と `activeReceiveHeader` を `nil` へ戻し、必要なら次回受信フィルタ再同期を要求します。
+    /// 責務: `activeTransmitHeader`・`activeReceiveHeader`・`isHeadersEnabled` を `nil` へ戻し、
+    /// 必要に応じて受信フィルタおよび `ATH0` 復帰の再同期要求を保持します。
     mutating func resetForResyncOrAbandon() {
         activeTransmitHeader = nil
         activeReceiveHeader = nil
+        isHeadersEnabled = nil
         if !isReceiveFilterUnsupported, hasAttemptedReceiveFilter {
             receiveFilterState = .unknown
         }
@@ -46,12 +66,14 @@ nonisolated struct ELM327ChannelHeaderState: Equatable, Sendable {
 
     /// `ATZ` 再初期化またはセッション終了時に全ヘッダー状態を初期化します。
     ///
-    /// 責務: 受信フィルタ非対応フラグを含むセッション単位のヘッダー状態を完全初期化します。
+    /// 責務: 受信フィルタ非対応フラグおよびヘッダー表示状態・再同期要求を含むセッション単位のヘッダー状態を完全初期化します。
     mutating func resetForFullAdapterReset() {
         activeTransmitHeader = nil
         activeReceiveHeader = nil
         receiveFilterState = .cleared
         isReceiveFilterUnsupported = false
         hasAttemptedReceiveFilter = false
+        isHeadersEnabled = nil
+        requiresHeadersOffOnResync = false
     }
 }

@@ -25,4 +25,10 @@ enum LiveTelemetryAction: Equatable {
     case foregroundTransitionOccurred
     /// アダプターとのリンクが送受信可能(`true`)または切断(`false`)になったことを通知します。
     case adapterLinkAvailabilityChanged(isAvailable: Bool)
+    /// 故障コード（Service 03 / 07 / 0A）および必要時のフリーズフレーム（Service 02）の単発読取を要求します。
+    case diagnosticTroubleCodesScanRequested
+    /// 実行中の故障コード単発読取のキャンセルを要求します。
+    case diagnosticTroubleCodesScanCancelled
+    /// 故障コード診断シートが閉じられたことを通知し、実行中の読取があれば安全に中断します。
+    case diagnosticTroubleCodesSheetDismissed
 }

@@ -31,6 +31,9 @@ let package = Package(
     targets: [
         .target(
             name: "ZD8Domain",
+            resources: [
+                .process("Resources")
+            ],
             swiftSettings: sharedSwiftSettings
         ),
         .target(

@@ -1,6 +1,6 @@
 import ZD8Domain
 /// デモ終端と実終端を対応するPID取得境界へ振り分けます。
-struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
+struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort, OBDDiagnosticTroubleCodePort {
     /// 実OBD通信を行うPID取得境界です。
     private let live: any OBDPIDTelemetryPort
     /// 物理通信なしで応答を返すPID取得境界です。
@@ -86,6 +86,22 @@ struct DemoAwareOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
             return try await demo.readVehicleSpecificObservations(definitions, using: endpoint)
         }
         return try await live.readVehicleSpecificObservations(definitions, using: endpoint)
+    }
+
+    /// 終端識別子に対応する故障コード・フリーズフレーム取得境界を実行します。
+    ///
+    /// 責務: 1 件の故障コード読取要求をデモまたは実 OBD 境界へ振り分けます。
+    /// - Parameter endpoint: OBD アダプターの接続終端。
+    /// - Returns: 選択した境界が取得した数値化前の故障コード生スナップショット。
+    /// - Throws: 選択した境界が診断読取未対応の場合の `OBDPIDTelemetryError.unavailable` または通信エラー。
+    func readDiagnosticRawSnapshot(
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> DiagnosticTroubleCodeRawSnapshot {
+        let target: any OBDPIDTelemetryPort = DemoOBDAdapter.matches(endpoint) ? demo : live
+        guard let diagnosticPort = target as? any OBDDiagnosticTroubleCodePort else {
+            throw OBDPIDTelemetryError.unavailable
+        }
+        return try await diagnosticPort.readDiagnosticRawSnapshot(using: endpoint)
     }
 
     /// デモと実通信の両PID取得セッションを終了します。

@@ -12,6 +12,8 @@ struct IOSLiveTelemetryPanel: View {
     let send: (LiveTelemetryAction) -> Void
     /// 説明シートへ表示する現在の PID です。
     @State private var helpSample: OBDPIDSample?
+    /// 故障コード（DTC）診断シートを表示しているかどうかです。
+    @State private var isShowingDTCSheet = false
 
     /// リアルタイム表示パネルを生成します。
     ///
@@ -46,6 +48,9 @@ struct IOSLiveTelemetryPanel: View {
                 if content.showsRetry {
                     retryButton
                 }
+                if content.showsDTCButton {
+                    dtcScanButton
+                }
                 if content.showsSamples {
                     sampleSections(content)
                 }
@@ -53,6 +58,17 @@ struct IOSLiveTelemetryPanel: View {
             .sheet(item: $helpSample) { sample in
                 IOSLiveTelemetryPanelHelpSheet(content: LiveTelemetryPIDHelpContent(sample: sample)) {
                     helpSample = nil
+                }
+            }
+            .sheet(isPresented: $isShowingDTCSheet) {
+                IOSDiagnosticTroubleCodeSheetView(
+                    scanState: state.dtcScan,
+                    onRescan: { send(.diagnosticTroubleCodesScanRequested) },
+                    onCancelScan: { send(.diagnosticTroubleCodesScanCancelled) },
+                    onClose: { isShowingDTCSheet = false }
+                )
+                .onDisappear {
+                    send(.diagnosticTroubleCodesSheetDismissed)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -73,6 +89,22 @@ struct IOSLiveTelemetryPanel: View {
         .tint(DesignColorTokens.accentCyan)
         .controlSize(.large)
         .accessibilityIdentifier("ios-live-telemetry-retry")
+    }
+
+    /// 故障コード（DTC）単発読取シートを開く操作ボタンです。
+    private var dtcScanButton: some View {
+        Button(action: openDiagnosticTroubleCodeSheet) {
+            Label(
+                LocalizedStringKey(DiagnosticTroubleCodePresentation.buttonTitleKey),
+                systemImage: "stethoscope"
+            )
+            .font(DesignTypographyTokens.cardTitle)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .tint(DesignColorTokens.accentCyan)
+        .controlSize(.large)
+        .accessibilityIdentifier("ios-live-telemetry-dtc-button")
     }
 
     /// 取得中の値を主要 KPI、車種専用値、テレメトリ詳細一覧の順に並べます。
@@ -109,6 +141,16 @@ struct IOSLiveTelemetryPanel: View {
     /// - Parameter sample: 説明する PID サンプル。
     private func showHelp(_ sample: OBDPIDSample) {
         helpSample = sample
+    }
+
+    /// 故障コード（DTC）診断シートを開き、未取得かつ未実行であれば単発読取を開始します。
+    ///
+    /// 責務: 接続中の初回オープン時に即座に単発読取を開始し、再表示時は直前結果を保持したまま開きます。
+    private func openDiagnosticTroubleCodeSheet() {
+        if DiagnosticTroubleCodePresentation.shouldAutoStartScanOnOpen(state.dtcScan) {
+            send(.diagnosticTroubleCodesScanRequested)
+        }
+        isShowingDTCSheet = true
     }
 }
 #endif

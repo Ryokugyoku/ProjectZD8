@@ -67442,6 +67442,1106 @@
           }
         }
       }
+    },
+    "telemetry.dtc.button.cancel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Scan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar lectura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読取を中止"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.button.close" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.button.rescan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read Again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer de nuevo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再読取"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.button.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check Trouble Codes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultar códigos de avería"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コードを確認"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.detail.select_prompt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select a trouble code from the list to view its overview and freeze frame."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccione un código de avería de la lista para ver su descripción y el cuadro congelado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左の一覧から故障コードを選択すると、解説とフリーズフレームが表示されます。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.disclaimer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Displayed details are reference information from OBD-II ECU responses and a standard generic dictionary, not a definitive vehicle assessment or service instruction. Please consult a dealer or qualified workshop when inspection is needed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La información mostrada es de referencia basada en respuestas OBD-II de la ECU y un diccionario genérico estándar; no constituye una evaluación definitiva ni instrucciones de servicio. Consulte a un concesionario o taller calificado si necesita una revisión."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示内容は ECU からの OBD-II 応答と標準汎用辞書の参考情報であり、車両状態の断定や整備作業の指示ではありません。点検や対応が必要な場合はディーラー・整備工場へご相談ください。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.ecu_failure.malformed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malformed frame"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trama con formato no válido"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フレーム形式不正"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.ecu_failure.negative_response %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negative response 7F (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta negativa 7F (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "否定応答 7F (%@)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.ecu_failure.rejected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command rejected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando rechazado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンド拒否"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.empty.confirmed_zero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trouble codes returned across all services (confirmed 0 response)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se devolvieron códigos de avería en ningún servicio (respuesta confirmada de 0)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全サービスで故障コードは返されませんでした（確定 0 件応答）"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.empty.with_anomalies" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trouble codes are listed, but one or more services returned NO DATA, a 7F negative response, or a communication error. Check the service status and read again if needed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se muestran códigos de avería, pero uno o más servicios devolvieron NO DATA, respuesta negativa 7F o error de comunicación. Revise el estado del servicio y vuelva a leer si es necesario."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コードは表示されていませんが、一部サービスで非応答（NO DATA）・否定応答（7F）・通信エラーが発生しています。状態欄を確認し、必要に応じて再読取してください。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.acquisition_paused" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot read trouble codes while live acquisition is recovering or paused. Try again after recovery."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden leer los códigos mientras la adquisición en vivo está en recuperación o pausada. Inténtelo tras la recuperación."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ取得が途切れの回復中または一時停止中のため、現在は故障コードを読み取れません。復帰後に再試行してください。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.command_rejected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The adapter rejected the diagnostic command."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El adaptador rechazó el comando de diagnóstico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アダプターが診断コマンドを拒否しました。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.connection_lost" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection to the adapter was lost before trouble code reading completed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión con el adaptador antes de completar la lectura de códigos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アダプターとの接続が失われたため、故障コードの読取を完了できませんでした。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.malformed_response" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not parse the diagnostic response format."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo analizar el formato de la respuesta de diagnóstico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "受信した診断応答の形式を解析できませんでした。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.no_vehicle_response" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No response from the vehicle. Check the ignition state and try reading again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hubo respuesta del vehículo. Compruebe el estado del encendido e inténtelo de nuevo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "車両からの応答が得られませんでした。イグニッション状態を確認して再読取してください。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.scan_failed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to read trouble codes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los códigos de avería."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コードの読み取りに失敗しました。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.error.unavailable" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot read trouble codes because no active OBD adapter connection is available."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden leer los códigos porque no hay una conexión activa con el adaptador OBD."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続中の OBD アダプターが見つからないため、故障コードを読み取れません。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.freeze_frame.empty" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No freeze frame readings available."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay lecturas de cuadro congelado disponibles."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示できるフリーズフレーム計測値がありません。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.freeze_frame.notice.budget_exceeded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeze frame collection stopped early due to the time budget or consecutive timeouts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recopilación del cuadro congelado se detuvo antes por límite de tiempo o tiempos de espera consecutivos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取得時間の上限または連続タイムアウトにより、一部のフリーズフレーム項目を途中で打ち切りました。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.freeze_frame.notice.partial_unreceived" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some freeze frame items were omitted because they were unsupported, unreceived, or not decodable."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos elementos del cuadro congelado se omitieron por falta de respuesta, incompatibilidad o imposibilidad de decodificación."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のフリーズフレーム項目は未応答・非対応・変換対象外のため省略されています。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.freeze_frame.notice.transport_error" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A communication error occurred while reading part of the freeze frame."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se produjo un error de comunicación al leer parte del cuadro congelado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリーズフレームの一部の項目で通信エラーが発生しました。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.freeze_frame.trigger_dtc" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trigger Code"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código activador"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録トリガーコード"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.kind.confirmed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmed (Service 03)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmados (Servicio 03)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定 (Service 03)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.kind.pending" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending (Service 07)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendientes (Servicio 07)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留 (Service 07)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.kind.permanent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanent (Service 0A)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanentes (Servicio 0A)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永続 (Service 0A)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.manufacturer_specific_badge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manufacturer Specific"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Específico del fabricante"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メーカー固有"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.manufacturer_specific_notice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manufacturer-specific or reserved codes are not interpreted by guesswork. Inspection at a dealer or repair facility using OEM documentation is recommended."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los códigos específicos del fabricante o reservados no se interpretan por suposición. Se recomienda su revisión en un concesionario o taller con documentación oficial."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メーカー固有・予約領域のコードは推測による詳細表示を行いません。車両メーカーの資料に基づくディーラー・整備工場での確認が推奨されます。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.meta.ecu_id" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source ECU"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ECU de origen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信元 ECU"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.meta.protocol" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protocol"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protocolo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロトコル"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.meta.scanned_at" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanned At"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fecha de lectura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "読取日時"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.read_only_notice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This view is read-only (DTC clearing via Service 04 is omitted by safety policy)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta vista es de solo lectura (el borrado de DTC mediante Servicio 04 se omite por política de seguridad)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機能は読取専用です（DTC 消去 Service 04 は安全方針により搭載していません）。"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.section.codes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected Trouble Codes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos detectados"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検出コード一覧"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.section.explanation" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code Overview & Inspection Notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descripción y notas de inspección"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コード解説・点検目安"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.section.freeze_frame" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeze Frame (Service 02 / Frame 0)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuadro congelado (Servicio 02 / Trama 0)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フリーズフレーム (Service 02 / フレーム 0)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.section.services" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service Read Status"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado de lectura por servicio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サービス別読取結果"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.confirmed_zero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No trouble codes returned (confirmed 0 response)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se devolvieron códigos de avería (respuesta confirmada de 0)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コードは返されませんでした（確定 0 件応答）"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.detected_count %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld detected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld detectados"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件検出"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.detected_label" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "detected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "detectados"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件検出"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.malformed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malformed response"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta con formato no válido"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答形式不正"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.negative_response %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7F Negative Response (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta negativa 7F (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7F 否定応答 (%@)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.no_data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NO DATA (No response)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NO DATA (Sin respuesta)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NO DATA（応答なし）"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.partial_failure_count %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partial ECU failure (%lld)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallo parcial de ECU (%lld)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部 ECU で読取不可 (%lld 件)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.partial_failure_no_codes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable from some ECUs (0 from responding ECUs)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No disponible en algunas ECU (0 en las ECU que respondieron)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部 ECU から応答取得不可（取得できた ECU は 0 件）"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.rejected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command rejected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comando rechazado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コマンド拒否"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.timed_out" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Response timed out"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de espera agotado"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "応答タイムアウト"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.transport_failure" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Communication error"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error de comunicación"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通信エラー"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.service.unsupported" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not supported"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No compatible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非対応"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.sheet.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouble Codes (DTC)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Códigos de avería (DTC)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コード (DTC)"
+          }
+        }
+      }
+    },
+    "telemetry.dtc.status.scanning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading trouble codes and freeze frame…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo códigos de avería y datos congelados…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "故障コードとフリーズフレームを読み取っています…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
