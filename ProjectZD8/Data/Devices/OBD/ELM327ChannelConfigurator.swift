@@ -18,17 +18,55 @@ nonisolated struct ELM327ChannelConfigurator: Sendable {
     /// 責務: ELM設定コマンド実行とクローン `ATCRA` 拒否フォールバック処理を構築します。
     init() {}
 
-    /// `ATZ` から始まるELM327初期化手順を実行します。
+    /// `ATZ` から始まるELM327初期化手順を実行し、確定したチャネルヘッダー状態を返します。
     ///
-    /// 責務: 接続開始と回復の両方で使う初期化コマンド列を1か所で実行します。
+    /// 責務: 接続開始と回復の両方で使う初期化コマンド列を1か所で実行し、成功後のみ `isHeadersEnabled = false` を確定して返します。
     /// - Parameter channel: 初期化するELMチャネル。
+    /// - Returns: `ATH0` 適用済みが確定した初期チャネルヘッダー状態。
     /// - Throws: 送受信失敗、または初期化コマンドを拒否された場合は `OBDPIDTelemetryError.commandRejected`。
-    func initialize(_ channel: SerializedELMCommandChannel) async throws {
+    @discardableResult
+    func initialize(_ channel: SerializedELMCommandChannel) async throws -> ELM327ChannelHeaderState {
         let commands: [ELM327Command] = [.reset, .echoOff, .linefeedsOff, .spacesOn, .headersOff, .automaticProtocol]
         for command in commands {
             let response = try await channel.execute(command)
             guard isAccepted(response) else { throw OBDPIDTelemetryError.commandRejected }
         }
+        var nextState = ELM327ChannelHeaderState()
+        nextState.isHeadersEnabled = false
+        return nextState
+    }
+
+    /// 必要な場合だけELM応答ヘッダー表示（`ATH1` / `ATH0`）を切り替えます。
+    ///
+    /// 責務: 現在状態が確定済みで目標値と一致する場合を除き `ATH1` または `ATH0` を送信し、更新後のヘッダー状態を返します。
+    /// - Parameters:
+    ///   - enabled: ヘッダー表示を有効にする場合は `true`（`ATH1`）、無効にする場合は `false`（`ATH0`）。
+    ///   - currentState: 現在のチャネルヘッダー状態。
+    ///   - channel: 初期化済みELMチャネル。
+    /// - Returns: 更新後のチャネルヘッダー状態。
+    /// - Throws: ELM拒否（`OBDPIDTelemetryError.commandRejected`）または通信失敗時のエラー。
+    func applyHeadersEnabled(
+        _ enabled: Bool,
+        currentState: ELM327ChannelHeaderState,
+        using channel: SerializedELMCommandChannel
+    ) async throws -> ELM327ChannelHeaderState {
+        if enabled, currentState.isHeadersEnabled == true {
+            return currentState
+        }
+        if !enabled, currentState.isHeadersEnabled == false, !currentState.requiresHeadersOffOnResync {
+            return currentState
+        }
+        let command: ELM327Command = enabled ? .headersOn : .headersOff
+        let response = try await channel.execute(command)
+        guard isAccepted(response) else { throw OBDPIDTelemetryError.commandRejected }
+        var nextState = currentState
+        nextState.isHeadersEnabled = enabled
+        if enabled {
+            nextState.markHeadersOnAttempted()
+        } else {
+            nextState.clearHeadersOnResyncRequirement()
+        }
+        return nextState
     }
 
     /// 必要な場合だけELM送信ヘッダーを切り替えます。

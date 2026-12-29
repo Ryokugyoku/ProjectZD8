@@ -3,7 +3,7 @@ import ZD8Domain
 
 /// 実走行に近い相関を持つ決定的なデモPID応答を生成します。
 @MainActor
-final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
+final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort, OBDDiagnosticTroubleCodePort {
     /// 連続する観測値を進行させる更新番号です。
     private var tick: UInt64 = 0
 
@@ -89,6 +89,85 @@ final class DemoOBDPIDTelemetryAdapter: OBDPIDTelemetryPort {
             }
         }
         return result
+    }
+
+    /// デモ終端向けに決定的なサンプル DTC（03 / 07 / 0A）と Service 02 生バイトを返します。
+    ///
+    /// 責務: 物理通信なしで確定・保留・永続・メーカー固有 DTC および数値化前のフリーズフレーム生データを返します。
+    /// - Parameter endpoint: デモ OBD 接続終端。
+    /// - Returns: サンプル故障コードと生フリーズフレームを含むスナップショット。
+    /// - Throws: デモ以外の終端では `OBDPIDTelemetryError.unavailable`。
+    func readDiagnosticRawSnapshot(
+        using endpoint: OBDConnectionEndpoint
+    ) async throws -> DiagnosticTroubleCodeRawSnapshot {
+        guard DemoOBDAdapter.matches(endpoint) else { throw OBDPIDTelemetryError.unavailable }
+        let confirmedCodes = Self.decodeDemoCodes([
+            (high: 0x03, low: 0x01, kind: .confirmed),
+            (high: 0x11, low: 0x23, kind: .confirmed)
+        ])
+        let pendingCodes = Self.decodeDemoCodes([
+            (high: 0x04, low: 0x20, kind: .pending)
+        ])
+        let permanentCodes = Self.decodeDemoCodes([
+            (high: 0xC1, low: 0x00, kind: .permanent)
+        ])
+        let outcomes: [DiagnosticTroubleCodeKind: DiagnosticServiceReadOutcome] = [
+            .confirmed: .responded(codes: confirmedCodes, partialFailures: []),
+            .pending: .responded(codes: pendingCodes, partialFailures: []),
+            .permanent: .responded(codes: permanentCodes, partialFailures: [])
+        ]
+        return DiagnosticTroubleCodeRawSnapshot(
+            scannedAt: Date(),
+            protocolLabel: "CAN (A6)",
+            serviceOutcomes: outcomes,
+            codes: confirmedCodes + pendingCodes + permanentCodes,
+            rawFreezeFrame: Self.demoFreezeFrameRawSnapshot()
+        )
+    }
+
+    /// デモ用 2 バイト定義を SAE J2012 故障コード一覧へデコードします。
+    ///
+    /// 責務: 標準汎用およびメーカー固有のサンプルバイト列を `0x7E8` 由来コードとして生成します。
+    nonisolated private static func decodeDemoCodes(
+        _ pairs: [(high: UInt8, low: UInt8, kind: DiagnosticTroubleCodeKind)]
+    ) -> [DiagnosticTroubleCode] {
+        pairs.compactMap { pair in
+            DiagnosticTroubleCodeDecoderPolicy.decode(
+                highByte: pair.high,
+                lowByte: pair.low,
+                kind: pair.kind,
+                ecuCanID: 0x7E8
+            )
+        }
+    }
+
+    /// デモ用 Service 02（フレーム 0）の決定的な生バイトスナップショットを生成します。
+    ///
+    /// 責務: `defaultFreezeFramePIDs` に対応した標準 OBD-II 定義式準拠の生バイト列を返します。
+    nonisolated private static func demoFreezeFrameRawSnapshot() -> FreezeFrameRawSnapshot {
+        let payloadsByPID: [UInt8: [UInt8]] = [
+            0x04: [122],
+            0x05: [126],
+            0x06: [131],
+            0x07: [126],
+            0x0B: [68],
+            0x0C: twoBytes(2_450 * 4),
+            0x0D: [54],
+            0x0E: [157],
+            0x0F: [72],
+            0x11: [61]
+        ]
+        let entries = ELM327DiagnosticCommand.defaultFreezeFramePIDs.map { pid in
+            let status: FreezeFrameRawPIDStatus = payloadsByPID[pid].map { .rawPayload($0) } ?? .noData
+            return FreezeFrameRawReading(pid: pid, status: status)
+        }
+        return FreezeFrameRawSnapshot(
+            frameNumber: ELM327DiagnosticCommand.defaultFreezeFrameNumber,
+            triggerDTCCode: "P0301",
+            entries: entries,
+            timedOutBudgetExceeded: false,
+            hadTransportError: false
+        )
     }
 
     /// 1件の車種専用PID定義が実車検証ヘッダーと一致する場合に合成応答バイトを返します。

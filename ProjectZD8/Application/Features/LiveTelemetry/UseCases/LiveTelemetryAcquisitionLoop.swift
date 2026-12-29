@@ -54,7 +54,7 @@ actor LiveTelemetryAcquisitionLoop {
     /// batch開始日時と表示用観測日時を供給するclockです。
     private let now: @Sendable () -> Date
     /// 要求ごとの経過と途切れを測る単調時計です。
-    private let clock: any MonotonicClockPort
+    let clock: any MonotonicClockPort
     /// 途切れた後の回復と一時停止の手順です。
     private let recovery: LiveTelemetryAcquisitionRecovery
     /// 一時停止中の取得Taskへ起床理由を渡す通り道です。
@@ -66,7 +66,7 @@ actor LiveTelemetryAcquisitionLoop {
     /// 取得記録を行うかどうかです。
     nonisolated let recordsAcquisition: Bool
     /// 現在の世代の取得Taskです。
-    private var runningTask: Task<LiveTelemetryAcquisitionTermination, Never>?
+    var runningTask: Task<LiveTelemetryAcquisitionTermination, Never>?
     /// 現在の取得Taskの世代です。
     private var runningGeneration: UInt?
     /// flushに失敗した世代です。
@@ -79,6 +79,12 @@ actor LiveTelemetryAcquisitionLoop {
     private var loadTracker = LiveTelemetryAcquisitionLoadTracker()
     /// 直近に終了した取得世代とそのインメモリ負荷要約です。
     private var lastLoadSummaryEntry: (generation: UInt, summary: ConnectionSessionAcquisitionLoadSummary)?
+    /// ラウンド境界での割り込み実行を待つ単発診断要求キューです。
+    var pendingDiagnosticRequests: [PendingDiagnosticInterruptRequest] = []
+    /// 現在実行中の単発診断割り込みタスクです。
+    var activeDiagnosticTask: Task<Void, Never>?
+    /// 途切れ後の回復中または一時停止中のため、診断割り込みを拒否する状態かどうかです。
+    var isDiagnosticBlockedByInterruption = false
 
     /// 取得境界、評価部品、方針、記録境界、clockを固定します。
     ///
@@ -113,12 +119,7 @@ actor LiveTelemetryAcquisitionLoop {
         self.recorder = recorder
         self.now = now
         self.clock = clock
-        recovery = LiveTelemetryAcquisitionRecovery(
-            linkRecovery: linkRecovery,
-            reader: reader,
-            clock: clock,
-            deadlineWaiter: deadlineWaiter
-        )
+        recovery = LiveTelemetryAcquisitionRecovery(linkRecovery: linkRecovery, reader: reader, clock: clock, deadlineWaiter: deadlineWaiter)
         self.vehicleOffDelay = vehicleOffDelay
         self.pollingPreset = pollingPreset
         recordsAcquisition = recorder != nil
@@ -126,20 +127,24 @@ actor LiveTelemetryAcquisitionLoop {
 
     /// 新しい世代の取得を始め、その出来事のストリームを返します。
     ///
-    /// 責務: 前の世代を取り消し、その終了後に新しい世代の取得Taskを始めます。
+    /// 責務: 前の世代と待機中診断要求を取り消し、前世代および進行中診断タスクの終了後に新しい世代の取得Taskを始めます。
     /// 前の取得で覚えたリンク可用性は引き継がず不明へ戻します。ストリームの購読をやめると取得Taskを取り消します。
     /// - Parameter input: 世代、取得対象定義、capability、終端。
     /// - Returns: 取得対象の確定、数値化した観測、終了理由を流すストリーム。
     func start(_ input: LiveTelemetryAcquisitionLoopInput) -> AsyncStream<LiveTelemetryAcquisitionEvent> {
         let previous = runningTask
+        let previousDiagnostic = activeDiagnosticTask
         if let previousGeneration = runningGeneration, previous != nil {
             stopReasons.register(.superseded, for: previousGeneration)
+            activeDiagnosticTask?.cancel()
         }
         previous?.cancel()
+        drainPendingDiagnostics(throwing: CancellationError())
+        isDiagnosticBlockedByInterruption = false
         let (stream, continuation) = AsyncStream.makeStream(of: LiveTelemetryAcquisitionEvent.self)
         runningGeneration = input.generation
         linkAvailability = .unknown
-        let task = Task { await self.run(input, after: previous, continuation: continuation) }
+        let task = Task { await self.run(input, after: previous, afterDiagnostic: previousDiagnostic, continuation: continuation) }
         continuation.onTermination = { _ in task.cancel() }
         runningTask = task
         return stream
@@ -147,12 +152,14 @@ actor LiveTelemetryAcquisitionLoop {
 
     /// 現在の世代の取得を止め、終わるまで待ちます。
     ///
-    /// 責務: 停止の理由を世代へ結び付けてから取得Taskを取り消し、記録の終了と通信資源の解放を待って終了理由を返します。
+    /// 責務: 停止の理由を世代へ結び付けてから待機中の診断要求をドレインし、取得Taskを取り消して資源の解放を待ちます。
     /// - Parameter reason: 停止の理由。取得記録の終了原因になります。
     /// - Returns: 取得Taskの終了理由。動いていなかった場合は `nil`。
     func stop(reason: ConnectionSessionEndReason) async -> LiveTelemetryAcquisitionTermination? {
         guard let task = runningTask else { return nil }
         if let runningGeneration { stopReasons.register(reason, for: runningGeneration) }
+        drainPendingDiagnostics(throwing: CancellationError())
+        activeDiagnosticTask?.cancel()
         task.cancel()
         let termination = await task.value
         if runningTask == task {
@@ -234,29 +241,36 @@ actor LiveTelemetryAcquisitionLoop {
         linkAvailability
     }
 
-    /// 前の世代の終了を待ってから1世代の取得を行い、ストリームを閉じます。
+    /// 前の世代および進行中診断タスクの終了を待ってから1世代の取得を行い、ストリームを閉じます。
     ///
-    /// 責務: 1世代の取得Taskの本体として、取得・記録終了・資源解放・終了通知を順に行います。
+    /// 責務: 1世代の取得Taskの本体として、取得・診断タスク待機・記録終了・資源解放・終了通知を順に行います。
     /// - Parameters:
     ///   - input: 世代、取得対象定義、capability、終端。
     ///   - previous: 終了を待つ前の世代の取得Task。
+    ///   - afterDiagnostic: 開始時点で動作中だった診断割り込みタスク。
     ///   - continuation: 出来事を流すストリームの送出口。
     /// - Returns: 取得の終了理由。
     private func run(
         _ input: LiveTelemetryAcquisitionLoopInput,
         after previous: Task<LiveTelemetryAcquisitionTermination, Never>?,
+        afterDiagnostic previousDiagnostic: Task<Void, Never>?,
         continuation: AsyncStream<LiveTelemetryAcquisitionEvent>.Continuation
     ) async -> LiveTelemetryAcquisitionTermination {
         _ = await previous?.value
+        _ = await previousDiagnostic?.value
         lastLoadSummaryEntry = nil
         loadTracker.reset(definitions: input.definitions)
         var termination: LiveTelemetryAcquisitionTermination
         do {
+            try Task.checkCancellation()
             try await startRecording(input)
             termination = try await acquire(input, continuation: continuation)
         } catch {
             termination = Task.isCancelled || error is CancellationError ? .stopped : .recordingFailed
         }
+        drainPendingDiagnostics(throwing: CancellationError())
+        await waitForActiveDiagnosticTaskIfNeeded()
+        isDiagnosticBlockedByInterruption = false
         termination = await finishRecording(generation: input.generation, termination: termination)
         await telemetry.endSession()
         if flushFailedGeneration == input.generation { flushFailedGeneration = nil }
@@ -281,18 +295,16 @@ actor LiveTelemetryAcquisitionLoop {
     /// - Throws: capabilityが定義と揃わない場合は `.invalidInput`、または記録境界の開始失敗。
     private func startRecording(_ input: LiveTelemetryAcquisitionLoopInput) async throws {
         guard let recorder else { return }
-        guard input.capabilities.count == input.definitions.count else {
-            throw LiveTelemetryAcquisitionRecordingError.invalidInput
-        }
-        try await recorder.start(
-            LiveTelemetryAcquisitionStartInput(
-                generation: input.generation,
-                definitions: input.definitions,
-                capabilities: input.capabilities,
-                orderedRequests: pollingPolicy.definitionsToPoll(from: input.definitions, tick: 0).map(\.request),
-                adapterProbeEvidence: input.adapterProbeEvidence
-            )
+        guard input.capabilities.count == input.definitions.count else { throw LiveTelemetryAcquisitionRecordingError.invalidInput }
+        let orderedRequests = pollingPolicy.definitionsToPoll(from: input.definitions, tick: 0).map(\.request)
+        let startInput = LiveTelemetryAcquisitionStartInput(
+            generation: input.generation,
+            definitions: input.definitions,
+            capabilities: input.capabilities,
+            orderedRequests: orderedRequests,
+            adapterProbeEvidence: input.adapterProbeEvidence
         )
+        try await recorder.start(startInput)
     }
 
     /// 周回と回復を繰り返し、猶予切れになったところで止めます。
@@ -313,17 +325,11 @@ actor LiveTelemetryAcquisitionLoop {
         let sessionPolicy = pollingPreset.map { OBDPIDPollingPolicy(preset: $0()) } ?? pollingPolicy
         while true {
             let cause = try await pollUntilInterrupted(&cursor, tracker: &tracker, input: input, policy: sessionPolicy, continuation: continuation)
-            try await recorder?.endSegment(
-                generation: input.generation,
-                reason: cause.segmentEndReason,
-                lastReceivedAt: tracker.lastReceivedAt
-            )
+            enterDiagnosticBlockedState()
+            try await recorder?.endSegment(generation: input.generation, reason: cause.segmentEndReason, lastReceivedAt: tracker.lastReceivedAt)
             let outcome = try await recovery.recover(
                 from: cause,
-                grace: LiveTelemetryReceiveGrace(
-                    lastReceivedNanoseconds: tracker.lastReceivedNanoseconds,
-                    vehicleOffDelay: vehicleOffDelay
-                ),
+                grace: LiveTelemetryReceiveGrace(lastReceivedNanoseconds: tracker.lastReceivedNanoseconds, vehicleOffDelay: vehicleOffDelay),
                 probe: sessionPolicy.definitionsToPoll(from: cursor.targets, tick: 0).first,
                 endpoint: input.endpoint,
                 channel: pauseChannel,
@@ -333,22 +339,22 @@ actor LiveTelemetryAcquisitionLoop {
             guard case let .resumed(startReason) = outcome else {
                 return .gracePeriodExpired(cause: cause, lastReceivedAt: tracker.lastReceivedAt)
             }
-            try await recorder?.beginSegment(
-                LiveTelemetryAcquisitionSegmentResumption(
-                    generation: input.generation,
-                    startReason: startReason,
-                    gapCause: cause.gapCause,
-                    gapStartedAt: tracker.lastReceivedAt
-                )
+            let resumption = LiveTelemetryAcquisitionSegmentResumption(
+                generation: input.generation,
+                startReason: startReason,
+                gapCause: cause.gapCause,
+                gapStartedAt: tracker.lastReceivedAt
             )
+            try await recorder?.beginSegment(resumption)
             tracker.restart(atNanoseconds: clock.nowNanoseconds(), at: now())
+            exitDiagnosticBlockedState()
             continuation.yield(.phaseChanged(.acquiring))
         }
     }
 
     /// 取得が途切れるまで周回を繰り返します。
     ///
-    /// 責務: 周回番号とbatch番号を進め、正応答のあった最初の周回で以後の取得対象を確定します。
+    /// 責務: 周回番号とbatch番号を進め、正応答のあった最初の周回で以後の取得対象を確定し、周回境界で単発診断割り込みを調停します。
     /// - Parameters:
     ///   - cursor: 取得対象・周回番号・batch番号。
     ///   - tracker: 最後の受信と途切れの判定。
@@ -372,12 +378,16 @@ actor LiveTelemetryAcquisitionLoop {
             switch result {
             case let .interrupted(cause):
                 cursor.abandonRound()
+                enterDiagnosticBlockedState()
                 return cause
             case let .completed(outcome):
                 if let confirmed = cursor.advance(after: outcome) {
                     let orderedConfirmed = policy.definitionsToPoll(from: confirmed, tick: 0)
                     loadTracker.updateConfiguration(definitions: orderedConfirmed)
                     continuation.yield(.targetsConfirmed(orderedConfirmed))
+                }
+                if let interruptDuration = try await drainNextDiagnosticInterruptIfPresent() {
+                    tracker.recordInterruptExclusion(durationNanoseconds: interruptDuration)
                 }
             }
         }
@@ -403,25 +413,18 @@ actor LiveTelemetryAcquisitionLoop {
     ) async throws -> LiveTelemetryRoundResult {
         let requests = round.map(\.request)
         let roundStartedAt = now()
-        try await recorder?.beginRound(
-            LiveTelemetryAcquisitionRoundInput(
-                generation: input.generation,
-                batchOrdinal: cursor.batchOrdinal,
-                policyTick: cursor.tick,
-                startedAt: roundStartedAt,
-                requests: requests
-            )
+        let roundInput = LiveTelemetryAcquisitionRoundInput(
+            generation: input.generation,
+            batchOrdinal: cursor.batchOrdinal,
+            policyTick: cursor.tick,
+            startedAt: roundStartedAt,
+            requests: requests
         )
+        try await recorder?.beginRound(roundInput)
         var outcome = LiveTelemetryRoundOutcome()
         for (ordinal, definition) in round.enumerated() {
             try Task.checkCancellation()
-            let transport = try await exchange(
-                definition,
-                requestOrdinal: ordinal,
-                batchOrdinal: cursor.batchOrdinal,
-                input: input,
-                continuation: continuation
-            )
+            let transport = try await exchange(definition, requestOrdinal: ordinal, batchOrdinal: cursor.batchOrdinal, input: input, continuation: continuation)
             if transport == .cancelled { throw CancellationError() }
             outcome.add(transport, for: requests[ordinal])
             tracker.observe(transport, atNanoseconds: clock.nowNanoseconds(), at: now())
@@ -457,21 +460,18 @@ actor LiveTelemetryAcquisitionLoop {
         if case let .responded(payload) = transport {
             decoding = decoder.decode(payload, definition: definition, observedAt: now())
         }
-        try await recorder?.record(
-            LiveTelemetryRequestResult(
-                generation: input.generation,
-                batchOrdinal: batchOrdinal,
-                requestOrdinal: requestOrdinal,
-                request: definition.request,
-                outcome: transport,
-                valueOutcome: decoding?.valueOutcome ?? .notEvaluated,
-                elapsedNanoseconds: ended >= started ? ended - started : 0
-            )
+        let resultRecord = LiveTelemetryRequestResult(
+            generation: input.generation,
+            batchOrdinal: batchOrdinal,
+            requestOrdinal: requestOrdinal,
+            request: definition.request,
+            outcome: transport,
+            valueOutcome: decoding?.valueOutcome ?? .notEvaluated,
+            elapsedNanoseconds: ended >= started ? ended - started : 0
         )
+        try await recorder?.record(resultRecord)
         if let sample = decoding?.sample { continuation.yield(.sampleDecoded(sample)) }
-        guard flushFailedGeneration != input.generation else {
-            throw LiveTelemetryAcquisitionRecordingError.storageFailed
-        }
+        guard flushFailedGeneration != input.generation else { throw LiveTelemetryAcquisitionRecordingError.storageFailed }
         return transport
     }
 
@@ -483,10 +483,7 @@ actor LiveTelemetryAcquisitionLoop {
     ///   - generation: 終える世代。
     ///   - termination: 取得側で決まった終了理由。
     /// - Returns: 記録の終了に失敗した場合は `.recordingFailed`、それ以外は `termination`。
-    private func finishRecording(
-        generation: UInt,
-        termination: LiveTelemetryAcquisitionTermination
-    ) async -> LiveTelemetryAcquisitionTermination {
+    private func finishRecording(generation: UInt, termination: LiveTelemetryAcquisitionTermination) async -> LiveTelemetryAcquisitionTermination {
         guard let recorder else { return termination }
         do {
             let stopReason = stopReasons.take(for: generation) ?? .userDisconnected

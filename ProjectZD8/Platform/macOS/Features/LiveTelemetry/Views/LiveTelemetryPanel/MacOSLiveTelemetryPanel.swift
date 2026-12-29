@@ -14,6 +14,8 @@ struct MacOSLiveTelemetryPanel: View {
     @State private var selectedCategory: OBDPIDCategory = .engine
     /// PID 説明のポップオーバーを表示している PID です。
     @State private var helpSampleID: OBDPIDSample.ID?
+    /// 故障コード（DTC）診断シートを表示しているかどうかです。
+    @State private var isDiagnosticSheetPresented = false
 
     /// リアルタイム表示パネルを生成します。
     ///
@@ -34,26 +36,45 @@ struct MacOSLiveTelemetryPanel: View {
 
     /// 表示する内容がある時だけパネルを描画します。
     ///
-    /// 責務: 共通の表示内容に従って部品を配置し、分類の選択、PID 説明、再試行操作を接続します。
+    /// 責務: 共通の表示内容に従って部品を配置し、分類の選択、PID 説明、再試行・DTC 診断操作を接続します。
     var body: some View {
         let content = LiveTelemetryPanelContent(
             state: state,
             showsExperimentalPIDs: showsExperimentalPIDs
         )
-        if !content.isEmpty {
-            VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
-                if let banner = content.banner {
-                    MacOSLiveTelemetryPanelStatusBanner(banner: banner)
+        Group {
+            if !content.isEmpty {
+                VStack(alignment: .leading, spacing: DesignSpacingTokens.xl) {
+                    if let banner = content.banner {
+                        MacOSLiveTelemetryPanelStatusBanner(banner: banner)
+                    }
+                    if content.showsRetry || content.showsDTCButton {
+                        actionBar(content)
+                    }
+                    if content.showsSamples {
+                        sampleSections(content)
+                    }
                 }
-                if content.showsRetry {
-                    retryButton
-                }
-                if content.showsSamples {
-                    sampleSections(content)
-                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("macos-live-telemetry")
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("macos-live-telemetry")
+        }
+        .sheet(isPresented: $isDiagnosticSheetPresented, onDismiss: handleDiagnosticSheetDismissed) {
+            MacOSDiagnosticTroubleCodeSheetView(scanState: state.dtcScan, send: send)
+        }
+    }
+
+    /// 再試行および故障コード読取の操作ボタンを横並びに配置します。
+    ///
+    /// 責務: 表示可能な状態に応じて再試行ボタンと DTC 読取ボタンを並置します。
+    private func actionBar(_ content: LiveTelemetryPanelContent) -> some View {
+        HStack(spacing: DesignSpacingTokens.md) {
+            if content.showsRetry {
+                retryButton
+            }
+            if content.showsDTCButton {
+                diagnosticTroubleCodeButton
+            }
         }
     }
 
@@ -68,6 +89,39 @@ struct MacOSLiveTelemetryPanel: View {
         .tint(DesignColorTokens.accentCyan)
         .controlSize(.large)
         .accessibilityIdentifier("macos-live-telemetry-retry")
+    }
+
+    /// 故障コード（Service 03 / 07 / 0A）診断シートを開くボタンです。
+    private var diagnosticTroubleCodeButton: some View {
+        Button {
+            openDiagnosticSheet()
+        } label: {
+            Label(
+                LocalizedStringKey(DiagnosticTroubleCodePresentation.buttonTitleKey),
+                systemImage: "stethoscope"
+            )
+        }
+        .buttonStyle(.bordered)
+        .tint(DesignColorTokens.accentCyan)
+        .controlSize(.large)
+        .accessibilityIdentifier("macos-live-telemetry-dtc-button")
+    }
+
+    /// 診断シートを開き、未取得かつ未実行の場合は初回読取を自動開始します。
+    ///
+    /// 責務: 接続中の初回オープン時に即座に単発読取を開始し、再表示時は直前結果を保持したまま開きます。
+    private func openDiagnosticSheet() {
+        if DiagnosticTroubleCodePresentation.shouldAutoStartScanOnOpen(state.dtcScan) {
+            send(.diagnosticTroubleCodesScanRequested)
+        }
+        isDiagnosticSheetPresented = true
+    }
+
+    /// 診断シートが閉じられた際に実行中の読取を安全に中断します。
+    ///
+    /// 責務: シート閉鎖アクションを送出してバックグラウンドの単発読取タスクをキャンセルします。
+    private func handleDiagnosticSheetDismissed() {
+        send(.diagnosticTroubleCodesSheetDismissed)
     }
 
     /// 取得中の値を主要値、車種専用値、詳細 PID モニターの順に並べます。

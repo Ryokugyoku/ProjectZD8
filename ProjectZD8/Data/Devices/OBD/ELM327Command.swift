@@ -29,6 +29,8 @@ enum ELM327Command: String, CaseIterable, Sendable, ELM327CommandEncoding {
     case adapterIdentity = "ATI"
     /// 現在選択されたOBDプロトコル記述を要求します。
     case protocolDescription = "ATDP"
+    /// 現在選択されたOBDプロトコル番号を要求します（先頭 `A` は自動選択を示します）。
+    case protocolDescriptionNumber = "ATDPN"
     /// OBD Service 09 PID 02のVINを要求します。
     case vehicleIdentificationNumber = "0902"
     /// STN系チップの識別文字列を要求します。ELM327系は`?`を返します。

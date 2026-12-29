@@ -11,7 +11,7 @@ enum LiveTelemetryModelAssembly {
     /// 責務: 取得ループ、Loggingの取得記録、単調時計、表示モデルを1組の構成へ結び付けます。
     /// 取得ループには、取得開始時点の「エンジン停止とみなす時間」とポーリング間引きプリセット(いずれも端末ローカルの設定)を読む処理を渡します。
     /// - Parameters:
-    ///   - telemetry: PID単位のtyped Transport観測を返す取得境界。
+    ///   - telemetry: PID単位および故障コード・フリーズフレームのtyped Transport観測を返す取得境界。
     ///   - linkRecovery: 途切れた後の回復操作の境界。
     ///   - definitionRepository: PID定義の保存先。
     ///   - capabilityRepository: 車両別対応PIDの保存先。
@@ -28,7 +28,7 @@ enum LiveTelemetryModelAssembly {
     ///   - acquisitionDiagnostics: 取得ループの開始・段階の変化・終了を残す診断記録の境界。
     /// - Returns: 取得記録付きの取得ループを購読するモデル。
     static func makeModel(
-        telemetry: any OBDPIDTelemetryPort,
+        telemetry: any OBDPIDTelemetryPort & OBDDiagnosticTroubleCodePort,
         linkRecovery: any LiveTelemetryLinkRecoveryPort,
         definitionRepository: any OBDPIDDefinitionRepository,
         capabilityRepository: any VehiclePIDCapabilityRepository,
@@ -59,6 +59,20 @@ enum LiveTelemetryModelAssembly {
             telemetry: telemetry,
             metricPreferenceRepository: metricPreferenceRepository
         )
+        let acquisitionLoop = LiveTelemetryAcquisitionLoop(
+            telemetry: telemetry,
+            recorder: recorder,
+            clock: clock,
+            linkRecovery: linkRecovery,
+            deadlineWaiter: ContinuousMonotonicDeadlineWaiter(clock: clock),
+            vehicleOffDelay: { vehicleOffDelayStore.load() },
+            pollingPreset: { pollingPresetStore.load() }
+        )
+        let readDiagnosticTroubleCodes = ReadDiagnosticTroubleCodesUseCase(
+            diagnosticPort: telemetry,
+            acquisitionLoop: acquisitionLoop,
+            definitionRepository: definitionRepository
+        )
         return LiveTelemetryModel(
             state: LiveTelemetryState(),
             prepareAcquisition: PrepareLiveTelemetryAcquisitionUseCase(
@@ -74,20 +88,13 @@ enum LiveTelemetryModelAssembly {
                 metricPreferenceRepository: metricPreferenceRepository,
                 collectsExperimentalPIDs: collectsExperimentalPIDs
             ),
-            acquisitionLoop: LiveTelemetryAcquisitionLoop(
-                telemetry: telemetry,
-                recorder: recorder,
-                clock: clock,
-                linkRecovery: linkRecovery,
-                deadlineWaiter: ContinuousMonotonicDeadlineWaiter(clock: clock),
-                vehicleOffDelay: { vehicleOffDelayStore.load() },
-                pollingPreset: { pollingPresetStore.load() }
-            ),
+            acquisitionLoop: acquisitionLoop,
             clock: clock,
             sessionDidEnd: sessionDidEnd,
             distanceDidChange: distanceDidChange,
             systemSleepInhibitor: systemSleepInhibitor,
-            acquisitionDiagnostics: acquisitionDiagnostics
+            acquisitionDiagnostics: acquisitionDiagnostics,
+            readDiagnosticTroubleCodes: readDiagnosticTroubleCodes
         )
     }
 

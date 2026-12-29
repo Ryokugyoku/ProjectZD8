@@ -24,10 +24,16 @@ final class LiveTelemetryModel {
     @ObservationIgnored private let systemSleepInhibitor: (any VehicleConnectionSystemSleepInhibiting)?
     /// 取得ループの開始・段階の変化・終了を残す診断記録の境界です。未設定なら記録しません。
     @ObservationIgnored private let acquisitionDiagnostics: (any LiveTelemetryAcquisitionDiagnosticsPort)?
+    /// 故障コード（DTC）とフリーズフレームを読み取るユースケースです。未注入時は単発読取を提供しません。
+    @ObservationIgnored let readDiagnosticTroubleCodes: ReadDiagnosticTroubleCodesUseCase?
     /// 取得対象の確定と取得ループの購読を行うタスクです。
     @ObservationIgnored private var acquisitionTask: Task<Void, Never>?
+    /// 実行中の DTC 単発読取タスクです。
+    @ObservationIgnored var dtcScanTask: Task<Void, Never>?
     /// 古い取得の出来事を新しい接続状態へ反映しないための世代です。
     @ObservationIgnored private var generation: UInt = 0
+    /// 古い DTC スキャン結果を現在の表示状態へ反映しないための世代です。
+    @ObservationIgnored var dtcScanGeneration: UInt = 0
     /// 受け付けて終わりを待っている停止の世代です(停止で進めた後の世代)。停止を待っていなければ `nil` です。
     ///
     /// 同じ世代のうちに届いた2つ目の停止は受け付けず、先の停止の理由で取得記録と終了通知を1回だけ終えます。
@@ -62,6 +68,7 @@ final class LiveTelemetryModel {
     ///   - distanceDidChange: 車種専用PID、Service 01 PID A6、またはPID 31の累積距離をLoggingへ通知する処理。
     ///   - systemSleepInhibitor: 車両接続中だけシステムスリープを抑止する境界。
     ///   - acquisitionDiagnostics: 取得ループの開始・段階の変化・終了を残す診断記録の境界。
+    ///   - readDiagnosticTroubleCodes: 故障コードとフリーズフレームを読み取るユースケース。
     init(
         state: LiveTelemetryState,
         prepareAcquisition: PrepareLiveTelemetryAcquisitionUseCase,
@@ -71,7 +78,8 @@ final class LiveTelemetryModel {
         sessionDidEnd: @escaping @MainActor (ConnectionSessionEndReason, Date?) -> Void = { _, _ in },
         distanceDidChange: @escaping @MainActor (ConnectionSessionDistanceObservation) -> Void = { _ in },
         systemSleepInhibitor: (any VehicleConnectionSystemSleepInhibiting)? = nil,
-        acquisitionDiagnostics: (any LiveTelemetryAcquisitionDiagnosticsPort)? = nil
+        acquisitionDiagnostics: (any LiveTelemetryAcquisitionDiagnosticsPort)? = nil,
+        readDiagnosticTroubleCodes: ReadDiagnosticTroubleCodesUseCase? = nil
     ) {
         self.state = state
         self.prepareAcquisition = prepareAcquisition
@@ -82,6 +90,7 @@ final class LiveTelemetryModel {
         self.distanceDidChange = distanceDidChange
         self.systemSleepInhibitor = systemSleepInhibitor
         self.acquisitionDiagnostics = acquisitionDiagnostics
+        self.readDiagnosticTroubleCodes = readDiagnosticTroubleCodes
     }
 
     /// 型付き操作を取得ワークフローへ変換します。
@@ -104,6 +113,8 @@ final class LiveTelemetryModel {
             notifyLifecycleTransition(isBackground: action == .backgroundTransitionOccurred)
         case let .adapterLinkAvailabilityChanged(isAvailable):
             notifyLinkAvailability(isAvailable)
+        case .diagnosticTroubleCodesScanRequested, .diagnosticTroubleCodesScanCancelled, .diagnosticTroubleCodesSheetDismissed:
+            handleDiagnosticTroubleCodesAction(action)
         }
     }
 
@@ -150,11 +161,8 @@ final class LiveTelemetryModel {
         let adapterProbeEvidence = state.adapterProbeEvidence
         acquisitionTask = Task { [weak self] in
             await self?.restartAcquisitionAfterVehicleUpdate(
-                previousTask: previousTask,
-                using: endpoint,
-                vehicle: vehicle,
-                adapterProbeEvidence: adapterProbeEvidence,
-                generation: nextGeneration
+                previousTask: previousTask, using: endpoint, vehicle: vehicle,
+                adapterProbeEvidence: adapterProbeEvidence, generation: nextGeneration
             )
         }
     }
@@ -187,12 +195,7 @@ final class LiveTelemetryModel {
             return
         }
         sessionWillRestartForVehicleUpdate?(vehicle, termination?.sessionEndedAt)
-        await acquire(
-            using: endpoint,
-            vehicle: vehicle,
-            adapterProbeEvidence: adapterProbeEvidence,
-            generation: generation
-        )
+        await acquire(using: endpoint, vehicle: vehicle, adapterProbeEvidence: adapterProbeEvidence, generation: generation)
     }
 
     /// アダプターとのリンク可用性の変化を取得ループへ通知します。
@@ -227,15 +230,11 @@ final class LiveTelemetryModel {
         state.adapterProbeEvidence = adapterProbeEvidence
         state.phase = .reading
         resetMetricsAndThrottle()
+        resetDiagnosticTroubleCodesOnConnectionStart()
         systemSleepInhibitor?.setVehicleConnectionActive(true)
         acquisitionTask = Task { [weak self] in
             _ = await previousTask?.value
-            await self?.acquire(
-                using: endpoint,
-                vehicle: vehicle,
-                adapterProbeEvidence: adapterProbeEvidence,
-                generation: generation
-            )
+            await self?.acquire(using: endpoint, vehicle: vehicle, adapterProbeEvidence: adapterProbeEvidence, generation: generation)
         }
     }
 
@@ -248,6 +247,7 @@ final class LiveTelemetryModel {
         guard pendingStopGeneration != generation else { return }
         let shouldNotifySessionEnd = acquisitionTask != nil || state.isConnectionActive
         guard shouldNotifySessionEnd else {
+            handleInactiveStopDiagnosticCleanup(isAccountSignOut: pendingAccountSignOutMemoryClear)
             if pendingAccountSignOutMemoryClear {
                 pendingAccountSignOutMemoryClear = false
                 resetMetricsAndThrottle(clearConnectionContext: true)
@@ -260,25 +260,19 @@ final class LiveTelemetryModel {
         if previousTask != nil, preparationEndedGeneration != generation {
             acquisitionLoop.registerStopReason(reason, forGeneration: generation)
         }
+        let stoppedDTCTask = prepareDiagnosticScanStop(reason: reason)
         previousTask?.cancel(); acquisitionTask = nil
         generation &+= 1; let generation = generation; pendingStopGeneration = generation
         state.phase = .stopping; state.failureKey = nil; state.pauseStatus = nil
         Task { [weak self, acquisitionLoop, prepareAcquisition] in
             _ = await previousTask?.value
             let termination = await acquisitionLoop.stop(reason: reason)
-            let loadSummary = await acquisitionLoop.stoppedLoadSummary(
-                forGeneration: stoppedLoopGeneration,
-                termination: termination
-            )
+            _ = await stoppedDTCTask?.value
+            let loadSummary = await acquisitionLoop.stoppedLoadSummary(forGeneration: stoppedLoopGeneration, termination: termination)
             await prepareAcquisition.endSession()
             guard let self, self.generation == generation else { return }
             self.pendingStopGeneration = nil
-            self.finishStop(
-                termination: termination,
-                loadSummary: loadSummary,
-                stopReason: reason,
-                notifiesSessionEnd: shouldNotifySessionEnd
-            )
+            self.finishStop(termination: termination, loadSummary: loadSummary, stopReason: reason, notifiesSessionEnd: shouldNotifySessionEnd)
         }
     }
 
@@ -307,6 +301,7 @@ final class LiveTelemetryModel {
         if pendingAccountSignOutMemoryClear {
             pendingAccountSignOutMemoryClear = false
             resetMetricsAndThrottle(clearConnectionContext: true)
+            state.dtcScan = .idle
         }
     }
 
@@ -341,11 +336,8 @@ final class LiveTelemetryModel {
         }
         let events = await acquisitionLoop.start(
             LiveTelemetryAcquisitionLoopInput(
-                generation: generation,
-                definitions: prepared.definitions,
-                capabilities: prepared.capabilities,
-                endpoint: endpoint,
-                adapterProbeEvidence: adapterProbeEvidence
+                generation: generation, definitions: prepared.definitions, capabilities: prepared.capabilities,
+                endpoint: endpoint, adapterProbeEvidence: adapterProbeEvidence
             )
         )
         acquisitionDiagnostics?.acquisitionStarted()
