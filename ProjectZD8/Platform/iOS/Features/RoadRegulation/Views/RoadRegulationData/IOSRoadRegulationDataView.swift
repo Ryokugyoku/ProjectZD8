@@ -23,9 +23,15 @@ struct IOSRoadRegulationDataView: View {
         NavigationStack {
             List {
                 Section {
-                    IOSRoadRegulationDataCatalogHeader(content: RoadRegulationCatalogHeaderContent(status: state.catalogStatus)) {
-                        send(.checkUpdatesRequested)
-                    }
+                    IOSRoadRegulationDataCatalogHeader(
+                        content: RoadRegulationCatalogHeaderContent(state: state),
+                        formatter: formatter,
+                        check: { send(.checkUpdatesRequested) },
+                        batchUpdate: { send(.batchUpdateRequested) },
+                        cancelBatch: { send(.cancelRequested) },
+                        retryBatch: { send(.batchRetryRequested) },
+                        dismissBatchResult: { send(.batchErrorDismissed) }
+                    )
                 }
                 Section {
                     ForEach(state.rows) { row in

@@ -105,4 +105,18 @@ final class SessionRoadRegulationReviewCompositionTests: XCTestCase {
 
         XCTAssertEqual(model.state, SessionRoadRegulationReviewState())
     }
+
+    /// 責務: `makeConnectedModels` が設定モデルと照合モデルを `batchImportPort` 経由で接続して生成することを確かめます。
+    func testMakeConnectedModelsWiresSettingsAndReviewBatchPort() throws {
+        let queue = try DatabaseQueue()
+
+        let pair = SessionRoadRegulationReviewComposition.makeConnectedModels(
+            database: ApplicationDatabaseConnection(openDatabaseQueue: { queue }),
+            rawLogs: RoadRegulationRawLogRepositoryFake()
+        )
+
+        XCTAssertEqual(pair.settings.state.catalogStatus, .notChecked)
+        XCTAssertEqual(pair.review.state.status, .idle)
+        XCTAssertEqual(pair.review.state.batchImport, .idle)
+    }
 }

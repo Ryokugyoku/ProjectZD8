@@ -176,7 +176,9 @@ enum ApplicationRootAssembly {
         let sessionLocation = SessionLocationRecordingAssembly.make(
             components: Platform.makeSessionLocationPlatformComponents(), lifecycle: lifecycle, database: database
         )
-        let roadRegulation = makeRoadRegulationModels(database: database, rawLogs: storage.sessions, datasetsDidChange: analysisDataDidChange)
+        let roadRegulation = SessionRoadRegulationReviewComposition.makeConnectedModels(
+            database: database, rawLogs: storage.sessions, datasetsDidChange: analysisDataDidChange
+        )
         return ApplicationRootFoundation(
             performanceEvents: performanceEvents, database: database, vehicleRepository: vehicleRepository,
             definitionRepository: definitionRepository, storage: storage, history: history,
@@ -189,25 +191,6 @@ enum ApplicationRootAssembly {
             sessionLocationRecording: sessionLocation.driver, routeRecordingSettings: sessionLocation.settings,
             roadRegulationSettings: roadRegulation.settings, sessionRoadRegulationReview: roadRegulation.review
         )
-    }
-
-    /// 交通規制の設定モデルと解析照合モデルを生成し、データ変更通知で接続します。
-    ///
-    /// 責務: 交通規制データセット変更時に解析照合モデルへ再読込を通知する配線を組み立てます。
-    private static func makeRoadRegulationModels(
-        database: ApplicationDatabaseConnection,
-        rawLogs: any ConnectionSessionRawLogRepository,
-        datasetsDidChange: @escaping @MainActor () -> Void = {}
-    ) -> (settings: RoadRegulationSettingsModel, review: SessionRoadRegulationReviewModel) {
-        let review = SessionRoadRegulationReviewComposition.makeModel(database: database, rawLogs: rawLogs)
-        let settings = RoadRegulationAssembly.makeSettingsModel(
-            database: database,
-            datasetsDidChange: { [weak review] in
-                review?.send(.regulationDatasetsChanged)
-                datasetsDidChange()
-            }
-        )
-        return (settings, review)
     }
 
     /// セッション詳細の走行KPIモデルと終了後算出ユースケースを組み立てます。
