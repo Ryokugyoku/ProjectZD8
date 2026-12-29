@@ -213,4 +213,19 @@ struct ProductDatabaseRepositoryFactory {
             UnavailableDrivingEnvironmentSnapshotRepository()
         }
     }
+
+    /// 解析結果キャッシュの保存先を生成します。
+    ///
+    /// 責務: 全体解析ハブおよび単一セッション解析の永続キャッシュを利用可能なGRDB実装または利用不能境界へ変換します。
+    /// - Parameter database: プロセス内で共有する製品DB接続。
+    /// - Returns: 解析キャッシュ Port。準備失敗時は利用不能 Repository。
+    func makeAnalysisSessionCacheRepository(
+        database: ApplicationDatabaseConnection
+    ) -> any AnalysisSessionCachePort {
+        prepare(.analysisSessionCaches) {
+            try GRDBAnalysisSessionCacheRepository(databaseQueue: database.databaseQueue())
+        } unavailable: {
+            UnavailableAnalysisSessionCacheRepository()
+        }
+    }
 }

@@ -43,7 +43,8 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
         "release_v2_extended_pid_and_public_master",
         "release_v3_extended_pid_phase3",
         "release_v4_acquisition_load_source",
-        "release_v5_extended_pid_phase2_5"
+        "release_v5_extended_pid_phase2_5",
+        "release_v6_analysis_session_caches"
     ]
 
     /// 製品版baselineと取得証拠のforward-only Migration識別子を登録します。
@@ -58,21 +59,14 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
     /// 責務: 旧Migration履歴を持つDBへ現行Migrationを適用して既存セッション保持と整備表追加を確認します。
     func testReleaseBaselinePreservesLegacySessionSchemaAndAddsMaintenanceTable() throws {
         let queue = try DatabaseQueue()
-        try ProjectZD8DatabaseMigrator.migrator.migrate(
-            queue,
-            upTo: "release_v1_add_connection_session_driving_kpi"
-        )
+        try ProjectZD8DatabaseMigrator.migrator.migrate(queue, upTo: "release_v1_add_connection_session_driving_kpi")
         try queue.write { database in
             try database.execute(
                 sql: """
-                    INSERT INTO connection_sessions
-                        (id, accountIdentifier, startedAt, endedAt, endReason)
+                    INSERT INTO connection_sessions (id, accountIdentifier, startedAt, endedAt, endReason)
                     VALUES ('legacy-session', 'account', ?, ?, 'userDisconnected')
                     """,
-                arguments: [
-                    Date(timeIntervalSince1970: 100),
-                    Date(timeIntervalSince1970: 101)
-                ]
+                arguments: [Date(timeIntervalSince1970: 100), Date(timeIntervalSince1970: 101)]
             )
             try dropReleaseV1SchemaObjects(in: database)
             try database.execute(sql: "DELETE FROM grdb_migrations")
@@ -264,6 +258,27 @@ final class ProjectZD8DatabaseMigratorTests: XCTestCase {
         try queue.read { database in
             XCTAssertEqual(try Int.fetchOne(database, sql: "SELECT COUNT(*) FROM connection_session_acquisition_manifests"), 0)
             XCTAssertTrue(try database.tableExists(MaintenanceRecordRecord.databaseTableName))
+        }
+    }
+
+    /// 解析キャッシュ2表・索引の作成と親セッション削除時のCASCADE消去を検証します。
+    ///
+    /// 責務: release_v6 のテーブル・索引存在と親セッション削除時の ON DELETE CASCADE 動作を確認します。
+    func testReleaseV6CreatesAnalysisSessionCacheTablesAndCascadeDelete() throws {
+        let queue = try DatabaseQueue(), sessionID = UUID().uuidString.lowercased()
+        try ProjectZD8DatabaseMigrator.migrator.migrate(queue)
+        try queue.write { db in
+            let ws = AnalysisSessionCacheSchema.workspaceCacheTableName, ss = AnalysisSessionCacheSchema.singleSessionCacheTableName
+            XCTAssertTrue(try db.tableExists(ws) && db.tableExists(ss))
+            XCTAssertTrue(try db.indexes(on: ws).contains { $0.name == AnalysisSessionCacheSchema.workspaceCacheAccountAccessedIndexName })
+            XCTAssertTrue(try db.indexes(on: ss).contains { $0.name == AnalysisSessionCacheSchema.singleSessionCacheAccountAccessedIndexName })
+            XCTAssertEqual(try Int.fetchOne(db, sql: "PRAGMA foreign_keys"), 1)
+            try db.execute(sql: "INSERT INTO connection_sessions (id, accountIdentifier, startedAt) VALUES (?, 'a', ?)", arguments: [sessionID, Date()])
+            try db.execute(sql: "INSERT INTO \(ws) VALUES (?, 'a', 1, '{}', X'01', 1, 1)", arguments: [sessionID])
+            try db.execute(sql: "INSERT INTO \(ss) VALUES (?, 'a', 1, 'd', X'01', 1, 1, 1)", arguments: [sessionID])
+            XCTAssertEqual(try [Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(ws)"), Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(ss)")], [1, 1])
+            try db.execute(sql: "DELETE FROM connection_sessions WHERE id = ?", arguments: [sessionID])
+            XCTAssertEqual(try [Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(ws)"), Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(ss)")], [0, 0])
         }
     }
 

@@ -1,7 +1,16 @@
 import Foundation
 
 /// 勾配・累積距離・速度解析向けに軽量投影された接続セッション位置サンプルです。
-nonisolated public struct SessionElevationSpeedSample: Equatable, Sendable {
+nonisolated public struct SessionElevationSpeedSample: Codable, Equatable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case sequence
+        case observedAt
+        case latitude
+        case longitude
+        case altitudeMeters
+        case verticalAccuracyMeters
+        case speedMetersPerSecond
+    }
     /// セッション内の位置連番（昇順）です。
     public let sequence: Int64
     /// 位置が観測された実時間です。
@@ -72,5 +81,36 @@ nonisolated public struct SessionElevationSpeedSample: Equatable, Sendable {
     private static func isValidSpeed(_ value: Double?) -> Bool {
         guard let value else { return true }
         return value.isFinite && value >= 0
+    }
+
+    /// 永続キャッシュなどの外部データから不変条件を検証しながら復号します。
+    ///
+    /// 責務: 連番・座標・標高と垂直精度の組・対地速度の制約を満たさない不正な永続化データをデコードエラーとして拒否します。
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let sequence = try container.decode(Int64.self, forKey: .sequence)
+        let observedAt = try container.decode(Date.self, forKey: .observedAt)
+        let latitude = try container.decode(Double.self, forKey: .latitude)
+        let longitude = try container.decode(Double.self, forKey: .longitude)
+        let altitudeMeters = try container.decodeIfPresent(Double.self, forKey: .altitudeMeters)
+        let verticalAccuracyMeters = try container.decodeIfPresent(Double.self, forKey: .verticalAccuracyMeters)
+        let speedMetersPerSecond = try container.decodeIfPresent(Double.self, forKey: .speedMetersPerSecond)
+        guard let sample = Self(
+            sequence: sequence,
+            observedAt: observedAt,
+            latitude: latitude,
+            longitude: longitude,
+            altitudeMeters: altitudeMeters,
+            verticalAccuracyMeters: verticalAccuracyMeters,
+            speedMetersPerSecond: speedMetersPerSecond
+        ) else {
+            throw DecodingError.dataCorrupted(
+                DecodingError.Context(
+                    codingPath: decoder.codingPath,
+                    debugDescription: "Invalid SessionElevationSpeedSample invariants"
+                )
+            )
+        }
+        self = sample
     }
 }

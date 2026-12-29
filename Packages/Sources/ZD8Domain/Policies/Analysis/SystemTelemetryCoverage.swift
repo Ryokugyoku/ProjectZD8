@@ -1,7 +1,7 @@
 import Foundation
 
 /// 単一の観察系統におけるPID取得実績と未取得PIDを透明に保持します。
-nonisolated public struct SystemTelemetryCoverage: Equatable, Identifiable, Sendable {
+nonisolated public struct SystemTelemetryCoverage: Codable, Equatable, Identifiable, Sendable {
     /// 対象の観察系統です。
     public let system: TelemetryObservationSystem
     /// 有効数値サンプルが1件以上観測されたPID種類数です。

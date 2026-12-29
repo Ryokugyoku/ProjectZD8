@@ -1,9 +1,9 @@
 import Foundation
 
 /// 単一セッションに対する決定論的なテレメトリ観察結果です。
-nonisolated public struct SessionTelemetryObservation: Equatable, Sendable {
+nonisolated public struct SessionTelemetryObservation: Codable, Equatable, Sendable {
     /// 単一PID指標の観察統計とピーク発生時刻です。
-    nonisolated public struct MetricObservation: Equatable, Identifiable, Sendable {
+    nonisolated public struct MetricObservation: Codable, Equatable, Identifiable, Sendable {
         /// PID要求識別子です。
         public let request: OBDPIDRequest
         /// 割り当てられた観察系統です。
@@ -53,7 +53,7 @@ nonisolated public struct SessionTelemetryObservation: Equatable, Sendable {
     }
 
     /// 1系統分にまとめた単一セッションの観察結果です。
-    nonisolated public struct SystemObservation: Equatable, Identifiable, Sendable {
+    nonisolated public struct SystemObservation: Codable, Equatable, Identifiable, Sendable {
         /// 対象の観察系統です。
         public let system: TelemetryObservationSystem
         /// 主要指標（最大3件）の観察一覧です。
