@@ -172,8 +172,8 @@ struct IOSDestinationView: View {
         switch message {
         case let .localized(key):
             Text(LocalizedStringKey(key))
-        case let .rawSummary(formatKey, recordCount, byteCount):
-            Text(rawSummaryFormatter.text(formatKey: formatKey, recordCount: recordCount, byteCount: byteCount))
+        case .rawSummary, .batchDeletion, .batchRawRemoval, .batchStopReview:
+            Text(rawSummaryFormatter.text(for: message))
         }
     }
 

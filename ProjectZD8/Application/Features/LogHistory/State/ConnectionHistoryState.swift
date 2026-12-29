@@ -204,6 +204,8 @@ struct ConnectionHistoryState: Equatable {
     var endReasonFilter: ConnectionHistoryEndReasonFilter = .all
     /// 選択中の並び順です。
     var sortOrder: ConnectionHistorySortOrder = .newest
+    /// 短時間または短距離のセッションを一覧から非表示にするかを示します。
+    var hidesShortSessions: Bool = false
     /// CloudKitセッション同期の現在段階です。
     var syncPhase: ConnectionHistorySyncPhase = .idle
     /// セッション終了時のiCloud自動アップロードが有効かを示します。
@@ -226,6 +228,10 @@ struct ConnectionHistoryState: Equatable {
     var deletingSessionID: ConnectionSessionID?
     /// 直近の全端末削除失敗を示すローカライズキーです。
     var sessionDeletionFailureKey: String?
+    /// 複数選択モードと選択中セッションID集合です。
+    var batchSelection = ConnectionHistoryBatchSelectionState()
+    /// 一括操作の進行段階・確認ダイアログ内容・結果サマリーです。
+    var batchOperation = ConnectionHistoryBatchOperationState()
 
     /// 現在接続中のセッションです。
     var activeSessions: [ConnectionSession] { sessions.filter { $0.status == .connected } }
@@ -237,7 +243,29 @@ struct ConnectionHistoryState: Equatable {
     var totalRecordedDuration: TimeInterval { closedSessions.reduce(0) { $0 + $1.recordedDuration } }
     /// 絞り込み条件が1件以上有効かを示します。
     var hasActiveFilters: Bool {
-        filterStartDate != nil || filterEndDate != nil || endReasonFilter != .all
+        filterStartDate != nil
+            || filterEndDate != nil
+            || endReasonFilter != .all
+            || hidesShortSessions
+    }
+    /// 一括操作が現在実行中であるかを示します。
+    var isBatchOperationRunning: Bool { batchOperation.isRunning }
+
+    /// 指定車両グループの現在選択中セッションに対する一括操作可否と対象内訳を返します。
+    ///
+    /// 責務: 指定車両の絞り込み済み一覧から選択中セッションを抽出し、4種の一括操作可否と確認用集計値を算出します。
+    /// - Parameter groupID: 対象車両グループの識別子。
+    /// - Returns: 一括操作可否と対象集計。
+    func batchActionAvailability(
+        for groupID: ConnectionHistoryVehicleGroupID
+    ) -> ConnectionHistoryBatchActionAvailability {
+        let visible = filteredSessions(for: groupID)
+        let selected = batchSelection.selectedSessions(in: visible)
+        return ConnectionHistoryBatchActionAvailability(
+            selectedSessions: selected,
+            pendingLocationTrackSessionIDs: pendingLocationTrackSessionIDs,
+            isBatchRunning: isBatchOperationRunning
+        )
     }
 
     /// 指定セッションを履歴画面から手動アップロードできるかを返します。
@@ -268,13 +296,35 @@ struct ConnectionHistoryState: Equatable {
 
     /// 指定車両グループへ複合条件と並び順を適用したセッションを返します。
     ///
-    /// 責務: 1台分の終了済み履歴を日付範囲と終了理由で絞り込み、指定順へ整列します。
+    /// 責務: 1台分の終了済み履歴を日付範囲・終了理由・短時間条件で絞り込み、指定順へ整列します。
     /// - Parameter groupID: 対象車両グループの識別子。
     /// - Returns: 現在の全条件を同時に満たす終了済みセッション。
     func filteredSessions(for groupID: ConnectionHistoryVehicleGroupID) -> [ConnectionSession] {
+        let base = baseFilteredSessions(for: groupID)
+        let policy = ConnectionHistoryShortSessionFilterPolicy()
+        let visible = hidesShortSessions ? base.filter { !policy.isShortSession($0) } : base
+        return visible.sorted(by: sessionComparator)
+    }
+
+    /// 指定車両グループで短時間フィルタにより現在非表示となっているセッション件数を返します。
+    ///
+    /// 責務: 日付範囲と終了理由による絞り込み後の履歴から、短時間フィルタ設定時に隠される件数を算出します。
+    /// - Parameter groupID: 対象車両グループの識別子。
+    /// - Returns: 非表示となるセッション件数。`hidesShortSessions` が `false` の場合は `0`。
+    func hiddenShortSessionCount(for groupID: ConnectionHistoryVehicleGroupID) -> Int {
+        guard hidesShortSessions else { return 0 }
+        return ConnectionHistoryShortSessionFilterPolicy().hiddenCount(in: baseFilteredSessions(for: groupID))
+    }
+
+    /// 指定車両グループへ日付範囲と終了理由のみを適用したセッションを返します。
+    ///
+    /// 責務: 短時間フィルタ適用前の共通条件（日付範囲・終了理由）を満たす終了済みセッションを抽出します。
+    /// - Parameter groupID: 対象車両グループの識別子。
+    /// - Returns: 日付範囲と終了理由条件を同時に満たす終了済みセッション。
+    private func baseFilteredSessions(for groupID: ConnectionHistoryVehicleGroupID) -> [ConnectionSession] {
         guard let sessions = vehicleGroups.first(where: { $0.id == groupID })?.sessions else { return [] }
         let calendar = Calendar.autoupdatingCurrent
-        let filtered = sessions.filter { session in
+        return sessions.filter { session in
             let isAfterStart = filterStartDate.map { session.startedAt >= calendar.startOfDay(for: $0) } ?? true
             let isBeforeEnd = filterEndDate.map {
                 guard let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0)) else {
@@ -284,7 +334,6 @@ struct ConnectionHistoryState: Equatable {
             } ?? true
             return isAfterStart && isBeforeEnd && endReasonFilter.matches(session.endReason)
         }
-        return filtered.sorted(by: sessionComparator)
     }
 
     /// 現在の並び順に対応する2件の比較結果を返します。

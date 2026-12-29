@@ -18,6 +18,7 @@ struct ConnectionHistoryAlertFactory {
         case .stopReviewConfirmation: state.stopReviewPrompt.map(stopReviewAlert)
         case .stopReviewFailure: state.stopReviewFailureKey.map { _ in stopReviewFailureAlert() }
         case .uploadFailure: state.uploadFailureSessionID.map(uploadFailureAlert)
+        case .batchOperationConfirmation: state.batchOperation.confirmationPrompt.map(batchOperationAlert)
         }
     }
 
@@ -134,5 +135,70 @@ struct ConnectionHistoryAlertFactory {
             ],
             dismissAction: .sessionUploadFailureDismissed
         )
+    }
+
+    /// 複数選択による一括操作の確認 alert を返します。
+    ///
+    /// 責務: 一括削除・一括容量解放・一括停止確認の内容をそれぞれのタイトル・本文・確定/取消ボタンへ変換します。
+    /// - Parameter prompt: Applicationが準備した一括操作確認内容。
+    /// - Returns: 取消と確定のボタンを持つ alert。
+    private func batchOperationAlert(_ prompt: ConnectionHistoryBatchConfirmationPrompt) -> ConnectionHistoryAlert {
+        switch prompt {
+        case let .delete(sessions, totalRecordCount, totalByteCount):
+            return ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: "history.batch.confirm.delete.title",
+                message: .batchDeletion(
+                    sessionCount: sessions.count,
+                    recordCount: totalRecordCount,
+                    byteCount: totalByteCount
+                ),
+                buttons: [
+                    ConnectionHistoryAlertButton(titleKey: "history.delete.cancel", role: .cancel, action: .batchOperationCancelled),
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.batch.confirm.delete.action",
+                        role: .destructive,
+                        action: .batchOperationConfirmed
+                    )
+                ],
+                dismissAction: .batchOperationCancelled
+            )
+        case let .releaseRawCache(_, safeCount, warningCount, totalRecordCount, totalByteCount):
+            let hasWarning = warningCount > 0
+            return ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: hasWarning ? "history.batch.confirm.release_raw.warning.title" : "history.batch.confirm.release_raw.safe.title",
+                message: .batchRawRemoval(
+                    safeCount: safeCount,
+                    warningCount: warningCount,
+                    recordCount: totalRecordCount,
+                    byteCount: totalByteCount
+                ),
+                buttons: [
+                    ConnectionHistoryAlertButton(titleKey: "history.raw.remove.cancel", role: .cancel, action: .batchOperationCancelled),
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.batch.confirm.release_raw.action",
+                        role: .destructive,
+                        action: .batchOperationConfirmed
+                    )
+                ],
+                dismissAction: .batchOperationCancelled
+            )
+        case let .reviewStop(sessions):
+            return ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: "history.batch.confirm.stop_review.title",
+                message: .batchStopReview(sessionCount: sessions.count),
+                buttons: [
+                    ConnectionHistoryAlertButton(titleKey: "history.stop_review.cancel", role: .cancel, action: .batchOperationCancelled),
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.batch.confirm.stop_review.action",
+                        role: .normal,
+                        action: .batchOperationConfirmed
+                    )
+                ],
+                dismissAction: .batchOperationCancelled
+            )
+        }
     }
 }

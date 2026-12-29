@@ -27,7 +27,8 @@ extension ConnectionHistoryModel {
     /// 責務: 1件の終了済みセッションIDを全端末削除警告の表示状態へ変換します。
     /// - Parameter sessionID: 削除候補の接続セッションID。
     func prepareSessionDeletion(sessionID: ConnectionSessionID) {
-        guard deleteSessionEverywhere != nil,
+        guard !state.isBatchOperationRunning,
+              deleteSessionEverywhere != nil,
               state.deletingSessionID == nil,
               let session = state.sessions.first(where: { $0.id == sessionID }),
               session.endedAt != nil else { return }
@@ -42,7 +43,8 @@ extension ConnectionHistoryModel {
     ///
     /// 責務: 現在の削除確認状態を先行同期・アップロード停止後の排他的なCloudKit削除伝播とローカル物理削除へ変換します。
     func confirmSessionDeletion() {
-        guard let prompt = state.sessionDeletionPrompt,
+        guard !state.isBatchOperationRunning,
+              let prompt = state.sessionDeletionPrompt,
               let session = state.sessions.first(where: { $0.id == prompt.sessionID }),
               let deleteSessionEverywhere,
               state.deletingSessionID == nil else { return }
@@ -114,6 +116,10 @@ extension ConnectionHistoryModel {
     ///
     /// 責務: 現在アカウントの更新要求をローカル表示と排他直列化された最新世代の端末間同期へ変換します。
     func refreshSessions() {
+        guard !state.isBatchOperationRunning else {
+            needsFollowUpSync = true
+            return
+        }
         state.rawEvictionFailureKey = nil
         loadSessions()
         guard let accountIdentifier, let synchronizeSessions else { return }
@@ -247,6 +253,7 @@ extension ConnectionHistoryModel {
     ) {
         guard syncGeneration == generation, self.accountIdentifier == accountIdentifier else { return }
         syncTask = nil
+        if deferSyncIfBatchRunning(reloads: reloads, phase: phase) { return }
         if reloads { loadSessions() }
         if drivingEnvironmentDownloadedCount > 0 {
             drivingEnvironmentDidSync?()
@@ -267,7 +274,9 @@ extension ConnectionHistoryModel {
     /// 責務: 1件の送信可能な終了済みセッションを重複排除の上、実行中ならFIFO待機列へ積み、空いていれば即開始します。
     /// - Parameter sessionID: アップロード対象の接続セッションID。
     func uploadSession(_ sessionID: ConnectionSessionID) {
-        guard let accountIdentifier, synchronizeSessions != nil || uploadLocationTrack != nil else { return }
+        guard !state.isBatchOperationRunning,
+              let accountIdentifier,
+              synchronizeSessions != nil || uploadLocationTrack != nil else { return }
         guard state.deletingSessionID != sessionID,
               let session = state.sessions.first(where: { $0.id == sessionID }),
               ConnectionHistorySessionActionPolicy().isEligibleForUpload(
@@ -367,28 +376,70 @@ extension ConnectionHistoryModel {
         uploadTask = nil
         state.uploadingSessionID = nil
         state.uploadProgress = nil
+        if deferUploadDuringBatchIfNeeded(sessionID: sessionID, outcome: outcome) { return }
         switch outcome {
         case .succeeded, .remotelyDeleted:
             if state.uploadFailureSessionID == sessionID { state.uploadFailureSessionID = nil }
             loadSessions()
             startNextQueuedUploadIfNeeded()
         case .failed:
-            loadSessions()
-            if state.sessions.contains(where: { $0.id == sessionID }) {
-                state.uploadFailureSessionID = sessionID
-            } else if state.uploadFailureSessionID == sessionID {
-                state.uploadFailureSessionID = nil
-            }
-            startNextQueuedUploadIfNeeded()
+            handleFailedUploadCompletion(sessionID: sessionID)
         case .cancelled:
             break
         }
     }
 
+    /// 一括処理中に先行同期が完了した場合に追従同期フラグだけを保持して反映を先送りします。
+    ///
+    /// 責務: 一括処理ループ中の意図しない一覧再読込や追従同期連発を防ぎます。
+    /// - Parameters:
+    ///   - reloads: 同期完了時に一覧再読込が必要だったか。
+    ///   - phase: 同期タスクの終了段階。
+    /// - Returns: 一括処理中のため反映を先送りした場合は `true`。
+    private func deferSyncIfBatchRunning(reloads: Bool, phase: ConnectionHistorySyncPhase) -> Bool {
+        guard state.isBatchOperationRunning else { return false }
+        if reloads || phase == .failed {
+            needsFollowUpSync = true
+        }
+        return true
+    }
+
+    /// 一括処理中に先行アップロードが完了した場合に一覧再読込と次キュー起動を先送りします。
+    ///
+    /// 責務: 一括処理完了後に1回だけ行う再読込とキュー再開へ集約します。
+    /// - Parameters:
+    ///   - sessionID: 完了したアップロードのセッションID。
+    ///   - outcome: アップロード終了結果。
+    /// - Returns: 一括処理中のため後続処理を保留した場合は `true`。
+    private func deferUploadDuringBatchIfNeeded(
+        sessionID: ConnectionSessionID,
+        outcome: AsyncStepOutcome
+    ) -> Bool {
+        guard state.isBatchOperationRunning else { return false }
+        if outcome == .failed, state.sessions.contains(where: { $0.id == sessionID }) {
+            state.uploadFailureSessionID = sessionID
+        }
+        return true
+    }
+
+    /// 単一アップロード失敗時の一覧更新・失敗表示設定・次キュー起動を行います。
+    ///
+    /// 責務: 一覧へセッションが残存する場合のみ失敗通知を出し、次の待機アイテムへ進みます。
+    /// - Parameter sessionID: 失敗したセッションID。
+    private func handleFailedUploadCompletion(sessionID: ConnectionSessionID) {
+        loadSessions()
+        if state.sessions.contains(where: { $0.id == sessionID }) {
+            state.uploadFailureSessionID = sessionID
+        } else if state.uploadFailureSessionID == sessionID {
+            state.uploadFailureSessionID = nil
+        }
+        startNextQueuedUploadIfNeeded()
+    }
+
     /// 待機キューから送信可能な次のセッションを取り出してアップロードを開始します。
     ///
     /// 責務: 削除済み・送信不要となった項目を読み飛ばしつつ、FIFO順で次件を起動します。
-    private func startNextQueuedUploadIfNeeded() {
+    func startNextQueuedUploadIfNeeded() {
         guard uploadTask == nil,
               deletionTask == nil,
               let accountIdentifier,
