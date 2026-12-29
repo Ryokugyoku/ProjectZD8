@@ -1,7 +1,7 @@
 import Foundation
 
 /// 電装・ヘルス解析へ投入する単一時刻の OBD-II テレメトリ観測サンプルです。
-nonisolated public struct ElectricalHealthSample: Equatable, Sendable {
+nonisolated public struct ElectricalHealthSample: Codable, Equatable, Sendable {
     /// 観測時刻です。
     public let observedAt: Date
     /// ECU 制御モジュール電圧（`01/42`, V）です。

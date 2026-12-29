@@ -9,6 +9,8 @@ final class ConnectionHistoryQueueTestStorageFake:
     ConnectionSessionErasureRepository {
     /// 保持しているセッション一覧です。
     private var sessions: [ConnectionSession]
+    /// `sessions(for:)` が呼び出された累計回数です。
+    private(set) var sessionsQueryCount = 0
 
     /// 初期セッション一覧を指定して生成します。
     ///
@@ -27,9 +29,10 @@ final class ConnectionHistoryQueueTestStorageFake:
 
     /// 指定アカウントのセッションを開始日時の新しい順で返します。
     ///
-    /// 責務: アカウント別に履歴一覧を絞り込みます。
+    /// 責務: アカウント別に履歴一覧を絞り込み、照会回数を記録します。
     func sessions(for accountIdentifier: String) throws -> [ConnectionSession] {
-        sessions
+        sessionsQueryCount += 1
+        return sessions
             .filter { $0.accountIdentifier == accountIdentifier }
             .sorted { $0.startedAt > $1.startedAt }
     }

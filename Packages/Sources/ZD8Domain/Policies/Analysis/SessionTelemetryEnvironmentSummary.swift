@@ -1,7 +1,7 @@
 import Foundation
 
 /// 生GPS座標や地名を含まない安全な走行環境要約値です。
-nonisolated public struct SessionTelemetryEnvironmentSummary: Equatable, Sendable {
+nonisolated public struct SessionTelemetryEnvironmentSummary: Codable, Equatable, Sendable {
     /// 雨天・強風条件として扱う風速閾値（m/s）です。
     public static let strongWindThresholdMetersPerSecond: Double = 8.0
 

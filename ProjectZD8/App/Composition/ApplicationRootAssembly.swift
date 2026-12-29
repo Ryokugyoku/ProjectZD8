@@ -156,13 +156,12 @@ enum ApplicationRootAssembly {
             sessionEnvironmentWeather: sessionEnvironmentWeather,
             drivingEnvironmentDidSync: analysisDataDidChange
         )
+        let repositoryFactory = ProductDatabaseRepositoryFactory()
         let analysis = makeSessionLogAnalysisModel(
-            definitionRepository: definitionRepository,
-            repository: storage.sessions,
-            vehicleRepository: vehicleRepository,
-            metricPreferenceRepository: ProductDatabaseRepositoryFactory().makeVehiclePIDMetricPreferenceRepository(database: database),
-            environmentPort: sessionEnvironmentWeather,
-            narrativePort: narrativeGenerator,
+            definitionRepository: definitionRepository, repository: storage.sessions, vehicleRepository: vehicleRepository,
+            metricPreferenceRepository: repositoryFactory.makeVehiclePIDMetricPreferenceRepository(database: database),
+            environmentPort: sessionEnvironmentWeather, narrativePort: narrativeGenerator,
+            sessionCachePort: repositoryFactory.makeAnalysisSessionCacheRepository(database: database),
             rawLogRestored: { [weak history] in history?.send(.localDataChanged) },
             performSynchronized: { try await synchronizationCoordinator.perform($0) }
         )
@@ -283,6 +282,7 @@ enum ApplicationRootAssembly {
     ///   - vehicleRepository: 車両一般分類取得用の車両保存先。
     ///   - environmentPort: 保存済み走行環境データ取得ポート。
     ///   - narrativePort: オンデバイスAIサマリー生成ポート。
+    ///   - sessionCachePort: 単一セッション解析の端末ローカル永続キャッシュ境界（未注入時は `nil`）。
     ///   - rawLogRestored: CloudKit から Raw ログを復元した直後に発火する通知クロージャ。
     ///   - performSynchronized: 履歴同期・削除処理と直列化してオンデマンド取得を実行するクロージャ。
     /// - Returns: 保存済みPIDログ解析のモデル。
@@ -293,6 +293,7 @@ enum ApplicationRootAssembly {
         metricPreferenceRepository: (any VehiclePIDMetricPreferenceRepository)? = nil,
         environmentPort: any SessionEnvironmentWeatherPort,
         narrativePort: any SessionAnalysisNarrativePort,
+        sessionCachePort: (any AnalysisSessionCachePort)? = nil,
         rawLogRestored: @escaping @MainActor () -> Void = {},
         performSynchronized: @escaping PrepareConnectionSessionRawLogUseCase.PerformSynchronized = { try await $0() }
     ) -> SessionLogAnalysisModel {
@@ -312,7 +313,8 @@ enum ApplicationRootAssembly {
             narrativePort: narrativePort,
             vehicleRepository: vehicleRepository,
             metricPreferenceRepository: metricPreferenceRepository,
-            environmentPort: environmentPort
+            environmentPort: environmentPort,
+            sessionCachePort: sessionCachePort
         )
     }
 

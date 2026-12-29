@@ -24,4 +24,6 @@ nonisolated enum ProductDatabaseStorageKind: String, Equatable, Sendable, CaseIt
     case vehicles
     /// 走行環境スナップショットおよび地点サンプルの保存先です。
     case drivingEnvironmentSnapshots
+    /// 全体解析ハブおよび単一セッション解析の端末ローカル永続キャッシュ保存先です。
+    case analysisSessionCaches
 }

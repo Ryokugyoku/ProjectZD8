@@ -1,7 +1,7 @@
 import Foundation
 
 /// 単一セッションの決定論的観察へ投入する1件のPID観測入力です。
-nonisolated public struct SessionTelemetrySampleInput: Equatable, Sendable {
+nonisolated public struct SessionTelemetrySampleInput: Codable, Equatable, Sendable {
     /// セッション内の記録順序です。
     public let sequence: Int64
     /// 応答を観測した実時刻です。

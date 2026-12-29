@@ -79,6 +79,9 @@ enum ProjectZD8DatabaseMigrator {
         migrator.registerMigration("release_v5_extended_pid_phase2_5") { database in
             try ExtendedPIDPhase25Migration.migrate(in: database)
         }
+        migrator.registerMigration("release_v6_analysis_session_caches") { database in
+            try AnalysisSessionCacheSchema.create(in: database)
+        }
         return migrator
     }
 

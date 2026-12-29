@@ -11,14 +11,14 @@ final class ConnectionHistoryAlertFactoryTests: XCTestCase {
     /// 検証用のセッションIDです。
     private let sessionID = ConnectionSessionID()
 
-    /// alert 種類は6種で、View が接続する順に並びます。
+    /// alert 種類は7種で、View が接続する順に並びます。
     ///
     /// 責務: alert 種類のケース構成と順序を固定します。
-    func testAlertKindsCoverSixAlertsInOrder() {
+    func testAlertKindsCoverSevenAlertsInOrder() {
         XCTAssertEqual(
             ConnectionHistoryAlertKind.allCases,
             [.rawRemovalConfirmation, .sessionDeletionConfirmation, .sessionDeletionFailure,
-             .stopReviewConfirmation, .stopReviewFailure, .uploadFailure]
+             .stopReviewConfirmation, .stopReviewFailure, .uploadFailure, .batchOperationConfirmation]
         )
     }
 
@@ -224,6 +224,148 @@ final class ConnectionHistoryAlertFactoryTests: XCTestCase {
         XCTAssertEqual(button.action, .filtersReset)
     }
 
+    /// まとめて削除の確認 alert は件数・Raw集計・破壊的削除ボタンを返します。
+    ///
+    /// 責務: 一括削除確認プロンプトが正しいタイトル・本文・ボタン構成へ変換されることを確認します。
+    func testBatchOperationDeleteAlert() {
+        var state = ConnectionHistoryState()
+        let sessions = [makeClosedSession(), makeClosedSession()]
+        state.batchOperation.confirmationPrompt = .delete(
+            sessions: sessions,
+            totalRecordCount: 18,
+            totalByteCount: 2_048
+        )
+
+        XCTAssertEqual(
+            factory.alert(.batchOperationConfirmation, in: state),
+            ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: "history.batch.confirm.delete.title",
+                message: .batchDeletion(sessionCount: 2, recordCount: 18, byteCount: 2_048),
+                buttons: [
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.delete.cancel",
+                        role: .cancel,
+                        action: .batchOperationCancelled
+                    ),
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.batch.confirm.delete.action",
+                        role: .destructive,
+                        action: .batchOperationConfirmed
+                    )
+                ],
+                dismissAction: .batchOperationCancelled
+            )
+        )
+    }
+
+    /// まとめて容量解放で全て安全な場合は safe タイトルと内訳付き本文を返します。
+    ///
+    /// 責務: `warningCount == 0` の一括容量解放プロンプトが安全タイトルと破壊的実行ボタンを返すことを確認します。
+    func testBatchOperationReleaseRawSafeAlert() {
+        var state = ConnectionHistoryState()
+        let sessions = [makeClosedSession(), makeClosedSession()]
+        state.batchOperation.confirmationPrompt = .releaseRawCache(
+            sessions: sessions,
+            safeCount: 2,
+            warningCount: 0,
+            totalRecordCount: 10,
+            totalByteCount: 4_096
+        )
+
+        XCTAssertEqual(
+            factory.alert(.batchOperationConfirmation, in: state),
+            ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: "history.batch.confirm.release_raw.safe.title",
+                message: .batchRawRemoval(safeCount: 2, warningCount: 0, recordCount: 10, byteCount: 4_096),
+                buttons: batchReleaseRawButtons,
+                dismissAction: .batchOperationCancelled
+            )
+        )
+    }
+
+    /// まとめて容量解放で未確認を含む場合は警告タイトルと safe/warning 両件数付き本文を返します。
+    ///
+    /// 責務: 混在時（safe>0, warning>0）と警告のみ（safe=0, warning>0）の双方で警告タイトルが使われることを確認します。
+    func testBatchOperationReleaseRawWarningAlert() {
+        let cases: [(safeCount: Int, warningCount: Int)] = [(1, 2), (0, 3)]
+        for item in cases {
+            var state = ConnectionHistoryState()
+            let sessions = Array(repeating: makeClosedSession(), count: item.safeCount + item.warningCount)
+            state.batchOperation.confirmationPrompt = .releaseRawCache(
+                sessions: sessions,
+                safeCount: item.safeCount,
+                warningCount: item.warningCount,
+                totalRecordCount: 15,
+                totalByteCount: 8_192
+            )
+
+            XCTAssertEqual(
+                factory.alert(.batchOperationConfirmation, in: state),
+                ConnectionHistoryAlert(
+                    kind: .batchOperationConfirmation,
+                    titleKey: "history.batch.confirm.release_raw.warning.title",
+                    message: .batchRawRemoval(
+                        safeCount: item.safeCount,
+                        warningCount: item.warningCount,
+                        recordCount: 15,
+                        byteCount: 8_192
+                    ),
+                    buttons: batchReleaseRawButtons,
+                    dismissAction: .batchOperationCancelled
+                )
+            )
+        }
+    }
+
+    /// まとめて正式データ扱いにする確認 alert は通常確定ボタンと対象件数本文を返します。
+    ///
+    /// 責務: 一括停止確認プロンプトのタイトル・本文・通常ロール確定ボタンを確認します。
+    func testBatchOperationReviewStopAlert() {
+        var state = ConnectionHistoryState()
+        let sessions = [makeClosedSession(), makeClosedSession(), makeClosedSession()]
+        state.batchOperation.confirmationPrompt = .reviewStop(sessions: sessions)
+
+        XCTAssertEqual(
+            factory.alert(.batchOperationConfirmation, in: state),
+            ConnectionHistoryAlert(
+                kind: .batchOperationConfirmation,
+                titleKey: "history.batch.confirm.stop_review.title",
+                message: .batchStopReview(sessionCount: 3),
+                buttons: [
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.stop_review.cancel",
+                        role: .cancel,
+                        action: .batchOperationCancelled
+                    ),
+                    ConnectionHistoryAlertButton(
+                        titleKey: "history.batch.confirm.stop_review.action",
+                        role: .normal,
+                        action: .batchOperationConfirmed
+                    )
+                ],
+                dismissAction: .batchOperationCancelled
+            )
+        )
+    }
+
+    /// 一括容量解放確認の取消・実行ボタンです。
+    private var batchReleaseRawButtons: [ConnectionHistoryAlertButton] {
+        [
+            ConnectionHistoryAlertButton(
+                titleKey: "history.raw.remove.cancel",
+                role: .cancel,
+                action: .batchOperationCancelled
+            ),
+            ConnectionHistoryAlertButton(
+                titleKey: "history.batch.confirm.release_raw.action",
+                role: .destructive,
+                action: .batchOperationConfirmed
+            )
+        ]
+    }
+
     /// Raw除去確認の取消・除去ボタンです。
     private var rawRemovalButtons: [ConnectionHistoryAlertButton] {
         [
@@ -260,7 +402,19 @@ final class ConnectionHistoryAlertFactoryTests: XCTestCase {
             state.stopReviewFailureKey = "failure"
         case .uploadFailure:
             state.uploadFailureSessionID = sessionID
+        case .batchOperationConfirmation:
+            state.batchOperation.confirmationPrompt = .reviewStop(sessions: [makeClosedSession()])
         }
         return state
+    }
+
+    /// 検証用の終了済みセッションを生成します。
+    ///
+    /// 責務: 一括操作確認プロンプトへ渡す終了済みセッションを返します。
+    private func makeClosedSession() -> ConnectionSession {
+        var session = ConnectionSession(accountIdentifier: "account", startedAt: Date(timeIntervalSince1970: 1_000))
+        session.endedAt = Date(timeIntervalSince1970: 1_200)
+        session.endReason = .connectionLost
+        return session
     }
 }

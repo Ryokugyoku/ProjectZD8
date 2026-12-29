@@ -66,7 +66,9 @@ extension SessionLogAnalysisModel {
         let expectedLoadGeneration = loadGeneration
         let vehicleID = currentSession?.vehicle?.id
         applyNarrativePhase(.generating)
-        narrativeTask = Task { [weak self] in
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            defer { self?.activeTasks[taskID] = nil }
             await self?.runNarrativeGeneration(
                 narrativePort: narrativePort,
                 accountIdentifier: accountID,
@@ -78,6 +80,8 @@ extension SessionLogAnalysisModel {
                 expectedNarrativeGeneration: expectedNarrativeGeneration
             )
         }
+        activeTasks[taskID] = task
+        narrativeTask = task
     }
 
     /// 車両一般分類を取得し、PII 遮断入力を組み立てて AI サマリー生成を実行します。

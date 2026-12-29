@@ -14,4 +14,6 @@ enum ConnectionHistoryAlertKind: CaseIterable, Equatable, Sendable {
     case stopReviewFailure
     /// iCloud個別アップロードの失敗通知です。
     case uploadFailure
+    /// 複数選択による一括操作実行前の確認です。
+    case batchOperationConfirmation
 }

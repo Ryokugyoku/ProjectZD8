@@ -1,7 +1,7 @@
 import Foundation
 
 /// 単一セッションの WeatherKit 全 8 項目および風向投影を GPS 座標なしで要約した値です。
-nonisolated public struct AnalysisEnvironmentSessionSummary: Equatable, Sendable {
+nonisolated public struct AnalysisEnvironmentSessionSummary: Codable, Equatable, Sendable {
     /// 有効外気温（°C、OBD 外気温または WeatherKit 外気温平均）です。
     public let averageTemperatureCelsius: Double?
     /// 平均相対湿度（0...1）です。
